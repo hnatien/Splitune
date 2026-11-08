@@ -36,6 +36,7 @@ WEIGHTS_DIRS = {
     "adtof-frame-rnn": "adtof",
     "panns-cnn14": "panns",
     "guitab-e25": "guitab",
+    "allin1": "allin1/checkpoints",
     "bs-roformer-sw": "audio-separator",
     "mel-roformer-guitar-becruily": "audio-separator",
     "bs-roformer-viperx-1297": "audio-separator",
