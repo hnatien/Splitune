@@ -1,6 +1,7 @@
-import { Summary, Tab } from '@splitune/contracts'
+import { Beats, Chords, Sections, Summary, Tab } from '@splitune/contracts'
 import { describe, expect, it } from 'vitest'
-import { chordsConfidenceMean, finalize, noteStats } from '../src/finalize.ts'
+import type { z } from 'zod'
+import { chordsConfidenceMean, type FinalizeInputs, finalize, noteStats } from '../src/finalize.ts'
 import { loadViews } from '../src/views.ts'
 import {
   ANALYSIS_ID,
@@ -14,6 +15,46 @@ import {
 } from './fixtures.ts'
 
 const views = loadViews()
+
+// A 24-bar song at 120 BPM, one chord per bar: verse, chorus, verse.
+function sectionSong(): { beats: z.infer<typeof Beats>; chords: z.infer<typeof Chords> } {
+  const verse = ['A:min', 'F:maj', 'C:maj', 'G:maj']
+  const chorus = ['F:maj', 'G:maj', 'E:min', 'A:min']
+  const bars = [...verse, ...verse, ...chorus, ...chorus, ...verse, ...verse]
+  const duration = 0.5 + bars.length * 2 + 1
+  const id = (prefix: string, i: number) => `${prefix}${String(i).padStart(4, '0')}`
+  return {
+    beats: Beats.parse({
+      ...beats(),
+      duration_s: duration,
+      bpm: 120,
+      first_downbeat_t: 0.5,
+      beats: Array.from({ length: bars.length * 4 }, (_, i) => ({
+        id: id('b', i),
+        t: 0.5 + i * 0.5,
+        activation: 0.9,
+        is_downbeat: i % 4 === 0,
+        bar_index: Math.floor(i / 4),
+        beat_in_bar: (i % 4) + 1,
+      })),
+    }),
+    chords: Chords.parse({
+      ...chords(),
+      duration_s: duration,
+      segments: bars.map((label, k) => ({
+        id: id('c', k),
+        t0: 0.5 + 2 * k,
+        t1: 2.5 + 2 * k,
+        label,
+        confidence: 0.9,
+        top_k: [],
+        beat_aligned: true,
+      })),
+    }),
+  }
+}
+
+const HEADER = { userId: 'usr_01JB7Q3K9W2F', artefactVersion: 2, createdAt: '2026-11-08T12:00:00Z' }
 
 describe('finalize', () => {
   it('builds a contract-valid tab, alphaTex that alphaTab 1.8 parses, and a summary', () => {
@@ -119,6 +160,73 @@ describe('finalize', () => {
     )
     expect(missing.status).toBe('partial')
     expect(missing.summary.per_instrument[0]?.reasons).toEqual(['notes_unavailable'])
+  })
+})
+
+describe('fallback sections', () => {
+  it('letters the parts of the chords when the sections stage gave none', () => {
+    const song = sectionSong()
+    const result = finalize(
+      ANALYSIS_ID,
+      { ...song, notes: {} },
+      { instruments: ['guitar'], profile: 'lite', fallbackSections: HEADER },
+      views,
+    )
+    expect(result.status).toBe('done')
+    const sections = Sections.parse(result.sections)
+    expect(sections).toMatchObject({
+      artefact: 'sections',
+      artefact_version: 2,
+      analysis_id: ANALYSIS_ID,
+      user_id: HEADER.userId,
+      audio_hash: song.beats.audio_hash,
+      duration_s: song.beats.duration_s,
+      created_at: HEADER.createdAt,
+      models: [],
+      params: { method: 'chord_repetition' },
+    })
+    expect(sections.segments.map((s) => [s.id, s.t0, s.label])).toEqual([
+      ['part-a1', 0, 'unknown'],
+      ['part-b1', 16.5, 'unknown'],
+      ['part-a2', 32.5, 'unknown'],
+    ])
+    expect(sections.segments.at(-1)?.t1).toBe(song.beats.duration_s)
+  })
+
+  it("keeps the stage's own sections and makes none without chords, parts or an output", () => {
+    const song = sectionSong()
+    const own = Sections.parse({
+      ...song.beats,
+      artefact: 'sections',
+      segments: [{ id: 's0000', t0: 0, t1: 48.5, label: 'verse', boundary_confidence: 1 }],
+    })
+    const run = (inputs: FinalizeInputs, header = true) =>
+      finalize(
+        ANALYSIS_ID,
+        inputs,
+        {
+          instruments: ['guitar'],
+          profile: 'lite',
+          ...(header ? { fallbackSections: HEADER } : {}),
+        },
+        views,
+      ).sections
+    expect(run({ ...song, sections: own, notes: {} })).toBeUndefined()
+    expect(run({ beats: song.beats, notes: {} })).toBeUndefined()
+    expect(run({ beats: beats(), chords: chords(), notes: {} })).toBeUndefined() // one progression
+    expect(run({ ...song, notes: {} }, false)).toBeUndefined()
+  })
+
+  it('never makes an analysis partial', () => {
+    const song = sectionSong()
+    const result = finalize(
+      ANALYSIS_ID,
+      { ...song, stems: stems(), notes: { guitar: guitarNotes() } },
+      { instruments: ['guitar'], fallbackSections: HEADER },
+      views,
+    )
+    expect(result.status).toBe('done')
+    expect(result.sections?.segments).toHaveLength(3)
   })
 })
 

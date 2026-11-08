@@ -6,16 +6,25 @@ import {
   instrumentProfile,
   type Notes,
   SCHEMA_VERSION,
+  type Sections,
   type Stems,
   type Summary,
   type Tab,
 } from '@splitune/contracts'
-import { buildTab, confidenceBand, type FingeringMode, recordedBands } from '@splitune/music-core'
+import {
+  buildTab,
+  confidenceBand,
+  type FingeringMode,
+  noveltySections,
+  recordedBands,
+} from '@splitune/music-core'
 import type { z } from 'zod'
 import { recommendView, type ViewsConfig } from './views.ts'
 
 // finalize (06 §2): notes + beats + chords → tab.* and render.* (music-core buildTab) and the
-// per-instrument summary that drives the chords-only fallback. Pure: the worker does the I/O.
+// per-instrument summary that drives the chords-only fallback, plus the fallback sections (21 V3:
+// music-core's "Part A/B/C" from the chords) when the allin1 stage failed or didn't run (Lite).
+// Pure: the worker does the I/O.
 
 type InstrumentName = z.infer<typeof Instrument>
 
@@ -25,6 +34,8 @@ export interface FinalizeInputs {
   beats: z.infer<typeof Beats>
   chords?: z.infer<typeof Chords>
   stems?: z.infer<typeof Stems>
+  // The sections stage's artefact; without it finalize makes the fallback.
+  sections?: z.infer<typeof Sections>
   // DrumNotes for drums (step 25): hits, not notes. The web builds the drum score from them and
   // the beats (music-core buildDrumScore), as it builds the piano roll, so finalize writes no
   // render.
@@ -36,11 +47,17 @@ export interface FinalizeOptions {
   fingeringMode?: FingeringMode
   // lite runs no separation or transcription: only missing chords make it partial.
   profile?: 'full' | 'lite'
+  // Header of the fallback sections artefact; without it (a request with no `sections` output)
+  // none is made.
+  fallbackSections?: { userId: string; artefactVersion: number; createdAt: string }
 }
 
 export interface FinalizeResult {
   tabs: { instrument: InstrumentName; tab: z.infer<typeof Tab>; alphaTex: string }[]
   summary: z.infer<typeof Summary>
+  // The fallback sections to write; absent when the stage's own exist, without chords, or when
+  // the chords show a single part (no fake sections). Sections never make an analysis partial.
+  sections?: z.infer<typeof Sections>
   // partial: some part of the requested result is missing (notes, chords or stems).
   status: 'done' | 'partial'
 }
@@ -74,6 +91,30 @@ export function chordsConfidenceMean(chords: z.infer<typeof Chords> | undefined)
 }
 
 const round = (x: number) => Math.round(x * 10_000) / 10_000
+
+function fallbackSections(
+  analysisId: string,
+  inputs: FinalizeInputs,
+  header: NonNullable<FinalizeOptions['fallbackSections']>,
+): z.infer<typeof Sections> | undefined {
+  if (inputs.sections !== undefined) return undefined
+  const { segments, params } = noveltySections(inputs.beats, inputs.chords)
+  if (segments.length === 0) return undefined
+  return {
+    schema_version: SCHEMA_VERSION,
+    artefact: 'sections',
+    artefact_version: header.artefactVersion,
+    analysis_id: analysisId,
+    user_id: header.userId,
+    audio_hash: inputs.beats.audio_hash,
+    sample_rate: 44100,
+    duration_s: inputs.beats.duration_s,
+    models: [],
+    params,
+    created_at: header.createdAt,
+    segments,
+  }
+}
 
 function isolatedStemQuality(
   stems: z.infer<typeof Stems> | undefined,
@@ -131,10 +172,19 @@ export function finalize(
       .filter((s) => s.quality_hint === 'rough')
       .map((s) => s.stem_id),
   }
+  const sections =
+    options.fallbackSections === undefined
+      ? undefined
+      : fallbackSections(analysisId, inputs, options.fallbackSections)
   const missing =
     inputs.chords === undefined ||
     (options.profile !== 'lite' &&
       (inputs.stems === undefined ||
         options.instruments.some((i) => inputs.notes[i] === undefined)))
-  return { tabs, summary, status: missing ? 'partial' : 'done' }
+  return {
+    tabs,
+    summary,
+    ...(sections === undefined ? {} : { sections }),
+    status: missing ? 'partial' : 'done',
+  }
 }

@@ -7,6 +7,7 @@ import {
   Instrument,
   instrumentProfile,
   Notes,
+  Sections,
   StageRequest,
   Stems,
   Summary,
@@ -103,18 +104,20 @@ function parseRequest(job: Job): { request: Request; params: Params } {
   return { request: request.data, params: params.data }
 }
 
-// Inputs: beats (required), chords, stems and notes.<instrument> (each optional: a missing one
-// means that stage failed or was skipped). Outputs: summary plus tab/render per fretted
-// instrument. Inputs stay inside the user's prefix, outputs inside the analysis' prefix.
+// Inputs: beats (required), chords, stems, sections and notes.<instrument> (each optional: a
+// missing one means that stage failed or was skipped). Outputs: summary plus tab/render per
+// fretted instrument, and optionally sections (where the fallback goes; requests planned before
+// it have none). Inputs stay inside the user's prefix, outputs inside the analysis' prefix.
 function checkRequest(request: Request, params: Params, analysis: queue.AnalysisRef): void {
   if (request.user_id !== analysis.userId) throw new StageError('invalid_request', false)
   const allowedInputs = new Set([
     'beats',
     'chords',
     'stems',
+    'sections',
     ...params.instruments.map((i) => `notes.${i}`),
   ])
-  const expectedOutputs = new Set([
+  const requiredOutputs = new Set([
     'summary',
     ...params.instruments
       .filter((i) => instrumentProfile(i).tab)
@@ -124,8 +127,8 @@ function checkRequest(request: Request, params: Params, analysis: queue.Analysis
   if (
     !('beats' in request.inputs) ||
     !Object.keys(request.inputs).every((name) => allowedInputs.has(name)) ||
-    outputs.length !== expectedOutputs.size ||
-    !outputs.every((name) => expectedOutputs.has(name))
+    ![...requiredOutputs].every((name) => name in request.outputs) ||
+    !outputs.every((name) => requiredOutputs.has(name) || name === 'sections')
   ) {
     throw new StageError('invalid_request', false)
   }
@@ -179,7 +182,7 @@ async function loadInputs(services: Services, request: Request, params: Params) 
   const inputs = Object.fromEntries(
     Object.entries(request.inputs).filter(([, key]) => recorded.has(key)),
   )
-  const { beats: beatsKey, chords: chordsKey, stems: stemsKey } = inputs
+  const { beats: beatsKey, chords: chordsKey, stems: stemsKey, sections: sectionsKey } = inputs
   if (beatsKey === undefined) throw new NothingToFinalize()
   const beats = await readArtefact(storage, beatsKey, Beats, 'beats')
   if (beats === undefined) throw new StageError('beats_missing', false)
@@ -188,6 +191,8 @@ async function loadInputs(services: Services, request: Request, params: Params) 
   if (chords !== undefined) result.chords = chords
   const stems = await readArtefact(storage, stemsKey, Stems, 'stems')
   if (stems !== undefined) result.stems = stems
+  const sections = await readArtefact(storage, sectionsKey, Sections, 'sections')
+  if (sections !== undefined) result.sections = sections
   for (const instrument of params.instruments) {
     const kind = `notes.${instrument}`
     const schema = instrumentProfile(instrument).notes?.schema === 'hits' ? DrumNotes : Notes
@@ -228,6 +233,8 @@ async function run(
     if (!(error instanceof NothingToFinalize)) throw error
     return queue.finishAnalysisFailed(services.db, job, services.workerId, analysis, 'finalize')
   }
+  // Where the fallback sections go, when the request has room for them.
+  const { sections: sectionsKey } = request.outputs
   const result = finalize(
     analysis.id,
     inputs,
@@ -235,6 +242,15 @@ async function run(
       instruments: params.instruments,
       ...(params.fingering_mode === undefined ? {} : { fingeringMode: params.fingering_mode }),
       ...(params.profile === undefined ? {} : { profile: params.profile }),
+      ...(sectionsKey === undefined
+        ? {}
+        : {
+            fallbackSections: {
+              userId: analysis.userId,
+              artefactVersion: analysis.version,
+              createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+            },
+          }),
     },
     services.views,
   )
@@ -256,6 +272,17 @@ async function run(
         `render.${instrument}`,
         alphaTex,
         'text/plain; charset=utf-8',
+      ),
+    )
+  }
+  if (result.sections !== undefined && sectionsKey !== undefined) {
+    written.push(
+      await put(
+        services.storage,
+        sectionsKey,
+        'sections',
+        JSON.stringify(Sections.parse(result.sections)),
+        'application/json',
       ),
     )
   }
