@@ -55,6 +55,7 @@ TARGETS = {
     "mel-roformer-kim-vocals": "mel-roformer-kim-vocals",
     "mel-roformer-guitar-becruily": "mel-roformer-guitar-becruily",
     "guitab": "guitab-e25",
+    "allin1": "allin1",  # sections (legacy island): 8 harmonix folds + htdemucs, ~95 MB
 }
 SEPARATION = {spec.record: spec.filename for spec in separation_config.load().models.values()}
 

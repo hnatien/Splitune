@@ -124,6 +124,20 @@ STAGES: dict[str, StageSpec] = {
         needs_audio=True,
         failure_fallback="chords_unavailable",
     ),
+    # allin1 on the decoded mixture (its own htdemucs split); boundaries snap to beats.json. On a
+    # Mac it runs on the CPU (all-in-one-infer refuses MPS) inside the GPU slot.
+    "sections": StageSpec(
+        name="sections",
+        module="stage_sections.stage",
+        island="legacy",
+        slot="gpu",
+        timeout_s=360,  # 300 s budget (06 §2) + model load
+        outputs={"sections": "sections"},
+        primary="sections",
+        downloads=("beats",),
+        needs_audio=True,
+        failure_fallback="sections_novelty",  # finalize writes the music-core parts instead
+    ),
 }
 
 NOTES_CONFIG = ML_ROOT / "config" / "notes.personal.yaml"
