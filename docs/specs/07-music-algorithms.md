@@ -31,6 +31,7 @@ The in-house, licence-green algorithms that sit between raw model output and wha
 | `export/alphatex.ts` | tab + chords + meta | alphaTex string + `noteMap` (rendered note → `note_id`) | alphaTab render and confidence overlay, debug |
 | `export/musicxml.ts` | tab + chords + meta | MusicXML 4.0 | V11 export |
 | `calibration/lookup.ts` | raw posterior, calibration table | calibrated confidence + band | used server-side once; client only for re-banding |
+| `sections/novelty.ts` | `Beats`, `Chords` | fallback `SectionSegment[]` ("Part A/B/C": `label: unknown`, ids `part-<letters><n>`) + params | finalize when the allin1 `sections` stage failed or didn't run (Lite); CLI `sections` (s41a). The song is cut on downbeats into parts that each repeat a 1–8-bar chord unit (dynamic programming over part, unit and mismatch costs); repeated parts reuse a letter |
 
 ## 1. Beat grid
 - Build from `beats.beats[]`; derive `bar_index`/`beat_in_bar` from downbeats, not from `meter` alone (meter changes happen).
