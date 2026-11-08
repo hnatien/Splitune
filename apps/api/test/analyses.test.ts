@@ -179,6 +179,7 @@ describe('POST /v1/analyses', () => {
       'stem_post',
       'chords',
       'notes.guitar',
+      'sections',
       'finalize',
     ])
     expect(edges(rows)).toEqual({
@@ -189,9 +190,19 @@ describe('POST /v1/analyses', () => {
       stem_post: { hard: ['decode', 'separate'], soft: ['tag'] },
       chords: { hard: ['decode', 'beats'], soft: ['stem_post'] },
       'notes.guitar': { hard: ['decode'], soft: ['stem_post'] },
+      sections: { hard: ['decode', 'beats'], soft: ['stem_post'] },
       finalize: {
         hard: [],
-        soft: ['decode', 'beats', 'tag', 'separate', 'stem_post', 'chords', 'notes.guitar'],
+        soft: [
+          'decode',
+          'beats',
+          'tag',
+          'separate',
+          'stem_post',
+          'chords',
+          'notes.guitar',
+          'sections',
+        ],
       },
     })
     // Alice is on Plus: priority processing (a Free user's jobs run at 100).
@@ -225,9 +236,11 @@ describe('POST /v1/analyses', () => {
         chords: key('chords.json'),
         stems: key('stems.json'),
         'notes.guitar': key('notes.guitar.json'),
+        sections: key('sections.json'),
       },
       outputs: {
         summary: key('summary.json'),
+        sections: key('sections.json'),
         'tab.guitar': key('tab.guitar.json'),
         'render.guitar': `u/${aliceId}/a/${id}/v1/render/guitar.alphatex`,
       },
@@ -245,7 +258,7 @@ describe('POST /v1/analyses', () => {
 
     const again = await analyse(songId, 'full')
     expect(again.analysis_id).toBe(id)
-    expect(await jobsOf(id)).toHaveLength(8)
+    expect(await jobsOf(id)).toHaveLength(9)
 
     const detail = await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))
     expect(detail).toMatchObject({
@@ -259,7 +272,7 @@ describe('POST /v1/analyses', () => {
       artefacts: [],
       finished_at: null,
     })
-    expect(Object.values(detail.stages)).toHaveLength(8)
+    expect(Object.values(detail.stages)).toHaveLength(9)
     expect(new Set(Object.values(detail.stages).map((s) => s.status))).toEqual(new Set(['pending']))
     const song = await json(await alice.request('GET', `/v1/songs/${songId}`))
     expect(song).toMatchObject({ status: 'analysing', latest_analysis: { id } })
@@ -292,7 +305,7 @@ describe('POST /v1/analyses', () => {
     const { songId } = await uploadedSong('drums')
     const rows = await jobsOf((await analyse(songId, 'full', 'drums')).analysis_id)
     expect(rows.map((r) => r.kind)).not.toContain('notes.drums')
-    expect(Object.keys(rows.at(-1)?.payload.outputs ?? {})).toEqual(['summary'])
+    expect(Object.keys(rows.at(-1)?.payload.outputs ?? {})).toEqual(['summary', 'sections'])
   })
 
   it('upgrades Lite to Full by reusing its decode and beats', async () => {
@@ -310,9 +323,13 @@ describe('POST /v1/analyses', () => {
       'stem_post',
       'chords',
       'notes.guitar',
+      'sections',
       'finalize',
     ])
-    expect(edges(rows)).toMatchObject({ chords: { hard: [], soft: ['stem_post'] } })
+    expect(edges(rows)).toMatchObject({
+      chords: { hard: [], soft: ['stem_post'] },
+      sections: { hard: [], soft: ['stem_post'] },
+    })
     const liteKey = (file: string) => artefactKey(aliceId, lite, 1, file)
     const byKind = new Map(rows.map((r) => [r.kind, r.payload]))
     expect(byKind.get('tag')?.inputs.probe).toBe(liteKey('probe.json'))
@@ -622,7 +639,7 @@ describe('DELETE /v1/songs/{id}', () => {
   it('takes the queued jobs with it and cleans up now and again later', async () => {
     const { songId } = await uploadedSong()
     const { analysis_id: id } = await analyse(songId, 'full')
-    expect(await jobsOf(id)).toHaveLength(8)
+    expect(await jobsOf(id)).toHaveLength(9)
     expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
     expect(await jobsOf(id)).toEqual([])
     const { rows } = await sql(
