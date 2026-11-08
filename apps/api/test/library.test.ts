@@ -196,15 +196,15 @@ describe('GET /v1/system/stats', () => {
       await sql(
         `insert into stage_runs (analysis_id, stage, status, model_refs, cache_key, started_at,
                                  finished_at)
-         values ($1, 'sections', 'done', '[]', 'k', now() - make_interval(secs => $2), now())`,
+         values ($1, 'lyrics', 'done', '[]', 'k', now() - make_interval(secs => $2), now())`,
         [(rows[0] as { id: string }).id, seconds],
       )
     }
     const res = await bob.request('GET', '/v1/system/stats')
     expect(res.status).toBe(200)
     const { stages } = await json<{ stages: { stage: string }[] }>(res)
-    expect(stages.find((s) => s.stage === 'sections')).toEqual({
-      stage: 'sections',
+    expect(stages.find((s) => s.stage === 'lyrics')).toEqual({
+      stage: 'lyrics',
       median_s: 6,
       runs: 3,
     })
