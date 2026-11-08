@@ -1,9 +1,11 @@
 """allin1 through all-in-one-infer (legacy island): one warm session per island process.
 
 The library is imported lazily, so the workspace (and the stage's mocked tests) run without it.
-Its weights are verified against the register record first and the library is pointed at them
-(the fold cache dir, and torch hub's dir for htdemucs), so a run never downloads. all-in-one-infer
-refuses MPS: on the Mac it runs on the CPU.
+Its weights are verified against the register record first, and the library reads them from
+ML_MODELS_DIR/allin1: the folds through the session's cache dir, htdemucs through demucs-infer's
+own checkpoint runtime pointed at the same directory (its default cache is ~/.cache/demucs-infer),
+handed to allin1 as its stem provider. So a run never downloads. all-in-one-infer refuses MPS: on
+the Mac it runs on the CPU.
 """
 
 from __future__ import annotations
@@ -63,6 +65,29 @@ class _Session(Protocol):
 
     def infer(self, paths: str, **kwargs: Any) -> object: ...
 
+    def release(self) -> None: ...
+
+
+def stem_provider(directory: Path, device_name: str, params: dict[str, Any]) -> object:
+    """allin1's own DemucsProvider (same separation code and settings) whose htdemucs comes from
+    `directory`, sha256-checked by demucs-infer."""
+    stems = importlib.import_module("allin1_infer.stems")
+    runtime = importlib.import_module("demucs_infer.checkpoint_runtime")
+
+    def model(provider: Any) -> Any:
+        if provider._model is None:
+            loaded = runtime.CheckpointRuntime("htdemucs", cache_dir=str(directory))
+            provider._model = loaded.load_registered_model().to(provider.device).eval()
+        return provider._model
+
+    local = type("LocalDemucsProvider", (stems.DemucsProvider,), {"model": property(model)})
+    return local(
+        model_name="htdemucs",
+        device=device_name,
+        demucs_overlap=float(params["demucs_overlap"]),
+        demucs_fp16=bool(params["demucs_fp16"]),
+    )
+
 
 def device() -> str:
     from splitune_ml_core.device import torch_device
@@ -89,16 +114,17 @@ def parse(result: object, seconds: float, device_name: str) -> Analysis:
 class Allin1:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._loaded: tuple[tuple[Any, ...], _Session, str] | None = None
+        self._loaded: tuple[tuple[Any, ...], _Session, object, str] | None = None
 
-    def _session(self, params: dict[str, Any]) -> tuple[_Session, str]:
+    def _session(self, params: dict[str, Any]) -> tuple[_Session, object, str]:
         key = (params["model"], params["demucs_overlap"], params["demucs_fp16"])
         with self._lock:
             if self._loaded is None or self._loaded[0] != key:
+                if self._loaded is not None:
+                    self._loaded[1].release()  # other params: free the GPU before reloading
+                    self._loaded = None
                 directory = weights_dir()
                 register.verify(register.model(RECORD), directory)
-                hub = importlib.import_module("torch.hub")
-                hub.set_dir(str(directory.parent))  # <hub>/checkpoints holds htdemucs
                 library = importlib.import_module("allin1_infer")
                 name = device()
                 session = cast(
@@ -112,14 +138,15 @@ class Allin1:
                     ),
                 )
                 session.load()
-                self._loaded = (key, session, name)
-            return self._loaded[1], self._loaded[2]
+                self._loaded = (key, session, stem_provider(directory, name, params), name)
+            return self._loaded[1], self._loaded[2], self._loaded[3]
 
     def analyze(self, audio: Path, workdir: Path, params: dict[str, Any]) -> Analysis:
-        session, name = self._session(params)
+        session, provider, name = self._session(params)
         started = time.perf_counter()
         result = session.infer(
             str(audio),
+            stem_provider=provider,
             include_activations=True,
             multiprocess=False,  # no worker pool inside the island process
             demix_dir=str(workdir / "demix"),
@@ -127,4 +154,10 @@ class Allin1:
             keep_byproducts=False,
         )
         # The result is already on the CPU (numpy), so the wall time includes the GPU work.
-        return parse(result, time.perf_counter() - started, name)
+        seconds = time.perf_counter() - started
+        from splitune_ml_core.device import empty_cache
+
+        # The models stay warm, but the activations' cached blocks go back before the next stage
+        # (often the next song's separation) needs the GPU.
+        empty_cache()
+        return parse(result, seconds, name)
