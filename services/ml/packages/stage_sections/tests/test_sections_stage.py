@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -209,6 +210,104 @@ def test_boundary_confidence_is_the_peak_near_the_boundary() -> None:
     assert at(5.3) == pytest.approx(0.7)
     assert at(4.4) == 0.0
     assert at(20.0) == 0.0
+
+
+def fake_library(calls: dict[str, Any]) -> dict[str, ModuleType]:
+    """Stand-ins for all-in-one-infer and demucs-infer with the calls the adapter makes."""
+
+    class Session:
+        def __init__(self, **kwargs: Any) -> None:
+            calls["session"] = kwargs
+
+        def load(self) -> None:
+            calls["loads"] = calls.get("loads", 0) + 1
+
+        def infer(self, paths: str, **kwargs: Any) -> object:
+            calls["infer"] = (paths, kwargs)
+            calls["separator"] = kwargs["stem_provider"].model
+            return SimpleNamespace(
+                segments=[SimpleNamespace(start=0.0, end=4.0, label="intro")],
+                activations={"segment": np.array([0.2, 0.4])},
+                activation_fps=100.0,
+            )
+
+    class DemucsProvider:
+        def __init__(self, **kwargs: Any) -> None:
+            calls["provider"] = kwargs
+            self.device = kwargs["device"]
+            self._model: Any = None
+
+    class Separator:
+        def to(self, device: str) -> Separator:
+            calls["separator_device"] = device
+            return self
+
+        def eval(self) -> Separator:
+            return self
+
+    class CheckpointRuntime:
+        def __init__(self, name: str, *, cache_dir: str) -> None:
+            calls["runtime"] = (name, cache_dir)
+
+        def load_registered_model(self) -> Separator:
+            return Separator()
+
+    modules = {
+        "allin1_infer": {"AllInOneSession": Session},
+        "allin1_infer.stems": {"DemucsProvider": DemucsProvider},
+        "demucs_infer.checkpoint_runtime": {"CheckpointRuntime": CheckpointRuntime},
+    }
+    out: dict[str, ModuleType] = {}
+    for name, members in modules.items():
+        out[name] = ModuleType(name)
+        out[name].__dict__.update(members)
+    return out
+
+
+def test_points_allin1_at_the_verified_weights_and_its_own_htdemucs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: dict[str, Any] = {}
+    for name, module in fake_library(calls).items():
+        monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setenv("ML_MODELS_DIR", str(tmp_path / "models"))
+    verified: list[Path] = []
+
+    def verify(_record: register.ModelRecord, directory: Path) -> list[Path]:
+        verified.append(directory)
+        return []
+
+    monkeypatch.setattr(register, "verify", verify)
+    monkeypatch.setattr(allin1, "device", lambda: "cuda")
+    analyzer = allin1.Allin1()
+    params = stage.effective_params({})
+    first = analyzer.analyze(tmp_path / "decoded.flac", tmp_path, params)
+    analyzer.analyze(tmp_path / "decoded.flac", tmp_path, params)
+    weights = tmp_path / "models" / "allin1"
+    assert verified == [weights]
+    assert calls["loads"] == 1  # warm across runs
+    assert calls["session"] == {
+        "model": "harmonix-all",
+        "device": "cuda",
+        "cache_dir": str(weights),
+        "demucs_overlap": 0.25,
+        "demucs_fp16": False,
+    }
+    assert calls["provider"] == {
+        "model_name": "htdemucs",
+        "device": "cuda",
+        "demucs_overlap": 0.25,
+        "demucs_fp16": False,
+    }
+    assert calls["runtime"] == ("htdemucs", str(weights))
+    assert calls["separator_device"] == "cuda"
+    audio, kwargs = calls["infer"]
+    assert audio == str(tmp_path / "decoded.flac")
+    assert kwargs["include_activations"] is True
+    assert kwargs["multiprocess"] is False
+    assert kwargs["keep_byproducts"] is False
+    assert first.segments == [RawSegment(0.0, 4.0, "intro")]
+    assert first.device == "cuda"
 
 
 def test_runs_on_the_cpu_where_only_mps_exists(monkeypatch: pytest.MonkeyPatch) -> None:
