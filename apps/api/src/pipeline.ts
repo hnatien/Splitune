@@ -14,8 +14,14 @@ import type { z } from 'zod'
 // packages/db README "Analysis graphs": hard where a stage can't run without its input, soft where
 // it has a fallback, and finalize soft-depends on everything so it always decides the outcome.
 //
-//   full: [url_import →] decode → {beats, tag} → separate → stem_post → {chords, notes.<i>} → finalize
+//   full: [url_import →] decode → {beats, tag} → separate → stem_post → {chords, notes.<i>, sections}
+//         → finalize
 //   lite: [url_import →] decode → beats → chords (mixture) → finalize
+//
+// sections (allin1, 21 V3) reads the decoded mixture and snaps to the beats; its soft edge to
+// stem_post only orders it after separation on the GPU slot. finalize may write `sections.json`
+// itself: the music-core fallback ("Part A/B/C") when the stage failed, and always in Lite, which
+// runs no allin1 job (owner decision, s41a). So sections never changes done / partial.
 
 type Event = z.infer<typeof JobEvent>
 
@@ -124,6 +130,7 @@ export function planAnalysis({
   const audio = { source: rawKey, probe }
 
   const chords = key('chords.json')
+  const sections = key('sections.json')
   const finalizeInputs = new Map([
     ['beats', beats],
     ['chords', chords],
@@ -167,6 +174,13 @@ export function planAnalysis({
       )
       finalizeInputs.set(`notes.${instrument}`, notes)
     }
+    add(
+      'sections',
+      { ...audio, beats },
+      { sections },
+      { hard: ['decode', 'beats'], soft: ['stem_post'] },
+    )
+    finalizeInputs.set('sections', sections)
   } else {
     add('chords', { ...audio, beats }, { chords }, { hard: ['decode', 'beats'] })
   }
@@ -176,6 +190,7 @@ export function planAnalysis({
     Object.fromEntries(finalizeInputs),
     {
       summary: key('summary.json'),
+      sections,
       ...(profile.tab
         ? {
             [`tab.${instrument}`]: key(`tab.${instrument}.json`),

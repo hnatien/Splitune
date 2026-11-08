@@ -10,6 +10,7 @@ import {
   Notes,
   Presence,
   Probe,
+  Sections,
   Separation,
   Stems,
   Summary,
@@ -165,7 +166,8 @@ const NEEDS: Record<string, string[]> = {
   stem_post: ['separate', 'tag'],
   chords: ['beats', 'stem_post'],
   'notes.guitar': ['decode', 'stem_post'],
-  finalize: ['beats', 'tag', 'separate', 'stem_post', 'chords', 'notes.guitar'],
+  sections: ['decode', 'beats', 'stem_post'],
+  finalize: ['beats', 'tag', 'separate', 'stem_post', 'chords', 'notes.guitar', 'sections'],
 }
 
 const SCHEMAS: Record<string, z.ZodType> = {
@@ -176,6 +178,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   stems: Stems,
   presence: Presence,
   chords: Chords,
+  sections: Sections,
   'notes.guitar': Notes,
   summary: Summary,
   'tab.guitar': Tab,
@@ -248,6 +251,7 @@ describe('analysis pipeline with mock-mode workers', () => {
         'stem_post',
         'chords',
         'notes.guitar',
+        'sections',
         'finalize',
       ].sort(),
     )
