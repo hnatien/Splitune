@@ -79,16 +79,15 @@ def job(tmp: Path, beats: str, duration: float, params: dict[str, Any]) -> Stage
 
 
 class FakeAnalyzer:
-    def __init__(self, segments: list[RawSegment], device: str = "cuda") -> None:
+    def __init__(self, segments: list[RawSegment]) -> None:
         self.segments = segments
-        self.device = device
         self.calls: list[tuple[Path, dict[str, Any]]] = []
 
     def analyze(self, audio: Path, workdir: Path, params: dict[str, Any]) -> allin1.Analysis:
         self.calls.append((audio, params))
         boundary = np.zeros(4200)
         boundary[[830, 2490]] = [0.8, 0.6]  # 100 fps: peaks at 8.3 s and 24.9 s
-        return allin1.Analysis(self.segments, boundary, 100.0, 1.5, self.device)
+        return allin1.Analysis(self.segments, boundary, 100.0, 1.5)
 
 
 SONG = [
@@ -135,11 +134,6 @@ def test_writes_contract_valid_sections_on_the_downbeats(
     assert analyzer.calls[0][0] == tmp_path / "decoded.flac"
 
 
-def test_cpu_runs_report_cpu_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    out = run(tmp_path, monkeypatch, FakeAnalyzer(SONG, device="cpu"))
-    assert out.metrics == {"cpu_s": 1.5, "audio_s": 41.0}
-
-
 def test_no_musical_segment_fails_for_good(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     silence = FakeAnalyzer([RawSegment(0, 20, "start"), RawSegment(20, 41, "end")])
     with pytest.raises(StageError) as err:
@@ -177,6 +171,7 @@ def test_missing_weights_fail_before_the_library_loads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ML_MODELS_DIR", str(tmp_path / "models"))
+    monkeypatch.setattr(allin1, "require_cuda", lambda: None)
     with pytest.raises(StageError) as err:
         allin1.Allin1().analyze(tmp_path / "decoded.flac", tmp_path, stage.effective_params({}))
     assert (err.value.code, err.value.retry) == ("weights_missing", False)
@@ -188,7 +183,7 @@ def test_parses_the_library_result_and_rejects_anything_else() -> None:
         activations={"segment": np.array([0.1, 0.9]), "label": np.zeros((10, 2))},
         activation_fps=100,
     )
-    parsed = allin1.parse(result, 2.0, "cuda")
+    parsed = allin1.parse(result, 2.0)
     assert parsed.segments == [RawSegment(0.0, 10.0, "verse")]
     assert parsed.fps == 100.0
     assert parsed.boundary.tolist() == [0.1, 0.9]
@@ -198,14 +193,14 @@ def test_parses_the_library_result_and_rejects_anything_else() -> None:
         SimpleNamespace(segments=[1], activations={"segment": np.array([1.0])}, activation_fps=100),
     ):
         with pytest.raises(StageError) as err:
-            allin1.parse(broken, 1.0, "cpu")
+            allin1.parse(broken, 1.0)
         assert err.value.code == "sections_output_invalid"
 
 
 def test_boundary_confidence_is_the_peak_near_the_boundary() -> None:
     boundary = np.zeros(1000)
     boundary[500] = 0.7
-    analysis = allin1.Analysis([], boundary, 100.0, 0.0, "cpu")
+    analysis = allin1.Analysis([], boundary, 100.0, 0.0)
     at = stage.boundary_confidence(analysis, 0.5)
     assert at(5.3) == pytest.approx(0.7)
     assert at(4.4) == 0.0
@@ -278,7 +273,7 @@ def test_points_allin1_at_the_verified_weights_and_its_own_htdemucs(
         return []
 
     monkeypatch.setattr(register, "verify", verify)
-    monkeypatch.setattr(allin1, "device", lambda: "cuda")
+    monkeypatch.setattr(allin1, "require_cuda", lambda: None)
     analyzer = allin1.Allin1()
     params = stage.effective_params({})
     first = analyzer.analyze(tmp_path / "decoded.flac", tmp_path, params)
@@ -307,16 +302,24 @@ def test_points_allin1_at_the_verified_weights_and_its_own_htdemucs(
     assert kwargs["multiprocess"] is False
     assert kwargs["keep_byproducts"] is False
     assert first.segments == [RawSegment(0.0, 4.0, "intro")]
-    assert first.device == "cuda"
 
 
-def test_runs_on_the_cpu_where_only_mps_exists(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fails_for_good_without_cuda_before_anything_loads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import splitune_ml_core.device as device
 
-    monkeypatch.setattr(device, "torch_device", lambda: "mps")
-    assert allin1.device() == "cpu"
+    def verify(_record: register.ModelRecord, _directory: Path) -> list[Path]:
+        pytest.fail("weights read without CUDA")
+
+    monkeypatch.setattr(register, "verify", verify)
+    for name in ("mps", "cpu"):
+        monkeypatch.setattr(device, "torch_device", lambda name=name: name)
+        with pytest.raises(StageError) as err:
+            allin1.Allin1().analyze(tmp_path / "a.flac", tmp_path, stage.effective_params({}))
+        assert (err.value.code, err.value.retry) == ("cuda_required", False)
     monkeypatch.setattr(device, "torch_device", lambda: "cuda")
-    assert allin1.device() == "cuda"
+    allin1.require_cuda()
 
 
 @pytest.mark.models

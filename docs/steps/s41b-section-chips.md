@@ -6,7 +6,7 @@ Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), sixth in the
 - s41a's merge waits for the owner's G3. If it isn't merged yet, build against `packages/contracts/fixtures/sections.json` and story data (D15).
 - **Fallback ids (D19):** fallback segments have `label: "unknown"` and ids `part-<letter><n>` (`part-a1`, `part-b1`, `part-a2`…). Show "Part A" for an unknown segment whose id matches `^part-([a-z])\d+$`. `set_section` renames by id.
 - **From s41a's review, yours to fix:**
-  - **M1:** a failed `sections` job (fallback `sections_novelty`) makes the practice banner say "We couldn't analyse this song" on an analysis that finished `done` (`features/practice/banners.tsx:102`; `reasons.ts` has no copy for it). Suppress it or give it the right copy. `banners.tsx` is free once s35 has merged (D13).
+  - **M1:** a failed `sections` job (fallback `sections_novelty`) makes the practice banner say "We couldn't analyse this song" on an analysis that finished `done` (`features/practice/banners.tsx:102`; `reasons.ts` has no copy for it). Since 2026-11-28 `sections` runs on CUDA workers only, so every Full analysis on the Mac worker ends this way (`cuda_required`): this is the normal case there, not a rare one. Suppress it or give it the right copy. `banners.tsx` is free once s35 has merged (D13).
   - **L5:** `remainingSeconds()` in `apps/web/app/lib/stages.ts` returns no ETA while `sections` has no successful timing, so the ETA vanishes.
   - `stages.ts` labels `sections` as "Other".
 

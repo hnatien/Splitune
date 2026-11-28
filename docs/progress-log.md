@@ -3075,3 +3075,18 @@ Branch `impl/s41a-sections`. The owner replaced G3's ear check with an evaluatio
 1. **The Mac worker** (Stop point 2): keep allin1 there after timing it, or run `sections` only on CUDA workers and let the Mac's analyses get the fallback, or go fallback-only.
 2. **The fallback:** accept it as lettering on a coarse grid, or improve its boundaries before the merge (the evaluation is there to tune against).
 3. The full `pnpm eval:regression` on the GPU (D17). `--smoke` passes and no separation file differs from `dev`.
+
+## 2026-11-28 — Step s41a: sections on CUDA only
+**Owner decision (Stop point 2):** `sections` runs on CUDA workers only. On a CPU allin1 takes about 20 s per minute of audio (measured on the PC's CPU), which would more than double a Full analysis on the Mac.
+
+**Built**
+- `stage_sections/allin1.py`: `require_cuda()` runs before the weights are read or the library is imported. Without CUDA (MPS or CPU) the stage raises `cuda_required`, not retried. With the job's single attempt, finalize writes the "Part A/B/C" fallback right away. The CPU path is gone: the `mps → cpu` mapping, `Analysis.device` and the `cpu_s` metric.
+- The Mac worker needs neither `islands/legacy` nor the allin1 weights (`island_missing` has the same effect as `cuda_required`).
+- Docs: 06 (the `sections` row and "sections (v1)"), 21 V3 State, the register record's notes, the config's header, s41b's M1 note.
+
+**Verification:** `ruff check` and `ruff format --check` clean; `pyright packages/stage_sections` 0 errors; `pytest packages/stage_sections` 15 passed, the real model on CUDA included. The API, node-worker and music-core were not touched by this change.
+
+**Known gaps and next**
+- Every Full analysis on the Mac worker now records a failed `sections` stage (`stage.failed`, fallback `sections_novelty`) and ends `done` with the fallback parts. Until s41b fixes its M1 (the practice banner reads a failed stage as "We couldn't analyse this song"), that banner would show on those songs.
+- The evaluation's `timing()` reads `gpu_s`; the CPU figure in the previous entry can't be re-measured with the shipped stage.
+- Left for the owner before the merge: the fallback's accuracy (accept or improve), and the full `pnpm eval:regression` on the GPU.
