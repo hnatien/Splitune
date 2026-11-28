@@ -3134,3 +3134,11 @@ Branch `impl/s41a-sections`. The owner replaced G3's ear check with an evaluatio
 **Known gaps and next**
 - Chords alone don't mark most section boundaries. The next real gain would come from audio features in finalize (which has none), or from the target instrument's notes.
 - Left for the owner before the merge: the full `pnpm eval:regression` on the GPU.
+
+## 2026-11-28 — Step s41a: full regression suite (G3)
+The owner asked for the full `pnpm eval:regression` to be run here.
+
+- **Result: PASS, 0 of 277 values outside tolerance** against the unchanged baseline, on CUDA (RTX 3060, torch 2.14.1+cu126), at `73da2ff`. Report: `services/ml/eval/results/regression/2026-11-28.md`. So sections doesn't change separation.
+- **How it ran:** this worktree's venv has CPU torch, so the suite ran with the shared CUDA venv's interpreter and this branch's sources first on `PYTHONPATH` (`python -m splitune_eval.cli regress`, which is what `pnpm eval:regression` calls). The shared venv was not synced or changed; the run printed this worktree's `stage_separation` path before starting.
+- **G3's checks are all done:** the island and weights, the `models` test, boundary accuracy by evaluation, timing (CUDA only), the improved fallback, and this suite. Left: the owner's go-ahead to merge `impl/s41a-sections` into `dev`.
+- **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then `pnpm workers restart`. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1` in the main checkout (they were done in the worktree and in `ML_MODELS_DIR`; the weights are already in place). The Mac needs neither.
