@@ -21,7 +21,8 @@ import type { z } from 'zod'
 // sections (allin1, 21 V3) reads the decoded mixture and snaps to the beats; its soft edge to
 // stem_post only orders it after separation on the GPU slot. finalize may write `sections.json`
 // itself: the music-core fallback ("Part A/B/C") when the stage failed, and always in Lite, which
-// runs no allin1 job (owner decision, s41a). So sections never changes done / partial.
+// runs no allin1 job (owner decision, s41a). So sections never changes done / partial, and its job
+// gets one attempt: a retried timeout would hold `analysis.done` back for a stage with a fallback.
 
 type Event = z.infer<typeof JobEvent>
 
@@ -78,6 +79,7 @@ export function planAnalysis({
     outputs: Record<string, string>,
     edges: { hard?: string[]; soft?: string[] } = {},
     params: Record<string, unknown> = {},
+    maxAttempts?: number,
   ) => {
     jobs.push({
       name,
@@ -88,6 +90,7 @@ export function planAnalysis({
       // Reused stages (decode, beats) have no job here: an edge to them is already met.
       softDependsOn: (edges.soft ?? []).filter((dep) => jobs.some((j) => j.name === dep)),
       priority,
+      ...(maxAttempts === undefined ? {} : { maxAttempts }),
     })
   }
 
@@ -179,6 +182,8 @@ export function planAnalysis({
       { ...audio, beats },
       { sections },
       { hard: ['decode', 'beats'], soft: ['stem_post'] },
+      {},
+      1,
     )
     finalizeInputs.set('sections', sections)
   } else {

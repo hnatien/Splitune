@@ -3006,3 +3006,33 @@ Branch `impl/s40b-mixer` (worktree `.claude/worktrees/s40b-mixer`) from `dev` at
 - **Songs already in a library have no waveform** until they are opened in Practice once; until then the lead and their tiles show the instrument's drawing.
 - **Production:** nothing deployed. The migration runs by itself before a deploy (`preDeploy` in `infra/railway/railway.ts`).
 - Clips and sections on the lead's waveform (the first mockup showed clips) are not built.
+
+## 2026-11-28 — Step s41a: review fixes, ready for G3
+Branch `impl/s41a-sections`, worktree `.claude/worktrees/s41a-sections`. `dev` (`2c6a3a1`) merged in as `3e10a5b`; the one conflict was the `TARGETS` list of `fetch_models.py` (both entries kept). Own CPU venv; the shared ML venv untouched; no weights fetched; the legacy island not installed here.
+
+**The review's findings, fixed**
+1. **Timeout retries.** The `sections` job gets one attempt. `PlannedJob` gains an optional `maxAttempts` (`packages/db/src/repo/analyses.ts`, carried into `enqueue`), and `pipeline.ts` plans `sections` with 1. A `stage_timeout` now fails the job at once and finalize writes the fallback, instead of up to three 360 s runs. One attempt also means a crashed island or a lost lock isn't retried: the song gets "Part A/B/C" instead.
+2. **Invalid artefact.** finalize treats a `sections.json` it can't parse, validate or read as absent (`execute.ts`, sections only, logged as `sections artefact unusable`) and writes the fallback over it.
+3. **Queue-level test.** `apps/node-worker/test/worker.test.ts`: a `sections` job with one attempt fails with `stage_timeout`, finalize (soft-dependent) still runs, the analysis ends `done`, the song `ready`, and the fallback parts are written.
+4. **Sample rate.** Both writers copy `sample_rate` from `beats.json`. Not from the probe: `probe.sample_rate` is the source file's rate, and the artefacts are on the decoded 44.1 kHz timeline (the contract's literal).
+5. **Downbeats.** Left as they are, because they are already the same: the beats stage writes the downbeats it infers (`label_beats`: a pickup of a bar or more, no downbeat found) into `is_downbeat`, so on a `beats.json` from the stage music-core's `labelBeats` infers nothing more. A comment in `stage.py` says so.
+6. **Spec lines.** 06 §2 "Profiles" (Lite runs no `sections` job; finalize writes the fallback), 06 "Local worker" (the legacy island exists), 06 "sections (v1)" (one attempt; fallback over an unusable artefact), 21 V3 "Pipeline" (the decoded mixture).
+7. **G3 test.** The `models` test accepts `sections_not_found` from the click track (allin1 loaded and ran, and heard only `start` / `end`) and fails with the stage's code on anything else.
+
+**Also done (review finding L1):** `islands/legacy` in CI's `uv lock --check`, in `scripts/audit.mjs` `PROJECTS` and in `scripts/setup.mjs`'s `uv sync`.
+
+**Deviation:** `packages/db/src/repo/analyses.ts` is outside the step's file list. The prompt's fix for finding 1 named `maxAttempts` from `pipeline.ts`, and the planned job had no field to carry it, so the field was added (optional, additive, no migration: `jobs.max_attempts` exists).
+
+**Verification (PC, 2026-11-28)**
+- `uv run --no-sync ruff check` and `ruff format --check`: clean. `pyright`: the 5 known errors in `test_guitab.py`.
+- `pytest packages/stage_sections`: 15 passed, 1 skipped (the `models` test: no island here). Full `pytest`: 391 passed, 5 skipped, 4 known failures (`test_recovery` ×2, `test_stem_post` ×2).
+- `uv lock --check` in `services/ml` and `--project islands/legacy`: up to date.
+- `pnpm --filter @splitune/music-core typecheck` and `test`: 195/195. `@splitune/db` typecheck and test: 162/162. `@splitune/api` typecheck and test: 219/219. `@splitune/node-worker` typecheck and test: 44/45 (the known `pg_dump` failure).
+- `pnpm contracts:check`: up to date. `pnpm eval:regression --smoke` (`SPLITUNE_DATASETS_DIR=D:/datasets`): PASS.
+- `pnpm exec biome check .`: no errors. `check-db-access`, `check-ui-tokens`, `pnpm lint`: pass.
+- Not run: `pnpm audit` over the legacy island's lock, the web tests (no web change), and everything in G3.
+
+**Known gaps and next**
+- **G3 (owner), then the merge into `dev`:** the six steps in the prompt's "Resume here" (install the island, fetch the weights, the `models` test, timing on both machines against the ~30 % rule, 3 songs plus 1 Lite by ear, the full `pnpm eval:regression`).
+- After the merge, on the workers: `git pull`, `uv sync` in `services/ml` and `islands/legacy`, `fetch_models.py allin1`, `pnpm workers restart`.
+- s41b: unchanged (its three web follow-ups are in its prompt). s49 starts after this merge.

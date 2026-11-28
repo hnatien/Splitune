@@ -369,6 +369,84 @@ describe('node worker finalize', () => {
     )
   })
 
+  it('writes the fallback over a sections artefact it cannot read', async () => {
+    const song = sectionSong()
+    const analysisId = await seedAnalysis()
+    const sectionsKey = await record(analysisId, 'sections.json')
+    await storage.putBytes(
+      sectionsKey,
+      JSON.stringify({ artefact: 'sections' }),
+      'application/json',
+    )
+    const payload = request(
+      analysisId,
+      {
+        beats: await upload(analysisId, 'beats.json', song.beats),
+        chords: await upload(analysisId, 'chords.json', song.chords),
+        sections: sectionsKey,
+      },
+      {
+        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+        summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+        sections: sectionsKey,
+      },
+      { instruments: ['guitar'], profile: 'lite' },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const written = Sections.parse(JSON.parse(await text(sectionsKey)))
+    expect(written.segments.map((s) => s.id)).toEqual(['part-a1', 'part-b1', 'part-a2'])
+    const { rows } = await owner.query('select status from analyses where id = $1', [analysisId])
+    expect(rows[0]).toEqual({ status: 'done' })
+  })
+
+  it('ends the analysis done when the sections job fails on its only attempt', async () => {
+    const song = sectionSong()
+    const analysisId = await seedAnalysis()
+    const sectionsKey = artefactKey(userId, analysisId, 1, 'sections.json')
+    const sections = await queue.enqueue(
+      ownerDb,
+      'sections',
+      'python',
+      { analysis_id: analysisId, user_id: userId, stage: 'sections' },
+      { analysisId, maxAttempts: 1 },
+    )
+    const payload = request(
+      analysisId,
+      {
+        beats: await upload(analysisId, 'beats.json', song.beats),
+        chords: await upload(analysisId, 'chords.json', song.chords),
+        sections: sectionsKey,
+      },
+      {
+        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+        summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+        sections: sectionsKey,
+      },
+      { instruments: ['guitar'], profile: 'lite' },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, {
+      analysisId,
+      softDependsOn: [sections.id],
+    })
+    // The ML worker's part: a timeout asks for a retry, and one attempt leaves none.
+    const claimed = await queue.claim(ownerDb, 'python', 'ml-test', { kinds: ['sections'] })
+    expect(claimed?.id).toBe(sections.id)
+    expect(await queue.fail(ownerDb, sections.id, 'ml-test', 'stage_timeout')).toBe('failed')
+    await owner.query('select pg_notify($1, $2)', [queue.channelFor('node'), String(job.id)])
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const { rows } = await owner.query(
+      `select a.status, s.status as song_status from analyses a join songs s on s.id = a.song_id
+       where a.id = $1`,
+      [analysisId],
+    )
+    expect(rows[0]).toEqual({ status: 'done', song_status: 'ready' })
+    const fallback = Sections.parse(JSON.parse(await text(sectionsKey)))
+    expect(fallback.segments.map((s) => s.id)).toEqual(['part-a1', 'part-b1', 'part-a2'])
+  })
+
   it('ends the analysis failed when beats never succeeded', async () => {
     const analysisId = await seedAnalysis()
     const job = await queue.enqueue(

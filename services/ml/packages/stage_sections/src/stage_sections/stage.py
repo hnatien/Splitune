@@ -102,6 +102,8 @@ def build(
 ) -> contracts.Sections:
     assert job.duration_s is not None
     params = job.params
+    # The beats stage flags the downbeats it infers (pickups, no downbeat found), so these are the
+    # bar starts of music-core's beat grid, which the fallback sections and the web's bars use.
     downbeats = [b.t for b in beats.beats if b.is_downbeat]
     if not downbeats:
         raise StageError("downbeats_missing", retry=False)
@@ -122,7 +124,7 @@ def build(
             "analysis_id": job.analysis_id,
             "user_id": job.user_id,
             "audio_hash": job.audio_hash,
-            "sample_rate": 44100,
+            "sample_rate": beats.sample_rate,
             "duration_s": job.duration_s,
             "models": [r.model_dump(mode="json") for r in refs],
             "params": params,

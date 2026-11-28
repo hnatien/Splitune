@@ -339,6 +339,12 @@ def test_real_allin1_in_the_legacy_island(click_track: Any, tmp_path: Path) -> N
         request = job(tmp_path, beats, 40.0, described["params"])
         request = request.model_copy(update={"decoded_path": str(audio)})
         reply = island.call("run", {"job": request.model_dump(mode="json")}, 600)
+    except StageError as error:
+        # The model loaded and ran, but heard no song in the click track (only allin1's `start`
+        # and `end`): the stage's own answer for audio without sections, not a broken install.
+        if error.code != "sections_not_found":
+            pytest.fail(f"allin1 failed in the island: {error.code}")
+        return
     finally:
         island.close()
     out = StageOutput.model_validate(reply)

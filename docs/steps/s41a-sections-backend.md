@@ -2,8 +2,8 @@
 
 Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), backend lane. Read `docs/steps/00-shared-context.md` first, including its "Redesign steps" section (frozen decisions, decisions D1–D21, environment, known failures, owner gates); this prompt holds what is specific to s41a. It carries out the sections part of the s18 plan (`docs/steps/s18-v1-practice-depth.md` Deliverable 4). **The pipeline change ships only after owner gate G3.**
 
-## Resume here (state on 2026-11-08)
-Built on `impl/s41a-sections` at `d944b61`, in the clean worktree `D:/Projects/Splitune/.claude/worktrees/s41a-sections`. What it built, measured and leaves for G3 is in the progress-log entry "Step s41a: sections backend (in progress)".
+## Resume here (state on 2026-11-28)
+Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean worktree `D:/Projects/Splitune/.claude/worktrees/s41a-sections`. The code is finished: only owner gate G3 and the merge are left. What it built and measured is in the progress-log entries "Step s41a: sections backend (in progress)" and "Step s41a: review fixes, ready for G3".
 - **Owner answers:** D19.
 - **Approved extra files:**
   - finalize writes the fallback (Deliverable 4 option a);
@@ -16,16 +16,7 @@ Built on `impl/s41a-sections` at `d944b61`, in the clean worktree `D:/Projects/S
   - the example stage in `services/ml/packages/splitune_ml_core/tests/test_islands.py:21`;
   - `packages/music-core/src/cli.ts` and `src/index.ts` (additive);
   - the spec notes in 07 (module map), 21 (V3 State), `packages/db/README.md` and the sections paragraphs of 06.
-- **An independent review's findings, still to fix:**
-  1. **Timeout retries:** the 360 s timeout is retried up to 3 times (queue default `max_attempts` 3). That can delay `analysis.done` by about 18 minutes for a cosmetic, soft stage. Enqueue `sections` with one attempt (`maxAttempts: 1` from `pipeline.ts`; check that the planned job carries it into `enqueue`) or make its timeout permanent, with a test.
-  2. **Invalid artefact:** an unreadable or invalid `sections.json` still fails finalize (`apps/node-worker/src/execute.ts:194`). For `sections` only, treat it as absent so the fallback runs, with a test.
-  3. **Queue-level test:** add one showing that a failing `sections` job leaves the analysis `done` (or `partial`), never `failed`.
-  4. **Sample rate:** the fallback's `sample_rate` comes from `beats` in finalize and from the probe in the stage, not from a literal 44100.
-  5. **Downbeats:** the fallback snaps to beat-grid downbeats that `labelBeats` may infer, while allin1 uses only `is_downbeat` beats. Make them the same, or say in the entry why the fallback's are right.
-  6. **Spec lines:** fix the older lines in 06 §2 "Profiles" (Lite no longer runs sections) and 21 V3 "Pipeline" ("on demixed stems" → the decoded mixture).
-  7. **G3 test:** the `models` test feeds a click track that allin1 may label only `start`/`end`. Use a tonal fixture, or accept `sections_not_found` with a clear message.
-
-  Re-run the step's Commands afterwards.
+- **The independent review's 7 findings are fixed** (2026-11-28): one attempt for the `sections` job (through a new optional `maxAttempts` on `PlannedJob` in `packages/db/src/repo/analyses.ts`), finalize's fallback over an unusable `sections.json`, a queue-level failing-job test, `sample_rate` from `beats.json`, the downbeats note, the two spec lines, and the G3 test accepting `sections_not_found`.
 - **For s41b (in its prompt):**
   - a failed sections job shows "We couldn't analyse this song" on a done analysis;
   - the ETA disappears while sections has no timings;
@@ -39,7 +30,7 @@ Built on `impl/s41a-sections` at `d944b61`, in the clean worktree `D:/Projects/S
   6. Run the full `pnpm eval:regression`.
 
   Merge into `dev` only after G3.
-- **Also before the merge (approved; it's review finding L1):** add `islands/legacy` to the `uv lock --check` list in `.github/workflows/ci.yml`, to `PROJECTS` in `scripts/audit.mjs` and to the `uv sync` in `scripts/setup.mjs`.
+- **Done (review finding L1):** `islands/legacy` is in the `uv lock --check` list of `.github/workflows/ci.yml`, in `PROJECTS` of `scripts/audit.mjs` and in the `uv sync` of `scripts/setup.mjs`.
 - **After the merge, on the workers:** `git pull`, `uv sync` in `services/ml` and in `islands/legacy`, `fetch_models.py allin1`, then restart the workers.
 
 | | |

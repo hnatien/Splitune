@@ -107,7 +107,7 @@ function fallbackSections(
     analysis_id: analysisId,
     user_id: header.userId,
     audio_hash: inputs.beats.audio_hash,
-    sample_rate: 44100,
+    sample_rate: inputs.beats.sample_rate,
     duration_s: inputs.beats.duration_s,
     models: [],
     params,

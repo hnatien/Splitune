@@ -38,6 +38,8 @@ export interface PlannedJob {
   dependsOn?: string[]
   softDependsOn?: string[]
   priority?: number
+  // Attempts before the job fails for good (queue default: 3).
+  maxAttempts?: number
 }
 
 export interface AnalysisPlan {
@@ -153,6 +155,7 @@ async function insertRun(
       dependsOn: resolve(job.dependsOn),
       softDependsOn: resolve(job.softDependsOn),
       ...(job.priority === undefined ? {} : { priority: job.priority }),
+      ...(job.maxAttempts === undefined ? {} : { maxAttempts: job.maxAttempts }),
     })
     ids.set(job.name, row.id)
   }
