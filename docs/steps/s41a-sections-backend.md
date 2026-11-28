@@ -21,15 +21,14 @@ Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean workt
   - a failed sections job shows "We couldn't analyse this song" on a done analysis;
   - the ETA disappears while sections has no timings;
   - `stages.ts` labels sections "Other".
-- **G3 (owner):**
-  1. Install the island: `cd services/ml/islands/legacy && uv sync --extra cuda` (Mac: `uv sync`), then `.venv/Scripts/python -c "import allin1_infer, demucs_infer, madmom_infer, torch; print(torch.__version__, torch.cuda.is_available())"`.
-  2. Fetch the weights: `cd services/ml && uv run --no-sync python scripts/fetch_models.py allin1`.
-  3. Run the real-model test: `ML_MODELS_DIR=<models dir> uv run --no-sync pytest packages/stage_sections -m models -v`.
-  4. Time `sections` on both machines from `stage_runs` (Stop point 2: above ~30 % of a full analysis means the one-line fallback-only path, dropping the `add('sections', …)` call in `pipeline.ts`).
-  5. Re-analyse 3 songs by ear (clear verse/chorus; intro and bridge; 3/4 or a pickup), plus 1 Lite analysis.
-  6. Run the full `pnpm eval:regression`.
+- **G3, measured on the PC (2026-11-28; the owner replaced the ear check with an evaluation):**
+  1. Done: the legacy island is installed in the worktree (`uv sync --extra cuda`; torch 2.14.1+cu126, CUDA available) and the `allin1` weights are fetched and verified.
+  2. Done: `pytest packages/stage_sections -m models`: 1 passed on CUDA.
+  3. Done: boundary accuracy, `eval/sections.py` → `eval/results/sections/2026-11-28.md` (numbers in the progress-log entry "Step s41a: sections evaluation").
+  4. Done on the PC: `sections` takes 3.6 s per minute of audio on the RTX 3060, about +24 % on a Full analysis. **Not measured on the Mac**, where allin1 runs on the CPU: the PC's CPU needs 87 s for a 4.3-minute song, which would be past Stop point 2's ~30 %.
+  5. **Left for the owner:** decide what the Mac worker does (Stop point 2), decide whether the fallback's accuracy is acceptable, and run the full `pnpm eval:regression` on the GPU (D17; `--smoke` passes and no separation file differs from `dev`).
 
-  Merge into `dev` only after G3.
+  Merge into `dev` only after those.
 - **Done (review finding L1):** `islands/legacy` is in the `uv lock --check` list of `.github/workflows/ci.yml`, in `PROJECTS` of `scripts/audit.mjs` and in the `uv sync` of `scripts/setup.mjs`.
 - **After the merge, on the workers:** `git pull`, `uv sync` in `services/ml` and in `islands/legacy`, `fetch_models.py allin1`, then restart the workers.
 
@@ -37,7 +36,7 @@ Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean workt
 |---|---|
 | Branch | `impl/s41a-sections` from the latest `dev`; it merges only after **G3** |
 | Hard deps | G1 |
-| Gates | **G3** (blocks the merge, not the work): the owner approves the new stage, its config and cache key and the analysis-time cost, runs (or approves running) `pnpm eval:regression` on the GPU machine (it must still pass: sections must not change separation), and checks section boundaries by ear on a few songs |
+| Gates | **G3** (blocks the merge, not the work): the owner approves the new stage, its config and cache key and the analysis-time cost, runs (or approves running) `pnpm eval:regression` on the GPU machine (it must still pass: sections must not change separation), and checks section boundaries (by evaluation since 2026-11-28: `eval/sections.py`) |
 | Owned globs | `services/ml/packages/stage_sections/**`, `services/ml/islands/**`, `packages/music-core/src/**` sections, `apps/api/src/pipeline.ts` |
 | Concretely | `services/ml/packages/stage_sections/**`; a new `services/ml/islands/legacy/` (its own `pyproject.toml` and `uv.lock`); in `packages/music-core/src/`: a new sections module (novelty segmentation from the beat grid and chords) with its tests and golden files under `packages/music-core/golden/` for it only; `apps/api/src/pipeline.ts` |
 | Ask the owner first | `apps/api/src/pipeline.test.ts` (the stage graph gains a node: an expected-value change by design); `services/ml/packages/splitune_ml_core/src/splitune_ml_core/stages.py` (stage registration) and `services/ml/config/sections.personal.yaml` (new; `services/ml/config/` is also s40a's area, so each keeps to its own file, D18); `services/ml/scripts/fetch_models.py` and `compliance/register/models/allin1.yaml` (a register record and a fetch entry; you never run the fetch); `apps/node-worker/src/finalize.ts` for the finalize option of Deliverable 4 (allowed while s44 is deferred, D11) |

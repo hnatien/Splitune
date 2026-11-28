@@ -3036,3 +3036,42 @@ Branch `impl/s41a-sections`, worktree `.claude/worktrees/s41a-sections`. `dev` (
 - **G3 (owner), then the merge into `dev`:** the six steps in the prompt's "Resume here" (install the island, fetch the weights, the `models` test, timing on both machines against the ~30 % rule, 3 songs plus 1 Lite by ear, the full `pnpm eval:regression`).
 - After the merge, on the workers: `git pull`, `uv sync` in `services/ml` and `islands/legacy`, `fetch_models.py allin1`, `pnpm workers restart`.
 - s41b: unchanged (its three web follow-ups are in its prompt). s49 starts after this merge.
+
+## 2026-11-28 — Step s41a: sections evaluation (G3 on the PC)
+Branch `impl/s41a-sections`. The owner replaced G3's ear check with an evaluation and allowed installing the legacy island and fetching the `allin1` weights here (95 MB, verified against the register).
+
+**Built:** `services/ml/eval/sections.py` (`fetch`, `predict`, `pop909`, `report`), results in `eval/results/sections/2026-11-28.{md,csv,json}`. It scores the two systems as an analysis runs them: `allin1` (the `sections` stage in the legacy island) and `fallback` (music-core `noveltySections` through its CLI, from the beats and chords stages), against a `bars8` baseline (a boundary every 8 bars of the same beat grid). Scores are mir_eval's boundary hit rate (F at ±0.5 s and ±3 s, first and last boundary left out), pairwise F and NCE F.
+
+**Material (downloaded to `D:/datasets/sections`)**
+- **SALAMI** annotations (CC0) with 31 of its Internet Archive live recordings: a seeded sample of the 93 that are 2 to 7 minutes long; the other 62 links are dead. Out of sample for allin1 (trained on Harmonix), and harder than studio pop.
+- **POP909 structure labels** (MIDI, no audio): 887 of 909 songs; the fallback alone, from the labels' own barline-aligned chords, so no beat or chord errors are in that score.
+
+**Results**
+
+| Set | Reference | System | Songs | No sections | F ±0.5 s | F ±3 s | Pairwise F | NCE F |
+|---|---|---|---|---|---|---|---|---|
+| SALAMI live | coarse segments | allin1 | 31 | 0 | 0.360 | 0.536 | 0.534 | 0.529 |
+| SALAMI live | coarse segments | fallback | 31 | 5 | 0.113 | 0.311 | 0.524 | 0.468 |
+| SALAMI live | coarse segments | bars8 | 31 | 0 | 0.102 | 0.347 | 0.304 | 0.520 |
+| POP909 | phrases, repeats merged | fallback | 887 | 15 | 0.271 | 0.357 | 0.591 | 0.605 |
+| POP909 | phrases, repeats merged | bars8 | 887 | 0 | 0.230 | 0.297 | 0.370 | 0.548 |
+| POP909 | phrases | fallback | 887 | 15 | 0.235 | 0.313 | 0.591 | 0.605 |
+| POP909 | phrases | bars8 | 887 | 0 | 0.279 | 0.361 | 0.370 | 0.548 |
+
+- **allin1 places boundaries well above the grid:** 3.5 times the baseline at ±0.5 s, and better than it at ±3 s in 27 of 31 songs. It never returned nothing.
+- **The fallback's boundaries are no better than a boundary every 8 bars,** end to end and with perfect chords alike. What it adds is the lettering: its pairwise F (which parts are the same material) is 0.52 to 0.59 against the grid's 0.30 to 0.37. It returned no parts for 5 of 31 live songs and 15 of 887 POP909 songs (no chips there, as designed).
+- **Every interior boundary of both systems is on a downbeat** of `beats.json`, in every song.
+- The `models` test: 1 passed on CUDA.
+
+**Time of `sections`**
+- **PC, RTX 3060:** median 16.9 s per song (median length 290 s), longest 26.2 s, 3.6 s per minute of audio, no failures in 31 runs. For the 244.5 s song of s40a's timing (61.3 s of ML stages) that is about 14.6 s, **+24 %**: inside Stop point 2's ~30 %, with little room.
+- **CPU (the Mac's path; measured on the PC's CPU, one song, twice):** 87 s for a 258 s song, 20 s per minute of audio. The Mac itself wasn't measured. Against its roughly 64 to 70 s Full analysis that would more than double it: **Stop point 2 applies there unless the Mac measures much faster.**
+
+**Deviations:** the island install and the weights fetch were done here with the owner's OK (the prompt leaves them to the owner). `eval/sections.py` and its results are outside the step's file list.
+
+**Verification:** `ruff check`, `ruff format --check` and `pyright` clean on `eval/sections.py`; `pytest packages/stage_sections -m models`: 1 passed.
+
+**Left for the owner (G3, then the merge)**
+1. **The Mac worker** (Stop point 2): keep allin1 there after timing it, or run `sections` only on CUDA workers and let the Mac's analyses get the fallback, or go fallback-only.
+2. **The fallback:** accept it as lettering on a coarse grid, or improve its boundaries before the merge (the evaluation is there to tune against).
+3. The full `pnpm eval:regression` on the GPU (D17). `--smoke` passes and no separation file differs from `dev`.
