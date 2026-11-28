@@ -11,11 +11,14 @@ import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
+import { Kbd } from '@/ui/kbd'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { Toggle } from '@/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { OptionSegments } from '../common/option-segments'
+import { nextInBeats } from './bar-text'
+import { keyLabel } from './input-mapper'
 import { type GuideLevel, guideLevel, withGuide } from './model/mixer'
 import { loopedPhrase, phraseAtTime } from './model/phrases'
 import { spelledNote } from './model/view-model'
@@ -41,7 +44,7 @@ interface Now {
   entered: number
 }
 
-const label = 'text-xs font-semibold tracking-wide text-conf-medium uppercase'
+const label = 'text-caption font-medium text-muted-foreground'
 
 /** "bars 10–13", or "bar 4" for a phrase inside one bar (1-based, as the UI shows bars). */
 export function phraseBars(startBar: number, endBar: number): string {
@@ -99,7 +102,7 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
     : now.beats <= 1
       ? m['practice.next_on_beat']()
       : now.beats <= COUNT_BEATS
-        ? m['practice.next_in_beats']({ count: String(now.beats) })
+        ? nextInBeats(now.beats)
         : m['practice.next_at_bar']({ bar: String(next.startBar + 1) })
   const nextFirst = next ? melody.notes[next.first] : undefined
   const looped = loopedPhrase(phrases, player.loopOn ? player.loop : null)
@@ -124,13 +127,13 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
         <span
           data-slot="phrase-now"
           className={cn(
-            'flex items-baseline gap-2 font-reading leading-none font-bold',
+            'flex items-baseline gap-2 font-reading leading-none font-medium',
             compact ? 'text-read-chord' : 'text-read-chord-current',
           )}
         >
           {current ? letter(current) : '—'}
           {current && (
-            <span className="text-read-label font-semibold text-conf-medium">
+            <span className="text-read-label font-medium text-muted-foreground">
               {phraseBars(current.startBar, current.endBar)}
             </span>
           )}
@@ -141,18 +144,18 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex flex-col items-start gap-1">
             <span className={label}>{m['practice.phrase_starts_on']()}</span>
-            <span data-slot="phrase-start" className="font-reading text-read-chord font-semibold">
+            <span data-slot="phrase-start" className="font-reading text-read-chord font-medium">
               {name(startNote.pitch)}{' '}
-              <span className="text-read-label text-conf-medium">
+              <span className="text-read-label text-muted-foreground">
                 ({degreeName(startNote.pitch, tonic)})
               </span>
             </span>
           </div>
           <Button
             variant="outline"
-            size={compact ? 'icon-practice-2' : 'practice-2'}
-            className="border-staff bg-paper text-ink hover:bg-bar-current"
+            size={compact ? 'icon-practice' : 'practice'}
             aria-label={m['practice.first_note_label']({ note: name(startNote.pitch) })}
+            aria-keyshortcuts="P"
             onClick={cueNote}
           >
             <Volume2Icon aria-hidden />
@@ -166,9 +169,9 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
           <ArrowRightIcon aria-hidden className="size-6 shrink-0 text-staff" />
           <div className="flex shrink-0 flex-col items-start gap-1">
             <span className={label}>{nextLabel}</span>
-            <span data-slot="phrase-next" className="font-reading text-read-chord font-semibold">
+            <span data-slot="phrase-next" className="font-reading text-read-chord font-medium">
               {now.next + 1} · {letter(next)}{' '}
-              <span className="text-read-label text-conf-medium">
+              <span className="text-read-label text-muted-foreground">
                 {m['practice.phrase_on']({ note: name(nextFirst.pitch) })}
               </span>
             </span>
@@ -177,35 +180,20 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {melody.range && !compact && (
-          <span
-            data-slot="vocal-range"
-            className="hidden items-baseline gap-2 rounded-lg border border-staff px-3 py-2 font-reading text-read-label @5xl:flex"
-          >
-            <span className="sr-only">
-              {m['practice.range_label']({
-                low: name(melody.range.low),
-                high: name(melody.range.high),
-              })}
-            </span>
-            <span aria-hidden className="text-conf-medium">
-              {m['practice.range']()}
-            </span>
-            <span aria-hidden className="font-semibold">
-              {name(melody.range.low)}–{name(melody.range.high)}
-            </span>
-          </span>
-        )}
         {loopTarget >= 0 && (
           <Toggle
             variant="outline"
-            size="practice-2"
-            className="border-staff bg-paper px-0 text-ink hover:bg-bar-current data-pressed:border-score-loop-edge data-pressed:bg-score-loop-fill data-pressed:text-ink"
+            size="practice"
+            dot
             pressed={looped >= 0}
             onPressedChange={() => loopPhrase(looped >= 0 ? looped : loopTarget)}
             aria-label={m['practice.loop_phrase']()}
+            aria-keyshortcuts="L"
           >
-            <RepeatIcon aria-hidden className="size-6" />
+            <RepeatIcon aria-hidden />
+            <Kbd aria-hidden className="pointer-coarse:hidden">
+              {keyLabel('l')}
+            </Kbd>
           </Toggle>
         )}
         {guide && !compact && (
@@ -216,15 +204,10 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
               const level = value[0] as GuideLevel | undefined
               if (level) setMix(withGuide(channels, mix, level))
             }}
-            className="hidden border border-staff bg-paper @4xl:flex"
-            capsuleClassName="border-ink bg-bar-current"
+            className="hidden @4xl:flex"
           >
             {(['on', 'quiet', 'off'] as const).map((level) => (
-              <ToggleGroupItem
-                key={level}
-                value={level}
-                className="px-3 text-sm text-ink hover:bg-bar-current data-pressed:border-ink data-pressed:bg-bar-current data-pressed:text-ink"
-              >
+              <ToggleGroupItem key={level} value={level} className="px-3 text-body-sm">
                 {level === 'on'
                   ? m['practice.guide_on']()
                   : level === 'quiet'
@@ -234,16 +217,32 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
             ))}
           </ToggleGroup>
         )}
-        {!compact && <MelodyOptions guide={guide} />}
+        {!compact && (
+          <MelodyOptions
+            guide={guide}
+            range={
+              melody.range
+                ? { low: name(melody.range.low), high: name(melody.range.high) }
+                : undefined
+            }
+          />
+        )}
       </div>
     </div>
   )
 }
 
-// The melody's options: what the notes say, the pitch range shown, and (where the strip has no
-// room for its switch) the guide vocal. Practice defaults, this device. It sits on the paper with
-// the score's ink, and Stage keeps it out, as piano's options do.
-function MelodyOptions({ guide }: { guide: GuideLevel | null }) {
+// The melody's options: the singer's range (read here, so the strip keeps to the phrase, its
+// first note, the loop and the guide), what the notes say, the pitch range shown, and (where the
+// strip has no room for its switch) the guide vocal. Practice defaults, this device. It sits on
+// the paper with the score's ink, and Stage keeps it out, as piano's options do.
+function MelodyOptions({
+  guide,
+  range,
+}: {
+  guide: GuideLevel | null
+  range: { low: string; high: string } | undefined
+}) {
   const { channels, mix, setMix } = usePractice()
   const labels = usePracticeDefaults((s) => s.melodyLabels)
   const pitchWindow = usePracticeDefaults((s) => s.melodyWindow)
@@ -254,8 +253,8 @@ function MelodyOptions({ guide }: { guide: GuideLevel | null }) {
         render={
           <Button
             variant="outline"
-            size="practice-2"
-            className="shrink-0 border-staff bg-paper text-ink hover:bg-bar-current in-data-[appearance=stage]:hidden"
+            size="practice"
+            className="shrink-0 in-data-[appearance=stage]:hidden"
             aria-label={m['practice.melody_options']()}
           />
         }
@@ -265,6 +264,11 @@ function MelodyOptions({ guide }: { guide: GuideLevel | null }) {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[22rem] gap-4">
         <PopoverTitle>{m['practice.melody_options']()}</PopoverTitle>
+        {range && (
+          <p data-slot="vocal-range" className="text-body-sm text-muted-foreground">
+            {m['practice.range_label'](range)}
+          </p>
+        )}
         <OptionSegments
           label={m['practice.melody_labels']()}
           value={labels}

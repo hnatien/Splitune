@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { type MeData, meQuery } from '@/lib/session'
 import { useOnline } from '@/lib/use-online'
+import { cn } from '@/lib/utils'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -19,21 +20,20 @@ import {
   AlertDialogTitle,
 } from '@/ui/alert-dialog'
 import { Button, buttonVariants } from '@/ui/button'
-import { Field, FieldLabel } from '@/ui/field'
+import { Field, FieldError, FieldLabel } from '@/ui/field'
 import { Input } from '@/ui/input'
-import { Label } from '@/ui/label'
 import { InlineError } from '@/ui/status-message'
-import { Switch } from '@/ui/switch'
 import { WorkerStatus } from '@/ui/worker-status'
 import { authenticate } from '../auth/sign-in'
 import { workerStatusQuery } from '../library/queries'
-import { SettingRow } from './setting-row'
-import { useSaveState } from './use-save-state'
+import { SettingRows, SettingSection, SwitchSetting } from './setting-row'
 
-// Settings → Privacy (27 §3.9, 15 §4): the training opt-in (stored only; nothing trains on it
-// yet), "Download my data" (the node worker prepares a file kept for 24 h) and "Delete my account"
-// (27 §5.6 `delete.account_confirm`; a sign-in within 10 minutes is required, so a stale session
-// asks for the password again, or for Google again on an account without one).
+// Settings → Account → Privacy (27 §3.9, 15 §4, Settings-Account): the training opt-in (stored
+// only; nothing trains on it yet), the "Download my data" row (the node worker prepares a file kept
+// for 24 h) and the "Delete my account" row (its confirmation lists what goes; a sign-in within 10
+// minutes is required, so a stale session asks for the password again, or for Google again on an
+// account without one). None of these is a filled control (26 §4.5). Offline, each control says
+// "Unavailable offline" in its name and the line above the rows says why.
 
 // Its own client (contracts `privacyContract`): only this page carries the privacy schemas.
 const privacyClient = clientFor(privacyContract)
@@ -47,7 +47,7 @@ const reauthRequired = (error: unknown) =>
   (errorData(error) as { reason?: unknown }).reason === 'reauth_required'
 
 // Where Google re-authentication returns to.
-export const CONFIRM_DELETE_PATH = '/settings/privacy?confirm=delete'
+export const CONFIRM_DELETE_PATH = '/settings/account?confirm=delete#privacy'
 
 export type DeleteStep = 'confirm' | 'reauth'
 
@@ -61,40 +61,30 @@ export function PrivacySettings({
 }) {
   const online = useOnline()
   return (
-    <section className="flex flex-col">
-      <h2 className="text-xl">{m['settings.privacy']()}</h2>
-      {!online && <InlineError tone="info" title={m['privacy.offline']()} className="mt-4" />}
-      <TrainingOptIn me={me} disabled={!online} />
-      <DataExport disabled={!online} />
-      <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
-    </section>
+    <SettingSection id="privacy" title={m['settings.privacy']()}>
+      {!online && <InlineError tone="info" title={m['privacy.offline']()} />}
+      <SettingRows>
+        <TrainingOptIn me={me} disabled={!online} />
+        <DataExport disabled={!online} />
+        <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
+      </SettingRows>
+    </SettingSection>
   )
 }
 
 function TrainingOptIn({ me, disabled }: { me: MeData; disabled: boolean }) {
   const queryClient = useQueryClient()
   const current = useQuery({ ...meQuery, initialData: me }).data ?? me
-  const save = useSaveState()
-  const id = useId()
   return (
-    <SettingRow state={save.state} description={m['privacy.training_hint']()}>
-      <div className="flex min-h-control items-center gap-3">
-        <Switch
-          id={id}
-          checked={current.training_opt_in}
-          disabled={disabled}
-          onCheckedChange={(on) =>
-            save.run(async () => {
-              queryClient.setQueryData(
-                meQuery.queryKey,
-                await client.me.update({ training_opt_in: on }),
-              )
-            })
-          }
-        />
-        <Label htmlFor={id}>{m['privacy.training_label']()}</Label>
-      </div>
-    </SettingRow>
+    <SwitchSetting
+      label={m['privacy.training_label']()}
+      hint={m['privacy.training_hint']()}
+      checked={current.training_opt_in}
+      disabled={disabled}
+      onChange={async (on) =>
+        queryClient.setQueryData(meQuery.queryKey, await client.me.update({ training_opt_in: on }))
+      }
+    />
   )
 }
 
@@ -111,9 +101,10 @@ function DataExport({ disabled }: { disabled: boolean }) {
   })
   const start = (
     <Button
-      variant={status === 'ready' ? 'outline' : 'primary'}
+      variant={status === 'ready' ? 'quiet' : 'outline'}
       loading={request.isPending}
       disabled={disabled}
+      unavailableLabel={m['settings.unavailable_offline']()}
       onClick={() => request.mutate()}
     >
       {status === 'ready' || status === 'failed'
@@ -121,12 +112,42 @@ function DataExport({ disabled }: { disabled: boolean }) {
         : m['privacy.export_start']()}
     </Button>
   )
+  const ready = status === 'ready' && state.data?.url ? state.data : undefined
+  // A failed file says so with the way to try again inside the message, not before it.
+  const failed = status === 'failed' || request.isError
   return (
-    <div className="flex flex-col gap-3 border-b border-border py-5">
-      <h3 className="text-lg">{m['privacy.export_title']()}</h3>
-      <p className="text-base text-muted-foreground">{m['privacy.export_body']()}</p>
-      {state.isError && !state.data ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <DownloadIcon
+        aria-hidden
+        strokeWidth={1.8}
+        className={cn('size-5 shrink-0', ready ? 'text-success' : 'text-muted-foreground')}
+      />
+      <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
+        <h3 className="text-label">{m['privacy.export_title']()}</h3>
+        <p role="status" className="text-body-sm text-muted-foreground">
+          {status === 'pending'
+            ? m['privacy.export_pending']()
+            : ready
+              ? m['privacy.export_ready']({
+                  date: formatDateTime(new Date(ready.expires_at ?? Date.now())),
+                })
+              : m['privacy.export_body']()}
+        </p>
+      </div>
+      {ready?.url && (
+        <a href={ready.url} download className={buttonVariants({ variant: 'outline' })}>
+          <DownloadIcon aria-hidden />
+          {m['privacy.export_download']()}
+        </a>
+      )}
+      {!(state.isError && !state.data) &&
+        status !== undefined &&
+        status !== 'pending' &&
+        !failed &&
+        start}
+      {state.isError && !state.data && (
         <InlineError
+          className="basis-full"
           title={m['privacy.export_unavailable']()}
           actions={
             <Button variant="outline" onClick={() => state.refetch()}>
@@ -134,37 +155,12 @@ function DataExport({ disabled }: { disabled: boolean }) {
             </Button>
           }
         />
-      ) : status === 'pending' ? (
-        <>
-          <p role="status" className="text-base">
-            {m['privacy.export_pending']()}
-          </p>
-          {worker.data && !worker.data.runners.node.online && (
-            <WorkerStatus online={false} text={m['privacy.export_offline']()} />
-          )}
-        </>
-      ) : status === 'ready' && state.data?.url ? (
-        <>
-          <p role="status" className="text-base">
-            {m['privacy.export_ready']({
-              date: formatDateTime(new Date(state.data.expires_at ?? Date.now())),
-            })}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a href={state.data.url} download className={buttonVariants({ variant: 'primary' })}>
-              <DownloadIcon aria-hidden />
-              {m['privacy.export_download']()}
-            </a>
-            {start}
-          </div>
-        </>
-      ) : (
-        <>
-          {(status === 'failed' || request.isError) && (
-            <InlineError title={m['privacy.export_failed']()} />
-          )}
-          {status !== undefined && <div>{start}</div>}
-        </>
+      )}
+      {status === 'pending' && worker.data && !worker.data.runners.node.online && (
+        <WorkerStatus online={false} text={m['privacy.export_offline']()} className="basis-full" />
+      )}
+      {failed && (
+        <InlineError className="basis-full" title={m['privacy.export_failed']()} actions={start} />
       )}
     </div>
   )
@@ -182,6 +178,7 @@ function DeleteAccount({
   const [open, setOpen] = useState(initial !== undefined)
   const [step, setStep] = useState<DeleteStep>(initial ?? 'confirm')
   const [password, setPassword] = useState('')
+  const [missing, setMissing] = useState(false)
   const [reauthFailure, setReauthFailure] = useState<string | undefined>()
   const passwordId = useId()
   const remove = useMutation({
@@ -210,34 +207,41 @@ function DeleteAccount({
     if (!next) {
       setStep('confirm')
       setPassword('')
+      setMissing(false)
       setReauthFailure(undefined)
       remove.reset()
     }
   }
   return (
-    <div className="flex flex-col gap-3 py-5">
-      <h3 className="text-lg">{m['privacy.delete_title']()}</h3>
-      <p className="text-base text-muted-foreground">{m['privacy.delete_body']()}</p>
-      <div>
-        <Button variant="destructive" disabled={disabled} onClick={() => setOpen(true)}>
-          {m['privacy.delete_action']()}
-        </Button>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
+        <h3 className="text-label">{m['privacy.delete_title']()}</h3>
+        <p className="text-body-sm text-muted-foreground">{m['privacy.delete_body']()}</p>
       </div>
+      <Button
+        variant="destructive"
+        disabled={disabled}
+        unavailableLabel={m['settings.unavailable_offline']()}
+        onClick={() => setOpen(true)}
+      >
+        {m['privacy.delete_action']()}
+      </Button>
       <AlertDialog open={open} onOpenChange={close}>
         <AlertDialogContent>
           {step === 'confirm' ? (
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>{m['privacy.delete_title']()}</AlertDialogTitle>
-                <AlertDialogDescription>{m['delete.account_confirm']()}</AlertDialogDescription>
+                <AlertDialogDescription>{m['privacy.delete_body']()}</AlertDialogDescription>
               </AlertDialogHeader>
               {remove.isError && !reauthRequired(remove.error) && (
                 <InlineError title={m['privacy.delete_failed']()} />
               )}
-              <AlertDialogFooter>
+              {/* Cancel stays on top when the buttons stack on a phone. */}
+              <AlertDialogFooter className="max-sm:flex-col">
                 <AlertDialogCancel>{m['common.cancel']()}</AlertDialogCancel>
                 <Button
-                  variant="destructive"
+                  variant="destructiveSolid"
                   loading={remove.isPending}
                   onClick={() => remove.mutate()}
                 >
@@ -251,33 +255,48 @@ function DeleteAccount({
               className="flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (password) reauth.mutate()
+                if (password) {
+                  reauth.mutate()
+                  return
+                }
+                setMissing(true)
+                document.getElementById(passwordId)?.focus()
               }}
             >
               <AlertDialogHeader>
                 <AlertDialogTitle>{m['privacy.reauth_title']()}</AlertDialogTitle>
                 <AlertDialogDescription>{m['privacy.reauth_body']()}</AlertDialogDescription>
               </AlertDialogHeader>
-              <Field>
+              <Field data-invalid={missing || undefined}>
                 <FieldLabel htmlFor={passwordId}>{m['auth.password_label']()}</FieldLabel>
                 <Input
                   id={passwordId}
                   type="password"
                   autoComplete="current-password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={missing || undefined}
+                  aria-describedby={missing ? `${passwordId}-missing` : undefined}
+                  onChange={(event) => {
+                    setPassword(event.target.value)
+                    setMissing(false)
+                  }}
                 />
+                {missing && (
+                  <FieldError id={`${passwordId}-missing`}>
+                    {m['auth.password_missing']()}
+                  </FieldError>
+                )}
               </Field>
               {reauthFailure && <InlineError title={reauthFailure} />}
               {remove.isError && !reauthRequired(remove.error) && (
                 <InlineError title={m['privacy.delete_failed']()} />
               )}
-              <AlertDialogFooter>
+              {/* Cancel stays on top when the buttons stack on a phone. */}
+              <AlertDialogFooter className="max-sm:flex-col">
                 <AlertDialogCancel>{m['common.cancel']()}</AlertDialogCancel>
                 <Button
                   type="submit"
-                  variant="destructive"
-                  disabled={!password}
+                  variant="destructiveSolid"
                   loading={reauth.isPending || remove.isPending}
                 >
                   {m['privacy.reauth_send']()}

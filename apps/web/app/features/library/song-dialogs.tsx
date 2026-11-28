@@ -39,10 +39,26 @@ export function RenameSongDialog({
   }, [open, song.title])
   const rename = useMutation({
     mutationFn: (value: string) => client.songs.update({ id: song.id, title: value }),
-    onSuccess: () => {
+    onSuccess: (_song, value) => {
       onOpenChange(false)
       onRenamed()
-      toast.add({ title: m['library.renamed'](), type: 'success' })
+      // The toast names the new title and offers the old one back (27 §5, 26 §13 undo).
+      const previous = song.title
+      const id = toast.add({
+        title: m['library.renamed_to']({ title: value }),
+        type: 'success',
+        actionProps: {
+          children: m['library.rename_undo'](),
+          onClick: () => {
+            toast.close(id)
+            void client.songs
+              .update({ id: song.id, title: previous })
+              .then(onRenamed, () =>
+                toast.add({ title: m['library.rename_undo_failed'](), type: 'error' }),
+              )
+          },
+        },
+      })
     },
   })
   return (
@@ -93,7 +109,7 @@ export function RenameSongDialog({
   )
 }
 
-// Irreversible, so it asks first (26 §13); the copy names the song (27 §5.6 delete.song_confirm).
+// Irreversible, so it asks first (26 §13, 27 §3.11): the title names the song, the body says what goes.
 export function DeleteSongDialog({
   song,
   open,
@@ -112,15 +128,18 @@ export function DeleteSongDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{m['library.delete']()}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {m['delete.song_confirm']({ title: song.title })}
-          </AlertDialogDescription>
+          <AlertDialogTitle>{m['delete.song_confirm']({ title: song.title })}</AlertDialogTitle>
+          <AlertDialogDescription>{m['delete.song_confirm_body']()}</AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && <InlineError title={apiErrorMessage(errorCode(remove.error))} />}
-        <AlertDialogFooter>
+        {/* Cancel stays on top when the buttons stack on a phone. */}
+        <AlertDialogFooter className="max-sm:flex-col">
           <AlertDialogCancel>{m['common.cancel']()}</AlertDialogCancel>
-          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>
+          <Button
+            variant="destructiveSolid"
+            loading={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             {m['library.delete']()}
           </Button>
         </AlertDialogFooter>

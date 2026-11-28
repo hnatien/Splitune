@@ -1,9 +1,19 @@
 import { expect, type Page, test } from '@playwright/test'
-import { collectErrors, expectAccessible, expectNoHorizontalScroll, signIn, wav } from './helpers'
+import {
+  collectErrors,
+  expectAccessible,
+  expectNoHorizontalScroll,
+  projectContext,
+  signIn,
+  stubVideoStills,
+  wav,
+} from './helpers'
 
-// Step 10 acceptance (prompt 10): sign up with a username and a password → upload a short audio
-// file → stages progress → ready in the library; URL import shows progress; delete works; an upload survives a
-// reload mid-transfer; no console (CORS) errors; axe on landing, library and import.
+// Step 10 acceptance (prompt 10), with Add song as a dialog over the library (s34, 27 §3.6): sign
+// up with a username and a password → add a short audio file → stages progress → ready in the
+// library (a tile under "Ready to practise", s48); a link shows its progress; delete
+// works; an upload survives a reload mid-transfer; no console (CORS) errors; axe on landing,
+// library and Add song.
 
 test.describe.configure({ mode: 'serial' })
 
@@ -20,6 +30,13 @@ const finished = () =>
     .or(page.getByRole('region', { name: 'Current chord', exact: true }))
     .or(page.locator('[data-slot=progress-label]', { hasText: 'Analysis finished' }))
     .first()
+
+/** The library tile of the song with this title (the tile's link starts with the title). */
+const songRow = (title: string) =>
+  page
+    .getByRole('main')
+    .locator('[data-slot=song-tile]')
+    .filter({ has: page.getByRole('link', { name: new RegExp(`^${title}`) }) })
 
 /** The stages of the song's latest analysis, from the API (the page no longer lists them). */
 async function stageStatuses(): Promise<Record<string, string>> {
@@ -49,6 +66,7 @@ test.beforeAll(async ({ browser }, info) => {
     ...(baseURL ? { baseURL } : {}),
   })
   page = await context.newPage()
+  await stubVideoStills(page)
   await signIn(page, 'journey')
   // From here on: the sign-in helper waits out the shared per-IP limit (429s it handles).
   errors = collectErrors(page)
@@ -58,27 +76,44 @@ test.afterAll(async () => {
   await page.context().close()
 })
 
-test('landing page is accessible and leads to the example', async () => {
-  await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Learn the songs you love, one loop at a time.',
+test('landing page is accessible and leads to the example', async ({ browser }) => {
+  // A visitor is offered the example song; signed in, the same place opens the library (27 §3.1).
+  const visitor = await (await projectContext(browser)).newPage()
+  await visitor.goto('/')
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
+    'Bring any song. Practise just your part.',
   )
   await expect(
-    page.getByRole('main').getByRole('link', { name: 'Try an example song' }),
+    visitor.getByRole('main').getByRole('link', { name: 'Try an example song' }).first(),
   ).toHaveAttribute('href', '/start')
+  await expectAccessible(visitor)
+  await visitor.context().close()
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Bring any song. Practise just your part.',
+  )
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Open your library' }),
+  ).toHaveAttribute('href', '/library')
   await expectAccessible(page)
 })
 
 test('the empty library is accessible', async () => {
   await page.goto('/library')
-  await expect(page.getByText('Your library is empty.')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Bring the first song you want to learn' }),
+  ).toBeVisible()
   await expectAccessible(page)
 })
 
+// `/import` redirects to `/library?add=file`, which opens Add song (27 §1 route map).
 async function pickFile(name: string, buffer: Buffer) {
   await page.goto('/import')
-  await page.getByRole('tab', { name: 'File' }).click()
-  await page.locator('input[type=file]').setInputFiles({ name, mimeType: 'audio/wav', buffer })
+  await expect(page).toHaveURL(/\/library\?add=file/)
+  const dialog = page.getByRole('dialog', { name: 'Add a song' })
+  await dialog.getByRole('tab', { name: 'File' }).click()
+  await dialog.locator('input[type=file]').setInputFiles({ name, mimeType: 'audio/wav', buffer })
   await expect(page.getByRole('img', { name: new RegExp(`Waveform of ${name}`) })).toBeVisible()
 }
 
@@ -97,22 +132,41 @@ test('a short file uploads, analyses and shows as ready', async () => {
     .poll(stageStatuses, { timeout: 15_000 })
     .toMatchObject({ decode: 'done', beats: 'done', finalize: 'done' })
   await page.getByRole('link', { name: 'Back to library' }).click()
-  const card = page.getByRole('article').filter({ hasText: 'Riff in A minor' })
-  await expect(card.getByText('Ready')).toBeVisible()
+  const ready = page.getByRole('region', { name: 'Ready to practise' })
+  await expect(ready.getByRole('link', { name: /^Riff in A minor/ })).toBeVisible()
+  await expect(songRow('Riff in A minor').getByText('Ready', { exact: true })).toBeVisible()
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
 })
 
 test('a link import shows its download and analysis progress', async () => {
-  await page.goto('/import')
+  await page.goto('/library?add=link')
   await page.getByRole('tab', { name: 'Link' }).click()
   await page
     .getByLabel('Link to a video or song')
     .fill('https://www.youtube.com/watch?v=h_N0-H49R6I')
-  await page.getByRole('button', { name: 'Import and analyse' }).click()
+  // The mock workers finish a Lite run in about a second, so the stage list is on screen for
+  // moments: watch for its download row from before the client-side navigation to practice.
+  await page.evaluate(() => {
+    const seen = window as unknown as { downloadRow?: string }
+    const observer = new MutationObserver(() => {
+      const row = [...document.querySelectorAll('li')].find(
+        (li) =>
+          li.textContent?.includes('Downloading') &&
+          li.textContent.includes('From the link you added'),
+      )
+      if (!row) return
+      seen.downloadRow = row.textContent ?? ''
+      observer.disconnect()
+    })
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.getByRole('button', { name: 'Add and analyse' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
-  await expect(page.locator('li', { hasText: 'Downloading' })).toBeVisible()
   await expect(finished()).toBeVisible({ timeout: 90_000 })
+  // "Downloading · From the link you added", then its state, in Getting ready's stage list.
+  const row = await page.evaluate(() => (window as unknown as { downloadRow?: string }).downloadRow)
+  expect(row).toMatch(/Downloading.*From the link you added/)
 })
 
 test('an upload interrupted by a reload resumes instead of restarting', async () => {
@@ -175,13 +229,13 @@ test('an upload interrupted by a reload resumes instead of restarting', async ()
 
 test('delete removes the song', async () => {
   await page.goto('/library')
-  const card = page.getByRole('article').filter({ hasText: 'Riff in A minor' })
-  await card.getByRole('button', { name: 'More for Riff in A minor' }).click()
+  const row = songRow('Riff in A minor')
+  await row.getByRole('button', { name: 'More for Riff in A minor' }).click()
   await page.getByRole('menuitem', { name: 'Delete song' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('Delete “Riff in A minor”?')
   await dialog.getByRole('button', { name: 'Delete song' }).click()
-  await expect(card).toHaveCount(0)
+  await expect(row).toHaveCount(0)
 })
 
 test('no console errors, CORS included', async () => {

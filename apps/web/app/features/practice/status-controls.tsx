@@ -1,71 +1,104 @@
-import { VideoIcon } from 'lucide-react'
-import { usePracticeDefaults } from '@/lib/display-store'
+import { useQuery } from '@tanstack/react-query'
+import { PIANO_HANDS, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
-import { Toggle } from '@/ui/toggle'
+import { Kbd } from '@/ui/kbd'
+import { Status } from '@/ui/status'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
-import type { PracticeLayout } from './layout'
+import { statsQuery, workerStatusQuery } from '../library/queries'
+import { handsLabel } from './display-options'
+import { keyLabel } from './input-mapper'
+import { isPhone, type PracticeLayout } from './layout'
+import { analysingStep, etaMinutes, oneInBand, remaining, running } from './model/getting-ready'
 import type { Screen, ViewLabel } from './model/screen'
+import { unsureSpots } from './model/view-model'
 import { useScreen } from './notation-pane'
 import { usePractice } from './practice-context'
-import { usePracticeUi } from './practice-store'
-import { useVideoUrl } from './video-url'
+import { chooseView } from './practice-store'
 
-// The status bar's own controls, loaded on demand (12 §10 route budget): the transcription chip
-// (its legend and "Show uncertainty" in a popover, 26 §5), the Tab / Chords view, and the video
-// toggle when the import has one.
+// The top bar's own controls, loaded on demand (12 §10 route budget): in the centre the view
+// switch (27 §3.7.5; piano adds Hands on desktop), or while the analysis runs the analysing badge
+// "Analysing 5 of 8 · about 4 min left" (27 §3.7.3); and the legend chip (26 §5).
+
 export function StatusControls({ layout }: { layout: PracticeLayout }) {
   const screen = useScreen(layout)
-  const video = useVideoUrl()
-  const videoOpen = usePracticeUi((s) => s.videoOpen)
+  const { data, layers } = usePractice()
+  const analysing = running(data.analysis.data) && !layers.tab && !layers.roll && !layers.drums
   return (
     <>
-      {screen.legend && <Legend />}
-      {screen.viewSwitch && (
-        <ViewSwitch
-          viewSwitch={screen.viewSwitch}
-          notationEvent={screen.notationEvent}
-          layout={layout}
-        />
+      {analysing ? (
+        <AnalysingBadge />
+      ) : (
+        screen.viewSwitch && (
+          <ViewSwitch
+            viewSwitch={screen.viewSwitch}
+            notationEvent={screen.notationEvent}
+            layout={layout}
+          />
+        )
       )}
-      {video.data && (
-        <Toggle
-          variant="default"
-          size="practice-2"
-          className="px-0"
-          pressed={videoOpen}
-          onPressedChange={(open) => usePracticeUi.setState({ videoOpen: open })}
-          aria-label={m['practice.video']()}
-        >
-          <VideoIcon aria-hidden className="size-6" />
-        </Toggle>
-      )}
+      {layout === 'desktop' && data.instrument === 'piano' && layers.roll && <PianoHands />}
     </>
   )
 }
 
-// "Auto-transcribed · v0.4.0" (26 §5): a dashed chip, like the marks it explains; the legend and
-// the "Show uncertainty" switch open from it. Narrow bars keep its icon.
-function Legend() {
+// The analysis as a status (27 §3.7.3): a ring that fills with the stages done, the stage being
+// worked on of all, and the ETA when every remaining stage has a typical time.
+function AnalysingBadge() {
   const { data } = usePractice()
+  const stats = useQuery(statsQuery)
+  const worker = useQuery(workerStatusQuery)
+  const analysis = data.analysis.data
+  if (!analysis) return null
+  const step = analysingStep(analysis)
+  // Queued behind an offline machine: no time is promised (26 §13).
+  const queued = data.live.waitingFor !== undefined || worker.data?.online === false
+  const minutes = queued ? undefined : etaMinutes(remaining(analysis, stats.data?.stages ?? []))
+  return (
+    <Status
+      kind="working"
+      progress={step.total > 0 ? (step.current - 1) / step.total : 0}
+      data-slot="analysing"
+      // It truncates in its own column, so on a phone it never reaches the back link.
+      className="max-w-full"
+    >
+      {m['practice.analysing_badge']({ done: String(step.current), total: String(step.total) })}
+      {minutes && <span className="max-sm:hidden"> · {m['analysis.eta_inline']({ minutes })}</span>}
+    </Status>
+  )
+}
+
+/** "? Auto-transcribed · 6 unsure" and its popover (26 §5), once there's something transcribed. */
+export function StatusLegend() {
+  const { data, view, layers } = usePractice()
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const update = usePracticeDefaults((s) => s.update)
+  if (!layers.chords && !layers.tab && !layers.roll && !layers.melody && !layers.drums) return null
   // The legend names the transcription's model version.
   const model =
     data.notes.data?.models[0]?.version ??
     data.chords.data?.models[0]?.version ??
     data.analysis.data?.pipeline_version ??
     ''
+  const spots = unsureSpots(view)
+  const band = oneInBand(spots.noteShare)
   return (
     <ConfidenceLegendPopover
-      buttonLabel={m['practice.legend_short']({ model })}
+      buttonLabel={
+        spots.count > 0
+          ? m['practice.legend_short']({ count: String(spots.count) })
+          : m['practice.legend_short_none']()
+      }
       text={m['practice.legend']({ model })}
       labels={{
         showUncertainty: m['practice.show_uncertainty'](),
+        high: m['practice.sure'](),
         medium: m['practice.probably'](),
         low: m['practice.unsure'](),
+        edited: m['practice.edited'](),
       }}
+      frequency={band ? m['practice.legend_frequency']({ n: String(band) }) : undefined}
       showUncertainty={showUncertainty}
       onShowUncertaintyChange={(show) => update({ showUncertainty: show })}
     />
@@ -87,23 +120,53 @@ function ViewSwitch({
   layout: PracticeLayout
 }) {
   return (
+    <div className="flex items-center gap-1.5">
+      <ToggleGroup
+        aria-label={m['practice.view']()}
+        size={isPhone(layout) ? 'sm' : 'md'}
+        value={[viewSwitch.selected]}
+        onValueChange={(next) => {
+          const view = next[0]
+          if (view === 'tab' || view === 'staff' || view === 'notes') {
+            chooseView(view)
+            track('view_changed', { view: view === 'tab' ? notationEvent : view })
+          } else if (view === 'chords') {
+            chooseView('chords')
+            track('view_changed', { view: layout === 'phone-portrait' ? 'glance' : 'chords' })
+          }
+        }}
+      >
+        {viewSwitch.items.map(({ value, label }) => (
+          <ToggleGroupItem key={value} value={value} className="max-sm:px-2.5">
+            {VIEW_LABEL[label]()}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <Kbd aria-hidden className="pointer-coarse:hidden max-lg:hidden">
+        {keyLabel('v')}
+      </Kbd>
+    </div>
+  )
+}
+
+// Piano's Hands (27 §3.7.5, Practice-Piano.dc.html): Both · Left · Right; the other hand is drawn
+// at 45 %, the audio is unchanged.
+function PianoHands() {
+  const hands = usePracticeDefaults((s) => s.pianoHands)
+  const update = usePracticeDefaults((s) => s.update)
+  return (
     <ToggleGroup
-      aria-label={m['practice.view']()}
-      value={[viewSwitch.selected]}
+      aria-label={m['practice.hands']()}
+      size="md"
+      value={[hands]}
       onValueChange={(next) => {
-        const view = next[0]
-        if (view === 'tab' || view === 'staff' || view === 'notes') {
-          usePracticeUi.setState({ view, forceTab: true })
-          track('view_changed', { view: view === 'tab' ? notationEvent : view })
-        } else if (view === 'chords') {
-          usePracticeUi.setState({ view: 'chords', forceTab: false })
-          track('view_changed', { view: layout === 'phone-portrait' ? 'glance' : 'chords' })
-        }
+        const picked = PIANO_HANDS.find((h) => h === next[0])
+        if (picked) update({ pianoHands: picked })
       }}
     >
-      {viewSwitch.items.map(({ value, label }) => (
-        <ToggleGroupItem key={value} value={value} className="px-4 text-sm">
-          {VIEW_LABEL[label]()}
+      {PIANO_HANDS.map((value) => (
+        <ToggleGroupItem key={value} value={value}>
+          {handsLabel(value)}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

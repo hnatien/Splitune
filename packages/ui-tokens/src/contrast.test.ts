@@ -2,12 +2,15 @@
 // contrast context (docs/specs/26-design-system.md §4.6, 28-ui-quality-and-design-review.md §3).
 import Color from 'colorjs.io'
 import { describe, expect, it } from 'vitest'
-import { COMPONENT_TOKENS, CONTRAST_PAIRS, SEMANTIC_ROLES } from './index.ts'
+import { COMPONENT_TOKENS, CONTRAST_PAIRS, RAMP_STEPS, SEMANTIC_ROLES } from './index.ts'
 import { CONTEXTS, contrast, loadRules, over, tokensFor } from './testing/cascade.ts'
 
 const rules = loadRules()
 
-const NON_COLOURS = new Set(['--elevation-1', '--elevation-2', '--elevation-3', '--read-scale'])
+const NON_COLOURS = new Set(['--elevation-popover', '--elevation-dialog', '--read-scale'])
+const COLOURS = [...RAMP_STEPS, ...SEMANTIC_ROLES, ...COMPONENT_TOKENS].filter(
+  (name) => !NON_COLOURS.has(name),
+)
 
 describe.each(CONTEXTS)('$name', ({ context }) => {
   const tokens = tokensFor(rules, context)
@@ -16,10 +19,13 @@ describe.each(CONTEXTS)('$name', ({ context }) => {
     expect(contrast(tokens.color(fg), tokens.color(bg))).toBeGreaterThanOrEqual(min)
   })
 
-  it('PedalHud text reads on its translucent backdrop over paper and background', () => {
-    for (const under of ['--paper', '--background', '--card']) {
-      const backdrop = over(tokens.color('--hud-bg'), tokens.color(under))
-      expect(contrast(tokens.color('--hud-fg'), backdrop)).toBeGreaterThanOrEqual(4.5)
+  it.each(COLOURS)('%s is inside sRGB', (name) => {
+    expect(tokens.color(name).inGamut('srgb')).toBe(true)
+  })
+
+  it('only the scrim is translucent, so every surface and line is the colour it says (§4.3)', () => {
+    for (const name of COLOURS) {
+      expect([name, tokens.color(name).alpha < 1]).toEqual([name, name === '--scrim'])
     }
   })
 
@@ -29,163 +35,87 @@ describe.each(CONTEXTS)('$name', ({ context }) => {
       for (const under of ['--paper', '--score-loop-fill'] as const) {
         const tint = tokens.color(mark).clone()
         tint.alpha = 0.3
-        const head = over(tint, tokens.color('--paper'))
-        expect(contrast(tokens.color('--ink'), head)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(tokens.color('--ink'), tokens.color(under))).toBeGreaterThanOrEqual(4.5)
+        const head = over(tint, tokens.color(under))
+        expect([mark, under, contrast(tokens.color('--ink'), head) >= 4.5]).toEqual([
+          mark,
+          under,
+          true,
+        ])
       }
     }
   })
-
-  it.each([...SEMANTIC_ROLES, ...COMPONENT_TOKENS].filter((name) => !NON_COLOURS.has(name)))(
-    '%s is inside sRGB',
-    (name) => {
-      expect(tokens.color(name).inGamut('srgb')).toBe(true)
-    },
-  )
 })
 
-describe('§4.6 baseline values', () => {
+describe('selection is never a grey fill (§4.5)', () => {
+  // The audit's failure: a "selected" surface 1.1–1.3:1 from its neighbours. No surface pair of
+  // the ramp reaches 3:1, so a surface alone can never be the state; the ink edge or line that
+  // marks it always does.
+  const SURFACES = [
+    '--background',
+    '--panel',
+    '--raised',
+    '--hover',
+    '--wash',
+    '--pressed',
+  ] as const
+  it.each(CONTEXTS)('$name: surfaces differ by less than 3:1, the ink by more', ({ context }) => {
+    const tokens = tokensFor(rules, context)
+    for (const a of SURFACES) {
+      for (const b of SURFACES) {
+        expect([a, b, contrast(tokens.color(a), tokens.color(b)) < 3]).toEqual([a, b, true])
+      }
+      expect([a, contrast(tokens.color('--selected'), tokens.color(a)) >= 7]).toEqual([a, true])
+    }
+  })
+})
+
+describe('§4.6 documented values', () => {
   // The table in doc 26 §4.6 (one decimal, so ±0.1). A value change must update the doc too.
-  const BASELINE: Record<string, [string, string, number][]> = {
+  const DARK: [string, string, number][] = [
+    ['--foreground', '--background', 16.8],
+    ['--foreground', '--raised', 15],
+    ['--muted-foreground', '--background', 10.3],
+    ['--faint-foreground', '--background', 6.7],
+    ['--faint-foreground', '--hover', 5.5],
+    ['--edge', '--background', 3.9],
+    ['--edge', '--hover', 3.2],
+    ['--border-strong', '--background', 2.1],
+    ['--border', '--background', 1.5],
+    ['--primary-foreground', '--primary', 16.8],
+    ['--staff', '--paper', 3.9],
+    ['--staff', '--bar-current', 3.2],
+    ['--unsure', '--background', 7.7],
+    ['--success', '--background', 9.1],
+    ['--destructive', '--background', 6.7],
+  ]
+  const DOCUMENTED: Record<string, [string, string, number][]> = {
+    dark: DARK,
+    stage: DARK,
     light: [
-      ['--foreground', '--background', 16.7],
-      ['--muted-foreground', '--card', 6.7],
-      ['--primary-foreground', '--primary', 7.0],
-      ['--ring', '--background', 6.8],
-      ['--input', '--card', 3.6],
-      ['--ink', '--paper', 18.3],
-      ['--conf-medium', '--paper', 10.6],
-      ['--conf-low', '--paper', 6.9],
-      ['--score-loop-edge', '--paper', 7.1],
-      ['--score-playhead', '--paper', 5.2],
+      ['--foreground', '--background', 17.8],
+      ['--foreground', '--raised', 18.5],
+      ['--muted-foreground', '--background', 8.9],
+      ['--faint-foreground', '--background', 5.3],
+      ['--faint-foreground', '--hover', 4.7],
+      ['--edge', '--background', 3.8],
+      ['--edge', '--hover', 3.4],
+      ['--border-strong', '--background', 1.6],
+      ['--border', '--background', 1.2],
+      ['--primary-foreground', '--primary', 17.8],
       ['--staff', '--paper', 3.8],
-      ['--staff', '--score-loop-fill', 3.1],
-    ],
-    dark: [
-      ['--foreground', '--background', 15.2],
-      ['--muted-foreground', '--card', 6.7],
-      ['--primary-foreground', '--primary', 8.0],
-      ['--ring', '--background', 7.7],
-      ['--input', '--card', 3.6],
-      ['--ink', '--paper', 15.3],
-      ['--conf-medium', '--paper', 8.9],
-      ['--conf-low', '--paper', 6.1],
-      ['--score-loop-edge', '--paper', 6.0],
-      ['--score-playhead', '--paper', 4.4],
-      ['--staff', '--paper', 3.8],
-      ['--staff', '--score-loop-fill', 3.0],
-    ],
-    stage: [
-      ['--foreground', '--background', 14.6],
-      ['--muted-foreground', '--card', 8.2],
-      ['--primary-foreground', '--primary', 7.8],
-      ['--ring', '--background', 7.8],
-      ['--input', '--card', 3.4],
-      ['--ink', '--paper', 14.3],
-      ['--conf-medium', '--paper', 9.6],
-      ['--conf-low', '--paper', 7.2],
-      ['--score-loop-edge', '--paper', 7.6],
-      ['--score-playhead', '--paper', 6.3],
-      ['--staff', '--paper', 4.1],
-      ['--staff', '--score-loop-fill', 3.3],
+      ['--staff', '--bar-current', 3.4],
+      ['--unsure', '--background', 5.9],
+      ['--success', '--background', 6],
+      ['--destructive', '--background', 5.3],
     ],
   }
-  it.each(Object.entries(BASELINE))('%s matches the documented ratios', (appearance, pairs) => {
+  it.each(Object.entries(DOCUMENTED))('%s matches the documented ratios', (appearance, pairs) => {
     const tokens = tokensFor(rules, {
       attrs: { 'data-appearance': appearance, 'data-contrast': 'normal' },
     })
     for (const [fg, bg, ratio] of pairs) {
       const measured = contrast(tokens.color(fg), tokens.color(bg))
-      expect([fg, bg, Math.abs(measured - ratio) <= 0.1]).toEqual([fg, bg, true])
-    }
-  })
-})
-
-describe('§4.8 surface and status-surface values', () => {
-  // The table in doc 26 §4.8 (one decimal, so ±0.1): normal contrast, then increased contrast for
-  // the muted text rows.
-  const SURFACES: Record<
-    string,
-    { pairs: [string, string, number][]; more: [string, string, number][] }
-  > = {
-    light: {
-      pairs: [
-        ['--foreground', '--surface-raised', 17.9],
-        ['--foreground', '--surface-sunken', 15.2],
-        ['--muted-foreground', '--surface-raised', 6.7],
-        ['--muted-foreground', '--surface-sunken', 5.7],
-        ['--foreground', '--success-surface', 16.3],
-        ['--foreground', '--warning-surface', 15.6],
-        ['--foreground', '--info-surface', 15.3],
-        ['--foreground', '--destructive-surface', 15.0],
-        ['--success', '--success-surface', 5.1],
-        ['--warning', '--warning-surface', 4.7],
-        ['--info', '--info-surface', 5.0],
-        ['--destructive', '--destructive-surface', 5.0],
-      ],
-      more: [
-        ['--muted-foreground', '--surface-raised', 10.3],
-        ['--muted-foreground', '--surface-sunken', 8.8],
-      ],
-    },
-    dark: {
-      pairs: [
-        ['--foreground', '--surface-raised', 12.6],
-        ['--foreground', '--surface-sunken', 14.0],
-        ['--muted-foreground', '--surface-raised', 6.1],
-        ['--muted-foreground', '--surface-sunken', 6.7],
-        ['--foreground', '--success-surface', 11.2],
-        ['--foreground', '--warning-surface', 11.5],
-        ['--foreground', '--info-surface', 11.4],
-        ['--foreground', '--destructive-surface', 11.7],
-        ['--success', '--success-surface', 6.1],
-        ['--warning', '--warning-surface', 7.2],
-        ['--info', '--info-surface', 6.0],
-        ['--destructive', '--destructive-surface', 4.9],
-      ],
-      more: [
-        ['--muted-foreground', '--surface-raised', 8.6],
-        ['--muted-foreground', '--surface-sunken', 9.6],
-      ],
-    },
-    stage: {
-      pairs: [
-        ['--foreground', '--surface-raised', 13.4],
-        ['--foreground', '--surface-sunken', 14.1],
-        ['--muted-foreground', '--surface-raised', 7.8],
-        ['--muted-foreground', '--surface-sunken', 8.2],
-        ['--foreground', '--success-surface', 12.0],
-        ['--foreground', '--warning-surface', 12.3],
-        ['--foreground', '--info-surface', 12.1],
-        ['--foreground', '--destructive-surface', 12.3],
-        ['--success', '--success-surface', 6.8],
-        ['--warning', '--warning-surface', 8.2],
-        ['--info', '--info-surface', 6.7],
-        ['--destructive', '--destructive-surface', 5.5],
-      ],
-      more: [
-        ['--muted-foreground', '--surface-raised', 10.4],
-        ['--muted-foreground', '--surface-sunken', 10.9],
-      ],
-    },
-  }
-  it.each(Object.entries(SURFACES))('%s matches the documented ratios', (appearance, rows) => {
-    for (const [contrastMode, pairs] of [
-      ['normal', rows.pairs],
-      ['more', rows.more],
-    ] as const) {
-      const tokens = tokensFor(rules, {
-        attrs: { 'data-appearance': appearance, 'data-contrast': contrastMode },
-      })
-      for (const [fg, bg, ratio] of pairs) {
-        const measured = contrast(tokens.color(fg), tokens.color(bg))
-        expect([contrastMode, fg, bg, Math.abs(measured - ratio) <= 0.1]).toEqual([
-          contrastMode,
-          fg,
-          bg,
-          true,
-        ])
-      }
+      expect([fg, bg, Math.round(measured * 10) / 10]).toEqual([fg, bg, ratio])
     }
   })
 })

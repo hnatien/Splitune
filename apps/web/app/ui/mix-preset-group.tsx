@@ -1,63 +1,50 @@
-import { CheckIcon } from 'lucide-react'
-import { useId } from 'react'
 import { cn } from '@/lib/utils'
-import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
+import { ChoiceRow, ChoiceRowGroup } from '@/ui/choice-row'
 
-// Doc 26 §12.2, 27 §5.2: "Your part loud", "Minus-one", "Original". One is always selected; the
-// pressed preset shows a check, not just the raised fill, and a gloss line says what it does.
+// Doc 26 §12.2, 27 §3.7.4, s47 direction §8 (MixPresetList): "Your part loud", "Minus-one",
+// "Original" and "Rhythm only" (when bass and drums are stems of their own) as a list of rows,
+// each with its name and a gloss line ("Guitar +6 dB, the band −6 dB"). The chosen row has the
+// 1.5 px ink edge and a check; none is chosen when the mix matches no preset.
 
-export type MixPreset = 'part-loud' | 'minus-one' | 'original'
+export type MixPreset = 'part-loud' | 'minus-one' | 'original' | 'rhythm'
 
 type MixPresetGroupProps = {
   value: MixPreset | null
   onValueChange: (value: MixPreset) => void
   options: { value: MixPreset; label: string; gloss: string }[]
-  /** Group name, e.g. "Mix". */
+  /** Group name, e.g. "Mix presets". */
   label: string
-  /** Vertical: a full-width list, for narrow panels like the mixer drawer. */
+  /** Kept for the screens: the presets are always one row each now. */
   orientation?: 'horizontal' | 'vertical'
   className?: string
 }
 
-function MixPresetGroup({
-  value,
-  onValueChange,
-  options,
-  label,
-  orientation = 'horizontal',
-  className,
-}: MixPresetGroupProps) {
-  const glossId = useId()
+function MixPresetGroup({ value, onValueChange, options, label, className }: MixPresetGroupProps) {
   return (
-    <div data-slot="mix-preset-group" className="flex flex-col gap-2">
-      <ToggleGroup
-        aria-label={label}
-        aria-describedby={glossId}
-        size="practice-2"
-        orientation={orientation}
-        value={value ? [value] : []}
-        onValueChange={(next) => {
-          const preset = next[0] as MixPreset | undefined
-          if (preset) onValueChange(preset)
-        }}
-        className={cn(orientation === 'vertical' && 'w-full', className)}
-      >
-        {options.map((option) => (
-          <ToggleGroupItem
-            key={option.value}
-            value={option.value}
-            className={orientation === 'vertical' ? 'justify-start rounded-xl' : undefined}
-          >
-            {value === option.value && <CheckIcon aria-hidden />}
-            {option.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <p id={glossId} className="min-h-5 px-1 text-sm text-muted-foreground">
-        {options.find((option) => option.value === value)?.gloss}
-      </p>
-    </div>
+    <ChoiceRowGroup
+      aria-label={label}
+      data-slot="mix-preset-group"
+      value={value ?? ''}
+      onValueChange={(next) => {
+        if (next) onValueChange(next as MixPreset)
+      }}
+      className={cn('gap-0.5', className)}
+    >
+      {options.map((option) => (
+        <ChoiceRow
+          key={option.value}
+          size="sm"
+          value={option.value}
+          data-slot="mix-preset"
+          label={option.label}
+          description={option.gloss}
+        />
+      ))}
+    </ChoiceRowGroup>
   )
 }
 
-export { MixPresetGroup }
+/** The direction's name for the list (s47 §8); the same component. */
+const MixPresetList = MixPresetGroup
+
+export { MixPresetGroup, MixPresetList }

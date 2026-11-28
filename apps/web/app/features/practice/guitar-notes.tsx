@@ -26,6 +26,7 @@ import { barAt } from './model/grid'
 import { chordsAround } from './model/view-model'
 import { usePractice } from './practice-context'
 import { readScoreTheme, useTokens } from './score-theme'
+import { useSpokenLabel } from './spoken-label'
 
 // Guitar and bass Notes (step 18b, direction A chosen by the owner 2026-10-24): the part in tab
 // order on lanes that run on into the strings of a neck at the left, moving right to left onto
@@ -242,15 +243,7 @@ export function GuitarNotes({
       notes: notesText,
     })
   }, [now])
-  const [label, setLabel] = useState('')
-  useEffect(() => {
-    if (!audio.playing()) {
-      setLabel(description)
-      return
-    }
-    const timer = setTimeout(() => setLabel(description), LABEL_EVERY_MS)
-    return () => clearTimeout(timer)
-  }, [description, audio])
+  const label = useSpokenLabel(description, audio, LABEL_EVERY_MS)
 
   if (!grid || !timing || !tab || !music) return null
   const names = stringNames(tab.tuningMidi, music.noteNames).map(chordText)
@@ -276,7 +269,7 @@ export function GuitarNotes({
         className,
       )}
     >
-      <div ref={setBox} className="relative mx-auto flex min-h-0 w-full max-w-page flex-1">
+      <div ref={setBox} className="relative mx-auto flex min-h-0 w-full flex-1">
         {sized && height > 0 && now && (
           <FretboardDiagram
             className="shrink-0"
@@ -323,12 +316,12 @@ export function GuitarNotes({
           <p
             aria-hidden
             data-slot="notes-chord"
-            className="pointer-events-none absolute top-0 left-0 flex items-baseline gap-2 leading-none font-semibold"
+            className="pointer-events-none absolute top-0 left-0 flex items-baseline gap-2 leading-none font-medium"
             style={{ fontSize: sized.tabPx }}
           >
             <ChordSymbol name={now.chord} />
             {now.nextChord && (
-              <span className="text-[0.7em] text-conf-medium">
+              <span className="text-[0.7em] text-muted-foreground">
                 → <ChordSymbol name={now.nextChord} />
               </span>
             )}

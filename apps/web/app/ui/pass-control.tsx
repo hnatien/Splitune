@@ -1,17 +1,24 @@
 import { CheckIcon, RotateCcwIcon } from 'lucide-react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { CheckDrawIcon } from '@/ui/icons/check-draw'
-import { WithTooltip } from '@/ui/tooltip'
+import { Kbd } from '@/ui/kbd'
 
-// Doc 26 §12.2, 27 §5.5: "Felt clean" / "Not yet" at practice size plus the best clean tempo —
-// competence evidence, never a score or streak. A new best draws a tick before it; while a pass is
-// being asked about, the question shows above the best and the group is ringed.
+// Doc 26 §12.2, 27 §3.7.1, s47 direction §6–§7: "Not yet" and "Felt clean" — competence
+// evidence, never a score or streak. Two outline pills at the practice target (48), Not yet first
+// and Felt clean second, as the pedal reads them (left means again, right means go), each with
+// its key cap on fine pointers (N, C). It sits inside the transport, never over the music: after
+// a looped pass (`prompting`) it takes the loop line's place on wide screens, or the full-width
+// status row on phones, as "How was pass 3?" then the pair, fading in. The row wraps, so when
+// the room runs out the question takes its own line above the answers. Otherwise it shows the
+// best clean tempo before the pair; a new best draws a tick before it. Neither answer is filled:
+// Play stays the one filled control on the screen.
 
 type PassControlProps = {
   labels: {
-    /** "How was that pass?" — names the group. */
+    /** Names the group ("Rate this pass", or the question). */
     prompt: string
     clean: string
     notYet: string
@@ -20,7 +27,7 @@ type PassControlProps = {
   best?: string | undefined
   /** "How was pass 3?", shown while that pass is being asked about. */
   question?: string | undefined
-  /** A pass is waiting for its answer: rings the tray. */
+  /** A pass is waiting for its answer: the question shows in place of the best tempo. */
   prompting?: boolean
   shortcuts?: { clean?: string; notYet?: string }
   onClean: () => void
@@ -28,9 +35,44 @@ type PassControlProps = {
   disabled?: boolean
   /** Out of reach of the pointer, keyboard and assistive tech (a reserved, hidden slot). */
   inert?: boolean
-  /** Phones: icon-only answers (the labels stay their names and tooltips). */
+  /** Phones: icon-only answers (the labels stay their names). */
   compact?: boolean
   className?: string
+}
+
+function Answer({
+  label,
+  icon,
+  shortcut,
+  compact,
+  disabled,
+  onClick,
+}: {
+  label: string
+  icon: React.ReactNode
+  shortcut: string | undefined
+  compact: boolean
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      size={compact ? 'icon-practice' : 'practice'}
+      variant="outline"
+      disabled={disabled}
+      onClick={onClick}
+      aria-keyshortcuts={shortcut}
+      className={cn('shrink-0', !compact && 'px-4')}
+    >
+      {icon}
+      {compact ? <span className="sr-only">{label}</span> : label}
+      {shortcut && (
+        <Kbd aria-hidden className="pointer-coarse:hidden">
+          {shortcut}
+        </Kbd>
+      )}
+    </Button>
+  )
 }
 
 function PassControl({
@@ -53,61 +95,56 @@ function PassControl({
     setSeen(best)
     if (best !== undefined) setImproved(true)
   }
+  const asking = prompting && question !== undefined
   return (
     <fieldset
       data-slot="pass-control"
+      data-prompting={asking || undefined}
       inert={inert}
       className={cn(
-        'm-0 flex flex-wrap items-center gap-2 rounded-2xl border-0 p-1',
-        prompting && 'ring-2 ring-primary',
+        'm-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-0 p-0',
+        asking &&
+          'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-(--duration-base) motion-safe:ease-enter',
         className,
       )}
     >
-      <legend className="sr-only">{labels.prompt}</legend>
-      {(best || (prompting && question)) && (
-        <div className="mx-2 flex flex-col items-end">
-          {prompting && question && (
-            <p aria-hidden className="text-read-label font-semibold text-foreground">
-              {question}
-            </p>
-          )}
-          {best && (
-            <p
-              className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums"
-              aria-live="polite"
-            >
-              {improved && <CheckDrawIcon key={best} aria-hidden className="size-5 text-success" />}
-              {best}
-            </p>
-          )}
-        </div>
-      )}
-      <WithTooltip label={labels.clean} shortcut={shortcuts?.clean}>
-        <Button
-          size={compact ? 'icon-practice-2' : 'practice'}
-          variant="outline"
-          disabled={disabled}
-          onClick={onClean}
-          aria-label={compact ? labels.clean : undefined}
-          className="rounded-2xl border-2 border-success bg-surface-raised px-3 text-success shadow-1 hover:bg-muted"
+      <legend className="sr-only">{asking ? question : labels.prompt}</legend>
+      {asking && (
+        <span
+          aria-hidden
+          data-slot="pass-question"
+          className="min-w-0 flex-[1_1_auto] truncate pr-1 text-body-sm text-foreground tabular-nums"
         >
-          <CheckIcon aria-hidden />
-          {!compact && labels.clean}
-        </Button>
-      </WithTooltip>
-      <WithTooltip label={labels.notYet} shortcut={shortcuts?.notYet}>
-        <Button
-          size={compact ? 'icon-practice-2' : 'practice'}
-          variant="outline"
+          {question}
+        </span>
+      )}
+      {!asking && best && (
+        <p
+          className="mr-1 flex items-center gap-1 text-body-sm text-muted-foreground tabular-nums"
+          aria-live="polite"
+        >
+          {improved && <CheckDrawIcon key={best} aria-hidden className="size-5 text-success" />}
+          {best}
+        </p>
+      )}
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        <Answer
+          label={labels.notYet}
+          icon={<RotateCcwIcon aria-hidden />}
+          shortcut={shortcuts?.notYet}
+          compact={compact}
           disabled={disabled}
           onClick={onNotYet}
-          aria-label={compact ? labels.notYet : undefined}
-          className="rounded-2xl bg-surface-raised px-3 shadow-1"
-        >
-          <RotateCcwIcon aria-hidden />
-          {!compact && labels.notYet}
-        </Button>
-      </WithTooltip>
+        />
+        <Answer
+          label={labels.clean}
+          icon={<CheckIcon aria-hidden />}
+          shortcut={shortcuts?.clean}
+          compact={compact}
+          disabled={disabled}
+          onClick={onClean}
+        />
+      </span>
     </fieldset>
   )
 }
