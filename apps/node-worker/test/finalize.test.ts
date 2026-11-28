@@ -184,7 +184,7 @@ describe('fallback sections', () => {
       duration_s: song.beats.duration_s,
       created_at: HEADER.createdAt,
       models: [],
-      params: { method: 'chord_repetition' },
+      params: { method: 'chord_boundaries' },
     })
     expect(sections.segments.map((s) => [s.id, s.t0, s.label])).toEqual([
       ['part-a1', 0, 'unknown'],
