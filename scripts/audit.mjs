@@ -11,7 +11,7 @@ import { ACCEPTED, unaccepted } from './audit/findings.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ML = join(root, 'services/ml')
 const PIP_AUDIT = 'pip-audit==2.10.1'
-const PROJECTS = ['.', 'islands/torch', 'islands/onnx-cpu']
+const PROJECTS = ['.', 'islands/torch', 'islands/onnx-cpu', 'islands/legacy']
 
 let failed = false
 
