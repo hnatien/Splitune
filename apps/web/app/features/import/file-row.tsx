@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { FileAudioIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
+import { FileAudioIcon, XIcon } from 'lucide-react'
 import { formatBytes, formatDuration } from '@/lib/format'
 import { m } from '@/lib/i18n'
-import { Badge } from '@/ui/badge'
 import { Button, buttonVariants } from '@/ui/button'
 import { Spinner } from '@/ui/spinner'
 import { InlineError } from '@/ui/status-message'
@@ -25,8 +24,10 @@ function issueText(issue: PreflightIssue): string {
   }
 }
 
-// The picked file (27 §3.6): name, size, duration and waveform from the local decode, pre-flight
-// chips and the duplicate notice.
+// The picked file (27 §3.6, AddSong), with no box around it: the file's name, size and duration,
+// Remove, the 44 px waveform from the local decode, then each check that doesn't block as a glyph
+// and words, blocking errors with the way out (choose another file), and the duplicate notice
+// (Open it / Add anyway).
 export function FileRow({
   picked,
   onRemove,
@@ -46,24 +47,25 @@ export function FileRow({
   const blocking = picked.issues.filter(isBlocking)
   const warnings = picked.issues.filter((issue) => !isBlocking(issue))
   return (
-    <section
-      aria-label={file.name}
-      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4"
-    >
-      <div className="flex items-start gap-3">
-        <FileAudioIcon aria-hidden className="mt-0.5 size-6 shrink-0 text-muted-foreground" />
+    <section aria-label={file.name} data-slot="file-card" className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <FileAudioIcon
+          aria-hidden
+          strokeWidth={1.8}
+          className="size-5 shrink-0 text-muted-foreground"
+        />
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate text-base font-medium" title={file.name}>
+          <p className="truncate text-label" title={file.name}>
             {file.name}
           </p>
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="text-caption text-muted-foreground tabular-nums">
             {[formatBytes(file.size), duration === undefined ? undefined : formatDuration(duration)]
               .filter(Boolean)
               .join(' · ')}
           </p>
         </div>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="icon"
           aria-label={m['import.remove_file']()}
           onClick={onRemove}
@@ -73,12 +75,13 @@ export function FileRow({
       </div>
 
       {picked.status === 'reading' ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-body-sm text-muted-foreground">
           <Spinner aria-hidden />
           {m['import.file_reading']()}
         </p>
       ) : audio?.kind === 'decoded' ? (
         <WaveformPreview
+          className="h-11"
           peaks={audio.stats.peaks}
           label={m['import.waveform_label']({
             name: file.name,
@@ -86,26 +89,28 @@ export function FileRow({
           })}
         />
       ) : audio?.kind === 'needs_upload' ? (
-        <p className="text-sm text-muted-foreground">{m['import.preview_after_upload']()}</p>
+        <p className="text-body-sm text-muted-foreground">{m['import.preview_after_upload']()}</p>
       ) : null}
 
       {warnings.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={m['import.checks_label']()}>
+        <ul className="m-0 flex list-none flex-col p-0" aria-label={m['import.checks_label']()}>
           {warnings.map((issue) => (
             <li key={issue.kind}>
-              <Badge variant="warning" className="h-auto min-h-6 py-0.5 whitespace-normal">
-                <TriangleAlertIcon aria-hidden />
-                {issueText(issue)}
-              </Badge>
+              <InlineError tone="warning" title={issueText(issue)} />
             </li>
           ))}
         </ul>
       )}
 
-      {picked.unreadable && <InlineError title={m['import.unreadable']()} />}
-      {blocking.map((issue) => (
-        <InlineError key={issue.kind} title={issueText(issue)} />
-      ))}
+      {(picked.unreadable || blocking.length > 0) && (
+        <InlineError
+          title={
+            picked.unreadable ? m['import.unreadable']() : issueText(blocking[0] as PreflightIssue)
+          }
+          description={m['import.formats']()}
+          actions={<Button onClick={onRemove}>{m['import.choose_another']()}</Button>}
+        />
+      )}
       {picked.duplicateOf && (
         <InlineError
           tone="info"
@@ -115,11 +120,11 @@ export function FileRow({
               <Link
                 to="/songs/$songId/practice"
                 params={{ songId: picked.duplicateOf }}
-                className={buttonVariants({ variant: 'primary' })}
+                className={buttonVariants({ variant: 'outline' })}
               >
                 {m['import.open_it']()}
               </Link>
-              <Button variant="outline" onClick={onImportAnyway}>
+              <Button variant="quiet" onClick={onImportAnyway}>
                 {m['import.import_anyway']()}
               </Button>
             </>

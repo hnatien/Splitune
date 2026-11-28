@@ -1,86 +1,103 @@
 import type { BillingPlansOutput } from '@splitune/contracts'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import type * as React from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { z } from 'zod'
 import { analytics } from '@/lib/analytics'
 import { m } from '@/lib/i18n'
 import type { MeData } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { Badge } from '@/ui/badge'
 import { Button, buttonVariants } from '@/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/ui/card'
+import { Stat } from '@/ui/stat'
+import { Status } from '@/ui/status'
 import { Banner, InlineError } from '@/ui/status-message'
 import { checkoutUrl, DEFAULT_PLAN, type PaidPlanName, PlanChoice } from './plans'
 
-// Pricing (27 §3.2, 23 §3 and §5): Free and Plus side by side, the feature matrix with practice
-// first (all of it free), monthly and yearly prices side by side as the same choice cards as the
-// upgrade sheet (monthly chosen, no emphasis on yearly), "Cancel anytime in one tap", the
-// demo-mode banner. No countdowns, no "most popular" badge.
+// Pricing (27 §3.2; 23 §3 and §5; s47 direction §1): the demo-mode line, "Every practice tool is
+// free" with one sentence under it, then Free and Plus compared as two hairline rows, not boxed
+// cards: what the plan is and what it gives, what it costs (Plus as Monthly and Yearly choice rows,
+// neither emphasised, monthly chosen, the price from the provider, the chosen row marked by the
+// ink edge and a check), and its action. Get Plus is the page's one filled control. Then the
+// Compare table. No countdowns, no "most popular" badge, never a card field (25 §2). Honesty gates
+// (27 §3.1, flipped in s45): the mixer phrase of the lead (s40b), the speed ladder (s37), beat
+// lights (s42) and Stand view (s43) stay out until they ship.
 
 type Plans = z.infer<typeof BillingPlansOutput>
-type Cell = boolean | string
 
-function MatrixCell({ value }: { value: Cell }) {
-  if (value === true) {
-    return (
-      <>
-        <CheckIcon aria-hidden className="size-5 text-primary" />
-        <span className="sr-only">{m['pricing.included']()}</span>
-      </>
-    )
-  }
-  if (value === false) {
-    return (
-      <>
-        <span aria-hidden className="text-muted-foreground">
-          —
-        </span>
-        <span className="sr-only">{m['pricing.not_included']()}</span>
-      </>
-    )
-  }
-  return <span>{value}</span>
-}
-
-function matrix(plans: Plans): { group: string; rows: [string, Cell, Cell][] }[] {
+function compareRows(plans: Plans): [string, string, string][] {
   const { allowances } = plans
-  const perMonth = (count: number) => m['pricing.per_month']({ count: String(count) })
+  const included = m['pricing.included']()
   const soon = m['pricing.coming_soon']()
   return [
-    {
-      group: m['pricing.group_practice'](),
-      rows: [
-        [m['pricing.f_loops'](), true, true],
-        [m['pricing.f_slow'](), true, true],
-        [m['pricing.f_count_in'](), true, true],
-        [m['pricing.f_mixer'](), true, true],
-        [m['pricing.f_notation'](), true, true],
-        [m['pricing.f_level'](), true, true],
-        [m['pricing.f_pedal'](), true, true],
-        [m['pricing.f_examples'](), true, true],
-        [m['pricing.f_library'](), true, true],
-      ],
-    },
-    {
-      group: m['pricing.group_analyses'](),
-      rows: [
-        [m['pricing.f_welcome'](), m['pricing.once'](), false],
-        [m['pricing.f_full'](), false, perMonth(allowances.plus_full_per_period)],
-        [m['pricing.f_lite'](), perMonth(allowances.free_lite_per_month), m['pricing.fair_use']()],
-        [m['pricing.f_extra'](), false, true],
-        [m['pricing.f_priority'](), false, true],
-      ],
-    },
-    {
-      group: m['pricing.group_depth'](),
-      rows: [
-        [m['pricing.f_mic'](), false, soon],
-        [m['pricing.f_offline'](), false, soon],
-        [m['pricing.f_export'](), false, soon],
-      ],
-    },
+    [m['pricing.row_loops'](), included, included],
+    [m['pricing.row_slow'](), included, included],
+    [m['pricing.row_count_in'](), included, included],
+    [m['pricing.row_tools'](), included, included],
+    [m['pricing.row_keys'](), included, included],
+    [
+      m['pricing.row_full'](),
+      m['pricing.welcome_one'](),
+      m['pricing.per_month']({ count: String(allowances.plus_full_per_period) }),
+    ],
+    [
+      m['pricing.row_lite'](),
+      m['pricing.per_month']({ count: String(allowances.free_lite_per_month) }),
+      m['pricing.no_limit'](),
+    ],
+    [m['pricing.row_export'](), soon, soon],
   ]
+}
+
+function Points({ points }: { points: string[] }) {
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {points.map((point) => (
+        <li key={point} className="flex gap-3 text-body">
+          <CheckIcon aria-hidden strokeWidth={1.8} className="mt-0.5 size-4.5 shrink-0" />
+          {point}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** One plan as a row: what it is and gives, what it costs, and its action. */
+function PlanRow({
+  title,
+  lead,
+  current,
+  points,
+  price,
+  action,
+}: {
+  title: string
+  lead: string
+  current: boolean
+  points: string[]
+  price: React.ReactNode
+  action: React.ReactNode
+}) {
+  const id = useId()
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid gap-x-10 gap-y-6 border-t border-border py-8 md:grid-cols-[minmax(0,1fr)_15rem_13rem] md:py-10"
+    >
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
+          <h2 id={id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-heading">
+            {title}
+            {current && <Status kind="ready">{m['billing.current_plan']()}</Status>}
+          </h2>
+          <p className="text-body text-muted-foreground">{lead}</p>
+        </div>
+        <Points points={points} />
+      </div>
+      <div className="flex flex-col gap-3">{price}</div>
+      <div className="flex flex-col items-stretch gap-3">{action}</div>
+    </section>
+  )
 }
 
 function PlusAction({ me, plan }: { me: MeData | null; plan: PaidPlanName }) {
@@ -92,7 +109,7 @@ function PlusAction({ me, plan }: { me: MeData | null; plan: PaidPlanName }) {
       <Link
         to="/auth/sign-in"
         search={{ next: '/pricing' }}
-        className={cn(buttonVariants({ variant: 'primary' }), 'w-full')}
+        className={buttonVariants({ variant: 'primary', size: 'lg', block: true })}
       >
         {m['pricing.plus_cta']()}
       </Link>
@@ -100,7 +117,7 @@ function PlusAction({ me, plan }: { me: MeData | null; plan: PaidPlanName }) {
   }
   if (me.plan !== 'free') {
     return (
-      <Link to="/settings/billing" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
+      <Link to="/settings/plan" className={buttonVariants({ size: 'lg', block: true })}>
         {m['pricing.manage']()}
       </Link>
     )
@@ -117,11 +134,51 @@ function PlusAction({ me, plan }: { me: MeData | null; plan: PaidPlanName }) {
     }
   }
   return (
-    <div className="flex w-full flex-col gap-3">
-      <Button variant="primary" className="w-full" loading={pending} onClick={buy}>
+    <>
+      <Button variant="primary" size="lg" block loading={pending} onClick={buy}>
         {m['pricing.plus_cta']()}
       </Button>
       {failed && <InlineError title={m['billing.action_failed']()} />}
+    </>
+  )
+}
+
+/**
+ * Pricing before the prices arrive, or when they could not be loaded: the page's title, then what
+ * happened, that every practice tool is free anyway, and the ways on (try again, or the example
+ * song), so a failed request never drops the visitor out of the marketing pages.
+ */
+export function PricingUnavailable({
+  signedIn,
+  failed,
+  onRetry,
+}: {
+  signedIn: boolean
+  failed: boolean
+  onRetry: () => void
+}) {
+  return (
+    <div className="mx-auto w-full max-w-pricing px-4 pt-12 pb-24 sm:px-6 sm:pt-16">
+      <h1 className="text-display text-balance">{m['pricing.title']()}</h1>
+      {failed && (
+        <InlineError
+          className="mt-6 max-w-2xl"
+          title={m['plan.prices_failed']()}
+          description={m['pricing.failed_body']()}
+          actions={
+            <>
+              <Button variant="outline" onClick={onRetry}>
+                {m['common.try_again']()}
+              </Button>
+              {!signedIn && (
+                <Link to="/start" className={buttonVariants({ variant: 'quiet' })}>
+                  {m['home.cta_example']()}
+                </Link>
+              )}
+            </>
+          }
+        />
+      )}
     </div>
   )
 }
@@ -135,94 +192,98 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
   }, [me?.plan])
 
   return (
-    <div className="flex flex-col">
+    <div className="mx-auto flex w-full max-w-pricing flex-col px-4 pb-24 sm:px-6">
       <Banner tone="info" title={m['billing.demo']()} />
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-12">
-        <header className="flex flex-col gap-3">
-          <h1 className="text-4xl">{m['pricing.title']()}</h1>
-          <p className="text-lg text-muted-foreground">{m['pricing.intro']()}</p>
-        </header>
+      <header className="flex max-w-2xl flex-col gap-3 pt-12 pb-10 sm:pt-16">
+        <h1 className="text-display text-balance">{m['pricing.title']()}</h1>
+        <p className="text-lead text-pretty text-muted-foreground">{m['pricing.lead']()}</p>
+      </header>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-xl">
-                {m['pricing.free_name']()}
-                {me && !onPlus && <Badge>{m['billing.current_plan']()}</Badge>}
-              </CardTitle>
-              <CardDescription className="text-base">{m['pricing.free_price']()}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-base">{m['pricing.free_body']()}</p>
-            </CardContent>
-            {!me && (
-              <CardFooter className="mt-auto border-t border-border py-4">
-                <Link to="/start" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
-                  {m['home.cta_example']()}
-                </Link>
-              </CardFooter>
-            )}
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-xl">
-                {m['pricing.plus_name']()}
-                {onPlus && <Badge>{m['billing.current_plan']()}</Badge>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <PlanChoice
-                plans={plans.plans}
-                value={plan}
-                onChange={setPlan}
-                className="sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2"
-              />
-              <p className="text-base">{m['plan.cancel_anytime']()}</p>
-            </CardContent>
-            <CardFooter className="mt-auto border-t border-border py-4">
-              <PlusAction me={me} plan={plan} />
-            </CardFooter>
-          </Card>
-        </div>
+      <PlanRow
+        title={m['pricing.free_name']()}
+        lead={m['pricing.free_lead']()}
+        current={me !== null && !onPlus}
+        points={[
+          m['pricing.free_point_welcome'](),
+          m['pricing.free_point_lite']({ count: String(plans.allowances.free_lite_per_month) }),
+          m['pricing.free_point_tools'](),
+        ]}
+        price={<Stat value={m['pricing.free_price']()} label={m['pricing.free_price_note']()} />}
+        action={
+          me ? (
+            <Link to="/library" className={buttonVariants({ size: 'lg', block: true })}>
+              {m['system.go_library']()}
+            </Link>
+          ) : (
+            <Link to="/start" className={buttonVariants({ size: 'lg', block: true })}>
+              {m['home.cta_example']()}
+            </Link>
+          )
+        }
+      />
+      <PlanRow
+        title={m['pricing.plus_name']()}
+        lead={m['pricing.plus_lead']()}
+        current={onPlus}
+        points={[
+          m['pricing.plus_point_full']({ count: String(plans.allowances.plus_full_per_period) }),
+          m['pricing.plus_point_lite'](),
+          m['pricing.plus_point_extra'](),
+          m['pricing.plus_point_priority'](),
+        ]}
+        price={<PlanChoice plans={plans.plans} value={plan} onChange={setPlan} />}
+        action={
+          <>
+            <PlusAction me={me} plan={plan} />
+            <p className="text-body-sm text-pretty text-muted-foreground">
+              {m['pricing.cancel_note']()}
+            </p>
+          </>
+        }
+      />
 
-        <table className="w-full border-collapse text-left text-base">
+      <section aria-labelledby="compare" className="mt-16 flex flex-col gap-4">
+        <h2 id="compare" className="text-heading">
+          {m['pricing.compare']()}
+        </h2>
+        <table className="w-full border-collapse text-left text-body-sm sm:text-body">
           <thead>
-            <tr className="border-b border-border">
-              <th scope="col" className="py-3 pr-4 font-semibold">
-                {m['pricing.plan_column']()}
+            <tr className="text-label-sm text-muted-foreground">
+              <th scope="col" className="py-3 pr-3 font-medium">
+                {m['pricing.feature']()}
               </th>
-              <th scope="col" className="w-18 py-3 pr-2 font-semibold sm:w-40">
+              <th scope="col" className="w-22 py-3 pr-3 font-medium sm:w-45">
                 {m['pricing.free_name']()}
               </th>
-              <th scope="col" className="w-22 py-3 font-semibold sm:w-44">
+              <th scope="col" className="w-22 py-3 font-medium sm:w-45">
                 {m['pricing.plus_name']()}
               </th>
             </tr>
           </thead>
-          {matrix(plans).map(({ group, rows }) => (
-            <tbody key={group}>
-              <tr>
-                <th scope="colgroup" colSpan={3} className="pt-6 pb-2 text-lg font-semibold">
-                  {group}
+          <tbody>
+            {compareRows(plans).map(([feature, free, plus]) => (
+              <tr key={feature} className="border-t border-border align-top">
+                <th scope="row" className="py-3.5 pr-3 font-normal">
+                  {feature}
                 </th>
+                {[free, plus].map((value, column) => (
+                  <td
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the two plan columns are fixed
+                    key={column}
+                    className={cn(
+                      'py-3.5 text-pretty',
+                      column === 0 && 'pr-3',
+                      value === m['pricing.coming_soon']() && 'text-muted-foreground',
+                    )}
+                  >
+                    {value}
+                  </td>
+                ))}
               </tr>
-              {rows.map(([feature, free, plus]) => (
-                <tr key={feature} className="border-b border-border align-top">
-                  <th scope="row" className="py-3 pr-4 font-normal">
-                    {feature}
-                  </th>
-                  <td className="py-3 pr-2">
-                    <MatrixCell value={free} />
-                  </td>
-                  <td className="py-3">
-                    <MatrixCell value={plus} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
+            ))}
+          </tbody>
         </table>
-      </div>
+      </section>
     </div>
   )
 }

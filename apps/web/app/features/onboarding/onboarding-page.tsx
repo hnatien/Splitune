@@ -1,42 +1,106 @@
 import type { Instrument, Level } from '@splitune/contracts'
-import type { Distance } from '@splitune/ui-tokens'
-import { ClientOnly } from '@tanstack/react-router'
-import { ChevronLeftIcon, DrumIcon, GuitarIcon, Music2Icon, PianoIcon } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
+import {
+  DrumIcon,
+  GuitarIcon,
+  LinkIcon,
+  MicIcon,
+  Music2Icon,
+  PianoIcon,
+  UploadIcon,
+} from 'lucide-react'
 import type * as React from 'react'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { useId, useState } from 'react'
 import type { z } from 'zod'
-import { analytics } from '@/lib/analytics'
-import { useDisplay } from '@/lib/display-store'
+import { client } from '@/lib/api'
+import { usePracticeDefaults } from '@/lib/display-store'
+import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { Button } from '@/ui/button'
-import { ChoiceCard } from '@/ui/choice-card'
+import { ChoiceRow, ChoiceRowGroup } from '@/ui/choice-row'
 import { BassIcon } from '@/ui/icons/bass'
-import { RadioCard, RadioCardGroup } from '@/ui/radio-card'
-import { StepDots } from '@/ui/step-dots'
-import { PracticeLoading } from '../practice/practice-loading'
+import { ListGroup, ListRow } from '@/ui/list-row'
+import { Skeleton } from '@/ui/skeleton'
+import { InlineError } from '@/ui/status-message'
 import { FocusShell } from '../shell/focus-shell'
-import { STEP_COUNT } from './song-parts'
+import { answersOf, examplePractice, startingSpeed } from './defaults'
+import { type ExampleSong, exampleFor, examplesFor, examplesQuery } from './examples'
+import { exampleMeta, partOf, useStepViewed } from './song-parts'
 
-// Onboarding /start (27 §3.3, 13 §1): instrument → level → where's your screen (skippable) → the
-// example song, played with the part loud and looped at the starting speed. The answers live in
-// the URL (Back and reload keep them) and on the device for the claim at sign-in.
+// Onboarding /start (27 §3.3, 13 §1, s47 direction): one page, then the song. What you play and
+// how long you've played start at sensible defaults (defaults.ts) and pick the example and its
+// starting speed as they change; the chosen song and what will happen sit in the bar at the
+// bottom with the one primary action, so a visitor who keeps the defaults is one tap from the
+// practice screen and one more (Play) from hearing their part. The reading distance is not asked:
+// it starts from the device and is changed in practice's display options. A song of one's own
+// (file, link or recording) goes through Add song, after creating an account when signed out.
+// The answers and the song live in the URL (Back and reload keep them).
 
 type InstrumentName = z.infer<typeof Instrument>
 type LevelName = z.infer<typeof Level>
 
-export type StartStep = 'instrument' | 'level' | 'screen' | 'song'
 export interface StartSearch {
-  step?: StartStep | undefined
   instrument?: InstrumentName | undefined
   level?: LevelName | undefined
+  /** The example chosen by hand; otherwise the one suggested for the answers. */
+  song?: string | undefined
 }
 
-const STEP_NUMBER: Record<StartStep, number> = { instrument: 1, level: 2, screen: 3, song: 4 }
+const INSTRUMENTS: {
+  value: InstrumentName
+  icon: React.ReactNode
+  label: () => string
+  unavailable?: boolean
+}[] = [
+  { value: 'guitar', icon: <GuitarIcon />, label: () => m['instrument.guitar']() },
+  { value: 'bass', icon: <BassIcon />, label: () => m['instrument.bass']() },
+  { value: 'piano', icon: <PianoIcon />, label: () => m['instrument.piano'](), unavailable: true },
+  { value: 'drums', icon: <DrumIcon />, label: () => m['instrument.drums'](), unavailable: true },
+  { value: 'other', icon: <Music2Icon />, label: () => m['instrument.other']() },
+]
 
-// The song step resolves the example (and claims it for a signed-in learner) on demand.
-const FirstSong = lazy(() =>
-  import('./first-song').then((module) => ({ default: module.FirstSong })),
-)
+const LEVELS: { value: LevelName; label: () => string; hint: () => string }[] = [
+  {
+    value: 'just_started',
+    label: () => m['settings.level_just_started'](),
+    hint: () => m['start.level_just_started_hint'](),
+  },
+  {
+    value: 'few_songs',
+    label: () => m['settings.level_few_songs'](),
+    hint: () => m['start.level_few_songs_hint'](),
+  },
+  {
+    value: 'returning',
+    label: () => m['settings.level_returning'](),
+    hint: () => m['start.level_returning_hint'](),
+  },
+]
+
+type Source = 'file' | 'link' | 'record'
+
+const SOURCES: { value: Source; icon: React.ReactNode; title: () => string; hint: () => string }[] =
+  [
+    {
+      value: 'file',
+      icon: <UploadIcon aria-hidden />,
+      title: () => m['start.own_file'](),
+      hint: () => m['start.own_file_hint'](),
+    },
+    {
+      value: 'link',
+      icon: <LinkIcon aria-hidden />,
+      title: () => m['start.own_link'](),
+      hint: () => m['start.own_link_hint'](),
+    },
+    {
+      value: 'record',
+      icon: <MicIcon aria-hidden />,
+      title: () => m['start.record'](),
+      hint: () => m['start.own_record_hint'](),
+    },
+  ]
 
 export function OnboardingPage({
   search,
@@ -45,214 +109,268 @@ export function OnboardingPage({
 }: {
   search: StartSearch
   signedIn: boolean
+  /** Replaces the answers in the URL. */
   go: (search: StartSearch) => void
 }) {
-  const step = search.step ?? 'instrument'
-  const { instrument = null, level = null } = search
-  useEffect(() => {
-    if (step === 'song') return // the song step reports itself once the song is known
-    analytics.track('onboarding_step_viewed', { step, instrument, level })
-  }, [step, instrument, level])
+  const answers = answersOf(search)
+  // The funnel starts once, with the answers the visitor arrived with.
+  const [arrived] = useState(() => ({
+    instrument: search.instrument ?? null,
+    level: search.level ?? null,
+  }))
+  useStepViewed('instrument', arrived)
+  const examples = useQuery(examplesQuery)
+  const items = examplesFor(examples.data?.items ?? [], answers.instrument)
+  const suggested = exampleFor(items, answers.instrument, answers.level)
+  const chosen = items.find((e) => e.id === search.song) ?? suggested
+  const songs = suggested ? [suggested, ...items.filter((e) => e !== suggested)] : items
+  const start = useStart({ signedIn, ...answers })
+  const instrumentId = useId()
+  const levelId = useId()
+  const songsId = useId()
 
-  if (step === 'song') {
-    return (
-      <ClientOnly fallback={<PracticeLoading />}>
-        <Suspense fallback={<PracticeLoading />}>
-          <FirstSong
-            instrument={instrument}
-            level={level}
-            signedIn={signedIn}
-            onBack={() => go({ ...search, step: 'screen' })}
-          />
-        </Suspense>
-      </ClientOnly>
-    )
-  }
-  const back =
-    step === 'level'
-      ? () => go({ step: 'instrument' })
-      : step === 'screen'
-        ? () => go({ ...search, step: 'level' })
-        : undefined
-  return (
-    <StepFrame step={STEP_NUMBER[step]} signedIn={signedIn} onBack={back}>
-      {step === 'instrument' && (
-        <InstrumentStep onPick={(picked) => go({ step: 'level', instrument: picked })} />
-      )}
-      {step === 'level' && (
-        <LevelStep onPick={(picked) => go({ ...search, step: 'screen', level: picked })} />
-      )}
-      {step === 'screen' && <ScreenStep onDone={() => go({ ...search, step: 'song' })} />}
-    </StepFrame>
-  )
-}
-
-/** The focus shell around one onboarding step: progress dots, Back and the step's content. */
-export function StepFrame({
-  step,
-  signedIn,
-  onBack,
-  children,
-}: {
-  step: number
-  signedIn: boolean
-  onBack?: (() => void) | undefined
-  children: React.ReactNode
-}) {
   return (
     <FocusShell exit={!signedIn}>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:px-6">
-        <div className="flex min-h-control items-center justify-between gap-3">
-          <StepDots
-            step={step}
-            total={STEP_COUNT}
-            text={m['start.step']({ step: String(step), total: String(STEP_COUNT) })}
-            label={m['start.progress']()}
-          />
-          {onBack && (
-            <Button variant="ghost" onClick={onBack}>
-              <ChevronLeftIcon aria-hidden />
-              {m['start.back']()}
-            </Button>
-          )}
+      <div className="mx-auto grid w-full max-w-library gap-x-16 gap-y-10 px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:grid-cols-2">
+        <header className="flex flex-col gap-2 lg:col-span-2">
+          <h1 className="text-display text-balance">{m['start.title']()}</h1>
+          <p className="max-w-reading text-lead text-pretty text-muted-foreground">
+            {m['start.hint']()}
+          </p>
+        </header>
+        <div className="flex flex-col gap-10">
+          <Question id={instrumentId} title={m['start.instrument_title']()}>
+            <ChoiceRowGroup
+              aria-labelledby={instrumentId}
+              value={answers.instrument}
+              onValueChange={(value) =>
+                go({ ...search, instrument: value as InstrumentName, song: undefined })
+              }
+              className="sm:grid-cols-2"
+            >
+              {INSTRUMENTS.map((instrument) => (
+                <ChoiceRow
+                  key={instrument.value}
+                  value={instrument.value}
+                  icon={instrument.icon}
+                  label={instrument.label()}
+                  description={instrument.unavailable ? m['start.instrument_coming']() : undefined}
+                  disabled={instrument.unavailable}
+                />
+              ))}
+            </ChoiceRowGroup>
+          </Question>
+          <Question id={levelId} title={m['start.level_title']()}>
+            <ChoiceRowGroup
+              aria-labelledby={levelId}
+              value={answers.level}
+              onValueChange={(value) =>
+                go({ ...search, level: value as LevelName, song: undefined })
+              }
+            >
+              {LEVELS.map((level) => (
+                <ChoiceRow
+                  key={level.value}
+                  value={level.value}
+                  label={level.label()}
+                  description={level.hint()}
+                />
+              ))}
+            </ChoiceRowGroup>
+          </Question>
         </div>
-        {children}
+        <div className="flex flex-col gap-10">
+          <Question id={songsId} title={m['start.song_title']()}>
+            {examples.isPending ? (
+              <div className="grid gap-2" aria-busy="true">
+                <Skeleton className="h-14" />
+                <Skeleton className="h-14" />
+                <Skeleton className="h-14" />
+              </div>
+            ) : examples.isError ? (
+              <InlineError
+                title={m['start.examples_failed']()}
+                description={m['start.examples_failed_body']()}
+                actions={
+                  <Button onClick={() => void examples.refetch()}>{m['common.retry']()}</Button>
+                }
+              />
+            ) : songs.length === 0 ? (
+              <InlineError tone="info" title={m['start.coming']()} />
+            ) : (
+              <ChoiceRowGroup
+                aria-labelledby={songsId}
+                value={chosen?.id ?? null}
+                onValueChange={(value) => go({ ...search, song: value as string })}
+              >
+                {songs.map((example) => (
+                  <ChoiceRow
+                    key={example.id}
+                    value={example.id}
+                    label={example.title}
+                    description={
+                      example === suggested
+                        ? `${m['start.suggested']()} · ${exampleMeta(example)}`
+                        : exampleMeta(example)
+                    }
+                  />
+                ))}
+              </ChoiceRowGroup>
+            )}
+            {start.failed && <InlineError title={m['system.error']()} />}
+          </Question>
+          <OwnSong signedIn={signedIn} />
+        </div>
       </div>
+      {chosen && (
+        <StartBar
+          example={chosen}
+          level={answers.level}
+          starting={start.pending}
+          onStart={() => start.run(chosen)}
+        />
+      )}
     </FocusShell>
   )
 }
 
-function InstrumentStep({ onPick }: { onPick: (instrument: InstrumentName) => void }) {
-  const coming = m['start.instrument_coming']()
+function Question({
+  id,
+  title,
+  children,
+}: {
+  id: string
+  title: string
+  children: React.ReactNode
+}) {
   return (
-    <>
-      <h1 className="text-2xl">{m['start.instrument_title']()}</h1>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ChoiceCard
-          icon={<GuitarIcon />}
-          title={m['instrument.guitar']()}
-          onClick={() => onPick('guitar')}
-        />
-        <ChoiceCard
-          icon={<BassIcon />}
-          title={m['instrument.bass']()}
-          onClick={() => onPick('bass')}
-        />
-        <ChoiceCard
-          icon={<PianoIcon />}
-          title={m['instrument.piano']()}
-          description={coming}
-          unavailable
-        />
-        <ChoiceCard
-          icon={<DrumIcon />}
-          title={m['instrument.drums']()}
-          description={coming}
-          unavailable
-        />
-        <ChoiceCard
-          icon={<Music2Icon />}
-          title={m['instrument.other']()}
-          onClick={() => onPick('other')}
-        />
-      </div>
-    </>
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="text-title">
+        {title}
+      </h2>
+      {children}
+    </section>
   )
 }
 
-function LevelStep({ onPick }: { onPick: (level: LevelName) => void }) {
+/**
+ * The one primary action, kept in reach at the bottom of the screen with what it will do: the
+ * song, the part and the bars it loops at the starting speed (wrapping on phones, never cut off).
+ */
+function StartBar({
+  example,
+  level,
+  starting,
+  onStart,
+}: {
+  example: ExampleSong
+  level: LevelName
+  starting: boolean
+  onStart: () => void
+}) {
+  const bars = `${example.loop.start_bar + 1}–${example.loop.end_bar + 1}`
   return (
-    <>
-      <h1 className="text-2xl">{m['start.level_title']()}</h1>
-      <div className="flex flex-col gap-3">
-        <ChoiceCard
-          title={m['settings.level_just_started']()}
-          onClick={() => onPick('just_started')}
-        />
-        <ChoiceCard title={m['settings.level_few_songs']()} onClick={() => onPick('few_songs')} />
-        <ChoiceCard title={m['settings.level_returning']()} onClick={() => onPick('returning')} />
-      </div>
-    </>
-  )
-}
-
-// Chord names are notation, not copy: the same in every language.
-const SAMPLE = ['Am', 'F'] as const
-
-const DISTANCES: { value: Distance; title: () => string; hint: () => string }[] = [
-  {
-    value: 'desk',
-    title: () => m['settings.distance_desk'](),
-    hint: () => m['start.screen_desk_hint'](),
-  },
-  {
-    value: 'stand',
-    title: () => m['settings.distance_stand'](),
-    hint: () => m['start.screen_stand_hint'](),
-  },
-  {
-    value: 'floor',
-    title: () => m['settings.distance_floor'](),
-    hint: () => m['start.screen_floor_hint'](),
-  },
-]
-
-// Where's your screen? (26 §6.3): choosing applies the distance preset at once, so the sample
-// below is read at the real size; Skip keeps what was there before.
-function ScreenStep({ onDone }: { onDone: () => void }) {
-  const distance = useDisplay((s) => s.distance)
-  const update = useDisplay((s) => s.update)
-  const before = useRef(distance)
-  return (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl">{m['start.screen_title']()}</h1>
-        <p className="text-base text-muted-foreground">{m['start.screen_hint']()}</p>
-      </div>
-      <RadioCardGroup
-        value={distance ?? null}
-        onValueChange={(value) => update({ distance: value as Distance })}
-        aria-label={m['start.screen_title']()}
-        className="sm:grid-cols-3"
-      >
-        {DISTANCES.map((d) => (
-          <RadioCard key={d.value} value={d.value} title={d.title()} description={d.hint()} />
-        ))}
-      </RadioCardGroup>
-      <section
-        aria-labelledby="readable"
-        className="flex flex-col gap-3 rounded-xl border border-border bg-paper p-4 text-ink"
-      >
-        <h2 id="readable" className="text-base font-semibold">
-          {m['start.can_you_read']()}
-        </h2>
-        <div className="flex flex-wrap items-baseline gap-6">
-          <span className="font-reading text-read-chord-current font-semibold">{SAMPLE[0]}</span>
-          <span className="font-reading text-read-chord">{SAMPLE[1]}</span>
-          <span
-            role="img"
-            aria-label={m['start.sample_tab']()}
-            className="font-reading text-read-tab font-semibold tabular-nums"
-          >
-            0 2 2 1 0
+    <div
+      data-slot="start-bar"
+      className="sticky bottom-0 z-(--z-sticky) mt-auto border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="mx-auto flex w-full max-w-library items-center gap-4 px-4 py-3 sm:px-6">
+        <p className="flex min-w-0 flex-1 flex-col text-body-sm text-muted-foreground">
+          <span className="text-label text-foreground sm:truncate">{example.title}</span>
+          <span className="sm:truncate">
+            {m['start.plan']({
+              part: partOf(example),
+              bars,
+              speed: formatPercent(startingSpeed(example, level)),
+            })}
           </span>
-        </div>
-      </section>
-      <div className="flex flex-wrap gap-3">
-        <Button variant="primary" size="practice-2" onClick={onDone}>
-          {m['start.continue']()}
-        </Button>
-        <Button
-          variant="ghost"
-          size="practice-2"
-          onClick={() => {
-            update({ distance: before.current })
-            onDone()
-          }}
-        >
-          {m['start.skip']()}
+        </p>
+        <Button variant="primary" size="lg" loading={starting} onClick={onStart}>
+          {m['start.start']()}
         </Button>
       </div>
-    </>
+    </div>
+  )
+}
+
+/**
+ * Opens the chosen example in practice. A visitor practises it on the device with the guide
+ * (?guide); a signed-in learner gets it as a song in their library first. Either way the starting
+ * speed becomes this device's default for new songs too (13 §1).
+ */
+function useStart({
+  signedIn,
+  instrument,
+  level,
+}: {
+  signedIn: boolean
+  instrument: InstrumentName
+  level: LevelName
+}) {
+  const navigate = useNavigate()
+  const claim = useMutation({
+    mutationFn: (example: ExampleSong) =>
+      client.examples.claim({
+        id: example.id,
+        instrument,
+        level,
+        loops: [],
+        sessions: [],
+        attempts: [],
+        corrections: [],
+      }),
+    onSuccess: ({ song_id }, example) =>
+      navigate({
+        to: '/songs/$songId/practice',
+        params: { songId: song_id },
+        search: examplePractice(example, instrument, level),
+      }),
+  })
+  return {
+    pending: claim.isPending,
+    failed: claim.isError,
+    run: (example: ExampleSong) => {
+      usePracticeDefaults.getState().update({ speedPct: startingSpeed(example, level) })
+      if (signedIn) {
+        claim.mutate(example)
+        return
+      }
+      void navigate({
+        to: '/songs/$songId/practice',
+        params: { songId: example.song.id },
+        search: { ...examplePractice(example, instrument, level), guide: true },
+      })
+    },
+  }
+}
+
+/**
+ * A song of one's own: Add song on its file, link or record tab, where the part picker follows.
+ * Songs are analysed on Splitune's workers and kept in an account, so a visitor creates one first.
+ */
+function OwnSong({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <ListGroup title={m['start.own_title']()}>
+        {SOURCES.map((source) => (
+          <ListRow
+            key={source.value}
+            media={source.icon}
+            title={source.title()}
+            meta={source.hint()}
+            render={
+              signedIn ? (
+                <Link to="/library" search={{ add: source.value }} />
+              ) : (
+                <Link to="/auth/sign-up" search={{ next: `/library?add=${source.value}` }} />
+              )
+            }
+          />
+        ))}
+      </ListGroup>
+      {!signedIn && (
+        <p className="text-caption text-muted-foreground">{m['start.own_account']()}</p>
+      )}
+    </div>
   )
 }

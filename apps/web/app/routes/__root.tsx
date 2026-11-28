@@ -33,14 +33,15 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { name: 'description', content: m['home.subhead']() },
-      // The browser chrome follows the page background (26 §2); Stage and an explicit appearance
-      // choice are page-level and not known before the first paint, so this follows the system.
+      // The browser chrome follows the page background (26 §2, §11): Light for a light system,
+      // Dark (the default and the no-JS page) otherwise. An explicit appearance choice is
+      // page-level and not known before the first paint. The first matching meta wins.
       {
         name: 'theme-color',
         media: '(prefers-color-scheme: light)',
         content: BACKGROUND_HEX.light,
       },
-      { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: BACKGROUND_HEX.dark },
+      { name: 'theme-color', content: BACKGROUND_HEX.dark },
       { name: 'apple-mobile-web-app-title', content: 'Splitune' },
       { title: m['meta.title']() },
     ],
@@ -50,7 +51,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
       {
         rel: 'preload',
-        href: '/fonts/InterVariable.woff2',
+        href: '/fonts/Figtree.woff2',
         as: 'font',
         type: 'font/woff2',
         crossOrigin: 'anonymous',
@@ -77,18 +78,26 @@ function Root() {
   // uploader stays out of pages that never upload.
   // The service worker and device telemetry start after the first render, outside the route
   // budgets (10 §9).
+  // A navigation while either chunk loads cancels it (WebKit then reports the import as failed);
+  // the next page load starts both again, and pending uploads stay stored until then.
   useEffect(() => {
-    void import('@/lib/after-render').then((page) => page.afterFirstRender())
+    void import('@/lib/after-render').then(
+      (page) => page.afterFirstRender(),
+      () => undefined,
+    )
   }, [])
   // Pages reached in the app (not loaded from the server) are kept for offline use too.
   const href = useRouterState({ select: (state) => state.location.href })
   useEffect(() => usePwa.getState().cachePage(href), [href])
   useEffect(() => {
     if (!me) return
-    void import('@/features/import/upload-manager').then((uploads) => {
-      uploads.connectUploads(queryClient)
-      return uploads.resumePendingUploads()
-    })
+    void import('@/features/import/upload-manager').then(
+      (uploads) => {
+        uploads.connectUploads(queryClient)
+        return uploads.resumePendingUploads()
+      },
+      () => undefined,
+    )
   }, [me, queryClient])
   return (
     <CSPProvider nonce={nonce}>

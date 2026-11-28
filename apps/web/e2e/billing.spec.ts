@@ -6,6 +6,7 @@ import {
   expectNoCardInputs,
   expectNoHorizontalScroll,
   signIn,
+  stubVideoStills,
 } from './helpers'
 
 // Step 14 acceptance (prompt 14): a Free user uses the Welcome analysis → the Lite allowance → the
@@ -26,8 +27,10 @@ async function importLink(type: 'Full' | 'Lite') {
   await page.getByRole('tab', { name: 'Link' }).click()
   await page.getByLabel('Link to a video or song').fill(LINK)
   await page.getByRole('radio', { name: new RegExp(`^${type}`) }).check()
-  await page.getByRole('button', { name: 'Import and analyse' }).click()
+  await page.getByRole('button', { name: 'Add and analyse' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
+  // Practice has opened (WebKit lets the next goto race the route's own settling otherwise).
+  await expect(page.getByRole('toolbar', { name: 'Playback' })).toBeVisible()
   const songId = new URL(page.url()).pathname.split('/')[2] as string
   songs.push(songId)
   return songId
@@ -61,7 +64,7 @@ async function advanceClock(days: number) {
 }
 
 async function checkBillingPage() {
-  await expectNoCardInputs(page)
+  await expectNoCardInputs(page, 'body')
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
 }
@@ -79,6 +82,7 @@ test.beforeAll(async ({ browser }, info) => {
     ...(baseURL ? { baseURL } : {}),
   })
   page = await context.newPage()
+  await stubVideoStills(page)
   await signIn(page, 'billing')
   // From here on: the sign-in helper waits out the shared per-IP limit (429s it handles).
   errors = collectErrors(page)
@@ -95,8 +99,10 @@ test.afterAll(async () => {
 
 test('billing: pricing shows Free and Plus without card fields or dark patterns', async () => {
   await page.goto('/pricing')
-  await expect(page.getByText('Demo mode — no real charges.')).toBeVisible()
+  await expect(page.getByText('Demo mode — no real charges. Payments are simulated.')).toBeVisible()
+  // The billing period is two equal choice rows, monthly chosen (23 §5).
   await expect(page.getByRole('radio', { name: /Monthly/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /Yearly/ })).not.toBeChecked()
   await expect(page.getByText('$9.99 a month')).toBeVisible()
   await expect(page.getByText('$79.99 a year')).toBeVisible()
   await expect(page.getByText(/most popular/i)).toHaveCount(0)
@@ -105,8 +111,9 @@ test('billing: pricing shows Free and Plus without card fields or dark patterns'
 
 test('billing: the Welcome analysis is the first full one, then Full is locked', async () => {
   await page.goto('/import')
+  // Add song (27 §3.6) preselects Full while the Welcome analysis is unused and badges it.
   await expect(
-    page.getByText('Your first full analysis is free — your part isolated, plus tab.'),
+    page.getByRole('dialog', { name: 'Add a song' }).getByText('Welcome · free'),
   ).toBeVisible()
   const songId = await importLink('Full')
   expect(await prioritiesOf(songId)).toEqual([100])
@@ -117,24 +124,33 @@ test('billing: the Welcome analysis is the first full one, then Full is locked',
 
 test('billing: the Lite allowance runs out with its exact limit and reset date', async () => {
   for (let i = 0; i < LITE_PER_MONTH; i++) await importLink('Lite')
-  await page.goto('/settings/billing')
-  await expect(
-    page.getByRole('main').getByText(/^0 of 5 Lite analyses left · resets /),
-  ).toBeVisible()
+  await page.goto('/settings/usage')
+  await expect(page.getByRole('meter', { name: 'Lite analyses' })).toHaveAttribute(
+    'aria-valuetext',
+    /^5 of 5 used, Resets /,
+  )
   await page.goto('/import')
   await expect(
     page.getByText(/You've used this month's 5 Lite analyses\. They reset on \d+ \w+/),
   ).toBeVisible()
-  // Nothing can start: Full is Plus' and Lite is used up (the page reopens on the Link tab).
+  // Nothing can start: Full is Plus' and Lite is used up (`/import` opens Add song on File).
+  await page.getByRole('tab', { name: 'Link' }).click()
   await expect(page.getByRole('radio', { name: /^Lite/ })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Import and analyse' })).toBeDisabled()
+  // The submit is never disabled in advance: pressed, it starts nothing and the reason stays.
+  await page.getByRole('button', { name: 'Add and analyse' }).click()
+  await expect(page.getByRole('tab', { name: 'Link' })).toBeVisible()
+  await expect(
+    page.getByText(/You've used this month's 5 Lite analyses\. They reset on \d+ \w+/),
+  ).toBeVisible()
+  await expect(page).not.toHaveURL(/\/practice/)
 })
 
 test('billing: a declined payment changes nothing, a successful one upgrades to Plus', async () => {
   await page.getByRole('button', { name: 'See Plus' }).first().click()
   await expect(page.getByRole('heading', { name: 'Plus gives you' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Monthly/ })).toBeChecked()
-  await expectNoCardInputs(page, '[data-slot=drawer-popup]')
+  // A dialog on wide screens, a bottom sheet on phones: both are role=dialog, over Add song's.
+  await expectNoCardInputs(page, page.getByRole('dialog', { name: 'Plus gives you' }))
   await expectAccessible(page)
   await page.getByRole('button', { name: 'Continue to checkout' }).click()
 
@@ -147,7 +163,8 @@ test('billing: a declined payment changes nothing, a successful one upgrades to 
   ).toBeVisible()
   await page.getByRole('button', { name: 'Simulate successful payment' }).click()
 
-  await expect(page).toHaveURL(/\/settings\/billing\?checkout=success/)
+  // The mock checkout returns to /settings/billing, which lands on Plan (27 §1).
+  await expect(page).toHaveURL(/\/settings\/plan\?checkout=success$/)
   await expect(
     page.getByText(/^You're on Plus\. 15 full analyses a month, resets \d+ \w+/),
   ).toBeVisible()
@@ -158,8 +175,11 @@ test('billing: a declined payment changes nothing, a successful one upgrades to 
 test('billing: Plus allows a Full analysis and queues it first', async () => {
   const songId = await importLink('Full')
   expect(await prioritiesOf(songId)).toEqual([50])
-  await page.goto('/settings/billing')
-  await expect(page.getByRole('main').getByText(/^14 of 15 full analyses left/)).toBeVisible()
+  await page.goto('/settings/usage')
+  await expect(page.getByRole('meter', { name: 'Full analyses' })).toHaveAttribute(
+    'aria-valuetext',
+    /^1 of 15 used, Resets /,
+  )
 })
 
 test('billing: the portal shows the plan, and Settings cancels in one tap', async () => {
@@ -168,7 +188,7 @@ test('billing: the portal shows the plan, and Settings cancels in one tap', asyn
   await expect(page).toHaveURL(/\/billing\/mock-portal\?session=/)
   await expect(page.getByText(/^Renews on \d+ \w+/)).toBeVisible()
   await checkBillingPage()
-  await page.getByRole('link', { name: 'Back to Plan & billing' }).click()
+  await page.getByRole('link', { name: 'Back to Plan' }).click()
 
   await page.getByRole('button', { name: 'Cancel Plus' }).click()
   await expect(
@@ -186,11 +206,13 @@ test('billing: Plus lasts to the period end, then the account is back on Free', 
   await page.reload()
   await expect(page.getByText('Free', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'See Plus' })).toBeVisible()
-  // A new month on the billing clock: the Lite allowance is back.
-  await expect(
-    page.getByRole('main').getByText(/^5 of 5 Lite analyses left · resets /),
-  ).toBeVisible()
   await checkBillingPage()
+  // A new month on the billing clock: the Lite allowance is back.
+  await page.goto('/settings/usage')
+  await expect(page.getByRole('meter', { name: 'Lite analyses' })).toHaveAttribute(
+    'aria-valuetext',
+    /^0 of 5 used, Resets /,
+  )
 })
 
 // Fetches a navigation cancels are already left out by collectErrors (helpers.ts).

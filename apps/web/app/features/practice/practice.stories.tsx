@@ -1,19 +1,28 @@
+import type { Analysis } from '@splitune/contracts'
 import chords from '@splitune/contracts/fixtures/chords.json'
 import summary from '@splitune/contracts/fixtures/summary.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { usePracticeDefaults } from '@/lib/display-store'
+import type { z } from 'zod'
+import { orpc } from '@/lib/api'
+import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
+import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { EditPage } from './edit-page'
 import { GlanceView } from './glance-view'
+import { useKeys } from './keys-store'
+import { ACTIONS } from './model/keymap'
 import { PracticeProvider, type PracticeSearch } from './practice-context'
-import { PracticeLoading } from './practice-loading'
+import { PracticeError, PracticeLoading } from './practice-loading'
 import { PracticePage } from './practice-page'
+import { usePracticeUi } from './practice-store'
 import {
   ALL,
   ALL_BASS,
   BASS_LINE,
+  coarse,
   DRUM_NOTES_SWING,
   DRUM_STEMS,
   DRUM_SUMMARY,
@@ -26,17 +35,63 @@ import {
   PIANO_SUMMARY,
   PIANO_SUMMARY_BELOW_GATE,
   SONG_ID,
+  type StoryClip,
   seed,
+  storyClip,
+  storyLadder,
   tone,
   VOCAL_LINE,
   VOCAL_STEMS,
   VOCAL_SUMMARY,
 } from './practice-story-data'
 
-// The practice screen (27 §3.7) on the contracts' 8-bar Am–F–C–G fixture: the progressive states
-// as artefacts land (§3.7.3), the chords-only fallback, the editor and mixer overlays, Dark and
-// Stage, and the phone glance view. Audio is a generated tone; nothing reaches the network.
-const meta = { title: 'Screens/Practice', parameters: { layout: 'fullscreen' } } satisfies Meta
+// The practice screen (27 §3.7) on the contracts' 8-bar Am–F–C–G fixture: the desktop regions at
+// 1200 px (the story runner's default) and at 1440 / 1180 / below 1180 / below 1024 (Main.dc.html),
+// the inspector's tabs, the progressive states as artefacts land (§3.7.3), failures, follow modes,
+// playhead styles, reduced motion, the keymap, the chords-only fallback, Light and Stage, the
+// tablet and phone arrangements and every instrument's views. Audio is a generated tone; nothing
+// reaches the network.
+const VIEWPORTS = {
+  desktop1440: {
+    name: 'Desktop 1440',
+    styles: { width: '1440px', height: '900px' },
+    type: 'desktop',
+  },
+  desktop1280: {
+    name: 'Desktop 1280',
+    styles: { width: '1280px', height: '720px' },
+    type: 'desktop',
+  },
+  desktop1180: {
+    name: 'Desktop 1180',
+    styles: { width: '1180px', height: '820px' },
+    type: 'desktop',
+  },
+  desktop1100: {
+    name: 'Desktop 1100',
+    styles: { width: '1100px', height: '820px' },
+    type: 'desktop',
+  },
+  desktop1000: {
+    name: 'Desktop 1000',
+    styles: { width: '1000px', height: '760px' },
+    type: 'desktop',
+  },
+  tablet768: {
+    name: 'Tablet 768',
+    styles: { width: '768px', height: '1024px' },
+    type: 'tablet',
+  },
+  phone375: {
+    name: 'Phone 375',
+    styles: { width: '375px', height: '812px' },
+    type: 'mobile',
+  },
+}
+const meta = {
+  title: 'Screens/Practice',
+  parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
+} satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
@@ -56,7 +111,202 @@ const playable = async (canvasElement: HTMLElement) => {
   return canvas
 }
 
-/** Loading (27 §4): the regions as skeletons; "Loading your song…" after 1 s. */
+// A chord every half bar from 12 names (like the "Stitch Up" example): more chips than fit.
+const NAMES = [
+  'E:min7',
+  'A:7',
+  'D:maj7',
+  'B:hdim7',
+  'G:sus4',
+  'C:maj7',
+  'F#:min7',
+  'Bb:maj',
+  'Eb:dim',
+  'Ab:aug',
+  'Db:maj7',
+  'C:min7',
+]
+const MANY_CHORDS = {
+  ...chords,
+  segments: Array.from({ length: 16 }, (_, i) => {
+    const label = NAMES[i % NAMES.length] as string
+    const confidence = [0.92, 0.7, 0.2][i % 3] as number
+    return {
+      id: `c${String(i).padStart(4, '0')}`,
+      confidence,
+      confidence_raw: confidence,
+      t0: 0.5 + i * 1.2,
+      t1: 0.5 + (i + 1) * 1.2,
+      label,
+      top_k: [{ label, prob: confidence }],
+      beat_aligned: true,
+    }
+  }),
+}
+
+// A phone held upright (26 §7): the story runner has no touch, so the feature queries answer as a
+// 375 px phone would, at that viewport.
+const phone = () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false })
+const PHONE_375 = { viewport: { value: 'phone375', isRotated: false } }
+const TABLET_768 = { viewport: { value: 'tablet768', isRotated: false } }
+
+/** The Tools button names the mix in play when it is one of the presets, and "Tools" otherwise. */
+const MIXED = /^(Tools|Your part loud|Minus-one|Rhythm only|Original)$/
+const toolsButton = (canvas: {
+  getByRole: (role: 'toolbar', o: { name: string }) => HTMLElement
+}) =>
+  canvas
+    .getByRole('toolbar', { name: 'Playback' })
+    .querySelector('[aria-keyshortcuts=X]') as HTMLElement
+
+/** Whether a control has a fill, measured against a quiet control beside it that has none: Play
+ * is the screen's one filled control (26 §1.2). */
+const isFilled = (control: HTMLElement, quiet: HTMLElement) =>
+  getComputedStyle(control).backgroundColor !== getComputedStyle(quiet).backgroundColor
+
+/** The speed readout's printed number (its name says the speed at once; the number counts). */
+const shownSpeed = (readout: HTMLElement) =>
+  readout.querySelector('[aria-hidden] > span') as HTMLElement
+
+/** The tools panel (Loop · Mix · Progress · Fix): docked beside the music from 1180 px, never
+ * over the transport; asserted as a frame (its tabs and where it sits), not by what a tab holds. */
+const toolsFrame = async (canvasElement: HTMLElement, tab: RegExp) => {
+  const canvas = within(canvasElement)
+  const body = within(canvasElement.ownerDocument.body)
+  const selected = await waitFor(
+    () => {
+      const found = body
+        .getAllByRole('tab', { name: tab })
+        .find((t) => t.getAttribute('aria-selected') === 'true')
+      if (!found) throw new Error('no selected tab yet')
+      return found
+    },
+    { timeout: 10_000 },
+  )
+  await expect(selected).toBeVisible()
+  const panel = await body.findByRole('tabpanel', undefined, { timeout: 10_000 })
+  await waitFor(() => expect(panel).toBeVisible())
+  // The panel (docked, a drawer or a sheet) stops above the transport; Fix mode swaps the
+  // transport for its own dock, which the panel never covers either.
+  const frame = panel.closest('[data-slot=inspector]') as HTMLElement
+  const bottom = (
+    canvas.queryByRole('toolbar', { name: 'Playback' }) ??
+    (canvasElement.querySelector('[data-slot=transport], [data-slot=fix-dock]') as HTMLElement)
+  )?.getBoundingClientRect().top
+  if (bottom !== undefined) {
+    await waitFor(() =>
+      expect(frame.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom + 1),
+    )
+  }
+  return panel
+}
+
+/** The transport keeps every control whole: side by side, inside its own edge and the viewport,
+ * and at least 44 px each way. */
+const transportWhole = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  const view = canvasElement.ownerDocument.defaultView as Window
+  const transport = canvas.getByRole('toolbar', { name: 'Playback' })
+  await expect(transport.scrollWidth).toBeLessThanOrEqual(transport.clientWidth)
+  const edge = transport.getBoundingClientRect()
+  const controls = [...transport.querySelectorAll<HTMLElement>('button, [role=slider]')]
+    .filter((control) => control.offsetParent !== null)
+    .map((control) => ({
+      name: control.getAttribute('aria-label') ?? control.textContent ?? '',
+      box: control.getBoundingClientRect(),
+    }))
+  await expect(controls.length).toBeGreaterThan(4)
+  for (const { name, box } of controls) {
+    await expect(Math.round(box.width), name).toBeGreaterThanOrEqual(44)
+    await expect(Math.round(box.height), name).toBeGreaterThanOrEqual(44)
+    await expect(box.left, name).toBeGreaterThanOrEqual(edge.left - 0.5)
+    await expect(box.right, name).toBeLessThanOrEqual(Math.min(edge.right, view.innerWidth) + 0.5)
+  }
+  for (const [i, a] of controls.entries()) {
+    for (const b of controls.slice(i + 1)) {
+      const overlap =
+        Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+        Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1
+      await expect(overlap, `${a.name} / ${b.name}`).toBe(false)
+    }
+  }
+}
+
+/**
+ * The music leads (26 §1.2, s47 direction §2): the notation takes at least `share` of the
+ * viewport's height, and the transport keeps every control whole, side by side, inside its own
+ * edge and the viewport, and at least 44 px each way.
+ */
+const layoutHolds = async (canvasElement: HTMLElement, share: number | null, bars: number) => {
+  const canvas = await playable(canvasElement)
+  const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+  await waitFor(() => expect(tab).toBeVisible())
+  const view = canvasElement.ownerDocument.defaultView as Window
+  if (share !== null) {
+    const notation = canvasElement.querySelector('[data-slot=notation]') as HTMLElement
+    await waitFor(() =>
+      expect(notation.getBoundingClientRect().height / view.innerHeight).toBeGreaterThanOrEqual(
+        share,
+      ),
+    )
+  }
+  // As many bars a system as fit legibly: each is wide enough that rests and digits stay apart.
+  // alphaTab draws the systems after the tab region shows, which takes seconds under a full run.
+  await waitFor(
+    () => {
+      const targets = [...tab.querySelectorAll<HTMLElement>('[data-slot=bar-target]')].map(
+        (target) => target.getBoundingClientRect(),
+      )
+      const first = targets.filter((box) => Math.abs(box.top - (targets[0]?.top ?? 0)) < 1)
+      expect(first).toHaveLength(bars)
+      for (const box of first) expect(box.width).toBeGreaterThanOrEqual(240)
+    },
+    { timeout: 10_000 },
+  )
+  await transportWhole(canvasElement)
+}
+
+/** A ready song at 1440 × 900: the notation takes at least 70 % of the height; the transport
+ * fits, every control at least 44 px. */
+export const LayoutDesktop: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: ({ canvasElement }) => layoutHolds(canvasElement, 0.7, 4),
+}
+
+export const LayoutDesktopDaylight: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: ({ canvasElement }) => layoutHolds(canvasElement, 0.7, 4),
+}
+
+/** A ready song on a 375 × 812 phone: the tab at one bar a line takes at least 55 % of the
+ * height; the status row and two transport rows fit with nothing overlapping. */
+export const LayoutPhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { ...PHONE_375 },
+  play: ({ canvasElement }) => layoutHolds(canvasElement, 0.55, 1),
+}
+
+export const LayoutPhoneDaylight: Story = {
+  beforeEach: phone,
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { appearance: 'light', ...PHONE_375 },
+  play: ({ canvasElement }) => layoutHolds(canvasElement, 0.55, 1),
+}
+
+/** An upright 768 px tablet: two bars a line, and the stacked transport fits with 44 px targets. */
+export const LayoutTablet: Story = {
+  beforeEach: () => coarse({ '(orientation: landscape)': false }),
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { ...TABLET_768 },
+  play: ({ canvasElement }) => layoutHolds(canvasElement, null, 2),
+}
+
+/** Loading (27 §4): the screen's own regions as skeletons (the song map, the paper with its
+ * staff lines, the key row and the transport), so nothing moves when the song arrives; "Loading
+ * your song…" after 1 s. */
 export const Loading: Story = {
   render: () => (
     <AppStory path={`/songs/${SONG_ID}/practice`}>
@@ -66,33 +316,347 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+    for (const slot of ['loading-map', 'loading-paper', 'loading-transport']) {
+      await expect(canvasElement.querySelector(`[data-slot=${slot}]`)).toBeVisible()
+    }
+    // The transport's skeleton stands where the transport will: at the bottom edge, 80 px.
+    const transport = canvasElement.querySelector('[data-slot=loading-transport]') as HTMLElement
+    const view = canvasElement.ownerDocument.defaultView as Window
+    await expect(Math.round(transport.getBoundingClientRect().bottom)).toBe(view.innerHeight)
+    await expect(Math.round(transport.getBoundingClientRect().height)).toBe(80)
     await expect(
       await canvas.findByText('Loading your song…', undefined, { timeout: 3_000 }),
     ).toBeVisible()
   },
 }
 
-/** Local audio only (27 §3.7.3): the paper placeholder with the analysis stages. */
+/** Loading on a phone: the status row over two rows of controls, as the transport will be. */
+export const LoadingPhone: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`}>
+      <PracticeLoading slowText={m['practice.loading']()} />
+    </AppStory>
+  ),
+  globals: { appearance: 'light', ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const transport = canvasElement.querySelector('[data-slot=loading-transport]') as HTMLElement
+    await expect(transport.getBoundingClientRect().height).toBeGreaterThan(100)
+    await expect(
+      await within(canvasElement).findByText('Loading your song…', undefined, { timeout: 3_000 }),
+    ).toBeVisible()
+  },
+}
+
+/** The song couldn't be fetched (27 §5.4): what happened, that it is usually the connection,
+ * Try again and the way back, inside the focus shell. */
+export const LoadFailed: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`}>
+      <PracticePage songId={SONG_ID} search={{}} fetchAudio={tone} />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const error = await canvas.findByRole('alert', undefined, { timeout: 20_000 })
+    await expect(within(error).getByText(m['practice.load_failed']())).toBeVisible()
+    await expect(within(error).getByText(m['practice.load_failed_hint']())).toBeVisible()
+    await expect(within(error).getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(within(error).getByRole('link', { name: 'Back to the library' })).toBeVisible()
+  },
+}
+
+export const LoadFailedPhone: Story = {
+  ...LoadFailed,
+  globals: { appearance: 'light', ...PHONE_375 },
+}
+
+/** The song is gone: no Try again (it can't help), the way back to the library. */
+export const SongGone: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`}>
+      <PracticeError
+        title={m['error.not_found']()}
+        retryLabel={m['common.try_again']()}
+        backLabel={m['practice.back_to_library']()}
+      />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const error = canvas.getByRole('alert')
+    await expect(within(error).queryByRole('button', { name: 'Try again' })).toBeNull()
+    await expect(within(error).getByRole('link', { name: 'Back to the library' })).toBeVisible()
+  },
+}
+
+/** Local audio only (27 §3.7.3): Getting ready over a faint staff, the stages with what each
+ * leaves, What works now as hairline rows whose state is a glyph and a word, and the analysing
+ * status in the top bar. No card: the status sits on the paper. */
 export const Analysing: Story = {
   render: screen([], { running: true }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(canvas.getByText("Tab will appear here as soon as it's ready")).toBeVisible()
-    await expect(canvas.getByRole('progressbar')).toBeVisible()
+    const ready = await canvas.findByRole('region', { name: m['practice.getting_ready']() })
+    await expect(ready).toBeVisible()
+    await expect(within(ready).getByRole('progressbar')).toBeVisible()
+    await expect(getComputedStyle(ready).borderTopWidth).toBe('0px')
+    const works = canvas.getByRole('region', { name: m['practice.what_works_now']() })
+    const rows = within(works).getAllByRole('listitem')
+    await expect(rows.length).toBeGreaterThan(2)
+    for (const row of rows) {
+      await expect(row.querySelector('[data-slot=status] svg')).not.toBeNull()
+    }
+    await expect(await canvas.findByText(/^Analysing 4 of 8/)).toBeVisible()
+    // Before the stems the Tools button says Tools, not a mix.
+    await expect(toolsButton(canvas)).toHaveAccessibleName('Tools')
   },
 }
 
-/** + beats: bar-snapped loops on the timeline, count-in available; the paper keeps the status. */
+export const AnalysingDaylight: Story = {
+  ...Analysing,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+}
+
+/** Getting ready on a phone: the stages and What works now stack in the paper, and the analysing
+ * status in the top bar stays clear of the back link. */
+export const AnalysingPhone: Story = {
+  beforeEach: phone,
+  render: screen([], { running: true }),
+  globals: { ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
+    ).toBeVisible()
+    const status = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('[data-slot=analysing]')
+      if (!found) throw new Error('no analysing status yet')
+      return found
+    })
+    const back = (
+      canvas.getAllByRole('link', { name: /library/i })[0] as HTMLElement
+    ).getBoundingClientRect()
+    await expect(status.getBoundingClientRect().left).toBeGreaterThanOrEqual(back.right)
+  },
+}
+
+/** + beats: bar loops, count-in and the click work on the original; the card says so. */
 export const BeatsFound: Story = {
   render: screen(['beats'], { running: true }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByText('You can already loop and slow the original'),
-    ).toBeVisible()
-    await expect(canvas.queryByRole('list', { name: 'Bars' })).toBeNull()
+    await expect(await canvas.findByText(m['practice.practise_already_beats']())).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Count-in' })).toBeEnabled()
   },
+}
+
+/** After tagging and before separation: "We hear guitar, bass, drums and vocals." with the part
+ * question, Yes, guitar and Pick another (27 §3.7.3). */
+export const PartQuestion: Story = {
+  beforeEach: () => localStorage.removeItem('splitune.part-confirmed'),
+  render: screen(['beats'], { running: true, heard: ['guitar', 'bass', 'drums', 'vocals'] }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByText('We hear guitar, bass, drums and vocals.', undefined, {
+        timeout: 10_000,
+      }),
+    ).toBeVisible()
+    const question = canvas.getByRole('region', { name: 'Is guitar the part you play?' })
+    await expect(question).toBeVisible()
+    // The one decision comes before the stages, and its answer is not a second filled control.
+    const stages = canvas.getByRole('region', { name: m['practice.getting_ready']() })
+    await expect(
+      question.compareDocumentPosition(stages) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const yes = canvas.getByRole('button', { name: 'Yes, guitar' })
+    await expect(isFilled(yes, canvas.getByRole('button', { name: 'Pick another' }))).toBe(false)
+    await expect(canvas.getByRole('button', { name: 'Pick another' })).toBeVisible()
+  },
+}
+
+/** Yes, guitar answers the question: it leaves the paper, and the stages carry on. */
+export const PartQuestionAnswered: Story = {
+  ...PartQuestion,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const yes = await canvas.findByRole('button', { name: 'Yes, guitar' }, { timeout: 10_000 })
+    await userEvent.click(yes)
+    await expect(canvas.queryByText('Is guitar the part you play?')).toBeNull()
+    await expect(canvas.getByRole('region', { name: m['practice.getting_ready']() })).toBeVisible()
+  },
+}
+
+/** The part question on a phone, where the chords are in and the glance view shows: the
+ * question still reaches the learner, above the current chord. */
+export const PartQuestionPhone: Story = {
+  beforeEach: () => {
+    localStorage.removeItem('splitune.part-confirmed')
+    return phone()
+  },
+  render: screen(['beats', 'chords'], {
+    running: true,
+    heard: ['guitar', 'bass', 'drums', 'vocals'],
+  }),
+  globals: { ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const glance = await canvas.findByRole('region', { name: 'Current chord' })
+    const question = await within(glance).findByRole(
+      'region',
+      { name: 'Is guitar the part you play?' },
+      { timeout: 10_000 },
+    )
+    await expect(question).toBeVisible()
+    await expect(within(question).getByRole('button', { name: 'Yes, guitar' })).toBeVisible()
+  },
+}
+
+export const PartQuestionDaylight: Story = {
+  ...PartQuestion,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByRole(
+        'region',
+        { name: 'Is guitar the part you play?' },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible()
+  },
+}
+
+/** The processing machine is offline: said once, with what happens next, never a stalled bar and
+ * never a time it can't keep. What works now says Waiting with the queued glyph, and nothing in
+ * it turns. */
+export const WorkerOffline: Story = {
+  render: screen(['beats'], { workerOffline: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(await canvas.findByText(m['analysis.queued_offline']())).toBeVisible()
+    await expect(canvas.queryByText(/min left/)).toBeNull()
+    await expect(canvas.queryByText(/^~\d/)).toBeNull()
+    const works = canvas.getByRole('region', { name: m['practice.what_works_now']() })
+    await expect(within(works).queryByText(/^In about/)).toBeNull()
+    await expect(works.querySelector('[data-slot=status][data-kind=working]')).toBeNull()
+    const waiting = within(works).getAllByText(m['practice.unlock_queued']())
+    await expect(waiting.length).toBeGreaterThan(0)
+    for (const word of waiting) {
+      await expect(word.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'queued')
+    }
+    await expect(within(works).getAllByText(m['practice.unlock_queued_when']()).length).toBe(
+      waiting.length,
+    )
+  },
+}
+
+export const WorkerOfflineDaylight: Story = {
+  ...WorkerOffline,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+}
+
+/** A failed run whose decode stage ends with `code` (the fixture's failure is unsupported_media). */
+const failedWith = (code: string) => (client: QueryClient) => {
+  seed([], { analysisFailed: true })(client)
+  const song = client.getQueryData<{ latest_analysis?: { id: string } | null }>(
+    orpc.songs.get.queryKey({ input: { id: SONG_ID } }),
+  )
+  const key = orpc.analyses.get.queryKey({ input: { id: song?.latest_analysis?.id ?? '' } })
+  client.setQueryData(
+    key,
+    (run: z.infer<typeof Analysis> | undefined) =>
+      run && {
+        ...run,
+        stages: { ...run.stages, decode: { status: 'failed' as const, error_code: code } },
+      },
+  )
+}
+
+/** A failed analysis (27 §3.11): what happened as the title, and below it why and that it used no
+ * analysis, in one unboxed message; Try again and the way back. Play stays the screen's one filled
+ * control. */
+const analysisFailed: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const failure = await canvas.findByRole('alert', undefined, { timeout: 20_000 })
+  await expect(within(failure).getByText(m['analysis.failed_title']())).toBeVisible()
+  await expect(within(failure).getByText(m['library.didnt_use']())).toBeVisible()
+  const retry = within(failure).getByRole('button', { name: m['common.try_again']() })
+  await expect(retry).toBeVisible()
+  await expect(
+    isFilled(retry, within(failure).getByRole('link', { name: 'Back to the library' })),
+  ).toBe(false)
+  await expect(
+    within(failure).getByRole('link', { name: m['practice.back_to_library']() }),
+  ).toBeVisible()
+  await expect(getComputedStyle(failure).borderTopWidth).toBe('0px')
+}
+
+export const AnalysisFailed: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={failedWith('worker_lost')}>
+      <PracticePage songId={SONG_ID} search={{}} fetchAudio={tone} />
+    </AppStory>
+  ),
+  play: analysisFailed,
+}
+
+export const AnalysisFailedDaylight: Story = {
+  ...AnalysisFailed,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+}
+
+/** A file that can't be decoded or isn't a supported format: running it again can't help, so the
+ * failure leads with Choose another file, back into Add song's File tab; the title says what
+ * happened and the description why, and that it used no analysis. */
+const fileUnreadable: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const failure = await canvas.findByRole('alert', undefined, { timeout: 20_000 })
+  const title = within(failure).getByText(m['analysis.failed_title']())
+  await expect(title).not.toHaveTextContent(m['library.didnt_use']())
+  await expect(
+    within(failure).getByText(`${m['import.unreadable']()} ${m['library.didnt_use']()}`),
+  ).toBeVisible()
+  const links = within(failure).getAllByRole('link')
+  await expect(links[0]).toHaveAccessibleName(m['import.choose_another']())
+  await expect(links[0]).toHaveAttribute('href', '/library?add=file')
+  await expect(within(failure).queryByRole('button', { name: m['common.try_again']() })).toBeNull()
+  await expect(
+    within(failure).getByRole('link', { name: m['practice.back_to_library']() }),
+  ).toBeVisible()
+}
+
+export const AnalysisFileUnreadable: Story = {
+  render: screen([], { analysisFailed: true }),
+  play: fileUnreadable,
+}
+
+export const AnalysisFileUnreadableDaylight: Story = {
+  ...AnalysisFileUnreadable,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+}
+
+/** The failure on a phone: the same message in the paper, above the transport. */
+const analysisFailedPhone: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const failure = await canvas.findByRole('alert', undefined, { timeout: 20_000 })
+  await expect(
+    within(failure).getByRole('link', { name: m['import.choose_another']() }),
+  ).toBeVisible()
+  const transport = canvas.getByRole('toolbar', { name: 'Playback' }).getBoundingClientRect()
+  await expect(failure.getBoundingClientRect().bottom).toBeLessThanOrEqual(transport.top)
+}
+
+export const AnalysisFailedPhone: Story = {
+  beforeEach: phone,
+  render: screen([], { analysisFailed: true }),
+  globals: { appearance: 'dark', ...PHONE_375 },
+  play: analysisFailedPhone,
+}
+
+export const AnalysisFailedPhoneDaylight: Story = {
+  ...AnalysisFailedPhone,
+  globals: { appearance: 'light', ...PHONE_375 },
 }
 
 /** Pedal presses that can't act yet still answer in the PedalHud (12 §8): no loop, no stems. */
@@ -108,7 +672,7 @@ export const PedalBeforeLoop: Story = {
   },
 }
 
-/** + stems + chords: the chord strip and the chord sheet, and the mixer. */
+/** + stems + chords: the chord strip over the chord sheet, and the mix named on Tools. */
 export const Chords: Story = {
   render: screen(['beats', 'stems', 'chords'], { running: true }),
   play: async ({ canvasElement }) => {
@@ -117,19 +681,69 @@ export const Chords: Story = {
     const sheet = await canvas.findByRole('region', { name: 'Chord sheet' }, { timeout: 10_000 })
     // Layers fade in (200 ms, 27 §3.7.3).
     await waitFor(() => expect(sheet).toBeVisible())
-    await expect(await canvas.findByRole('button', { name: 'Mix' })).toBeVisible()
+    await expect(canvasElement.querySelector('[data-slot=chord-strip]')).toBeVisible()
+    await waitFor(() => expect(toolsButton(canvas)).toHaveAccessibleName(MIXED))
   },
 }
 
-/** Separation failed (27 §3.7.3): beat and chords are ready, the reason where the stems would be. */
+/** The chord sheet's marks (26 §5): every name in ink; a probable chord has a dotted edge, an
+ * unsure one a dashed edge and a "?", named for screen readers; the playing bar has a 2 px ink
+ * line under it, and the loop an ink line along its top. Sharps are set as ♯, as on the strip. */
+const chordSheetMarks: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = await playable(canvasElement)
+  const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
+  await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
+  const sheet = await canvas.findByRole('region', { name: 'Chord sheet' }, { timeout: 10_000 })
+  await waitFor(() => expect(sheet).toBeVisible())
+  const chords = [...sheet.querySelectorAll<HTMLElement>('[data-slot=sheet-chord]')]
+  const ink = getComputedStyle(
+    chords.find((c) => c.getAttribute('data-confidence') === 'high') as HTMLElement,
+  ).color
+  const marked = chords.filter((c) => c.getAttribute('data-confidence') !== 'high')
+  await expect(marked.length).toBeGreaterThan(0)
+  for (const element of marked) {
+    const low = element.getAttribute('data-confidence') === 'low'
+    await expect(getComputedStyle(element).borderTopStyle).toBe(low ? 'dashed' : 'dotted')
+    if (low) await expect(element).toHaveTextContent(/\?, Unsure$/)
+    // The name stays ink: the edge carries the confidence, never the hue.
+    await expect(getComputedStyle(element).color).toBe(ink)
+  }
+  await expect(sheet).toHaveTextContent(/F♯m/)
+  await expect(sheet).not.toHaveTextContent(/F#/)
+  const looped = sheet.querySelector<HTMLElement>('[data-slot=bar-target][aria-pressed=true]')
+  await expect(looped && getComputedStyle(looped).borderTopWidth).toBe('2px')
+}
+
+export const ChordSheetMarks: Story = {
+  render: screen(ALL, { chords: MANY_CHORDS }, { loop: '3-4' }),
+  play: chordSheetMarks,
+}
+
+export const ChordSheetMarksDaylight: Story = {
+  render: screen(ALL, { chords: MANY_CHORDS }, { loop: '3-4' }),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: chordSheetMarks,
+}
+
+/** Separation failed (27 §3.7.3): one plain line says what's ready, with Try again (a re-run, which
+ * uses no allowance), and no allowance jargon. */
 export const StemsUnavailable: Story = {
   render: screen(['beats', 'chords'], { failedStage: 'separate' }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
+    const line = await canvas.findByText(m['practice.stems_unavailable']())
+    await expect(line).toBeVisible()
+    await expect(canvas.queryByText(/didn't use an analysis/)).toBeNull()
+    const banner = line.closest('[data-slot=banner]') as HTMLElement
     await expect(
-      await canvas.findByText(/Stems are unavailable right now; chords and beat are ready/),
+      within(banner).getByRole('button', { name: m['common.try_again']() }),
     ).toBeVisible()
   },
+}
+
+export const StemsUnavailableDaylight: Story = {
+  ...StemsUnavailable,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
 }
 
 /** + tab: everything (the primary state). */
@@ -143,17 +757,20 @@ export const Ready: Story = {
   },
 }
 
-/** Master volume on the transport: the fader by keyboard, mute, and unmute back to that level. */
+/** Master volume behind its icon at the transport's end: the fader by keyboard, mute, and unmute
+ * back to that level. */
 export const Volume: Story = {
   render: screen(ALL),
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    const group = canvas.getByRole('group', { name: 'Volume' })
-    const fader = within(group).getByRole('slider', { name: 'Volume' })
+    await userEvent.click(canvas.getByRole('button', { name: /^Volume: 100\s%$/ }))
+    const group = within(canvasElement.ownerDocument.body)
+    const fader = await group.findByRole('slider', { name: 'Volume' }, { timeout: 10_000 })
     fader.focus()
     await userEvent.keyboard('{PageDown}')
     await expect(fader).toHaveAttribute('aria-valuenow', '90')
-    const mute = within(group).getByRole('button', { name: 'Mute' })
+    const mute = group.getByRole('button', { name: 'Mute' })
     await userEvent.click(mute)
     await expect(mute).toHaveAttribute('aria-pressed', 'true')
     await expect(fader).toHaveAttribute('aria-valuenow', '0')
@@ -166,23 +783,99 @@ export const Volume: Story = {
   },
 }
 
-/** A loop on bars 5–6 from the URL (`?loop=5-6`): band, rail and A/B flags on the score, band on
- * the overview, badge, pass pair. */
-export const LoopActive: Story = {
+/** A loop on bars 5–6 from the URL (`?loop=5-6`): the wash beneath the looped bars, the bracket
+ * with its badge on the score, the band on the song map, the loop pill. */
+const loopActive: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = await playable(canvasElement)
+  // Every layout: the transport's pill (the glance view repeats it on phones).
+  await expect((await canvas.findAllByText(/Loop · bars 5–6/))[0]).toBeVisible()
+  await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+  // One bracket over the looped bars of their system, its badge on the first — not a rule round
+  // each bar; the washes sit beneath the score.
+  await waitFor(() =>
+    expect(canvasElement.querySelectorAll('[data-slot=loop-bracket]')).toHaveLength(1),
+  )
+  await expect(canvasElement.querySelector('[data-slot=loop-badge]')).toHaveTextContent(
+    'Loop · bars 5–6',
+  )
+  const shade = canvasElement.querySelector<HTMLElement>('[data-slot=loop-shade]')
+  await expect(shade && getComputedStyle(shade).borderTopWidth).toBe('0px')
+}
+
+export const LoopActive: Story = { render: screen(ALL, {}, { loop: '5-6' }), play: loopActive }
+
+/** Main.dc.html at 1440: all five regions. */
+export const LoopActiveWide: Story = {
   render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: loopActive,
+}
+
+/** The tools panel is closed by default, so the music has the width; at 1180 Tools docks it
+ * beside the music, never over it (27 §3.7.1). */
+export const LoopActive1180: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { viewport: { value: 'desktop1180' } },
+  play: async (context) => {
+    await loopActive(context)
+    const canvas = within(context.canvasElement)
+    await expect(canvas.queryByRole('complementary', { name: 'Practice tools' })).toBeNull()
+    await userEvent.click(toolsButton(canvas))
+    const panel = await canvas.findByRole(
+      'complementary',
+      { name: 'Practice tools' },
+      { timeout: 10_000 },
+    )
+    await waitFor(() => expect(panel).toBeVisible())
+    const tab = canvas.getByRole('region', { name: 'Tab' }).getBoundingClientRect()
+    await expect(panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(tab.right - 1)
+  },
+}
+
+export const LoopActiveDaylight: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: loopActive,
+}
+
+export const LoopActiveStage: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { appearance: 'stage', viewport: { value: 'desktop1440' } },
+  play: loopActive,
+}
+
+/** Below 1180 the inspector is a drawer that "Tools" opens, above the dock (27 §3.7.1). */
+export const InspectorDrawer: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { viewport: { value: 'desktop1100' } },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    // Every layout: the transport's badge (the glance view repeats it on phones).
-    await expect((await canvas.findAllByText(/Loop · bars 5–6/))[0]).toBeVisible()
-    await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
-    // One rail per looped bar, with A on the first and B on the last — not a rule round each bar.
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('[data-slot=loop-rail]')).toHaveLength(2),
-    )
-    const flags = [...canvasElement.querySelectorAll('[data-slot=loop-flag]')]
-    await expect(flags.map((flag) => flag.textContent)).toEqual(['A', 'B'])
-    const shade = canvasElement.querySelector<HTMLElement>('[data-slot=loop-shade]')
-    await expect(shade && getComputedStyle(shade).borderTopWidth).toBe('0px')
+    await expect(canvas.queryByRole('complementary', { name: 'Practice tools' })).toBeNull()
+    await userEvent.click(toolsButton(canvas))
+    const body = within(canvasElement.ownerDocument.body)
+    const drawer = await body.findByRole('dialog', { name: 'Practice tools' }, { timeout: 10_000 })
+    await waitFor(() => expect(drawer).toBeVisible())
+    // It never covers the dock (2.4.11).
+    const dock = canvas.getByRole('toolbar', { name: 'Playback' }).getBoundingClientRect()
+    await expect(drawer.getBoundingClientRect().bottom).toBeLessThanOrEqual(dock.top + 1)
+  },
+}
+
+/** At 1000 px the tab still runs edge to edge with no strip over it: it prints its chord names
+ * over the staff, and the key row under it carries the marks key and the level (27 §3.7.1). */
+export const TabEdgeToEdge: Story = {
+  render: screen(ALL),
+  globals: { viewport: { value: 'desktop1000' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await waitFor(() => expect(tab).toBeVisible())
+    await expect(canvasElement.querySelector('[data-slot=chord-strip]')).toBeNull()
+    const keyRow = canvasElement.querySelector('[data-slot=key-row]') as HTMLElement
+    await expect(keyRow).toBeVisible()
+    await expect(within(keyRow).getByRole('button', { name: /^Level and capo:/ })).toBeVisible()
+    const view = canvasElement.ownerDocument.defaultView as Window
+    await expect(tab.getBoundingClientRect().width).toBeGreaterThan(view.innerWidth - 40)
   },
 }
 
@@ -205,15 +898,18 @@ export const ChordsView: Story = {
   },
 }
 
-/** A URL import's video: closed by default, a floating player from the status bar's toggle that
- * grows, shrinks and closes. */
+/** A URL import's video: closed by default, a floating player opened from ⋯ that grows, shrinks
+ * and closes (27 §3.7.2). */
 export const WithVideo: Story = {
   render: screen(ALL, { video: true }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     const pane = () => canvasElement.querySelector<HTMLElement>('[data-slot=video-pane]')
     await expect(pane()).toBeNull()
-    await userEvent.click(await canvas.findByRole('button', { name: 'Video' }))
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await canvas.findByRole('button', { name: 'More' }))
+    await userEvent.click(await body.findByRole('button', { name: 'Video' }, { timeout: 10_000 }))
+    await userEvent.keyboard('{Escape}')
     // The player's code loads on first open.
     await waitFor(() => expect(pane()).toBeVisible(), { timeout: 10_000 })
     const small = pane()?.getBoundingClientRect().width ?? 0
@@ -221,14 +917,10 @@ export const WithVideo: Story = {
     await waitFor(() => expect(pane()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(small))
     await userEvent.click(canvas.getByRole('button', { name: 'Hide video' }))
     await waitFor(() => expect(pane()).toBeNull())
-    await expect(canvas.getByRole('button', { name: 'Video' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
   },
 }
 
-export const ReadyDark: Story = { render: screen(ALL), globals: { appearance: 'dark' } }
+export const ReadyDaylight: Story = { render: screen(ALL), globals: { appearance: 'light' } }
 
 /** Stems removed after 180 days unused: the song's own audio plays, "Re-create stems" (27 §5.6). */
 export const StemsExpired: Story = {
@@ -260,8 +952,21 @@ export const ScreenMayLock: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
     const tip = await canvas.findByText(m['practice.screen_tip'](), undefined, { timeout: 10_000 })
     await waitFor(() => expect(tip).toBeVisible())
+    await userEvent.click(canvas.getByRole('button', { name: 'Pause' }))
+    await expect(tip).toBeVisible()
+  },
+}
+
+/** Close puts the tip away for good on this device. */
+export const ScreenMayLockClosed: Story = {
+  ...ScreenMayLock,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
+    await canvas.findByText(m['practice.screen_tip'](), undefined, { timeout: 10_000 })
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }))
     await expect(canvas.queryByText(m['practice.screen_tip']())).toBeNull()
+    await expect(localStorage.getItem('splitune.screen-tip')).toBe('shown')
     await userEvent.click(canvas.getByRole('button', { name: 'Pause' }))
   },
 }
@@ -317,62 +1022,64 @@ export const NotSavedOffline: Story = {
   },
 }
 
-/** Stage: chrome reduced to the transport, the overview and ⚙; reading sizes +1 step. */
+/** A stored `stage` (26 §2): Dark at no less than Music-stand sizes, × 1.25. */
 export const ReadyStage: Story = { render: screen(ALL), globals: { appearance: 'stage' } }
 
+/**
+ * At the music stand's reading size fewer bars fit a system, and fewer again beside the docked
+ * tools panel. Each count is a new alphaTab layout, and each draws the score: the bar buttons of
+ * the layout before stay over an empty pane otherwise, so the drawn systems are what is checked.
+ */
 export const ReadyAtTheStand: Story = {
   render: screen(ALL),
-  globals: { distance: 'stand' },
-}
-
-// A chord every half bar from 12 names (like the "Stitch Up" example): more chips than fit.
-const NAMES = [
-  'E:min7',
-  'A:7',
-  'D:maj7',
-  'B:hdim7',
-  'G:sus4',
-  'C:maj7',
-  'F#:min7',
-  'Bb:maj',
-  'Eb:dim',
-  'Ab:aug',
-  'Db:maj7',
-  'C:min7',
-]
-const MANY_CHORDS = {
-  ...chords,
-  segments: Array.from({ length: 16 }, (_, i) => {
-    const label = NAMES[i % NAMES.length] as string
-    const confidence = [0.92, 0.7, 0.45][i % 3] as number
-    return {
-      id: `c${String(i).padStart(4, '0')}`,
-      confidence,
-      confidence_raw: confidence,
-      t0: 0.5 + i * 1.2,
-      t1: 0.5 + (i + 1) * 1.2,
-      label,
-      top_k: [{ label, prob: confidence }],
-      beat_aligned: true,
-    }
-  }),
-}
-
-/** Many chords: the names clip inside their own area and level/capo keep their space. */
-export const ManyChords: Story = {
-  render: screen(ALL, { chords: MANY_CHORDS }),
+  globals: { distance: 'stand', viewport: { value: 'desktop1280' } },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    const list = await canvas.findByRole('list', { name: 'Chords' })
-    // At the start: the first chord and the five after it.
-    await waitFor(() => expect(within(list).getAllByRole('button')).toHaveLength(6))
-    // Nothing of a chip paints past the list's own edge.
-    const box = list.getBoundingClientRect()
-    const past = canvasElement.ownerDocument.elementFromPoint(
-      box.right + 1,
-      box.top + box.height / 2,
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    const drawn = () => tab.querySelectorAll('[data-slot=alphatab-view] svg').length
+    const barsInFirstSystem = () => {
+      const tops = [...tab.querySelectorAll<HTMLElement>('[data-slot=bar-target]')].map(
+        (target) => target.getBoundingClientRect().top,
+      )
+      return tops.filter((top) => Math.abs(top - (tops[0] ?? 0)) < 1).length
+    }
+    await waitFor(() => expect(drawn()).toBeGreaterThan(0), { timeout: 10_000 })
+    const wide = barsInFirstSystem()
+    await userEvent.click(toolsButton(canvas))
+    await canvas.findByRole('complementary', { name: 'Practice tools' }, { timeout: 10_000 })
+    await waitFor(
+      () => {
+        expect(barsInFirstSystem()).toBeLessThan(wide)
+        expect(drawn()).toBeGreaterThan(0)
+      },
+      { timeout: 10_000 },
     )
-    await expect(past?.closest('[data-slot=chord-chip]')).toBeNull()
+  },
+}
+
+/** Many chords on the Chords view: the strip over the sheet holds the next six, fading out at its
+ * end, and clips to its own width with the tools panel open, so nothing paints over the panel. */
+export const ManyChords: Story = {
+  render: screen(ALL, { chords: MANY_CHORDS }, { tab: 'loop' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
+    await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
+    const strip = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('[data-slot=chord-strip]')
+      if (!found) throw new Error('no strip yet')
+      return found
+    })
+    const list = await within(strip).findByRole('list', { name: 'Chords' })
+    await waitFor(() =>
+      expect(within(list).getAllByRole('button').length).toBeGreaterThanOrEqual(6),
+    )
+    await expect(strip.scrollWidth).toBeGreaterThanOrEqual(strip.clientWidth)
+    await expect(getComputedStyle(strip).overflowX).toBe('hidden')
+    const panel = canvas.getByRole('complementary', { name: 'Practice tools' })
+    await expect(strip.getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().left + 1,
+    )
   },
 }
 
@@ -445,39 +1152,10 @@ export const ResumeShowTabAnyway: Story = {
   },
 }
 
-// Phone landscape as the layout's feature queries report it (26 §7): the story runner has no touch
-// emulation, so the three queries are answered as a phone held sideways would.
-const phoneLandscape = () => {
-  const matchMedia = window.matchMedia
-  const phone: Record<string, boolean> = {
-    '(pointer: coarse)': true,
-    '(max-width: 640px)': false,
-    '(max-height: 640px)': true,
-    '(orientation: landscape)': true,
-  }
-  window.matchMedia = (query) => {
-    const matches = phone[query]
-    if (matches === undefined) return matchMedia.call(window, query)
-    return {
-      matches,
-      media: query,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      dispatchEvent: () => false,
-    }
-  }
-  return () => {
-    window.matchMedia = matchMedia
-  }
-}
-
-/** A tab without chords on a phone: phones leave the level out, so no strip is left over the tab
- * (on larger screens the strip holds the level). */
+/** A tab without chords on a phone: no strip over the tab, and the level and capo stay one tap
+ * away at the end of the key row (the audit found them unreachable on phones). */
 export const TabWithoutChordsPhone: Story = {
-  beforeEach: phoneLandscape,
+  beforeEach: () => coarse({ '(max-height: 640px)': true }),
   render: screen(['beats', 'stems', 'notes.guitar', 'tab.guitar', 'summary']),
   globals: { viewport: { value: 'mobile2', isRotated: true } },
   play: async ({ canvasElement }) => {
@@ -485,38 +1163,113 @@ export const TabWithoutChordsPhone: Story = {
     const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
     await waitFor(() => expect(tab).toBeVisible())
     await expect(canvasElement.querySelector('[data-slot=chord-strip]')).toBeNull()
-    await expect(canvas.queryByRole('button', { name: /^Level/ })).toBeNull()
+    const keyRow = canvasElement.querySelector('[data-slot=key-row]') as HTMLElement
+    await expect(within(keyRow).getByRole('button', { name: /^Level and capo:/ })).toBeVisible()
   },
 }
 
-/** Tap a chord chip: the editor with the top-k alternatives as frequencies (27 §3.7.4). */
+/** On the Chords view, tap a chord in the strip: Fix mode opens on its bar in the tools panel
+ * (27 §3.7.4). */
 export const Editor: Story = {
   render: screen(ALL),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    const strip = await canvas.findByRole('list', { name: 'Chords' })
-    await userEvent.click(await within(strip).findByRole('button', { name: /^G/ }))
-    const body = within(canvasElement.ownerDocument.body)
-    // The sheet's code loads on first open.
-    const editor = await body.findByRole('dialog', { name: 'Edit this bar' }, { timeout: 10_000 })
-    await expect(within(editor).getAllByText(/about 1 in \d+/i)[0]).toBeVisible()
+    const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
+    await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
+    const chips = await canvas.findByRole('list', { name: 'Chords' }, { timeout: 10_000 })
+    await userEvent.click(within(chips).getAllByRole('button')[0] as HTMLElement)
+    await toolsFrame(canvasElement, /^Fix/)
   },
 }
 
+/** On a tablet the editor is the sheet (until s43): from a chord in the Chords view's strip. */
+export const EditorTablet: Story = {
+  beforeEach: () => coarse(),
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
+    await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
+    const strip = await canvas.findByRole('list', { name: 'Chords' }, { timeout: 10_000 })
+    await userEvent.click(await within(strip).findByRole('button', { name: /^G/ }))
+    const body = within(canvasElement.ownerDocument.body)
+    const editor = await body.findByRole('dialog', { name: 'Edit this bar' }, { timeout: 10_000 })
+    await expect(editor).toBeVisible()
+  },
+}
+
+/** Tools names the mix in play and opens the tools panel; Mix is one of its tabs (27 §3.7.4). */
 export const Mixer: Story = {
   render: screen(ALL),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'Mix' }))
-    const body = within(canvasElement.ownerDocument.body)
-    await expect(
-      await body.findByRole('dialog', { name: 'Mix' }, { timeout: 10_000 }),
-    ).toBeVisible()
-    await expect(body.getByText('Your part', { selector: '[data-slot=badge]' })).toBeVisible()
+    await waitFor(() => expect(toolsButton(canvas)).toHaveAccessibleName(MIXED))
+    await userEvent.click(toolsButton(canvas))
+    await userEvent.click(await canvas.findByRole('tab', { name: /^Mix/ }, { timeout: 10_000 }))
+    await toolsFrame(canvasElement, /^Mix/)
+    await expect(toolsButton(canvas)).toHaveAttribute('aria-pressed', 'true')
   },
 }
 
-/** Phone portrait default (26 §6.3): current and next chord, bar.beat, speed. */
+/** On a tablet the tools panel is a drawer from the side that stops above the transport. */
+export const MixerTablet: Story = {
+  beforeEach: () => coarse(),
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(toolsButton(canvas))
+    const body = within(canvasElement.ownerDocument.body)
+    const drawer = await body.findByRole('dialog', { name: 'Practice tools' }, { timeout: 10_000 })
+    await waitFor(() => expect(drawer).toBeVisible())
+    const transport = canvas.getByRole('toolbar', { name: 'Playback' }).getBoundingClientRect()
+    await expect(drawer.getBoundingClientRect().bottom).toBeLessThanOrEqual(transport.top + 1)
+  },
+}
+
+/** A phone's Chords view is the glance view, read from the stand: the current chord over the next
+ * one a size down, with nothing past its own region (the audit saw it run into the transport). */
+export const GlancePhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL, {}, { view: 'chords', loop: '5-6' }),
+  globals: { ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const glance = await canvas.findByRole('region', { name: 'Current chord' }, { timeout: 10_000 })
+    await expect(glance).toBeVisible()
+    const now = glance.querySelector('[data-slot=glance-now]') as HTMLElement
+    const next = glance.querySelector('[data-slot=glance-next] p:last-child') as HTMLElement | null
+    if (next) {
+      await expect(Number.parseFloat(getComputedStyle(now).fontSize)).toBeGreaterThan(
+        Number.parseFloat(getComputedStyle(next).fontSize),
+      )
+    }
+    await expect(glance.scrollWidth).toBeLessThanOrEqual(glance.clientWidth)
+    const box = glance.getBoundingClientRect()
+    const transport = canvas.getByRole('toolbar', { name: 'Playback' }).getBoundingClientRect()
+    await expect(box.bottom).toBeLessThanOrEqual(transport.top + 1)
+    // The tab is a tap away.
+    const view = canvas.getByRole('group', { name: 'View' })
+    await userEvent.click(within(view).getByRole('button', { name: 'Tab' }))
+    await expect(
+      await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 }),
+    ).toBeInTheDocument()
+  },
+}
+
+export const GlancePhoneDaylight: Story = {
+  beforeEach: phone,
+  render: screen(ALL, {}, { view: 'chords' }),
+  globals: { appearance: 'light', ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByRole('region', { name: 'Current chord' }, { timeout: 10_000 }),
+    ).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Loop this bar' })).toBeVisible()
+  },
+}
+
+/** The glance view alone at the Floor distance (26 §6.3): current and next chord, bar.beat, speed. */
 export const Glance: Story = {
   render: () => (
     <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL)}>
@@ -550,6 +1303,8 @@ const pianoChart = async (canvasElement: HTMLElement) => {
  * D#), four bars to a line, each chord once where it changes; the strip's keyboard voicing. */
 export const Piano: Story = {
   render: screen(PIANO_KINDS, PIANO),
+  // The strip's keyboards show once it's wide enough (beside the docked inspector).
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const { canvas, chart, element } = await pianoChart(canvasElement)
     await expect(chart.getByRole('button', { name: /^Bar 1\s*,\s*No chord$/ })).toBeVisible()
@@ -605,11 +1360,10 @@ export const PianoAwaitingNotes: Story = {
       await canvas.findByText(m['practice.placeholder_piano'](), undefined, { timeout: 10_000 }),
     ).toBeVisible()
     await expect(canvas.getByRole('progressbar')).toBeVisible()
-    await expect(canvas.queryByText(m['practice.can_loop_now']())).toBeNull()
+    await expect(canvas.queryByText(m['practice.practise_already_beats']())).toBeNull()
     await expect(canvas.queryByRole('region', { name: 'Chord chart' })).toBeNull()
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled()
     await expect(canvas.getByRole('button', { name: 'Count-in' })).toBeDisabled()
-    await expect(canvas.getByRole('button', { name: 'Mix' })).toBeDisabled()
   },
 }
 
@@ -629,6 +1383,7 @@ export const PianoLoop: Story = {
 /** Piano options: chords as played or as triads, the voicing and the hands. */
 export const PianoOptions: Story = {
   render: screen(PIANO_KINDS, PIANO),
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     await userEvent.click(
@@ -644,7 +1399,7 @@ export const PianoOptions: Story = {
         .map((b) => b.textContent),
     ).toEqual(['Simple (triads)', 'As played'])
     await userEvent.click(within(popup).getByRole('button', { name: 'Root position' }))
-    await userEvent.click(within(popup).getByRole('button', { name: 'Right only' }))
+    await userEvent.click(within(popup).getByRole('button', { name: 'Right' }))
     await expect(
       await canvas.findByRole('img', { name: 'E♭maj7: right hand G B♭ D', hidden: true }),
     ).toBeInTheDocument()
@@ -657,9 +1412,9 @@ export const PianoOptions: Story = {
   },
 }
 
-export const PianoDark: Story = {
+export const PianoDaylight: Story = {
   render: screen(PIANO_KINDS, PIANO, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
 }
 
 export const PianoStage: Story = {
@@ -712,9 +1467,9 @@ export const PianoNotes: Story = {
     await expect(canvas.queryByRole('region', { name: 'Notes' })).toBeNull()
     await expect(strip.querySelector('[data-slot=keyboard-diagram]')).toBeVisible()
     await userEvent.click(within(view).getByRole('button', { name: 'Notes' }))
-    await expect(
-      await canvas.findByRole('region', { name: 'Notes' }, { timeout: 10_000 }),
-    ).toBeVisible()
+    // It fades in (26 §10).
+    const region = await canvas.findByRole('region', { name: 'Notes' }, { timeout: 10_000 })
+    await waitFor(() => expect(region).toBeVisible())
   },
 }
 
@@ -752,10 +1507,10 @@ export const PianoNotesWithoutChords: Story = {
     const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
     await expect(within(popup).queryByRole('button', { name: 'Root position' })).toBeNull()
     await expect(within(popup).queryByRole('button', { name: 'Simple (triads)' })).toBeNull()
-    await userEvent.click(within(popup).getByRole('button', { name: 'Right only' }))
+    await userEvent.click(within(popup).getByRole('button', { name: 'Right' }))
     await waitFor(() =>
       expect(
-        canvas.getByRole('button', { name: 'Piano options: Show hands: Right only' }),
+        canvas.getByRole('button', { name: 'Piano options: Show hands: Right' }),
       ).toBeVisible(),
     )
   },
@@ -769,9 +1524,9 @@ export const PianoNotesLoop: Story = {
   },
 }
 
-export const PianoNotesDark: Story = {
+export const PianoNotesDaylight: Story = {
   render: screen(PIANO_NOTES_KINDS, PIANO_NOTES, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     await pianoNotes(canvasElement)
   },
@@ -854,7 +1609,7 @@ export const PianoStaffLoop: Story = {
       (bar) => bar.getAttribute('data-bar'),
     )
     await expect(pressed).toEqual(['2', '3'])
-    await waitFor(() => expect(region.querySelectorAll('[data-slot=loop-rail]')).toHaveLength(2))
+    await waitFor(() => expect(region.querySelectorAll('[data-slot=loop-bracket]')).toHaveLength(1))
   },
 }
 
@@ -871,9 +1626,9 @@ export const PianoStaffBelowGate: Story = {
   },
 }
 
-export const PianoStaffDark: Story = {
+export const PianoStaffDaylight: Story = {
   render: screen(PIANO_NOTES_KINDS, PIANO_NOTES, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     await pianoStaff(canvasElement)
   },
@@ -919,22 +1674,24 @@ const opens =
     await waitFor(() => expect(shown).toBeVisible())
   }
 
-/** ⚙ Display: appearance, score, distance and calibration, font, uncertainty (27 §3.7.4). */
+/** Aa Display and reading: appearance (three choices), distance and reading size, font,
+ * uncertainty, notation follows the music, playhead, reduce motion (27 §3.7.4). */
 export const DisplayPopover: Story = {
   render: screen(ALL),
-  play: opens(/^Display$/, m['nav.appearance']()),
+  play: opens(/^Display and reading$/, m['practice.follow']()),
 }
 
-/** The transcription chip in the status bar: the legend and the "Show uncertainty" switch. */
+/** The legend chip in the top bar: "Auto-transcribed · n unsure", the key, how often notes are
+ * unsure in words, and the "Show uncertainty" switch (26 §5). */
 export const LegendChip: Story = {
   render: screen(ALL),
-  play: opens(/^Auto-transcribed · v/, /^Auto-transcribed — may contain errors/),
+  play: opens(/^Auto-transcribed/, /^Auto-transcribed — may contain errors/),
 }
 
-/** Level and capo from the chord strip's end (12 §2). */
+/** Level and capo at the end of the key row under the tab (27 §3.7.1). */
 export const LevelAndCapo: Story = {
   render: screen(ALL),
-  play: opens(/^Level and capo: As played/, m['practice.level_and_capo']()),
+  play: opens(/^Level and capo: As played$/, m['practice.level_and_capo']()),
 }
 
 /** Bass: the level popover is titled "Level" and has no capo, like the drums'. */
@@ -942,7 +1699,7 @@ export const BassLevel: Story = {
   render: screen(ALL_BASS, { instrument: 'bass', notes: BASS_LINE }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'Level: As played' }))
+    await userEvent.click(await canvas.findByRole('button', { name: /^Level: As played$/ }))
     const body = within(canvasElement.ownerDocument.body)
     const popup = await body.findByRole(
       'dialog',
@@ -956,10 +1713,42 @@ export const BassLevel: Story = {
   },
 }
 
-/** The loop's options from the transport's badge: from/to bars, clear, saved clips (12 §5). */
+/** The loop line opens the tools panel on Loop (27 §3.7.4). */
 export const LoopOptions: Story = {
   render: screen(ALL, {}, { loop: '5-6' }),
-  play: opens(/^Loop · bars 5–6/, m['practice.loop_options']()),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Loop · bars 5–6/ }))
+    await toolsFrame(canvasElement, /^Loop/)
+    await expect(canvas.getByRole('complementary', { name: 'Practice tools' })).toBeVisible()
+  },
+}
+
+/** On a tablet the loop line opens the same panel as a drawer above the transport. */
+export const LoopOptionsTablet: Story = {
+  beforeEach: () => coarse(),
+  render: screen(ALL, {}, { loop: '5-6' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Loop · bars 5–6/ }))
+    await toolsFrame(canvasElement, /^Loop/)
+    const body = within(canvasElement.ownerDocument.body)
+    await expect(body.getByRole('dialog', { name: 'Practice tools' })).toBeVisible()
+  },
+}
+
+/** On a phone the loop line, in the status row, opens the panel as a sheet above the transport. */
+export const LoopOptionsPhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    const line = canvasElement.querySelector('[data-slot=loop-line]') as HTMLElement
+    await expect(line).toHaveTextContent(/Loop · bars 5–6/)
+    await userEvent.click(line)
+    await toolsFrame(canvasElement, /^Loop/)
+  },
 }
 
 /** Speed panel from the readout: slider and presets (27 §3.7.4). */
@@ -974,15 +1763,104 @@ export const MorePanel: Story = {
   play: opens(/^More$/, m['practice.shortcuts']()),
 }
 
-/** `?` on desktop: the shortcuts overlay. */
-export const ShortcutsOverlay: Story = {
+/** `?`: the shortcuts overlay lists every practice key, grouped, as caps beside the action in
+ * words, with one way to set up a pedal rather than a button per row. */
+const shortcutsList: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  await playable(canvasElement)
+  ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
+  await userEvent.keyboard('?')
+  const body = within(canvasElement.ownerDocument.body)
+  const dialog = await body.findByRole('dialog', undefined, { timeout: 10_000 })
+  await waitFor(() => expect(dialog).toBeVisible())
+  const rows = dialog.querySelectorAll('[data-slot=shortcut-row]')
+  // Every action in the key map, the loop and speed digits, the 1 % steps, and the palette, list
+  // and undo.
+  await expect(rows.length).toBe(ACTIONS.length + 6)
+  for (const row of rows) await expect(row.querySelector('kbd')).not.toBeNull()
+  await expect(within(dialog).queryByRole('button', { name: /^Learn this pedal/ })).toBeNull()
+  await expect(within(dialog).getByRole('link', { name: 'Set up a pedal' })).toBeVisible()
+  for (const key of ['1', '2', '4', '8', 'X', 'V', 'U', 'Y', 'I', 'R']) {
+    await expect(within(dialog).getAllByText(key, { selector: 'kbd' }).length).toBeGreaterThan(0)
+  }
+}
+
+export const ShortcutsOverlay: Story = { render: screen(ALL), play: shortcutsList }
+
+export const ShortcutsOverlayDaylight: Story = {
   render: screen(ALL),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: shortcutsList,
+}
+
+/** On a phone the list is reached from ⋯ More (the audit found it desktop-only). */
+export const ShortcutsOverlayPhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL),
+  globals: { ...PHONE_375 },
   play: async ({ canvasElement }) => {
-    await playable(canvasElement)
-    await userEvent.keyboard('?')
+    const canvas = await playable(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
     const body = within(canvasElement.ownerDocument.body)
-    const dialog = await body.findByRole('dialog', undefined, { timeout: 10_000 })
+    await userEvent.click(
+      await body.findByRole('button', { name: 'Keyboard shortcuts' }, { timeout: 10_000 }),
+    )
+    const dialog = await body.findByRole(
+      'dialog',
+      { name: 'Keyboard shortcuts' },
+      { timeout: 10_000 },
+    )
     await waitFor(() => expect(dialog).toBeVisible())
+    const view = canvasElement.ownerDocument.defaultView as Window
+    await expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(view.innerWidth)
+    // The ⋯ popover gets out of the way of what it opened.
+    await waitFor(() => expect(body.queryByRole('dialog', { name: 'More' })).toBeNull())
+  },
+}
+
+/** ⋯ More on a phone: shortcuts, search and the pedal settings, each a row with its key. */
+export const MorePanelPhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL, { video: true }),
+  globals: { appearance: 'light', ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
+    const body = within(canvasElement.ownerDocument.body)
+    const more = await body.findByRole('dialog', { name: 'More' }, { timeout: 10_000 })
+    // Popups fade in (26 §10).
+    for (const name of ['Keyboard shortcuts', 'Search', 'Video']) {
+      await waitFor(() => expect(within(more).getByRole('button', { name })).toBeVisible())
+    }
+    await expect(within(more).getByRole('link', { name: 'Keyboard & pedal' })).toBeVisible()
+  },
+}
+
+/** Display and reading on a phone: the popover fits the width, its groups divided by hairlines. */
+export const DisplayPopoverPhone: Story = {
+  beforeEach: phone,
+  render: screen(ALL),
+  globals: { appearance: 'light', ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Display and reading' }))
+    const body = within(canvasElement.ownerDocument.body)
+    const popup = await body.findByRole(
+      'dialog',
+      { name: 'Display and reading' },
+      { timeout: 10_000 },
+    )
+    await waitFor(() => expect(popup).toBeVisible())
+    const view = canvasElement.ownerDocument.defaultView as Window
+    const box = popup.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(view.innerWidth)
+    // It ends above the transport and scrolls inside itself, so Play stays in reach.
+    const transport = canvas.getByRole('toolbar', { name: 'Playback' })
+    await expect(box.bottom).toBeLessThanOrEqual(transport.getBoundingClientRect().top)
+    await expect(within(popup).getByRole('switch', { name: 'Show uncertainty' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'U',
+    )
   },
 }
 
@@ -1067,7 +1945,7 @@ export const GuitarNotes: Story = {
     await tap()
     await stepTo(neck, 1, /^Bar 4: F; /)
     await tap()
-    await expect((await canvas.findAllByText(/^Loop · bars 3–4/))[0]).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
     // Back to the tab.
     await userEvent.click(within(view).getByRole('button', { name: 'Tab' }))
     const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
@@ -1082,7 +1960,7 @@ export const GuitarNotesLoop: Story = {
   render: screen(ALL, {}, { loop: '3-4' }),
   play: async ({ canvasElement }) => {
     const { canvas } = await guitarNotes(canvasElement)
-    await expect((await canvas.findAllByText(/^Loop · bars 3–4/))[0]).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
   },
 }
 
@@ -1152,9 +2030,9 @@ export const GuitarNotesLeftHanded: Story = {
   },
 }
 
-export const GuitarNotesDark: Story = {
+export const GuitarNotesDaylight: Story = {
   render: screen(ALL, { notes: GUITAR_STRUMS }, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     await guitarNotes(canvasElement)
   },
@@ -1201,7 +2079,7 @@ export const GuitarNotesCapo: Story = {
   render: screen(ALL, { notes: GUITAR_STRUMS }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Level and capo/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: /^Level and capo:/ }))
     const body = within(canvasElement.ownerDocument.body)
     const up = await body.findByRole('button', { name: m['practice.capo_up']() })
     await userEvent.click(up)
@@ -1284,7 +2162,7 @@ export const VocalMelody: Story = {
     await expect(text('phrase-next')).toBe('2 · B on C5')
     // L loops it (its bars), P plays its first note.
     await userEvent.keyboard('l')
-    await expect((await canvas.findAllByText(/^Loop · bars 3–4/))[0]).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
     await expect(within(strip).getByRole('button', { name: 'Loop this phrase' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -1293,7 +2171,7 @@ export const VocalMelody: Story = {
     await waitFor(() => expect(hud()).toHaveTextContent('C5'))
     // Back a phrase ("[[" types "["): the loop moves with it.
     await userEvent.keyboard('[[')
-    await expect((await canvas.findAllByText(/^Loop · bars 1–2/))[0]).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /^Loop · bars 1–2/ })).toBeVisible()
 
     // Chords, and back.
     await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
@@ -1321,7 +2199,7 @@ export const VocalMelodyLoop: Story = {
   render: screen(VOCAL_KINDS, VOCALS, { loop: '3-4' }),
   play: async ({ canvasElement }) => {
     const { canvas, strip } = await vocalMelody(canvasElement)
-    await expect((await canvas.findAllByText(/^Loop · bars 3–4/))[0]).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
     await expect(within(strip).getByRole('button', { name: 'Loop this phrase' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -1332,6 +2210,8 @@ export const VocalMelodyLoop: Story = {
 /** The guide vocal: the vocal stem on, quiet or off, from the strip; M (mute part) turns it off. */
 export const VocalMelodyGuide: Story = {
   render: screen(VOCAL_KINDS, VOCALS),
+  // The strip shows the guide's levels once it's wide enough (beside the docked inspector).
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const { strip } = await vocalMelody(canvasElement)
     const guide = await within(strip).findByRole('group', { name: 'Guide vocal' })
@@ -1428,9 +2308,9 @@ export const VocalMelodyWithoutChords: Story = {
   },
 }
 
-export const VocalMelodyDark: Story = {
+export const VocalMelodyDaylight: Story = {
   render: screen(VOCAL_KINDS, VOCALS, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     await vocalMelody(canvasElement)
   },
@@ -1599,9 +2479,9 @@ export const DrumsLoop: Story = {
   },
 }
 
-export const DrumsDark: Story = {
+export const DrumsDaylight: Story = {
   render: screen(DRUM_KINDS, DRUMS, { loop: '3-4' }),
-  globals: { appearance: 'dark' },
+  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     await drumGrid(canvasElement)
   },
@@ -1649,5 +2529,812 @@ export const DrumsPhone: Story = {
     const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
     await userEvent.click(within(view).getByRole('button', { name: 'Grid' }))
     await drumGrid(canvasElement)
+  },
+}
+
+// --- s35: the inspector's tabs, the pass prompt, the keymap, follow modes and playhead styles ---
+
+/** ?tab=mix opens the tools panel on Mix (27 §1), docked beside the music. */
+export const InspectorMix: Story = {
+  render: screen(ALL, {}, { tab: 'mix' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await toolsFrame(canvasElement, /^Mix/)
+    const panel = canvas.getByRole('complementary', { name: 'Practice tools' })
+    const view = canvasElement.ownerDocument.defaultView as Window
+    await expect(Math.round(panel.getBoundingClientRect().right)).toBe(view.innerWidth)
+    // Escape closes it and gives the music its width back.
+    within(panel).getByRole('tab', { name: /^Mix/ }).focus()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(canvas.queryByRole('complementary', { name: 'Practice tools' })).toBeNull(),
+    )
+  },
+}
+
+/** Mix before the stems: the panel opens on Mix while the analysis runs. */
+export const InspectorMixBeforeStems: Story = {
+  render: screen(['beats', 'chords'], { running: true }, { tab: 'mix' }),
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    await toolsFrame(canvasElement, /^Mix/)
+  },
+}
+
+/** ?tab=progress opens the panel on Progress. */
+export const InspectorProgress: Story = {
+  render: screen(ALL, {}, { tab: 'progress' }),
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    await toolsFrame(canvasElement, /^Progress/)
+  },
+}
+
+/** `?tab=fix` enters Fix mode; the Fix tab carries the unsure count, in words for screen readers
+ * (the Fix stories are in fix.stories.tsx). */
+export const InspectorFix: Story = {
+  render: screen(ALL, {}, { tab: 'fix' }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await toolsFrame(canvasElement, /^Fix/)
+    await expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('1')
+  },
+}
+
+/** ?tab=loop with no loop yet opens the panel on Loop. */
+export const InspectorLoopEmpty: Story = {
+  render: screen(ALL, {}, { tab: 'loop' }),
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    await toolsFrame(canvasElement, /^Loop/)
+  },
+}
+
+/** Before the beat is found Tools still opens the panel beside Getting ready; Tools says
+ * "Tools" until there is a mix to name. */
+export const InspectorLoopBeforeBeats: Story = {
+  render: screen([], { running: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(canvas.queryByRole('complementary', { name: 'Practice tools' })).toBeNull()
+    await expect(toolsButton(canvas)).toHaveAccessibleName('Tools')
+    await userEvent.click(toolsButton(canvas))
+    await toolsFrame(canvasElement, /^(Loop|Mix|Progress)/)
+  },
+}
+
+// Every control of the dock and the pass prompt at its target (26 §8, 28 §3): main practice
+// controls 64 × 64, secondary 48, nothing under 44.
+const atLeast = async (element: Element, size: number) => {
+  const box = element.getBoundingClientRect()
+  await expect(
+    Math.round(box.width),
+    element.getAttribute('aria-label') ?? '',
+  ).toBeGreaterThanOrEqual(size)
+  await expect(
+    Math.round(box.height),
+    element.getAttribute('aria-label') ?? '',
+  ).toBeGreaterThanOrEqual(size)
+}
+
+/** The pass prompt open after pass 2 at 70 % (Main.dc.html), left open for review. */
+export const PassPromptOpen: Story = {
+  beforeEach: () => () => usePracticeUi.setState({ promptPass: 0 }),
+  render: screen(ALL, {}, { loop: '5-6', speed: 70 }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    usePracticeUi.setState({ promptPass: 2 })
+    const prompt = await canvas.findByRole('group', { name: /^Pass 2 at 70\s% — how was it\?$/ })
+    await waitFor(() =>
+      expect(prompt.querySelector('[data-slot=pass-question]')).toHaveTextContent(
+        /^Pass 2 at 70\s% — how was it\?$/,
+      ),
+    )
+  },
+}
+
+/** The pass question fits the transport at every desktop width: the readouts step aside for it,
+ * and its two answers never sit under (or over) the controls beside them. */
+const passQuestionFits: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = await playable(canvasElement)
+  usePracticeUi.setState({ promptPass: 2 })
+  const prompt = await canvas.findByRole('group', { name: /^Pass 2 at 70\s% — how was it\?$/ })
+  await waitFor(() =>
+    expect(within(prompt).getByRole('button', { name: /^Felt clean/ })).toBeVisible(),
+  )
+  await transportWhole(canvasElement)
+  // Both answers can be reached by a pointer: nothing lies over their centres.
+  const doc = canvasElement.ownerDocument
+  for (const name of [/^Not yet/, /^Felt clean/]) {
+    const answer = within(prompt).getByRole('button', { name })
+    const box = answer.getBoundingClientRect()
+    const hit = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    await expect(hit !== null && answer.contains(hit), String(name)).toBe(true)
+  }
+}
+const passQuestionAt = (viewport: keyof typeof VIEWPORTS): Story => ({
+  beforeEach: () => () => usePracticeUi.setState({ promptPass: 0 }),
+  render: screen(ALL, {}, { loop: '5-6', speed: 70 }),
+  globals: { viewport: { value: viewport } },
+  play: passQuestionFits,
+})
+export const PassQuestion1440: Story = passQuestionAt('desktop1440')
+export const PassQuestion1280: Story = passQuestionAt('desktop1280')
+export const PassQuestion1180: Story = passQuestionAt('desktop1180')
+export const PassQuestion1100: Story = passQuestionAt('desktop1100')
+
+/** The pass prompt in the transport after a pass (27 §3.7.1): "Pass 2 at 70 % — how was it?",
+ * Felt clean and Not yet at the 48 px practice target, in the loop line's place; it never covers
+ * a focused control (2.4.11). */
+export const PassPrompt: Story = {
+  render: screen(ALL, {}, { loop: '5-6', speed: 70 }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    usePracticeUi.setState({ promptPass: 2 })
+    const prompt = await canvas.findByRole('group', { name: /^Pass 2 at 70\s% — how was it\?$/ })
+    // It fades in (26 §10).
+    await waitFor(() =>
+      expect(prompt.querySelector('[data-slot=pass-question]')).toHaveTextContent(
+        /^Pass 2 at 70\s% — how was it\?$/,
+      ),
+    )
+    const clean = within(prompt).getByRole('button', { name: /^Felt clean/ })
+    await atLeast(clean, 48)
+    await atLeast(within(prompt).getByRole('button', { name: /^Not yet/ }), 48)
+    const transport = canvas.getByRole('toolbar', { name: 'Playback' })
+    await expect(transport).toContainElement(prompt)
+    // Focus not obscured: tab through the dock; no focused control is fully under the prompt.
+    const doc = canvasElement.ownerDocument
+    const dock = canvas.getByRole('toolbar', { name: 'Playback' })
+    // The prompt's own answers are measured above; every other control stays uncovered by it.
+    for (const control of within(dock)
+      .getAllByRole('button')
+      .filter((b) => !prompt.contains(b))) {
+      control.focus()
+      const box = control.getBoundingClientRect()
+      const points = [
+        [box.left + 2, box.top + 2],
+        [box.right - 2, box.top + 2],
+        [box.left + 2, box.bottom - 2],
+        [box.right - 2, box.bottom - 2],
+        [box.left + box.width / 2, box.top + box.height / 2],
+      ]
+      const visible = points.some(([x, y]) => {
+        const hit = doc.elementFromPoint(x as number, y as number)
+        return hit !== null && (hit === control || control.contains(hit))
+      })
+      await expect(visible, control.textContent ?? '').toBe(true)
+    }
+    await userEvent.click(clean)
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot=pass-control][data-prompting]')).toBeNull(),
+    )
+  },
+}
+
+/** The transport's targets (26 §8): Play at 64, every other control at the 48 px practice
+ * target; the top bar's icon buttons at the 44 px floor. */
+export const DockTargets: Story = {
+  render: screen(ALL, {}, { loop: '5-6' }),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const dock = within(canvas.getByRole('toolbar', { name: 'Playback' }))
+    const play = dock.getByRole('button', { name: 'Play' })
+    await atLeast(play, 64)
+    const buttons = dock.getAllByRole('button').filter((b) => b !== play && b.offsetParent)
+    await expect(buttons.length).toBeGreaterThan(9)
+    for (const button of buttons) await atLeast(button, 48)
+    await atLeast(toolsButton(canvas), 48)
+    await atLeast(canvas.getByRole('button', { name: 'Display and reading' }), 44)
+  },
+}
+
+/** ↑ and ↓ never change speed (12 §8): before any pedal is set up they say "Pedal detected? Set
+ * it up"; , and . step 5 %, with Shift 1 %. */
+export const SpeedKeys: Story = {
+  beforeEach: () => {
+    useKeys.setState({ learned: {}, singleKeys: true })
+  },
+  render: screen(ALL, {}, { speed: 70 }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const readout = () => canvas.getByRole('button', { name: /^Speed:/ })
+    const hud = () => canvasElement.ownerDocument.querySelector('[data-slot=pedal-hud]')
+    ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(() => expect(hud()).toHaveTextContent('Pedal detected? Set it up'))
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(readout()).toHaveAccessibleName(/^Speed: 70\s%/)
+    await userEvent.keyboard('.')
+    await waitFor(() => expect(readout()).toHaveAccessibleName(/^Speed: 75\s%/))
+    await waitFor(() => expect(hud()).toHaveTextContent(/Key \..*Speed 75/))
+    await userEvent.keyboard(',,')
+    await waitFor(() => expect(readout()).toHaveAccessibleName(/^Speed: 65\s%/))
+    await userEvent.keyboard('{Shift>}>{/Shift}')
+    await waitFor(() => expect(readout()).toHaveAccessibleName(/^Speed: 66\s%/))
+    // The readout counts to the new speed (26 §10) before its label and text agree again.
+    await waitFor(() => expect(shownSpeed(readout())).toHaveTextContent(/^66/))
+  },
+}
+
+/** Single-key shortcuts off (WCAG 2.1.4): C, L, , and . are inert; Space still plays. */
+export const SingleKeysOff: Story = {
+  beforeEach: () => {
+    useKeys.setState({ learned: {}, singleKeys: false })
+    return () => useKeys.setState({ singleKeys: true })
+  },
+  render: screen(ALL, {}, { speed: 70 }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
+    await userEvent.keyboard('..')
+    await expect(canvas.getByRole('button', { name: /^Speed:/ })).toHaveAccessibleName(
+      /^Speed: 70\s%/,
+    )
+    await userEvent.keyboard(' ')
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Pause' })).toBeVisible())
+    await userEvent.keyboard(' ')
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeVisible())
+  },
+}
+
+/** Notation follows the music: Scrolling — one line under a fixed now-line (12 §3). */
+export const FollowScroll: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ notationLayout: 'scroll' })
+    return () => usePracticeDefaults.getState().update({ notationLayout: 'page' })
+  },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await expect(tab).toHaveAttribute('data-layout', 'scroll')
+  },
+}
+
+/** Off: the notation stays where the learner put it (reading and fixing). */
+export const FollowOff: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ notationLayout: 'off' })
+    return () => usePracticeDefaults.getState().update({ notationLayout: 'page' })
+  },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await expect(tab).toHaveAttribute('data-layout', 'off')
+  },
+}
+
+/** Reduced motion (26 §10): Scrolling falls back to page turns and the playhead steps by beat. */
+export const ReducedMotion: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ notationLayout: 'scroll' })
+    useDisplay.getState().update({ motion: 'reduce' })
+    return () => {
+      usePracticeDefaults.getState().update({ notationLayout: 'page' })
+      useDisplay.getState().update({ motion: 'system' })
+    }
+  },
+  globals: { motion: 'reduce' },
+  render: screen(ALL, {}, { loop: '5-6' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await expect(tab).toHaveAttribute('data-layout', 'page')
+  },
+}
+
+/** Playhead style Block: a small block on the beat, for anyone who finds the line glaring. */
+export const PlayheadBlock: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ playhead: 'block' })
+    return () => usePracticeDefaults.getState().update({ playhead: 'line' })
+  },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await expect(tab).toHaveAttribute('data-playhead', 'block')
+  },
+}
+
+/** Playhead style Bar: only the current bar is shaded. */
+export const PlayheadBar: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ playhead: 'bar' })
+    return () => usePracticeDefaults.getState().update({ playhead: 'line' })
+  },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await expect(tab).toHaveAttribute('data-playhead', 'bar')
+    await expect(tab.querySelector('[data-slot=notation-cursor]')).not.toBeVisible()
+  },
+}
+
+/** Show uncertainty off (26 §5): no outlines or "?" on the tab, the legend chip stays. */
+export const UncertaintyOff: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ showUncertainty: false })
+    return () => usePracticeDefaults.getState().update({ showUncertainty: true })
+  },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    await waitFor(
+      () => expect(tab.querySelectorAll('[data-slot=bar-target]').length).toBeGreaterThan(0),
+      { timeout: 20_000 },
+    )
+    await expect(tab.querySelectorAll('[data-slot=note-mark]')).toHaveLength(0)
+    await expect(canvas.getByRole('button', { name: /^Auto-transcribed/ })).toBeVisible()
+  },
+}
+
+/** A stored `stage` in the Display popover: Dark is chosen and the distance it resolved
+ * to; the next change stores `dark` (26 §2). */
+export const DisplayFromStage: Story = {
+  beforeEach: () => {
+    useDisplay.setState({ appearance: 'stage' })
+    return () => useDisplay.setState({ appearance: 'dark', distance: undefined })
+  },
+  globals: { appearance: 'stage' },
+  render: screen(ALL),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Display and reading' }))
+    const body = within(canvasElement.ownerDocument.body)
+    const popup = await body.findByRole('dialog', undefined, { timeout: 10_000 })
+    const night = await within(popup).findByRole('button', { name: 'Dark' })
+    await expect(night).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(popup).getByRole('button', { name: 'Floor' }))
+    await waitFor(() => expect(useDisplay.getState().appearance).toBe('dark'))
+  },
+}
+
+/** Piano Hands from the top bar (27 §3.7.5): Left draws the right hand at 45 %, audio unchanged. */
+export const PianoHandsLeft: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ pianoHands: 'both' })
+    return () => usePracticeDefaults.getState().update({ pianoHands: 'both' })
+  },
+  render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  play: async ({ canvasElement }) => {
+    const { canvas } = await pianoNotes(canvasElement)
+    const hands = await canvas.findByRole('group', { name: m['practice.hands']() })
+    await userEvent.click(within(hands).getByRole('button', { name: 'Left' }))
+    await waitFor(() => expect(usePracticeDefaults.getState().pianoHands).toBe('left'))
+  },
+}
+
+/** Getting ready in Light at 1440 (Practice-Ready.dc.html). */
+export const GettingReadyDaylight: Story = {
+  render: screen(['beats'], { running: true }),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
+    ).toBeVisible()
+  },
+}
+
+/** Getting ready at 1180 (27 §3.7.1 region behaviour, Practice-Ready.dc.html). */
+export const GettingReady1180: Story = {
+  render: screen(['beats'], { running: true }),
+  globals: { viewport: { value: 'desktop1180' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(
+      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
+    ).toBeVisible()
+  },
+}
+
+// ── The speed ladder and saved clips (27 §3.7.4, 12 §5, Main.dc.html; s37) ──────────────────────
+// The song opens on its saved clip "Chorus riff" (bars 5–6) with the Loop tab showing; the clip's
+// stored trainer puts the ladder where each story needs it.
+type Trainer = NonNullable<StoryClip['trainer']>
+const BRIDGE = storyClip(2, 'Bridge bends', 3, 4, { best_clean_tempo_pct: 65 })
+const ladderScreen = (trainer: Trainer | null, patch: Patch = {}) =>
+  screen(
+    ALL,
+    {
+      clips: [storyClip(1, 'Chorus riff', 5, 6, { trainer, best_clean_tempo_pct: 80 }), BRIDGE],
+      ...patch,
+    },
+    { tab: 'loop' },
+  )
+
+const ladderCard = async (canvasElement: HTMLElement) => {
+  const canvas = await playable(canvasElement)
+  const panel = await canvas.findByRole('tabpanel')
+  const card = await within(panel).findByRole(
+    'region',
+    { name: m['ladder.title']() },
+    { timeout: 10_000 },
+  )
+  // The docked panel narrows the tab, which lays itself out again: wait for its bars to be
+  // buttons once more before the story is checked.
+  const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+  await waitFor(
+    () => expect(tab.querySelectorAll('[data-slot=bar-target]').length).toBeGreaterThan(0),
+    { timeout: 20_000 },
+  )
+  const hud = () => canvasElement.ownerDocument.querySelector('[data-slot=pedal-hud]')
+  /** The dock's readout once its number has counted to the new speed (26 §10). */
+  const speedIs = (pct: number) =>
+    waitFor(() =>
+      expect(shownSpeed(canvas.getByRole('button', { name: /^Speed: / }))).toHaveTextContent(
+        new RegExp(`^${pct}\\s%`),
+      ),
+    )
+  return { canvas, panel, card: within(card), hud, speedIs }
+}
+
+/** Ladder off: the card keeps its switch and says what the ladder does. Switching it on starts
+ * from the clip's best clean pass (80 %) and says so in the PedalHud. */
+export const LadderOff: Story = {
+  render: ladderScreen(null),
+  play: async ({ canvasElement }) => {
+    const { canvas, card, hud, speedIs } = await ladderCard(canvasElement)
+    const toggle = card.getByRole('switch', { name: m['ladder.title']() })
+    await expect(toggle).not.toBeChecked()
+    await expect(card.getByText(m['ladder.off_hint']())).toBeVisible()
+    await expect(card.queryByRole('img')).toBeNull()
+    await userEvent.click(toggle)
+    await expect(
+      await card.findByRole('img', { name: '80 percent now, 85 percent next' }),
+    ).toBeVisible()
+    await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
+    await expect(await canvas.findByRole('button', { name: /^Speed: 80\s%.*→ 100/ })).toBeVisible()
+    await speedIs(80)
+  },
+}
+
+/** 'On for new loops' in Settings (off by default): a new loop starts on the ladder at 70 %, and
+ * a learner already slower than that keeps their speed as the first rung. */
+export const LadderOnForNewLoops: Story = {
+  beforeEach: () => {
+    usePracticeDefaults.getState().update({ ladderNewLoops: true })
+    return () => usePracticeDefaults.getState().update({ ladderNewLoops: false })
+  },
+  render: screen(ALL, {}, { loop: '5-6', tab: 'loop' }),
+  play: async ({ canvasElement }) => {
+    const { canvas, card, hud, speedIs } = await ladderCard(canvasElement)
+    await expect(
+      await card.findByRole('img', { name: '70 percent now, 75 percent next' }),
+    ).toBeVisible()
+    await waitFor(() => expect(hud()).toHaveTextContent(/Speed 70\s% · ladder/))
+    await expect(await canvas.findByRole('button', { name: /^Speed: 70\s%.*→ 100/ })).toBeVisible()
+    await speedIs(70)
+  },
+}
+
+/** A new loop with the setting off (the default): the card is there, the ladder is off and the
+ * speed stays where it was. */
+export const LadderOffForNewLoops: Story = {
+  render: screen(ALL, {}, { loop: '5-6', tab: 'loop' }),
+  play: async ({ canvasElement }) => {
+    const { canvas, card } = await ladderCard(canvasElement)
+    await expect(card.getByRole('switch', { name: m['ladder.title']() })).not.toBeChecked()
+    await expect(canvas.getByRole('button', { name: /^Speed: 100\s%/ })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: /→ 100/ })).toBeNull()
+  },
+}
+
+/** On, at the first rung: nothing done yet, the summary names the pass that moves up. */
+export const LadderAtStart: Story = {
+  render: ladderScreen(storyLadder()),
+  play: async ({ canvasElement }) => {
+    const { canvas, card, speedIs } = await ladderCard(canvasElement)
+    await expect(card.getByRole('switch', { name: m['ladder.title']() })).toBeChecked()
+    await expect(card.getByRole('img', { name: '70 percent now, 75 percent next' })).toBeVisible()
+    await expect(
+      card.getByText(
+        /^Up 5\s% after 3 clean passes\. Clean pass 1 of 3 at 70\s%\. Pass 3 moves you to 75\s%\.$/,
+      ),
+    ).toBeVisible()
+    // The dock: the loop pill names the pass and the readout the goal (27 §3.7.1).
+    await expect(
+      canvas.getByRole('button', { name: /^Loop · bars 5–6, pass 1 of 3 at 70\s%/ }),
+    ).toBeVisible()
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Speed: 70\s% · 70\sBPM · → 100, ladder goal 100\s%$/,
+      }),
+    ).toBeVisible()
+    await speedIs(70)
+  },
+}
+
+/** Climbing (Main.dc.html): 70 done, 75 current. Two more clean passes (C) move it to 80 %: the
+ * rungs, the summary, the loop bracket and the PedalHud all say so. */
+export const LadderClimbing: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 75, clean_count: 1 })),
+  play: async ({ canvasElement }) => {
+    const { canvas, card, hud, speedIs } = await ladderCard(canvasElement)
+    await expect(
+      card.getByRole('img', { name: '70 percent done, 75 percent now, 80 percent next' }),
+    ).toBeVisible()
+    await expect(
+      card.getByText(/Clean pass 2 of 3 at 75\s%\. Pass 3 moves you to 80\s%\.$/),
+    ).toBeVisible()
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot=loop-badge]')).toHaveTextContent(
+        /Loop · bars 5–6 · pass 2 of 3 at 75\s%/,
+      ),
+    )
+    await userEvent.keyboard('c')
+    await expect(
+      await card.findByText(/Clean pass 3 of 3 at 75\s% moves you to 80\s%\.$/),
+    ).toBeVisible()
+    await userEvent.keyboard('c')
+    await expect(
+      await card.findByRole('img', {
+        name: '70 and 75 percent done, 80 percent now, 85 percent next',
+      }),
+    ).toBeVisible()
+    await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
+    await expect(await canvas.findByRole('button', { name: /^Speed: 80\s%/ })).toBeVisible()
+    await speedIs(80)
+  },
+}
+
+/** Dropping back: two "Not yet" in a row (N) at 80 % go down one rung to 75 %. */
+export const LadderDroppingBack: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 80, clean_count: 1 })),
+  play: async ({ canvasElement }) => {
+    const { card, hud, speedIs } = await ladderCard(canvasElement)
+    await expect(
+      card.getByRole('img', { name: '70 and 75 percent done, 80 percent now, 85 percent next' }),
+    ).toBeVisible()
+    await userEvent.keyboard('n')
+    await expect(card.getByRole('img', { name: /80 percent now/ })).toBeVisible()
+    await userEvent.keyboard('n')
+    await expect(
+      await card.findByRole('img', { name: '70 percent done, 75 percent now, 80 percent next' }),
+    ).toBeVisible()
+    await waitFor(() => expect(hud()).toHaveTextContent(/Speed 75\s% · ladder/))
+    await expect(card.getByText(/Clean pass 1 of 3 at 75\s%/)).toBeVisible()
+    await speedIs(75)
+  },
+}
+
+/** At the goal, keep looping: every rung before it done, and the summary says it keeps going. */
+export const LadderAtGoalKeep: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 100, clean_count: 3 })),
+  play: async ({ canvasElement }) => {
+    const { canvas, card, speedIs } = await ladderCard(canvasElement)
+    await expect(
+      card.getByRole('img', { name: '70 to 95 percent done, at the goal of 100 percent' }),
+    ).toBeVisible()
+    await expect(
+      card.getByText(/You're at the goal: the loop keeps going at 100\s%\.$/),
+    ).toBeVisible()
+    await userEvent.keyboard('c')
+    await expect(await canvas.findByRole('button', { name: /^Speed: 100\s%/ })).toBeVisible()
+    await speedIs(100)
+  },
+}
+
+/** At the goal with Stop chosen: the last clean pass ends the loop. */
+export const LadderAtGoalStop: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 100, clean_count: 2, on_goal: 'stop' })),
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    await expect(card.getByText(/Clean pass 3 of 3 at 100\s% ends the loop\.$/)).toBeVisible()
+    await speedIs(100)
+  },
+}
+
+/** Long values: Goal 110 %, Step 1 %, 12 clean passes. 61 rungs show as the nine around the
+ * current one, the chips wrap, and nothing spills out of the card. */
+export const LadderLongValues: Story = {
+  render: ladderScreen(
+    storyLadder({
+      start_pct: 50,
+      end_pct: 110,
+      step_pct: 1,
+      plays_per_step: 12,
+      current_pct: 78,
+      clean_count: 11,
+    }),
+  ),
+  play: async ({ canvasElement }) => {
+    const { canvas, panel, card, speedIs } = await ladderCard(canvasElement)
+    await expect(
+      card.getByRole('img', { name: '50 to 77 percent done, 78 percent now, 79 percent next' }),
+    ).toBeVisible()
+    await expect(card.getByRole('button', { name: /^Goal 110\s%$/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /^Step 1\s%$/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: '12 clean passes' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /→ 110/ })).toBeVisible()
+    await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
+    await speedIs(78)
+  },
+}
+
+/** Each chip opens its stepper (48 px halves, 26 §8); a step changes the ladder at once. */
+export const LadderChips: Story = {
+  render: ladderScreen(storyLadder()),
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    const chips = card.getAllByRole('button')
+    await expect(chips.map((chip) => chip.textContent?.replace(/\s/g, ' '))).toEqual([
+      'Start 70 %',
+      'Goal 100 %',
+      'Step 5 %',
+      '3 clean passes',
+      'More',
+    ])
+    for (const chip of chips) await atLeast(chip, 48)
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(card.getByRole('button', { name: '3 clean passes' }))
+    const fewer = await body.findByRole('button', { name: m['ladder.fewer_passes']() })
+    // Popups zoom in (26 §10): measured once they have settled.
+    await waitFor(() => atLeast(fewer, 48))
+    await atLeast(body.getByRole('button', { name: m['ladder.more_passes']() }), 48)
+    await userEvent.click(fewer)
+    await expect(await card.findByRole('button', { name: '2 clean passes' })).toBeVisible()
+    await expect(card.getByText(/^Up 5\s% after 2 clean passes\./)).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    // Raising the start past the speed moves the loop onto the new first rung.
+    await userEvent.click(card.getByRole('button', { name: /^Start 70\s%$/ }))
+    await userEvent.click(await body.findByRole('button', { name: m['ladder.start_raise']() }))
+    await expect(
+      await card.findByRole('img', { name: '75 percent now, 80 percent next' }),
+    ).toBeVisible()
+    await speedIs(75)
+  },
+}
+
+/** More: back down after misses (0 turns it off), count-in before each pass, at the goal. */
+export const LadderMore: Story = {
+  render: ladderScreen(storyLadder()),
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    await userEvent.click(card.getByRole('button', { name: m['ladder.chip_more']() }))
+    const body = within(canvasElement.ownerDocument.body)
+    const fewer = await body.findByRole('button', { name: m['ladder.fewer_misses']() })
+    await waitFor(() =>
+      expect(body.getByText('After 2 misses in a row, one step down.')).toBeVisible(),
+    )
+    await userEvent.click(fewer)
+    await userEvent.click(fewer)
+    await waitFor(() => expect(body.getByText(m['ladder.back_down_off']())).toBeVisible())
+    await expect(body.getByRole('switch', { name: m['ladder.count_in_each']() })).toBeChecked()
+    await userEvent.click(body.getByRole('button', { name: m['ladder.on_goal_stop']() }))
+    await waitFor(() =>
+      expect(body.getByRole('button', { name: m['ladder.on_goal_stop']() })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    await speedIs(70)
+  },
+}
+
+/** The ladder in Light at 1440: done rungs carry the 1 px edge (V16). */
+export const LadderDaylight: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 80 })),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    const ladder = card.getByRole('img', { name: /80 percent now/ })
+    const done = ladder.querySelector('[data-state=done]') as HTMLElement
+    const upcoming = ladder.querySelector('[data-state=upcoming]') as HTMLElement
+    await expect(getComputedStyle(done).boxShadow).not.toBe('none')
+    await expect(getComputedStyle(upcoming).boxShadow).not.toBe(getComputedStyle(done).boxShadow)
+    await speedIs(80)
+  },
+}
+
+/** The ladder at 1180 (Main.dc.html's narrower frame). */
+export const Ladder1180: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 75, clean_count: 1 })),
+  globals: { viewport: { value: 'desktop1180' } },
+  play: async ({ canvasElement }) => {
+    const { panel, card, speedIs } = await ladderCard(canvasElement)
+    await expect(card.getByRole('img', { name: /75 percent now/ })).toBeVisible()
+    await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
+    await speedIs(75)
+  },
+}
+
+export const LadderIncreasedContrast: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 80 })),
+  globals: { contrast: 'more' },
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    await expect(card.getByRole('img', { name: /80 percent now/ })).toBeVisible()
+    await speedIs(80)
+  },
+}
+
+/** Reduced motion: a step still shows at once (the rungs change state, nothing slides). */
+export const LadderReducedMotion: Story = {
+  render: ladderScreen(storyLadder({ current_pct: 75, clean_count: 2 })),
+  globals: { motion: 'reduce' },
+  play: async ({ canvasElement }) => {
+    const { card, speedIs } = await ladderCard(canvasElement)
+    await userEvent.keyboard('c')
+    await expect(await card.findByRole('img', { name: /80 percent now/ })).toBeVisible()
+    await speedIs(80)
+  },
+}
+
+/** `v1.speed_trainer` off: no ladder card, no goal in the readout; the rest of the tab stays. */
+export const LadderFlagOff: Story = {
+  render: ladderScreen(storyLadder(), { ladderFlagOff: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const panel = await canvas.findByRole('tabpanel')
+    await expect(
+      await within(panel).findByRole('heading', { name: 'Bars 5–6' }, { timeout: 10_000 }),
+    ).toBeVisible()
+    await expect(within(panel).queryByRole('region', { name: m['ladder.title']() })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: /→ 100/ })).toBeNull()
+    await expect(within(panel).getByText('Chorus riff')).toBeVisible()
+  },
+}
+
+/** Saved clips: the ink dot on the one playing, "bars 5–6 · best 80 %", and a More menu per
+ * row. Another clip's row loops it as it was left (no ladder on that one). */
+export const SavedClips: Story = {
+  render: ladderScreen(storyLadder()),
+  play: async ({ canvasElement }) => {
+    const { panel } = await ladderCard(canvasElement)
+    const chorus = within(panel).getByRole('button', { name: /^Chorus riff/ })
+    await expect(chorus).toHaveAttribute('aria-current', 'true')
+    await expect(chorus).toHaveTextContent(/bars 5–6 · best 80\s%/)
+    await atLeast(within(panel).getByRole('button', { name: 'More for Chorus riff' }), 48)
+    await userEvent.click(within(panel).getByRole('button', { name: /^Bridge bends/ }))
+    await expect(await within(panel).findByRole('heading', { name: 'Bars 3–4' })).toBeVisible()
+    await expect(within(panel).getByRole('switch', { name: m['ladder.title']() })).not.toBeChecked()
+  },
+}
+
+/** Rename in progress: the row's name becomes a field holding the old name, selected. Escape
+ * keeps the name. */
+export const ClipRename: Story = {
+  render: ladderScreen(storyLadder()),
+  play: async ({ canvasElement }) => {
+    const { panel } = await ladderCard(canvasElement)
+    await userEvent.click(within(panel).getByRole('button', { name: 'More for Bridge bends' }))
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('menuitem', { name: m['practice.clip_rename']() }))
+    const field = await within(panel).findByRole('textbox', { name: 'New name for Bridge bends' })
+    await waitFor(() => expect(field).toHaveFocus())
+    await expect(field).toHaveValue('Bridge bends')
+    await userEvent.keyboard('Bridge, slower')
+    await expect(field).toHaveValue('Bridge, slower')
+    await expect(
+      within(panel).getByRole('button', { name: m['practice.clip_rename_save']() }),
+    ).toBeEnabled()
+  },
+}
+
+/** Delete with Undo (26 §8: undoable, no confirm): the row goes at once, the toast offers Undo,
+ * and Undo brings the same clip back. */
+export const ClipDeleteUndo: Story = {
+  render: () => <Toaster closeLabel={m['system.close']()}>{ladderScreen(storyLadder())()}</Toaster>,
+  play: async ({ canvasElement }) => {
+    const { panel } = await ladderCard(canvasElement)
+    await userEvent.click(within(panel).getByRole('button', { name: 'More for Bridge bends' }))
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('menuitem', { name: m['practice.clip_delete']() }))
+    await waitFor(() =>
+      expect(within(panel).queryByRole('button', { name: /^Bridge bends/ })).toBeNull(),
+    )
+    await expect(await body.findByText('Deleted Bridge bends')).toBeVisible()
+    await userEvent.click(body.getByRole('button', { name: m['practice.clip_undo']() }))
+    await expect(await within(panel).findByRole('button', { name: /^Bridge bends/ })).toBeVisible()
+    await expect(within(panel).getByRole('button', { name: /^Bridge bends/ })).toHaveTextContent(
+      /bars 3–4 · best 65\s%/,
+    )
   },
 }
