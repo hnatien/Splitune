@@ -28,9 +28,9 @@ Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean workt
   4. Done on the PC: `sections` takes 3.6 s per minute of audio on the RTX 3060, about +24 % on a Full analysis. On a CPU it takes about 20 s per minute (measured on the PC's CPU), past Stop point 2's ~30 %.
   5. **Owner decision (Stop point 2): CUDA only.** Without CUDA the stage fails at once with `cuda_required` and finalize writes the fallback. The Mac worker needs neither the island nor the weights.
   6. **Owner decision: improve the fallback before the merge.** Done: its boundary F ±0.5 s went from 0.27 to 0.39 on POP909 (0.40 on the songs it wasn't tuned on) and from 0.11 to 0.14 on the SALAMI live recordings (`eval/results/sections/2026-11-28.md`; before: `2026-11-28-before.md`).
-  7. **Left for the owner:** the full `pnpm eval:regression` on the GPU (D17; `--smoke` passes and no separation file differs from `dev`).
+  7. Done: the full `pnpm eval:regression` on the GPU: PASS, 0 of 277 values outside tolerance (`eval/results/regression/2026-11-28.md`).
 
-  Merge into `dev` only after that.
+  **G3's checks are all done. Left: the owner's go-ahead to merge into `dev`.**
 - **Done (review finding L1):** `islands/legacy` is in the `uv lock --check` list of `.github/workflows/ci.yml`, in `PROJECTS` of `scripts/audit.mjs` and in the `uv sync` of `scripts/setup.mjs`.
 - **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then restart the workers. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1`; the Mac needs neither.
 
