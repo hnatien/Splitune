@@ -32,7 +32,7 @@ profiles: [personal]
 notes: >-
   Runs in the legacy island (services/ml/islands/legacy) through all-in-one-infer at commit
   566f96c3 (pure-PyTorch neighbourhood attention instead of NATTEN, madmom-infer instead of
-  madmom, demucs-infer instead of demucs; no MPS, so CPU on the Mac). Every file lives in
+  madmom, demucs-infer instead of demucs; CUDA workers only: no MPS, and too slow on a CPU). Every file lives in
   ML_MODELS_DIR/allin1, fetched by scripts/fetch_models.py allin1; the stage verifies them against
   this record and points the library there (the session's fold cache dir; demucs-infer's checkpoint
   runtime for htdemucs), so it never downloads. allin1 splits the decoded mixture with its own

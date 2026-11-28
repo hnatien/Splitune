@@ -25,12 +25,13 @@ Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean workt
   1. Done: the legacy island is installed in the worktree (`uv sync --extra cuda`; torch 2.14.1+cu126, CUDA available) and the `allin1` weights are fetched and verified.
   2. Done: `pytest packages/stage_sections -m models`: 1 passed on CUDA.
   3. Done: boundary accuracy, `eval/sections.py` → `eval/results/sections/2026-11-28.md` (numbers in the progress-log entry "Step s41a: sections evaluation").
-  4. Done on the PC: `sections` takes 3.6 s per minute of audio on the RTX 3060, about +24 % on a Full analysis. **Not measured on the Mac**, where allin1 runs on the CPU: the PC's CPU needs 87 s for a 4.3-minute song, which would be past Stop point 2's ~30 %.
-  5. **Left for the owner:** decide what the Mac worker does (Stop point 2), decide whether the fallback's accuracy is acceptable, and run the full `pnpm eval:regression` on the GPU (D17; `--smoke` passes and no separation file differs from `dev`).
+  4. Done on the PC: `sections` takes 3.6 s per minute of audio on the RTX 3060, about +24 % on a Full analysis. On a CPU it takes about 20 s per minute (measured on the PC's CPU), past Stop point 2's ~30 %.
+  5. **Owner decision (Stop point 2): CUDA only.** Without CUDA the stage fails at once with `cuda_required` and finalize writes the fallback. The Mac worker needs neither the island nor the weights.
+  6. **Left for the owner:** decide whether the fallback's accuracy is acceptable, and run the full `pnpm eval:regression` on the GPU (D17; `--smoke` passes and no separation file differs from `dev`).
 
   Merge into `dev` only after those.
 - **Done (review finding L1):** `islands/legacy` is in the `uv lock --check` list of `.github/workflows/ci.yml`, in `PROJECTS` of `scripts/audit.mjs` and in the `uv sync` of `scripts/setup.mjs`.
-- **After the merge, on the workers:** `git pull`, `uv sync` in `services/ml` and in `islands/legacy`, `fetch_models.py allin1`, then restart the workers.
+- **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then restart the workers. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1`; the Mac needs neither.
 
 | | |
 |---|---|

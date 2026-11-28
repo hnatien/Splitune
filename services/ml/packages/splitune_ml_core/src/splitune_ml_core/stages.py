@@ -124,8 +124,8 @@ STAGES: dict[str, StageSpec] = {
         needs_audio=True,
         failure_fallback="chords_unavailable",
     ),
-    # allin1 on the decoded mixture (its own htdemucs split); boundaries snap to beats.json. On a
-    # Mac it runs on the CPU (all-in-one-infer refuses MPS) inside the GPU slot.
+    # allin1 on the decoded mixture (its own htdemucs split); boundaries snap to beats.json. CUDA
+    # only: on a worker without it (the Mac) the stage fails at once and finalize's fallback runs.
     "sections": StageSpec(
         name="sections",
         module="stage_sections.stage",

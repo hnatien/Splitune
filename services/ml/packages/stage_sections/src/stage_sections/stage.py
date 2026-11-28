@@ -4,8 +4,9 @@ allin1 (`harmonix-all`, through all-in-one-infer) analyses the decoded mixture, 
 htdemucs (owner decision, s41a: the input it was trained on, and it works in Lite and without
 stems). Its segments get `SectionLabel`s and boundaries on the downbeats of beats.json (`snap`).
 Params come from `services/ml/config/sections.personal.yaml`, overridable per request; with the
-beat grid's hash they make the cache key. Missing weights or island fail for good, and finalize
-then writes the music-core fallback (`failure_fallback`: sections_novelty).
+beat grid's hash they make the cache key. Missing weights or island, or a worker without CUDA
+(the Mac), fail for good, and finalize then writes the music-core fallback (`failure_fallback`:
+sections_novelty).
 """
 
 from __future__ import annotations
@@ -143,10 +144,9 @@ def run(job: StageJob) -> StageOutput:
     document = build(job, analysis, beats, refs)
     out = Path(job.workdir) / "sections.json"
     out.write_text(contracts.dump_json(document), encoding="utf-8")
-    metric = "cpu_s" if analysis.device == "cpu" else "gpu_s"
     return StageOutput(
         status="done",
         files={"sections": str(out)},
         model_refs=refs,
-        metrics={metric: analysis.seconds, "audio_s": float(job.duration_s)},
+        metrics={"gpu_s": analysis.seconds, "audio_s": float(job.duration_s)},
     )

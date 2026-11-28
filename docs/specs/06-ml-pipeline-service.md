@@ -72,7 +72,7 @@ services/ml/
 | `notes.piano` (v1) | torch, L4 | piano stem or mixture | `notes/piano.json` | `transkun` | 300 s | roll from Basic Pitch; else chords |
 | `notes.drums` (v1) | torch, L4 | drum stem | `notes/drums.json` | `inhouse-drums-crnn` | 120 s | none (drum grid hidden) |
 | `f0.vocals` (later) | torch, L4 | vocal stem | f0 in `notes/vocals.json` | `rmvpe` | 120 s | SwiftF0 |
-| `sections` (v1) | legacy, GPU slot (CPU on the Mac) | decoded mixture (allin1's own htdemucs) + `beats.json` | `sections.json` | `allin1` | 300 s | music-core novelty segmentation, written by `finalize` |
+| `sections` (v1) | legacy, GPU slot (CUDA workers only) | decoded mixture (allin1's own htdemucs) + `beats.json` | `sections.json` | `allin1` | 300 s | music-core novelty segmentation, written by `finalize` |
 | `finalize` | **TypeScript** in the API (music-core) | all JSON | `tab/*.json`, `render/*.alphatex`, `summary.json` | `music-core` | 60 s | — |
 
 **Profiles** (`23-plans-free-and-paid.md`): `full` runs every row above for the requested instrument; `lite` runs only `decode`, `beats`, `chords` (mixture input) and `finalize`, which writes the fallback sections (no allin1 job; see "sections (v1)") — no vendor call, so it costs ≈ $0.005–0.02. Upgrading Lite → Full reuses the per-user stage cache. If G0 enables Standard stems for Lite, `lite` also runs a self-hosted Spleeter `separate` (labelled `quality_hint: rough`).
@@ -140,7 +140,7 @@ allin1 1.1.0 is fragile (NATTEN API churn, madmom PyPI build failure on 3.12). I
 
 **As built (step s41a, 2026-11-08; owner gate G3 pending):**
 - **Library.** allin1 runs through **all-in-one-infer** @ `566f96c` (MIT), an inference fork of allin1. Upstream 1.1.0 needs NATTEN's removed 1-D RPB ops, which means torch ≤ 2.6 and no Windows wheels. The fork has pure-PyTorch neighbourhood attention (checked against NATTEN 0.17.5 fixtures), **madmom-infer** instead of madmom, and **demucs-infer** instead of demucs.
-- **Island.** It lives in `islands/legacy` (own `uv.lock`, torch 2.14.1 cpu / cu126; every git dependency pinned by full SHA). The fork refuses MPS, so on the Mac it runs on the CPU, inside the GPU slot.
+- **Island.** It lives in `islands/legacy` (own `uv.lock`, torch 2.14.1 cpu / cu126; every git dependency pinned by full SHA). The stage runs on CUDA only (owner decision, 2026-11-28): the fork refuses MPS, and on a CPU it takes about 20 s per minute of audio, several times the ~30 % a new stage may add. A worker without CUDA (the Mac) fails the job at once with `cuda_required`, and needs neither the island nor the weights (`island_missing` has the same effect).
 - **Weights.** Record `allin1` (tier red): 8 `harmonix-all` folds plus htdemucs, about 95 MB, in `ML_MODELS_DIR/allin1`, fetched by `fetch_models.py allin1`. They are verified before the library loads, so a run never downloads.
 - **Input.** The decoded mixture, split by allin1's own htdemucs (owner decision, not "decoded + stems").
 - **Output.**
@@ -150,7 +150,7 @@ allin1 1.1.0 is fragile (NATTEN API churn, madmom PyPI build failure on 3.12). I
   - Params come from `config/sections.personal.yaml`; with the beats hash they make the cache key.
 - **Graph.** The full graph runs `sections` hard on decode and beats, and soft on `stem_post` (ordering only).
   - Its job gets one attempt (`max_attempts` 1): a retried `stage_timeout` would hold `analysis.done` back by minutes for a stage with a fallback.
-  - When it fails (`island_missing`, `weights_missing`, `sections_not_found`…; `stage.failed.fallback` = `sections_novelty`), finalize writes music-core's fallback to the same `sections.json`, also over an artefact it can't read or validate.
+  - When it fails (`cuda_required`, `island_missing`, `weights_missing`, `sections_not_found`…; `stage.failed.fallback` = `sections_novelty`), finalize writes music-core's fallback to the same `sections.json`, also over an artefact it can't read or validate.
   - **Lite runs no allin1 job** (owner decision): finalize always writes the fallback there.
 - **Fallback.** Its segments use `label: "unknown"` and ids `part-a1`, `part-b1`, `part-a2`… (`/^part-([a-z]+)(\d+)$/`, letter = repeated material); the web shows them as "Part A/B/C". When there are no chords or only one part, no artefact is written.
 
