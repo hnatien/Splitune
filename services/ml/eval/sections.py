@@ -180,7 +180,7 @@ def cmd_predict(_: argparse.Namespace) -> int:
                 beats_s = time.perf_counter() - started
                 started = time.perf_counter()
                 out = local.run("chords", {"beats": str(beats)}, decoded)
-                chords = local.keep(out, "chords", base / "chords.json")
+                local.keep(out, "chords", base / "chords.json")
                 chords_s = time.perf_counter() - started
 
                 run: dict[str, Any] = {
@@ -207,11 +207,6 @@ def cmd_predict(_: argparse.Namespace) -> int:
                     run["allin1_error"] = error.code
                 run["allin1_wall_s"] = round(time.perf_counter() - started, 2)
 
-                segments = novelty(
-                    json.loads(beats.read_text(encoding="utf-8")),
-                    json.loads(chords.read_text(encoding="utf-8")),
-                )
-                write_json(base / "sections.fallback.json", {"segments": segments})
                 write_json(base / "run.json", run)
                 print(f"{audio.stem} {run}", flush=True)
     finally:
@@ -293,8 +288,15 @@ def salami_rows() -> list[dict[str, Any]]:
             )
             if allin1_path.is_file()
             else [],
+            # The fallback is computed here, from the kept beats and chords, so a change to
+            # music-core shows without running the models again.
             "fallback": contract_segments(
-                json.loads((base.parent / "sections.fallback.json").read_text(encoding="utf-8")),
+                {
+                    "segments": novelty(
+                        json.loads((base.parent / "beats.json").read_text(encoding="utf-8")),
+                        json.loads((base.parent / "chords.json").read_text(encoding="utf-8")),
+                    )
+                },
                 fallback=True,
             ),
             "bars8": every_eight_bars(beats, duration),

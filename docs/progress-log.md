@@ -3090,3 +3090,47 @@ Branch `impl/s41a-sections`. The owner replaced G3's ear check with an evaluatio
 - Every Full analysis on the Mac worker now records a failed `sections` stage (`stage.failed`, fallback `sections_novelty`) and ends `done` with the fallback parts. Until s41b fixes its M1 (the practice banner reads a failed stage as "We couldn't analyse this song"), that banner would show on those songs.
 - The evaluation's `timing()` reads `gpu_s`; the CPU figure in the previous entry can't be re-measured with the shipped stage.
 - Left for the owner before the merge: the fallback's accuracy (accept or improve), and the full `pnpm eval:regression` on the GPU.
+
+## 2026-11-28 — Step s41a: a better fallback
+**Owner decision:** improve the fallback's boundaries before the merge (it is what every Lite analysis and every analysis on the Mac worker gets).
+
+**What the evaluation showed first.** Tuning the old method's costs moved F ±0.5 s on POP909 from 0.27 to 0.28 at best. Measured per bar line against the POP909 labels, every chord cue is weak on its own (AUC 0.54 to 0.66), and reference parts are 8, 16 or 4 bars long far more often than anything else. So the method changed, not its numbers.
+
+**Built (`packages/music-core/src/sections/novelty.ts`, method `chord_boundaries`)**
+- Every bar line gets a score from four cues, each standardised over the song and weighted the same: a repeat starts here, a repeat ends here, the harmony changes (Foote novelty over 8 bars), and the chord is held over the bar line.
+- A fifth cue adds 2 where the old repetition cut puts a seam (it stays in the module as `repetitionSeams`): it still finds a verse and a chorus on different loops exactly.
+- Dynamic programming cuts where the scores are highest against a cost per part that prefers 8 or 16 bars: 1 per part, 1.5 more for a multiple of 4 that isn't one of 8, 3 more otherwise, 2 per 8 bars beyond 16.
+- Lettering, silent edges, ids and "no fake sections" are as before; a song whose parts all get one letter (one progression throughout) still gives no parts.
+- Options and the artefact's `params` changed with the method (CLI `sections`: `max_bars`, `run_bars`, `novelty_bars`, `seam_weight`, `part_cost`, `half_grid_cost`, `off_grid_cost`, `long_cost`). No contract change.
+- `eval/sections.py` now computes the fallback at report time from the kept beats and chords.
+
+**Tuning and its limits.** The costs and the seam weight were chosen on the odd-numbered POP909 songs (445); the even-numbered ones (442) and SALAMI were only read. The cue weights were left equal after a search gave them near-equal values.
+
+**Results (`eval/results/sections/2026-11-28.md`; the old method: `2026-11-28-before.md`)**
+
+| Set | Reference | System | F ±0.5 s | F ±3 s | Pairwise F | NCE F | No sections |
+|---|---|---|---|---|---|---|---|
+| POP909 | repeats merged | fallback, before | 0.271 | 0.357 | 0.591 | 0.605 | 15 of 887 |
+| POP909 | repeats merged | fallback, now | 0.386 | 0.463 | 0.609 | 0.629 | 7 of 887 |
+| POP909 | repeats merged | every 8 bars | 0.230 | 0.297 | 0.370 | 0.548 | 0 |
+| SALAMI live | coarse segments | fallback, before | 0.113 | 0.311 | 0.524 | 0.468 | 5 of 31 |
+| SALAMI live | coarse segments | fallback, now | 0.138 | 0.361 | 0.500 | 0.549 | 0 of 31 |
+| SALAMI live | coarse segments | every 8 bars | 0.102 | 0.347 | 0.304 | 0.520 | 0 |
+| SALAMI live | coarse segments | allin1 | 0.360 | 0.536 | 0.534 | 0.529 | 0 |
+
+- POP909 by split (the experiment harness, same scoring): tuning half 0.376, held-out half 0.395.
+- On SALAMI the gain is small and 31 songs can't confirm it: live recordings with estimated beats and chords stay hard for a chord-only method, and allin1 is far ahead there.
+- The number of parts stays near the references' (median 9 against 9 on POP909, 15 against 12 on SALAMI).
+
+**Deviations**
+- Expected values changed by design in `packages/music-core/test/sections.test.ts`, the four `sections.*` golden files and one line of `apps/node-worker/test/finalize.test.ts` (the method's name). On the synthetic forms the new method is less exact than the old one: back-to-back repeats come out as 8-bar parts with one letter (AABA gives A A B A), and in the long pop form a 4-bar pre-chorus stays with its neighbours (6 of 9 seams found, 3 extra boundaries). That is the price of the 8-bar preference that the real songs reward.
+
+**Verification**
+- `pnpm --filter @splitune/music-core typecheck` and `test`: 195/195 (goldens regenerated with `golden:update`; only the four `sections.*` files changed).
+- `pnpm --filter @splitune/node-worker typecheck` and `test`: 44/45 (the known `pg_dump` failure). `apps/api` `src/pipeline.test.ts`: 6/6.
+- `pnpm exec biome check .`: no errors. `ruff check`, `ruff format --check`, `pyright eval/sections.py`: clean.
+- `eval/sections.py pop909` and `report` rerun on the PC.
+
+**Known gaps and next**
+- Chords alone don't mark most section boundaries. The next real gain would come from audio features in finalize (which has none), or from the target instrument's notes.
+- Left for the owner before the merge: the full `pnpm eval:regression` on the GPU.

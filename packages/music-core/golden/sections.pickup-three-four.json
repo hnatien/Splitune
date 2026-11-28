@@ -844,34 +844,51 @@
       {
         "id": "part-a1",
         "t0": 0,
-        "t1": 16.125,
+        "t1": 8.625,
         "label": "unknown",
         "boundary_confidence": 1
+      },
+      {
+        "id": "part-a2",
+        "t0": 8.625,
+        "t1": 16.125,
+        "label": "unknown",
+        "boundary_confidence": 0
       },
       {
         "id": "part-b1",
         "t0": 16.125,
         "t1": 31.125,
         "label": "unknown",
-        "boundary_confidence": 0.4286
+        "boundary_confidence": 0.5
       },
       {
-        "id": "part-a2",
+        "id": "part-a3",
         "t0": 31.125,
+        "t1": 38.625,
+        "label": "unknown",
+        "boundary_confidence": 0.5
+      },
+      {
+        "id": "part-a4",
+        "t0": 38.625,
         "t1": 47.125,
         "label": "unknown",
-        "boundary_confidence": 0.4286
+        "boundary_confidence": 0
       }
     ],
     "params": {
-      "method": "chord_repetition",
+      "method": "chord_boundaries",
       "music_core": "0.1.0",
       "min_bars": 2,
-      "max_unit_bars": 8,
-      "part_cost": 1.5,
-      "unit_cost": 1,
-      "mismatch_cost": 2,
-      "partial_unit_cost": 0.25,
+      "max_bars": 64,
+      "run_bars": 4,
+      "novelty_bars": 8,
+      "seam_weight": 2,
+      "part_cost": 1,
+      "half_grid_cost": 1.5,
+      "off_grid_cost": 3,
+      "long_cost": 2,
       "repeat_similarity": 0.75,
       "align_shift": 1
     }

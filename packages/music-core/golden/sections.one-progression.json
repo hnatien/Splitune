@@ -1035,14 +1035,17 @@
   "expected": {
     "segments": [],
     "params": {
-      "method": "chord_repetition",
+      "method": "chord_boundaries",
       "music_core": "0.1.0",
       "min_bars": 2,
-      "max_unit_bars": 8,
-      "part_cost": 1.5,
-      "unit_cost": 1,
-      "mismatch_cost": 2,
-      "partial_unit_cost": 0.25,
+      "max_bars": 64,
+      "run_bars": 4,
+      "novelty_bars": 8,
+      "seam_weight": 2,
+      "part_cost": 1,
+      "half_grid_cost": 1.5,
+      "off_grid_cost": 3,
+      "long_cost": 2,
       "repeat_similarity": 0.75,
       "align_shift": 1
     }

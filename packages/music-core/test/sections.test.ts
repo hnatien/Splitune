@@ -23,7 +23,7 @@ function parts(song: ReturnType<typeof songForm>) {
 }
 
 describe('noveltySections', () => {
-  it('splits a pop form where verse and chorus share chords, reusing letters for repeats', () => {
+  it('splits a pop form on its 8-bar grid, reusing letters for repeats', () => {
     const song = songForm([
       { bars: INTRO },
       { bars: VERSE, repeat: 2 },
@@ -36,27 +36,29 @@ describe('noveltySections', () => {
       { bars: CHORUS, repeat: 3 },
       { bars: INTRO },
     ])
+    // Six of the nine seams (4, 24, 32, 44, 52, 64). The 4-bar pre-chorus stays with its
+    // neighbours: 12-bar and 4-bar parts cost more than the chords alone say here.
     expect(parts(song)).toEqual([
       'part-a1@0',
       'part-b1@4',
-      'part-c1@12',
-      'part-d1@16',
-      'part-b2@24',
-      'part-c2@32',
-      'part-d2@36',
+      'part-b2@8',
+      'part-b3@24',
+      'part-c1@32',
+      'part-d1@40',
       'part-e1@44',
-      'part-d3@52',
+      'part-d2@52',
+      'part-d3@56',
       'part-a2@64',
     ])
   })
 
-  it('keeps identical material back to back as one part (AABA → A B A)', () => {
+  it('cuts repeated material into 8-bar parts with one letter (AABA)', () => {
     const song = songForm([
       { bars: VERSE, repeat: 4 },
       { bars: BRIDGE, repeat: 2 },
       { bars: VERSE, repeat: 2 },
     ])
-    expect(parts(song)).toEqual(['part-a1@0', 'part-b1@16', 'part-a2@24'])
+    expect(parts(song)).toEqual(['part-a1@0', 'part-a2@8', 'part-b1@16', 'part-a3@24'])
   })
 
   it('tells the same chords in another order apart, and keeps an 8-bar phrase whole', () => {
@@ -72,7 +74,13 @@ describe('noveltySections', () => {
       { bars: ['A:min', 'E:min', 'F:maj', 'C:maj'], repeat: 2 },
       { bars: phrase, repeat: 2 },
     ])
-    expect(parts(eightBar)).toEqual(['part-a1@0', 'part-b1@16', 'part-a2@24'])
+    expect(parts(eightBar)).toEqual([
+      'part-a1@0',
+      'part-a2@8',
+      'part-b1@16',
+      'part-a3@24',
+      'part-a4@32',
+    ])
   })
 
   it('reads chord changes inside a bar, a pickup and 3/4', () => {
@@ -103,7 +111,13 @@ describe('noveltySections', () => {
       { numerator: 3, pickup: 1, bpm: 96 },
     )
     const { segments } = noveltySections(waltz.beats, waltz.chords)
-    expect(parts(waltz)).toEqual(['part-a1@0', 'part-b1@8', 'part-a2@16'])
+    expect(parts(waltz)).toEqual([
+      'part-a1@0',
+      'part-a2@4',
+      'part-b1@8',
+      'part-a3@16',
+      'part-a4@20',
+    ])
     // The pickup belongs to the first part; the last part ends with the song.
     expect(segments[0]?.t0).toBe(0)
     expect(segments.at(-1)?.t1).toBe(waltz.beats.duration_s)
@@ -187,9 +201,10 @@ describe('noveltySections', () => {
       expect(segment.id).toMatch(PART_ID)
     }
     expect(params).toMatchObject({
-      method: 'chord_repetition',
+      method: 'chord_boundaries',
       min_bars: NOVELTY_DEFAULTS.minBars,
-      max_unit_bars: NOVELTY_DEFAULTS.maxUnitBars,
+      seam_weight: NOVELTY_DEFAULTS.seamWeight,
+      part_cost: NOVELTY_DEFAULTS.partCost,
     })
     const doc: SectionsDoc = Sections.parse({
       ...song.beats,

@@ -11,22 +11,33 @@ import { MUSIC_CORE_VERSION } from '../version.ts'
 //    belongs to the first part). A bar is its chord on each beat slot, each chord simplified to its
 //    root and major / minor / other family (so G and G7 are the same chord) or "no chord"; two bars
 //    are as similar as the share of slots holding the same chord (cosine of one-hot slots).
-// 2. The song is cut into parts, each at least `minBars` long, that each repeat a unit of 1 to
-//    `maxUnitBars` bars (a held chord, a 4-bar progression played twice, an 8-bar phrase). A part
-//    costs `partCost`, plus `unitCost` per bar of its unit, plus `mismatchCost` × (1 − similarity)
-//    for every bar against the bar one unit earlier, plus `partialUnitCost` when it doesn't end on
-//    a whole unit. Dynamic programming finds the cheapest cut, so a part ends where its progression
-//    stops repeating: verse and chorus split even when they share chords, a progression played four
-//    times stays one part, and a chord held across a seam stays with the part whose cycle it
-//    completes. Boundaries are downbeats.
-// 3. Parts are lettered in order of appearance: a part takes the letter of the most similar earlier
+// 2. Every bar line gets a score for being the start of a part. Four cues, each standardised over
+//    the song (so a song's own level of repetition doesn't matter), weigh the same:
+//    - a repeat starts here: the next `runBars` bars match a stretch elsewhere in the song, and the
+//      bar before doesn't match the bar before that stretch;
+//    - a repeat ends here: the same, mirrored (the bars before match, this bar doesn't);
+//    - the harmony changes: the `noveltyBars` bars before and after are each more alike than they
+//      are like each other (Foote's checkerboard novelty);
+//    - the chord is held over the bar line, as a phrase's last chord often is into the next.
+//    A fifth adds `seamWeight` where a progression stops repeating: the song cut into stretches
+//    that each repeat a unit of 1 to 8 bars (a held chord, a 4-bar progression played twice, an
+//    8-bar phrase) as cheaply as possible, each stretch paying for itself, for every bar of its
+//    unit, and for every bar that differs from the bar one unit earlier (`SEAM`). That finds a
+//    verse and a chorus built on different loops exactly, and nothing inside a long phrase.
+// 3. The song is cut where the scores are highest, by dynamic programming, against what parts
+//    usually look like: each part costs `partCost`, `halfGridCost` more when its length is a
+//    multiple of 4 bars but not of 8, `offGridCost` more when it is neither, and `longCost` per 8
+//    bars beyond 16. So parts come out as 8 or 16 bars unless the chords say otherwise.
+//    Boundaries are downbeats.
+// 4. Parts are lettered in order of appearance: a part takes the letter of the most similar earlier
 //    part when their bars match (mean bar similarity, aligned at the start within `alignShift` bars)
 //    at least `repeatSimilarity`, otherwise the next letter. A part that is all "no chord" at the
 //    very start or end (silence, a count-off) joins its neighbour.
-// 4. `boundary_confidence` of a part's start is 1 − its similarity to the part before (the song's
+// 5. `boundary_confidence` of a part's start is 1 − its similarity to the part before (the song's
 //    start is 1).
 //
-// No chords, too few bars, or a single part: no parts (21 V3: no fake sections).
+// No chords, too few bars, a single part, or one letter throughout (the song is one progression):
+// no parts (21 V3: no fake sections).
 //
 // Part ids (the convention s41b relies on): segments carry `label: "unknown"` (SectionLabel has no
 // "part" value) and the id `part-<letters><n>`, matching PART_ID (/^part-([a-z]+)(\d+)$/).
@@ -37,28 +48,38 @@ import { MUSIC_CORE_VERSION } from '../version.ts'
 
 export interface NoveltyOptions {
   minBars?: number
-  maxUnitBars?: number
+  maxBars?: number
+  runBars?: number
+  noveltyBars?: number
+  seamWeight?: number
   partCost?: number
-  unitCost?: number
-  mismatchCost?: number
-  partialUnitCost?: number
+  halfGridCost?: number
+  offGridCost?: number
+  longCost?: number
   repeatSimilarity?: number
   alignShift?: number
 }
 
-// Reasoned, not tuned: no reference annotations were scored for this step. A mismatch costs more
-// than describing a bar anew (mismatchCost > unitCost + partCost / unit), so a new progression
-// starts a new part instead of being absorbed as "mismatches" of the old one.
+// Costs tuned on the odd-numbered songs of POP909's structure labels and checked on the even ones
+// and on SALAMI live recordings (services/ml/eval/sections.py; results in eval/results/sections).
 export const NOVELTY_DEFAULTS: Required<NoveltyOptions> = {
   minBars: 2,
-  maxUnitBars: 8,
-  partCost: 1.5,
-  unitCost: 1,
-  mismatchCost: 2,
-  partialUnitCost: 0.25,
+  maxBars: 64,
+  runBars: 4,
+  noveltyBars: 8,
+  seamWeight: 2,
+  partCost: 1,
+  halfGridCost: 1.5,
+  offGridCost: 3,
+  longCost: 2,
   repeatSimilarity: 0.75,
   alignShift: 1,
 }
+
+// The repetition cut of step 2. A mismatch costs more than describing a bar anew (mismatch > unit +
+// part / unit bars), so a new progression starts a new stretch instead of being absorbed as
+// "mismatches" of the old one.
+const SEAM = { maxUnitBars: 8, partCost: 1.5, unitCost: 1, mismatchCost: 2, partialUnitCost: 0.25 }
 
 export interface NoveltySections {
   segments: SectionSegment[]
@@ -148,10 +169,11 @@ function barsOf(beats: Beats, chords: Chords): Bar[] {
     .filter((bar) => bar.t0 < beats.duration_s)
 }
 
-// Cheapest cut into repeating parts (step 2 above).
-function cut(bars: readonly Bar[], o: Required<NoveltyOptions>): Part[] {
+// Where a progression stops repeating: the starts of the cheapest cut into repeating stretches
+// (the fifth cue of step 2 above).
+function repetitionSeams(bars: readonly Bar[], minBars: number): Set<number> {
   const count = bars.length
-  const units = Math.min(o.maxUnitBars, count)
+  const units = Math.min(SEAM.maxUnitBars, count)
   // mismatch[u][k] = Σ over bars i < k (i ≥ u) of 1 − similarity(i, i − u).
   const mismatch: number[][] = [[]]
   for (let u = 1; u <= units; u++) {
@@ -165,22 +187,104 @@ function cut(bars: readonly Bar[], o: Required<NoveltyOptions>): Part[] {
   const best = new Array<number>(count + 1).fill(Number.POSITIVE_INFINITY)
   const from = new Array<number>(count + 1).fill(-1)
   best[0] = 0
-  for (let end = o.minBars; end <= count; end++) {
-    for (let start = 0; start <= end - o.minBars; start++) {
+  for (let end = minBars; end <= count; end++) {
+    for (let start = 0; start <= end - minBars; start++) {
       const before = best[start] as number
       if (before === Number.POSITIVE_INFINITY) continue
       for (let u = 1; u <= Math.min(units, end - start); u++) {
         const prefix = mismatch[u] as number[]
         const cost =
           before +
-          o.partCost +
-          o.unitCost * u +
-          o.mismatchCost * ((prefix[end] as number) - (prefix[start + u] as number)) +
-          ((end - start) % u === 0 ? 0 : o.partialUnitCost)
+          SEAM.partCost +
+          SEAM.unitCost * u +
+          SEAM.mismatchCost * ((prefix[end] as number) - (prefix[start + u] as number)) +
+          ((end - start) % u === 0 ? 0 : SEAM.partialUnitCost)
         if (cost < (best[end] as number) - 1e-9) {
           best[end] = cost
           from[end] = start
         }
+      }
+    }
+  }
+  const seams = new Set<number>()
+  for (let end = count; end > 0; end = from[end] as number) seams.add(from[end] as number)
+  return seams
+}
+
+// Each column standardised over the song (zero when it never varies).
+function standardise(columns: number[][]): number[][] {
+  return columns.map((values) => {
+    const mean = values.reduce((sum, v) => sum + v, 0) / values.length
+    const sd = Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length)
+    return values.map((v) => (sd === 0 ? 0 : (v - mean) / sd))
+  })
+}
+
+// How much each bar line looks like the start of a part (step 2 above).
+function boundaryScores(bars: readonly Bar[], o: Required<NoveltyOptions>): number[] {
+  const count = bars.length
+  const matrix = bars.map((a) => bars.map((b) => cosine(a.vector, b.vector)))
+  const sim = (i: number, j: number) =>
+    i < 0 || j < 0 || i >= count || j >= count ? 0 : ((matrix[i] as number[])[j] as number)
+  const starts: number[] = []
+  const ends: number[] = []
+  const novelty: number[] = []
+  const held: number[] = []
+  for (let b = 0; b < count; b++) {
+    let start = 0
+    let end = 0
+    for (let lag = o.runBars; lag < count; lag++) {
+      for (const shift of [lag, -lag]) {
+        let ahead = 0
+        let behind = 0
+        for (let k = 0; k < o.runBars; k++) {
+          ahead += sim(b + k, b + k + shift)
+          behind += sim(b - 1 - k, b - 1 - k + shift)
+        }
+        start = Math.max(start, ahead / o.runBars - sim(b - 1, b - 1 + shift))
+        end = Math.max(end, behind / o.runBars - sim(b, b + shift))
+      }
+    }
+    let within = 0
+    let across = 0
+    for (let i = 1; i <= o.noveltyBars; i++) {
+      for (let j = 1; j <= o.noveltyBars; j++) {
+        within += sim(b - i, b - j) + sim(b + i - 1, b + j - 1)
+        across += 2 * sim(b - i, b + j - 1)
+      }
+    }
+    starts.push(start)
+    ends.push(end)
+    novelty.push((within - across) / (2 * o.noveltyBars * o.noveltyBars))
+    held.push(sim(b, b - 1))
+  }
+  const cues = standardise([starts, ends, novelty, held])
+  const seams = repetitionSeams(bars, o.minBars)
+  return bars.map(
+    (_, b) =>
+      cues.reduce((sum, cue) => sum + (cue[b] as number), 0) + (seams.has(b) ? o.seamWeight : 0),
+  )
+}
+
+// The cut with the highest boundary scores net of the parts' costs (step 3 above).
+function cut(bars: readonly Bar[], o: Required<NoveltyOptions>): Part[] {
+  const count = bars.length
+  const scores = boundaryScores(bars, o)
+  const cost = (length: number) =>
+    o.partCost +
+    (length % 8 === 0 ? 0 : length % 4 === 0 ? o.halfGridCost : o.offGridCost) +
+    (length > 16 ? o.longCost * (length / 8 - 2) : 0)
+  const best = new Array<number>(count + 1).fill(Number.NEGATIVE_INFINITY)
+  const from = new Array<number>(count + 1).fill(-1)
+  best[0] = 0
+  for (let end = o.minBars; end <= count; end++) {
+    for (let start = Math.max(0, end - o.maxBars); start <= end - o.minBars; start++) {
+      const before = best[start] as number
+      if (before === Number.NEGATIVE_INFINITY) continue
+      const value = before + (start === 0 ? 0 : (scores[start] as number)) - cost(end - start)
+      if (value > (best[end] as number) + 1e-9) {
+        best[end] = value
+        from[end] = start
       }
     }
   }
@@ -244,14 +348,17 @@ export function noveltySections(
 ): NoveltySections {
   const o: Required<NoveltyOptions> = { ...NOVELTY_DEFAULTS, ...options }
   const params = {
-    method: 'chord_repetition',
+    method: 'chord_boundaries',
     music_core: MUSIC_CORE_VERSION,
     min_bars: o.minBars,
-    max_unit_bars: o.maxUnitBars,
+    max_bars: o.maxBars,
+    run_bars: o.runBars,
+    novelty_bars: o.noveltyBars,
+    seam_weight: o.seamWeight,
     part_cost: o.partCost,
-    unit_cost: o.unitCost,
-    mismatch_cost: o.mismatchCost,
-    partial_unit_cost: o.partialUnitCost,
+    half_grid_cost: o.halfGridCost,
+    off_grid_cost: o.offGridCost,
+    long_cost: o.longCost,
     repeat_similarity: o.repeatSimilarity,
     align_shift: o.alignShift,
   }
@@ -276,6 +383,8 @@ export function noveltySections(
     }
     letters.push(match === -1 ? nextLetter++ : (letters[match] as number))
   })
+  // One letter throughout: the song is one progression, not parts.
+  if (nextLetter < 2) return { segments: [], params }
 
   const seen = new Map<number, number>()
   const segments = parts.map((part, k) => {
