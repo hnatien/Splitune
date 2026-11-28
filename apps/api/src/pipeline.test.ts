@@ -89,6 +89,10 @@ describe('planAnalysis', () => {
     })
     expect(sections?.dependsOn).toEqual(['decode', 'beats'])
     expect(sections?.softDependsOn).toEqual(['stem_post'])
+    // One attempt: finalize has a fallback, so a timeout isn't worth a retry's wait.
+    expect(
+      jobs.filter((j) => j.maxAttempts !== undefined).map((j) => [j.name, j.maxAttempts]),
+    ).toEqual([['sections', 1]])
     const finalize = jobs.at(-1)
     expect(finalize?.softDependsOn).toContain('sections')
     expect(finalize?.dependsOn).toEqual([])

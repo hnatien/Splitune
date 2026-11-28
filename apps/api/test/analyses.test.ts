@@ -53,6 +53,7 @@ interface JobRow {
   runner: string
   status: string
   priority: number
+  max_attempts: number
   depends_on: number[]
   soft_depends_on: number[]
   payload: {
@@ -64,7 +65,8 @@ interface JobRow {
 
 async function jobsOf(analysisId: string) {
   const { rows } = await sql(
-    `select id::int, kind, runner, status, priority, depends_on::int[], soft_depends_on::int[], payload
+    `select id::int, kind, runner, status, priority, max_attempts, depends_on::int[],
+            soft_depends_on::int[], payload
      from jobs where analysis_id = $1 order by id`,
     [analysisId],
   )
@@ -205,6 +207,10 @@ describe('POST /v1/analyses', () => {
         ],
       },
     })
+    // sections has a fallback in finalize, so it gets one attempt (the queue default is 3).
+    expect(rows.filter((r) => r.max_attempts !== 3).map((r) => [r.kind, r.max_attempts])).toEqual([
+      ['sections', 1],
+    ])
     // Alice is on Plus: priority processing (a Free user's jobs run at 100).
     expect(new Set(rows.map((r) => `${r.runner}:${r.priority}`))).toEqual(
       new Set(['python:50', 'node:50']),

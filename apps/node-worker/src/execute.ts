@@ -191,7 +191,14 @@ async function loadInputs(services: Services, request: Request, params: Params) 
   if (chords !== undefined) result.chords = chords
   const stems = await readArtefact(storage, stemsKey, Stems, 'stems')
   if (stems !== undefined) result.stems = stems
-  const sections = await readArtefact(storage, sectionsKey, Sections, 'sections')
+  // Sections have a fallback: an artefact that can't be used counts as none, so finalize writes it.
+  const sections = await readArtefact(storage, sectionsKey, Sections, 'sections').catch(
+    (error: unknown) => {
+      if (!(error instanceof StageError)) throw error
+      services.log.warn('sections artefact unusable', { error_code: error.code })
+      return undefined
+    },
+  )
   if (sections !== undefined) result.sections = sections
   for (const instrument of params.instruments) {
     const kind = `notes.${instrument}`
