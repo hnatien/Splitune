@@ -65,6 +65,8 @@ export const ClipProgress = z.object({
 export const ProgressSession = z.object({
   client_session_id: z.uuid(),
   song_id: z.uuid(),
+  // The part the session started on (29 §4); null where it was never recorded.
+  instrument: Instrument.nullable(),
   started_at: z.iso.datetime(),
   ended_at: z.iso.datetime().nullable(),
   passes: z.number().int().nonnegative(),

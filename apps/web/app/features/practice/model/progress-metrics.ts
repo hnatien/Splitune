@@ -369,6 +369,7 @@ export function withPending(
     sessions.set(s.client_session_id, {
       client_session_id: s.client_session_id,
       song_id: s.song_id,
+      instrument: s.instrument ?? null,
       started_at: s.started_at,
       ended_at: s.ended_at ?? null,
       passes: 0,

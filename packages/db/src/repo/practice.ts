@@ -177,6 +177,7 @@ export function practiceRepo(db: Database) {
           .select({
             clientSessionId: practiceSessions.clientSessionId,
             songId: practiceSessions.songId,
+            instrument: practiceSessions.instrument,
             startedAt: practiceSessions.startedAt,
             endedAt: practiceSessions.endedAt,
             passes: sql<number>`count(${practiceAttempts.id})::int`,

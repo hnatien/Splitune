@@ -208,9 +208,9 @@ Song identity and part state (`29-song-level-analysis.md` §5), the s50 rows. Ev
 - **`PlayerState.parts`**: optional `{ "<instrument>": { view?, mix? } }` (any subset of the instruments). The top-level `view` and `mix` stay: they are what state saved before parts holds, and the fallback for a part without an entry. The client still sends the whole state; the server stores it as sent.
 - **`GET /v1/songs`**: each item has `parts` (the parts its analysis found, in the order `guitar, bass, piano, drums, vocals, other`; `[]` until an analysis with `part_views` has finished). `?instrument=` returns the songs that have that part, and a song without `part_views` by the part it is on.
 - **`POST /v1/uploads`** → `{ duplicate_of_song_id }` also when another song's upload of the same bytes is still in progress and under an hour old, so two imports of one file started together make one song: one call gets the upload, the other the first one's song (the web already deletes the empty song it made and shows the duplicate notice). `allow_duplicate` skips this as it skips the completed-upload check. `GET /v1/uploads/lookup` is unchanged (completed uploads only). Neither ever depended on the song's part.
-- **`POST /v1/practice/sync`** (and the sessions of `POST /v1/examples/{id}/claim`): each session takes an optional `instrument`, the part it started on. It is set when the session is first stored and not rewritten by a replay. `GET /v1/progress` does not return it yet.
+- **`POST /v1/practice/sync`** (and the sessions of `POST /v1/examples/{id}/claim`): each session takes an optional `instrument`, the part it started on. It is set when the session is first stored and not rewritten by a replay. `GET /v1/progress` returns it on each session (`instrument`, null where it was never recorded).
 - **`POST /v1/events`**: new browser event `part_switched` (16, step s50 notes).
-- Not changed: the data export has no `practice_sessions[].instrument` yet (the export contract and the node worker are outside this step).
+- **Data export:** each of `practice_sessions[]` has `instrument` (null where it was never recorded).
 
 ## Open questions
 - Whether native apps (v1) need a GraphQL-style aggregate endpoint for the practice screen to reduce round-trips (start with `GET /v1/songs/{id}` returning everything needed).
