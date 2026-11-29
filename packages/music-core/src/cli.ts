@@ -1,5 +1,5 @@
 // JSON-in/JSON-out CLI for the Python eval harness and language-neutral golden tests:
-//   node src/cli.ts <fret|quantize|quantize-drums|build-tab|build-piano|build-drums|key> < input.json > output.json
+//   node src/cli.ts <fret|quantize|quantize-drums|build-tab|build-piano|build-drums|key|sections> < input.json > output.json
 // (or `pnpm --silent --filter @splitune/music-core cli <command>`). Invalid input exits with
 // code 2 and an ErrorEnvelope-shaped JSON object on stderr.
 import { Beats, Chords, CorrectionOp, DrumNotes, Notes } from '@splitune/contracts'
@@ -13,6 +13,7 @@ import { createBeatGrid } from './grid/beatgrid.ts'
 import { estimateKey } from './harmony/key.ts'
 import { buildPianoScore } from './piano/build-piano.ts'
 import { quantizeDrumHits, quantizeNotes } from './quantize/quantize.ts'
+import { noveltySections } from './sections/novelty.ts'
 
 const Ops = z.array(CorrectionOp)
 
@@ -312,6 +313,49 @@ export function runKey(raw: unknown): unknown {
   return { tonic, mode, confidence }
 }
 
+// Fallback sections from the beat grid and the chords (finalize's novelty segmentation).
+const SectionsInput = z.object({
+  beats: Beats,
+  chords: Chords.optional(),
+  options: z
+    .object({
+      min_bars: z.number().int().positive().optional(),
+      max_bars: z.number().int().positive().optional(),
+      run_bars: z.number().int().positive().optional(),
+      novelty_bars: z.number().int().positive().optional(),
+      seam_weight: z.number().nonnegative().optional(),
+      part_cost: z.number().nonnegative().optional(),
+      half_grid_cost: z.number().nonnegative().optional(),
+      off_grid_cost: z.number().nonnegative().optional(),
+      long_cost: z.number().nonnegative().optional(),
+      repeat_similarity: z.number().min(0).max(1).optional(),
+      align_shift: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+})
+
+export function runSections(raw: unknown): unknown {
+  const input = SectionsInput.parse(raw)
+  const o = input.options ?? {}
+  return noveltySections(
+    input.beats,
+    input.chords,
+    defined({
+      minBars: o.min_bars,
+      maxBars: o.max_bars,
+      runBars: o.run_bars,
+      noveltyBars: o.novelty_bars,
+      seamWeight: o.seam_weight,
+      partCost: o.part_cost,
+      halfGridCost: o.half_grid_cost,
+      offGridCost: o.off_grid_cost,
+      longCost: o.long_cost,
+      repeatSimilarity: o.repeat_similarity,
+      alignShift: o.align_shift,
+    }),
+  )
+}
+
 export const COMMANDS: Readonly<Record<string, (raw: unknown) => unknown>> = {
   fret: runFret,
   quantize: runQuantize,
@@ -320,6 +364,7 @@ export const COMMANDS: Readonly<Record<string, (raw: unknown) => unknown>> = {
   'build-piano': runBuildPiano,
   'build-drums': runBuildDrums,
   key: runKey,
+  sections: runSections,
 }
 
 async function readStdin(): Promise<string> {

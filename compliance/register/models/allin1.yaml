@@ -1,0 +1,41 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: allin1
+kind: model
+name: "All-In-One music structure analyzer (harmonix-all, 8-fold ensemble) with its HTDemucs split"
+version: "allin1-infer-3.1.0-566f96c"
+repo_url: https://github.com/openmirlab/all-in-one-infer
+code_spdx: MIT
+weights:
+  licence: "harmonix folds CC-BY-NC-SA-4.0 per all-in-one-infer's checkpoints.toml (the HF repo card says MIT); htdemucs MIT"
+  url: https://huggingface.co/taejunkim/allinone
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256).
+  # Fold hashes: the fork's config/checkpoints.toml, equal to the HF LFS oids at revision 379e5fd;
+  # htdemucs: demucs-infer's config/checkpoints.toml (its file name carries the hash prefix).
+  sha256: "3c42c00116abc6d53c3ad8cdf777289522a0075e9eacd295165d65fe5b0c6e7c"
+  files:
+    - { name: harmonix-fold0-0vra4ys2.pth, sha256: "0db596dfb0995f41d62f6267d76a9d54c046f1649bd35e1dbeca0c5f9a7b8acd", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold0-0vra4ys2.pth" }
+    - { name: harmonix-fold1-3ozjhtsj.pth, sha256: "607b4864eaabccd4f6951410d5ea6676666ad1cfa6ce2e18bc99f3824b77c3b7", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold1-3ozjhtsj.pth" }
+    - { name: harmonix-fold2-gmgo0nsy.pth, sha256: "67c28ec7ca612d365e5fcb152f6530eb53e34c4303940afb30fd17a295c958a4", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold2-gmgo0nsy.pth" }
+    - { name: harmonix-fold3-i92b7m8p.pth, sha256: "446d05672b2669cdb7d9b8bbbc228a4f3592484335a7995cca89a744e3950ddc", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold3-i92b7m8p.pth" }
+    - { name: harmonix-fold4-1bql5qo0.pth, sha256: "96327222ab9b33c005388b788ba602f529aa03cc4dde1c859c011f1004490493", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold4-1bql5qo0.pth" }
+    - { name: harmonix-fold5-x4z5zeef.pth, sha256: "c87f162a1090290bcbb863688746784919cf912c56744fb3d81a1a7dba3b114e", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold5-x4z5zeef.pth" }
+    - { name: harmonix-fold6-x7t226rq.pth, sha256: "13e7e639bf30fcd3fa049ad863088773a4e57b06d7c68581385b3ef625c60688", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold6-x7t226rq.pth" }
+    - { name: harmonix-fold7-qwwskhg6.pth, sha256: "b888b7fba95efa3d5a37ca013fe7efe2741621ea9ca335e6b2723e4fd0fade57", bytes: 1400571, url: "https://huggingface.co/taejunkim/allinone/resolve/379e5fd010b3fdd0ee8381ff8cbcfa51d70b5c19/harmonix-fold7-qwwskhg6.pth" }
+    - { name: 955717e8-8726e21a.th, sha256: "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4", bytes: 84141911, url: "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th" }
+training_data:
+  - { name: "Harmonix Set (912 Western pop songs; structure annotations, audio not distributed)", licence: "annotations MIT; copyrighted audio", commercial_ok: false }
+  - { name: "HTDemucs: MUSDB18-HQ train + internal Meta data", licence: unknown, commercial_ok: false }
+tier: red
+tier_reason: "non-commercial weights licence per the fork; trained on copyrighted audio"
+used_in: [sections]
+profiles: [personal]
+notes: >-
+  Runs in the legacy island (services/ml/islands/legacy) through all-in-one-infer at commit
+  566f96c3 (pure-PyTorch neighbourhood attention instead of NATTEN, madmom-infer instead of
+  madmom, demucs-infer instead of demucs; CUDA workers only: no MPS, and too slow on a CPU). Every file lives in
+  ML_MODELS_DIR/allin1, fetched by scripts/fetch_models.py allin1; the stage verifies them against
+  this record and points the library there (the session's fold cache dir; demucs-infer's checkpoint
+  runtime for htdemucs), so it never downloads. allin1 splits the decoded mixture with its own
+  htdemucs (4 stems), the input it was trained on.
+reviewer: owner
+reviewed: 2026-11-08

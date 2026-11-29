@@ -122,7 +122,7 @@ The redesign (`redesign/report.md`, specs 26–28) runs like every other step: o
 
 **Owner gates:**
 - **G2:** after s33, the owner approves the foundations look from Storybook screenshots in both themes beside the mockup renders.
-- **G3:** for s40a and s41a; it blocks only their merges. The owner approves the config/cache change, runs `pnpm eval:regression` on the GPU and listens by ear.
+- **G3:** for s40a and s41a; it blocks only their merges. The owner approves the config/cache change, runs `pnpm eval:regression` on the GPU and listens by ear. For s41a the listening is replaced by a boundary evaluation (`services/ml/eval/sections.py`; owner decision, 2026-11-28).
 - **G4:** after the screens (s34, s36) and again after the practice steps: real devices at desk and music-stand distance, in both themes.
 - **G5:** before the redesign is called done:
   - the music-stand legibility test (0.5 / 0.75 / 1.5 m), which decides the default theme for Practice;
