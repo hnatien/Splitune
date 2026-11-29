@@ -103,6 +103,18 @@ instruments:
     mix_minus: complement
     quality: good
 
+# Song-level analysis (29 §3.2, step s49): one run for every part, each output mapped to an
+# instrument kept as a `part`; no target, no mix-minus. htdemucs_ft is not in the chain: its four
+# stems fold guitar and piano into "other". Vocals are the chain's own (step 28: SW within
+# 0.2-0.4 dB uSDR of the Kim head). The rules are piano's part-level ones; the solo check reads the
+# chain's own drums + bass + vocals instead of an htdemucs_6s pre-run.
+song:
+  chain: [bs_roformer_sw, htdemucs_6s]
+  rules:
+    piano:
+      solo_check: {threshold_db: -15}
+      fallback_when_silent: {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03}
+
 # Extra stems kept for the mixer and for chords (no-drums input, bass-root prior): every output of
 # the run that produced the learner's stem (s40a: the mixer plays each one). An extra the tagger
 # scores below keep_min_prob is dropped, but none is: PANNs scores on full mixes are low (bass

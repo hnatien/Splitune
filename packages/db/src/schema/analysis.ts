@@ -30,6 +30,7 @@ import { songs } from './library.ts'
 import { users } from './users.ts'
 
 type ModelRefs = z.infer<typeof ModelRef>[]
+export type PartViews = Partial<Record<z.infer<typeof Instrument>, z.infer<typeof RecommendedView>>>
 const usd = (name: string) => numeric(name, { precision: 10, scale: 5, mode: 'number' })
 
 export const analyses = pgTable(
@@ -45,7 +46,9 @@ export const analyses = pgTable(
     version: integer('version').notNull(),
     pipelineVersion: text('pipeline_version').notNull(),
     configProfile: text('config_profile').notNull(),
-    requestedInstrument: text('requested_instrument', { enum: values(Instrument) }).notNull(),
+    // null: a song-level analysis, which works out every part (29 §4); an instrument: a
+    // part-level one (Lite, or a Full analysis made before song-level analysis).
+    requestedInstrument: text('requested_instrument', { enum: values(Instrument) }),
     analysisType: text('analysis_type', { enum: values(AnalysisKind) }).notNull(),
     status: text('status', { enum: values(AnalysisStatus) }).notNull(),
     progress: real('progress').notNull().default(0),
@@ -60,6 +63,10 @@ export const analyses = pgTable(
     // summary.json's recommended_view for the requested instrument, written by finalize, so the
     // library can show "Chords only" without reading the artefact (27 §3.5).
     recommendedView: text('recommended_view', { enum: values(RecommendedView) }),
+    // summary.json's recommended_view per listed part, written by finalize (29 §3.5); null for
+    // analyses finalized before it. `recommended_view` stays, for readers that know one part: the
+    // view of the part the song was on when the analysis was planned.
+    partViews: jsonb('part_views').$type<PartViews>(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     finishedAt: timestamptz('finished_at'),
   },

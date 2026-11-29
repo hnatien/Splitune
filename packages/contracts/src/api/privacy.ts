@@ -74,7 +74,7 @@ export const DataExport = z.object({
           version: z.number().int().positive(),
           type: AnalysisKind,
           status: AnalysisStatus,
-          instrument: Instrument,
+          instrument: Instrument.nullable(), // null: a song-level analysis (every part)
           created_at: Instant,
           finished_at: Instant.nullable(),
         }),

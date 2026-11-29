@@ -7,7 +7,7 @@ import {
   StageName,
   type StageState,
 } from '@splitune/contracts'
-import type { Analysis, Artefact, ReusableStages, SongSource, stageRuns } from '@splitune/db'
+import type { Analysis, Artefact, ReusableStages, Song, SongSource, stageRuns } from '@splitune/db'
 import type { z } from 'zod'
 import { admitAnalysis, reserving } from '../admission.ts'
 import { apiError } from '../errors.ts'
@@ -99,15 +99,31 @@ export function toAnalysis(detail: Detail): z.infer<typeof AnalysisSchema> {
   }
 }
 
+type InstrumentName = Song['instrument']
+
 interface StartOptions {
   songId: string
-  instrument: Analysis['requestedInstrument']
+  // The part a Lite analysis is for and a song-level one needs where it needs one (the mixture
+  // fallback, the summary's order); default: the song's current part.
+  instrument?: InstrumentName | undefined
   type: 'full' | 'lite'
-  idempotencyKey: (source: Exclude<SongSource, { kind: 'url_pending' }> | undefined) => string
+  idempotencyKey: (
+    source: Exclude<SongSource, { kind: 'url_pending' }> | undefined,
+    instrument: InstrumentName,
+  ) => string
   baseAnalysisId?: string
   reuse?: ReusableStages | undefined
   // false: a re-run after a Splitune model upgrade, which never uses an allowance (23 §2).
   charged?: boolean
+}
+
+// Every Full analysis is song-level (29 §5): it requests no instrument and works out every part.
+// A Lite one has no parts and stays tied to the instrument it was asked for.
+export function requestedInstrument(
+  type: 'full' | 'lite',
+  instrument: InstrumentName,
+): InstrumentName | null {
+  return type === 'full' ? null : instrument
 }
 
 // A URL song without a finished download gets a fresh url_import ahead of its graph.
@@ -117,6 +133,7 @@ async function start(deps: ApiDeps, userId: string, options: StartOptions) {
   const found = await deps.repos.analyses.source(userId, options.songId)
   if (!found) throw apiError('not_found')
   const { source } = found
+  const instrument = options.instrument ?? found.song.instrument
   if (source === undefined) {
     throw apiError('conflict', {
       message: 'The song has no uploaded audio yet.',
@@ -136,9 +153,9 @@ async function start(deps: ApiDeps, userId: string, options: StartOptions) {
       {
         pipelineVersion: deps.config.pipelineVersion,
         configProfile: CONFIG_PROFILE,
-        requestedInstrument: options.instrument,
+        requestedInstrument: requestedInstrument(options.type, instrument),
         analysisType: admission.kind,
-        idempotencyKey: options.idempotencyKey(ready),
+        idempotencyKey: options.idempotencyKey(ready, instrument),
         ...(options.baseAnalysisId === undefined && reuse === undefined
           ? {}
           : { baseAnalysisId: options.baseAnalysisId ?? reuse?.analysisId }),
@@ -148,6 +165,7 @@ async function start(deps: ApiDeps, userId: string, options: StartOptions) {
           userId,
           analysis,
           type: options.type,
+          part: instrument,
           source:
             ready === undefined
               ? { download: { importId: randomUUID(), video: DOWNLOAD_VIDEO_DEFAULT } }
@@ -163,7 +181,7 @@ async function start(deps: ApiDeps, userId: string, options: StartOptions) {
   if (created.created) {
     await recordRequested(deps, userId, {
       type: admission.kind,
-      instrument: options.instrument,
+      instrument,
       source: source.kind === 'upload' ? 'file' : 'link',
     })
   }
@@ -176,7 +194,7 @@ export async function recordRequested(
   userId: string,
   props: {
     type: Analysis['analysisType']
-    instrument: Analysis['requestedInstrument']
+    instrument: InstrumentName
     source: 'file' | 'link'
   },
 ): Promise<void> {
@@ -194,20 +212,21 @@ const analysesLimited = authed.use(userRateLimit('analyses'))
 export const analyses = {
   create: analysesLimited.analyses.create.handler(async ({ context, input }) => {
     const { deps, userId } = context
-    // Idempotent per source, instrument, type and pipeline (03 "Keys"; audio_hash is unknown
-    // before decode, so the upload or download stands in for it). A failed run is retried with
-    // POST /v1/analyses/{id}/rerun.
+    // Idempotent per source, type and pipeline (03 "Keys"; audio_hash is unknown before decode,
+    // so the upload or download stands in for it), and for a Lite analysis per instrument. A
+    // Full one covers every part, so asking again for another instrument returns the same run
+    // (29 §4). A failed run is retried with POST /v1/analyses/{id}/rerun.
     const reuse = await deps.repos.analyses.reusableStages(userId, input.song_id)
     return start(deps, userId, {
       songId: input.song_id,
       instrument: input.instrument,
       type: input.type,
       reuse,
-      idempotencyKey: (source) =>
+      idempotencyKey: (source, instrument) =>
         analysisKey([
           userId,
           source ? `${source.kind}:${source.id}` : `song:${input.song_id}`,
-          input.instrument,
+          ...(input.type === 'full' ? [] : [instrument]),
           input.type,
           deps.config.pipelineVersion,
           CONFIG_PROFILE,
@@ -222,7 +241,9 @@ export const analyses = {
   }),
 
   // Re-analyses with the current pipeline as the song's next version; the old version's
-  // artefacts stay. Repeats with the same Idempotency-Key return the same run. A re-run the
+  // artefacts stay; a Full re-run is song-level whatever the previous run was (29 §5), which is
+  // how an older song gets its other parts. Repeats with the same Idempotency-Key return the
+  // same run. A re-run the
   // learner asks for uses an allowance; one after a Splitune model upgrade (a new pipeline
   // version) or of a run whose stems the sweeper removed doesn't, and is never refused.
   rerun: analysesLimited.analyses.rerun.handler(async ({ context, input }) => {
@@ -235,7 +256,9 @@ export const analyses = {
     const request = context.idempotencyKey ?? randomUUID()
     return start(deps, userId, {
       songId: previous.songId,
-      instrument: previous.requestedInstrument,
+      // Lite: the instrument it was for. Full: the song's current part.
+      instrument:
+        previous.analysisType === 'lite' ? (previous.requestedInstrument ?? undefined) : undefined,
       type: previous.analysisType === 'lite' ? 'lite' : 'full',
       charged: previous.pipelineVersion === deps.config.pipelineVersion && !stemsPurged,
       idempotencyKey: () => analysisKey([userId, 'rerun', previous.id, request]),

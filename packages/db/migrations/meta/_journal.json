@@ -120,6 +120,13 @@
       "when": 1795536888945,
       "tag": "0016_song_waveform",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795921972980,
+      "tag": "0017_song_level_analysis",
+      "breakpoints": true
     }
   ]
 }

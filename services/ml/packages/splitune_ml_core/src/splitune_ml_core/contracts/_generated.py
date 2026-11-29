@@ -321,9 +321,11 @@ class SectionSegment(BaseModel):
 class SoloBypass(BaseModel):
     rhythm_db: StrictFloat
     applied: StrictBool
+    instrument: Instrument | None = None
 
 
 class FallbackWhenSilent(BaseModel):
+    instrument: Instrument | None = None
     target_db: StrictFloat
     present_prob: Annotated[StrictFloat | None, Field(ge=0.0, le=1.0)] = None
     applied: StrictBool
@@ -636,7 +638,7 @@ class Sections(BaseModel):
 class SeparatedStem(BaseModel):
     name: Annotated[StrictStr, Field(pattern="^[a-z0-9][a-z0-9_.-]{0,63}$")]
     instrument: Instrument | None = None
-    role: Literal["target", "complement", "extra"]
+    role: Literal["target", "complement", "extra", "part"]
     file: Annotated[
         StrictStr,
         Field(pattern="^[a-z0-9]{16,64}\\/[a-z0-9][a-z0-9_.-]{0,63}\\.(flac|wav)$"),
@@ -667,9 +669,10 @@ class Separation(BaseModel):
             pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
         ),
     ]
-    target: Instrument
+    scope: Literal["part", "song"] | None = None
+    target: Instrument | None = None
     provider: Annotated[StrictStr, Field(min_length=1)]
-    mix_minus: Literal["subtract", "complement"]
+    mix_minus: Literal["subtract", "complement", "none"]
     device: Literal["cuda", "mps", "cpu"]
     stems: Annotated[list[SeparatedStem], Field(min_length=1)]
     failed_attempts: list[SeparationAttempt]

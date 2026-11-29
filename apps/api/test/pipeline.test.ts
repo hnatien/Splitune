@@ -166,8 +166,22 @@ const NEEDS: Record<string, string[]> = {
   stem_post: ['separate', 'tag'],
   chords: ['beats', 'stem_post'],
   'notes.guitar': ['decode', 'stem_post'],
+  'notes.bass': ['decode', 'stem_post'],
+  'notes.piano': ['decode', 'stem_post'],
+  'notes.vocals': ['decode', 'stem_post'],
   sections: ['decode', 'beats', 'stem_post'],
-  finalize: ['beats', 'tag', 'separate', 'stem_post', 'chords', 'notes.guitar', 'sections'],
+  finalize: [
+    'beats',
+    'tag',
+    'separate',
+    'stem_post',
+    'chords',
+    'notes.guitar',
+    'notes.bass',
+    'notes.piano',
+    'notes.vocals',
+    'sections',
+  ],
 }
 
 const SCHEMAS: Record<string, z.ZodType> = {
@@ -180,8 +194,12 @@ const SCHEMAS: Record<string, z.ZodType> = {
   chords: Chords,
   sections: Sections,
   'notes.guitar': Notes,
+  'notes.bass': Notes,
+  'notes.piano': Notes,
+  'notes.vocals': Notes,
   summary: Summary,
   'tab.guitar': Tab,
+  'tab.bass': Tab,
 }
 
 const MACHINE = /^[a-z][a-z0-9_.]*$/
@@ -251,6 +269,9 @@ describe('analysis pipeline with mock-mode workers', () => {
         'stem_post',
         'chords',
         'notes.guitar',
+        'notes.bass',
+        'notes.piano',
+        'notes.vocals',
         'sections',
         'finalize',
       ].sort(),
@@ -305,6 +326,30 @@ describe('analysis pipeline with mock-mode workers', () => {
     }
     const song = await json<{ status: string }>(await alice.request('GET', `/v1/songs/${songId}`))
     expect(song.status).toBe('ready')
+
+    // One analysis, every part (29): finalize stored each part's view, and the library shows the
+    // view of the part the song is on, without another analysis when that part changes.
+    const { rows } = await api.db.$client.query(
+      'select requested_instrument, recommended_view, part_views from analyses where id = $1',
+      [id],
+    )
+    expect(rows).toEqual([
+      {
+        requested_instrument: null,
+        recommended_view: 'tab',
+        part_views: { guitar: 'tab', bass: 'tab', piano: 'roll', vocals: 'chords_only' },
+      },
+    ])
+    const libraryView = async () => {
+      const list = await json<{
+        items: { id: string; latest_analysis: { id: string; recommended_view: string } }[]
+      }>(await alice.request('GET', '/v1/songs'))
+      return list.items.find((item) => item.id === songId)?.latest_analysis
+    }
+    expect(await libraryView()).toMatchObject({ id, recommended_view: 'tab' })
+    const moved = await alice.request('PATCH', `/v1/songs/${songId}`, { instrument: 'piano' })
+    expect(moved.status).toBe(200)
+    expect(await libraryView()).toMatchObject({ id, recommended_view: 'roll' })
 
     // Deleting the song cancels nothing left to cancel here, but removes every object.
     expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
