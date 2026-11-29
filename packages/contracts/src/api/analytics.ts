@@ -193,7 +193,8 @@ export const ServerAnalyticsEvent = z.discriminatedUnion('name', [
     props: z.object({
       status: AnalysisStatus,
       type: AnalysisKind,
-      instrument: Instrument,
+      // null: a song-level analysis (29), which has no requested instrument.
+      instrument: Instrument.nullable(),
       total_ms: Ms,
       compute_ms: Ms,
       recommended_view: RecommendedView.nullable(),

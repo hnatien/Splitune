@@ -67,12 +67,13 @@ class Prepared:
 
 @dataclass(frozen=True)
 class Outcome:
-    status: str  # stage_runs status: done | fallback
+    status: str  # stage_runs status: done | fallback | skipped
     model_refs: list[contracts.ModelRef]
     written: list[artefacts.Written]
     metrics: dict[str, float]
     facts: dict[str, Any]
     cache_hit: bool
+    skip_reason: str | None = None  # stage_runs.error_code of a skipped stage
 
 
 def _now() -> str:
@@ -480,7 +481,7 @@ def finish(
             conn.execute(
                 """
                 update stage_runs
-                set status = %s, model_refs = %s, cache_key = %s, error_code = null,
+                set status = %s, model_refs = %s, cache_key = %s, error_code = %s,
                     gpu_seconds = %s, finished_at = now()
                 where analysis_id = %s and stage = %s
                 """,
@@ -490,6 +491,7 @@ def finish(
                         [m.model_dump(mode="json", exclude_none=True) for m in outcome.model_refs]
                     ),
                     key,
+                    outcome.skip_reason,
                     gpu_s,
                     analysis.id,
                     spec.name,
@@ -499,15 +501,22 @@ def finish(
                 update_song(conn, analysis, outcome.facts)
             if spec.name == "url_import":
                 update_imported_song(conn, analysis, outcome.facts)
-            event: dict[str, Any] = {"type": "stage.completed", "stage": spec.name, "at": _now()}
-            if not spec.raw_outputs:
-                primary_kind = spec.outputs[spec.primary]
-                event["artefact"] = {
-                    "id": ids[primary_kind],
-                    "kind": primary_kind,
-                    "version": analysis.version,
+            # A skipped stage neither completed nor failed: its stage run says so, and the
+            # `progress` event below is what the stream carries.
+            if outcome.status != "skipped":
+                event: dict[str, Any] = {
+                    "type": "stage.completed",
+                    "stage": spec.name,
+                    "at": _now(),
                 }
-            _event(conn, analysis, event)
+                if not spec.raw_outputs:
+                    primary_kind = spec.outputs[spec.primary]
+                    event["artefact"] = {
+                        "id": ids[primary_kind],
+                        "kind": primary_kind,
+                        "version": analysis.version,
+                    }
+                _event(conn, analysis, event)
             if not q.complete(conn, job.id, lock_id):
                 raise _LockLostError
             update_progress(conn, analysis)
@@ -747,6 +756,18 @@ def run_stage(
             decoded_path=prepared.decoded_path,
         ),
     )
+    if out.status == "skipped":
+        if out.files or out.blobs or out.fallback_reason is None:
+            raise StageError("stage_output_missing", retry=False)
+        return key, Outcome(
+            status="skipped",
+            model_refs=[],
+            written=[],
+            metrics=out.metrics,
+            facts={},
+            cache_hit=False,
+            skip_reason=out.fallback_reason,
+        )
     if set(out.files) != set(spec.outputs):
         raise StageError("stage_output_missing", retry=False)
     upload_blobs(services, request, spec, out)

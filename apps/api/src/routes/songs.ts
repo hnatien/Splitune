@@ -19,7 +19,7 @@ import { admitAnalysis, reserving } from '../admission.ts'
 import { apiError } from '../errors.ts'
 import { analysisKey, CONFIG_PROFILE, planAnalysis } from '../pipeline.ts'
 import { authed, userRateLimit } from '../procedures.ts'
-import { artefactIndex, recordRequested, toAnalysis } from './analyses.ts'
+import { artefactIndex, recordRequested, requestedInstrument, toAnalysis } from './analyses.ts'
 
 type SongOut = z.infer<typeof SongSchema>
 
@@ -54,7 +54,11 @@ const toLibrarySong = (entry: LibraryEntry): LibrarySongOut => ({
     status: entry.latestAnalysis.status,
     stages_done: entry.latestAnalysis.stagesDone,
     stages_total: entry.latestAnalysis.stagesTotal,
-    recommended_view: entry.latestAnalysis.recommendedView,
+    // The view of the part the song is on now (29 §5); an analysis finalized before part_views
+    // has the one view it stored.
+    recommended_view:
+      entry.latestAnalysis.partViews?.[entry.song.instrument] ??
+      entry.latestAnalysis.recommendedView,
   },
   stems: entry.stems,
   best_clean: entry.bestClean && {
@@ -237,16 +241,17 @@ export const songs = {
           {
             pipelineVersion: deps.config.pipelineVersion,
             configProfile: CONFIG_PROFILE,
-            requestedInstrument: input.instrument,
+            requestedInstrument: requestedInstrument(input.type, input.instrument),
             analysisType: admission.kind,
             // Every import makes a new song, so the import itself is the source.
-            idempotencyKey: analysisKey([userId, `url:${importId}`, input.instrument, input.type]),
+            idempotencyKey: analysisKey([userId, `url:${importId}`, input.type]),
           },
           (analysis) =>
             planAnalysis({
               userId,
               analysis,
               type: input.type,
+              part: input.instrument,
               source: { download: { importId, video: input.download_video ?? true } },
               priority: admission.priority,
               flags,

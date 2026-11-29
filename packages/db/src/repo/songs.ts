@@ -59,6 +59,7 @@ export interface LibraryEntry {
     type: AnalysisRow['analysisType']
     status: AnalysisRow['status']
     recommendedView: AnalysisRow['recommendedView']
+    partViews: AnalysisRow['partViews']
     stagesDone: number
     stagesTotal: number
   } | null
@@ -298,6 +299,7 @@ export function songsRepo(db: Database) {
               type: analysis.analysisType,
               status: analysis.status,
               recommendedView: analysis.recommendedView,
+              partViews: analysis.partViews,
               stagesDone: (counts?.done ?? 0) + extra,
               stagesTotal: kinds.size + extra,
             }

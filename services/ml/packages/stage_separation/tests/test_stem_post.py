@@ -165,15 +165,16 @@ def stage_job(
     *,
     mix_minus: str,
     probs: dict[str, float],
-    target: str = "guitar",
+    target: str | None = "guitar",
     provider: str = "htdemucs_6s",
 ) -> StageJob:
     """A stem_post job over raw stems already in `tmp_path/cache`, with separation.json, tags.json
-    (guitar subtype electric) and the decoded mixture."""
+    (guitar subtype electric) and the decoded mixture. Without a target the separation is a
+    song-level one."""
     seconds = len(mixture) / RATE
     separation = {
         **header("separation", seconds),
-        "target": target,
+        **({"scope": "song"} if target is None else {"target": target}),
         "provider": provider,
         "mix_minus": mix_minus,
         "device": "cpu",
@@ -518,3 +519,47 @@ def test_a_raw_stem_above_full_scale_is_read_back_unclipped(tmp_path: Path) -> N
     )
     raw = stem_post.load_raw(tmp_path, entry, RATE)
     assert np.array_equal(raw, stem)
+
+
+def test_a_song_level_separation_aligns_on_the_sum_and_writes_no_mix_minus(tmp_path: Path) -> None:
+    """No target to take the lag from: the kept stems together give it. Each stem with sound is
+    listed, the silent bass only in presence.json, and nothing named mix_minus is encoded."""
+    seconds = 10.0
+    drums = tone(seconds, 90, 0.15, seed=3)
+    guitar = np.zeros_like(drums)
+    guitar[2 * RATE : 8 * RATE] = tone(6, 523, 0.15, seed=4)
+    cache = tmp_path / "cache"
+    run = "0123456789abcdef0123456789abcdef"
+    stems = [
+        {**write_raw(cache, run, name, dsp.shift(audio, -64)), "instrument": name, "role": "part"}
+        for name, audio in (("guitar", guitar), ("drums", drums), ("bass", np.zeros_like(drums)))
+    ]
+    probs = {"guitar": 0.6, "drums": 0.4, "bass": 0.05}
+    job = stage_job(tmp_path, drums + guitar, stems, mix_minus="none", probs=probs, target=None)
+    assert job.params["scope"] == "song"
+    assert "target" not in job.params
+    assert "mix_minus" not in job.params
+    out = stem_post.run(job)
+    stems_doc = contracts.Stems.model_validate(load(out.files["stems"]))
+    assert stems_doc.alignment_offset_samples == 64
+    assert [(s.stem_id, s.kind, s.empty) for s in stems_doc.stems] == [
+        ("guitar", "isolated", False),
+        ("drums", "isolated", False),
+    ]
+    assert set(out.blobs) == {"stems/guitar.m4a", "stems/drums.m4a"}
+    presence = contracts.Presence.model_validate(load(out.files["presence"]))
+    by_name = {p.instrument: p for p in presence.instruments}
+    assert set(by_name) == {"guitar", "drums", "bass"}
+    assert by_name["bass"].present_prob <= 0.1
+    assert by_name["bass"].activity == []
+
+
+def test_a_part_level_separation_without_a_target_stem_is_refused(tmp_path: Path) -> None:
+    drums = tone(4.0, 90, 0.15, seed=3)
+    cache = tmp_path / "cache"
+    stems = [{**write_raw(cache, "0123456789abcdef", "drums", drums), "instrument": "drums"}]
+    stems[0]["role"] = "extra"
+    job = stage_job(tmp_path, drums, stems, mix_minus="subtract", probs={"drums": 0.4})
+    with pytest.raises(StageError) as err:
+        stem_post.run(job)
+    assert (err.value.code, err.value.retry) == ("separation_output_invalid", False)

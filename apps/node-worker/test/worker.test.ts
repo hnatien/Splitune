@@ -14,7 +14,7 @@ import type { WorkerConfig } from '../src/config.ts'
 import { createLogger } from '../src/log.ts'
 import { loadViews } from '../src/views.ts'
 import { NodeWorker } from '../src/worker.ts'
-import { beats, chords, guitarNotes, parseAlphaTex, stems } from './fixtures.ts'
+import { beats, chords, drumNotes, guitarNotes, parseAlphaTex, stems } from './fixtures.ts'
 
 // The worker connects as node_worker (grants of migration 0002) to a throwaway database; the
 // owner connection seeds users and reads results back.
@@ -75,7 +75,7 @@ afterAll(async () => {
   await workerDb.$client.end()
 })
 
-async function seedAnalysis() {
+async function seedAnalysis(requestedInstrument: 'guitar' | null = 'guitar') {
   const repos = createRepositories(ownerDb)
   const song = await repos.songs.create(userId, {
     title: 'Test',
@@ -88,7 +88,7 @@ async function seedAnalysis() {
     {
       pipelineVersion: 'test',
       configProfile: 'personal',
-      requestedInstrument: 'guitar',
+      requestedInstrument,
       analysisType: 'full',
       idempotencyKey: randomUUID(),
     },
@@ -233,10 +233,16 @@ describe('node worker finalize', () => {
       'tab.guitar',
     ])
     const { rows: analysis } = await owner.query(
-      'select status, progress, finished_at, recommended_view from analyses where id = $1',
+      `select status, progress, finished_at, recommended_view, part_views from analyses
+       where id = $1`,
       [analysisId],
     )
-    expect(analysis[0]).toMatchObject({ status: 'done', progress: 1, recommended_view: 'tab' })
+    expect(analysis[0]).toMatchObject({
+      status: 'done',
+      progress: 1,
+      recommended_view: 'tab',
+      part_views: { guitar: 'tab' },
+    })
     const { rows: song } = await owner.query(
       'select s.status from songs s join analyses a on a.song_id = s.id where a.id = $1',
       [analysisId],
@@ -272,6 +278,74 @@ describe('node worker finalize', () => {
     ])
     // No object keys or URLs in the logs.
     expect(logs.join('')).not.toContain(userId)
+  })
+
+  it('finishes a song-level analysis with the views of the parts in the song', async () => {
+    // No requested instrument (29): every part was planned, the song is on piano, and the stems
+    // fixture has a guitar and drums but no piano, bass or vocals.
+    const analysisId = await seedAnalysis(null)
+    const inputs = {
+      beats: await upload(analysisId, 'beats.json', beats()),
+      chords: await upload(analysisId, 'chords.json', chords()),
+      stems: await upload(analysisId, 'stems.json', stems()),
+      'notes.guitar': await upload(analysisId, 'notes.guitar.json', guitarNotes()),
+      'notes.drums': await upload(analysisId, 'notes.drums.json', drumNotes()),
+      // Skipped stages (part_absent): planned outputs that were never written.
+      'notes.piano': artefactKey(userId, analysisId, 1, 'notes.piano.json'),
+      'notes.bass': artefactKey(userId, analysisId, 1, 'notes.bass.json'),
+      'notes.vocals': artefactKey(userId, analysisId, 1, 'notes.vocals.json'),
+    }
+    const payload = request(
+      analysisId,
+      inputs,
+      {
+        summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+        'tab.bass': artefactKey(userId, analysisId, 1, 'tab.bass.json'),
+        'render.bass': renderKey(userId, analysisId, 1, 'bass'),
+      },
+      {
+        instruments: ['piano', 'guitar', 'bass', 'drums', 'vocals'],
+        profile: 'full',
+        scope: 'song',
+      },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const summary = Summary.parse(JSON.parse(await text(summaryKey(payload))))
+    expect(summary.per_instrument.map((p) => p.instrument)).toEqual(['piano', 'guitar', 'drums'])
+    const { rows } = await owner.query(
+      'select status, recommended_view, part_views from analyses where id = $1',
+      [analysisId],
+    )
+    // Done, not partial: the absent parts are no failure. `recommended_view` is the current
+    // part, for readers that know one part.
+    expect(rows[0]).toEqual({
+      status: 'done',
+      recommended_view: 'chords_only',
+      part_views: {
+        piano: 'chords_only',
+        guitar: 'tab',
+        drums: summary.per_instrument[2]?.recommended_view,
+      },
+    })
+    const { rows: arts } = await owner.query(
+      "select kind from artefacts where analysis_id = $1 and kind like any(array['tab.%', 'render.%']) order by kind",
+      [analysisId],
+    )
+    expect(arts.map((r) => r.kind)).toEqual(['render.guitar', 'tab.guitar']) // no bass, no bass tab
+    // Telemetry has no instrument for an analysis of every part.
+    const { rows: telemetry } = await owner.query(
+      `select props from analytics_events
+       where user_hash = $1 and name = 'analysis_done' order by id desc limit 1`,
+      [`test-hash-${userId}`],
+    )
+    expect(telemetry[0].props).toMatchObject({
+      status: 'done',
+      instrument: null,
+      recommended_view: 'chords_only',
+    })
   })
 
   it('finishes a partial analysis when notes and chords are missing', async () => {

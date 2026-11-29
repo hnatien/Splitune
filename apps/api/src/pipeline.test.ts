@@ -19,6 +19,7 @@ const analysis = (requestedInstrument: Analysis['requestedInstrument']): Analysi
   baseAnalysisId: null,
   costUsdEstimate: null,
   recommendedView: null,
+  partViews: null,
   createdAt: new Date('2026-10-23T00:00:00Z'),
   finishedAt: null,
 })
