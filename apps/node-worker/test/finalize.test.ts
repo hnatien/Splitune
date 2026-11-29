@@ -164,6 +164,85 @@ describe('finalize', () => {
   })
 })
 
+// The stems fixture has a guitar, drums and "other" stem: in a song-level analysis the bass, piano
+// and vocals are absent from the song.
+describe('finalize, song-level', () => {
+  const PARTS = ['guitar', 'bass', 'piano', 'drums', 'vocals'] as const
+  const song = (notes: FinalizeInputs['notes'], instruments: readonly (typeof PARTS)[number][]) =>
+    finalize(
+      ANALYSIS_ID,
+      { beats: beats(), chords: chords(), stems: stems(), notes },
+      { instruments, scope: 'song' },
+      views,
+    )
+
+  it('lists the parts that are in the song and is done without the absent ones', () => {
+    const result = song({ guitar: guitarNotes(), drums: drumNotes() }, PARTS)
+    expect(result.status).toBe('done')
+    expect(result.summary.per_instrument.map((p) => [p.instrument, p.reasons])).toEqual([
+      ['guitar', []],
+      ['drums', []],
+    ])
+    expect(result.tabs.map((t) => t.instrument)).toEqual(['guitar'])
+    Summary.parse(result.summary)
+  })
+
+  it('is partial when a part that is in the song has no notes', () => {
+    const result = song({ guitar: guitarNotes() }, PARTS)
+    expect(result.status).toBe('partial')
+    expect(
+      result.summary.per_instrument.map((p) => [p.instrument, p.recommended_view, p.reasons]),
+    ).toEqual([
+      ['guitar', 'tab', []],
+      ['drums', 'chords_only', ['notes_unavailable']],
+    ])
+  })
+
+  it('lists an absent current part first as chords only, without making the analysis partial', () => {
+    const result = song({ guitar: guitarNotes(), drums: drumNotes() }, [
+      'piano',
+      'guitar',
+      'bass',
+      'drums',
+      'vocals',
+    ])
+    expect(result.status).toBe('done')
+    expect(
+      result.summary.per_instrument.map((p) => [p.instrument, p.recommended_view, p.reasons]),
+    ).toEqual([
+      ['piano', 'chords_only', ['notes_unavailable']],
+      ['guitar', 'tab', []],
+      ['drums', expect.any(String), []],
+    ])
+  })
+
+  it('lists a part whose notes came without a stem (the solo instrument, the mixture fallback)', () => {
+    // No stems at all: separation failed and only the current part transcribed the mixture.
+    const result = finalize(
+      ANALYSIS_ID,
+      { beats: beats(), chords: chords(), notes: { bass: bassNotes() } },
+      { instruments: ['bass', 'guitar', 'piano', 'drums', 'vocals'], scope: 'song' },
+      views,
+    )
+    expect(result.status).toBe('partial') // the stems are missing
+    expect(result.summary.per_instrument.map((p) => [p.instrument, p.reasons])).toEqual([
+      ['bass', ['stems_unavailable']],
+    ])
+    expect(result.tabs.map((t) => t.instrument)).toEqual(['bass'])
+  })
+
+  it('leaves a part-level analysis as it was: every requested instrument is listed', () => {
+    const result = finalize(
+      ANALYSIS_ID,
+      { beats: beats(), chords: chords(), stems: stems(), notes: { guitar: guitarNotes() } },
+      { instruments: ['guitar', 'piano'] },
+      views,
+    )
+    expect(result.status).toBe('partial')
+    expect(result.summary.per_instrument.map((p) => p.instrument)).toEqual(['guitar', 'piano'])
+  })
+})
+
 describe('fallback sections', () => {
   it('letters the parts of the chords when the sections stage gave none', () => {
     const song = sectionSong()

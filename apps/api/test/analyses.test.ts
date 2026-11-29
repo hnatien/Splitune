@@ -181,6 +181,9 @@ describe('POST /v1/analyses', () => {
       'stem_post',
       'chords',
       'notes.guitar',
+      'notes.bass',
+      'notes.piano',
+      'notes.vocals',
       'sections',
       'finalize',
     ])
@@ -192,6 +195,9 @@ describe('POST /v1/analyses', () => {
       stem_post: { hard: ['decode', 'separate'], soft: ['tag'] },
       chords: { hard: ['decode', 'beats'], soft: ['stem_post'] },
       'notes.guitar': { hard: ['decode'], soft: ['stem_post'] },
+      'notes.bass': { hard: ['decode'], soft: ['stem_post'] },
+      'notes.piano': { hard: ['decode'], soft: ['stem_post'] },
+      'notes.vocals': { hard: ['decode'], soft: ['stem_post'] },
       sections: { hard: ['decode', 'beats'], soft: ['stem_post'] },
       finalize: {
         hard: [],
@@ -203,6 +209,9 @@ describe('POST /v1/analyses', () => {
           'stem_post',
           'chords',
           'notes.guitar',
+          'notes.bass',
+          'notes.piano',
+          'notes.vocals',
           'sections',
         ],
       },
@@ -228,7 +237,11 @@ describe('POST /v1/analyses', () => {
       inputs: { source: rawKey },
       outputs: { probe: key('probe.json') },
     })
-    expect(byKind.get('separate')?.params).toEqual({ instrument: 'guitar' })
+    // Song-level (29 §3.1): no target, and only the current part transcribes the mixture when
+    // separation fails.
+    expect(byKind.get('separate')?.params).toEqual({ scope: 'song', part: 'guitar' })
+    expect(byKind.get('notes.guitar')?.params).toEqual({ required: true })
+    expect(byKind.get('notes.bass')?.params).toEqual({ required: false })
     expect(byKind.get('chords')?.inputs).toEqual({
       source: rawKey,
       probe: key('probe.json'),
@@ -242,6 +255,9 @@ describe('POST /v1/analyses', () => {
         chords: key('chords.json'),
         stems: key('stems.json'),
         'notes.guitar': key('notes.guitar.json'),
+        'notes.bass': key('notes.bass.json'),
+        'notes.piano': key('notes.piano.json'),
+        'notes.vocals': key('notes.vocals.json'),
         sections: key('sections.json'),
       },
       outputs: {
@@ -249,8 +265,14 @@ describe('POST /v1/analyses', () => {
         sections: key('sections.json'),
         'tab.guitar': key('tab.guitar.json'),
         'render.guitar': `u/${aliceId}/a/${id}/v1/render/guitar.alphatex`,
+        'tab.bass': key('tab.bass.json'),
+        'render.bass': `u/${aliceId}/a/${id}/v1/render/bass.alphatex`,
       },
-      params: { instruments: ['guitar'], profile: 'full' },
+      params: {
+        instruments: ['guitar', 'bass', 'piano', 'vocals'],
+        profile: 'full',
+        scope: 'song',
+      },
     })
     // The Mac is offline: the stream will say why nothing happens.
     expect(await eventsOf(id)).toEqual([
@@ -264,7 +286,7 @@ describe('POST /v1/analyses', () => {
 
     const again = await analyse(songId, 'full')
     expect(again.analysis_id).toBe(id)
-    expect(await jobsOf(id)).toHaveLength(9)
+    expect(await jobsOf(id)).toHaveLength(12)
 
     const detail = await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))
     expect(detail).toMatchObject({
@@ -272,13 +294,13 @@ describe('POST /v1/analyses', () => {
       song_id: songId,
       version: 1,
       type: 'full', // Alice is on Plus (a Free user's first full analysis is 'welcome')
-      requested_instrument: 'guitar',
+      requested_instrument: null,
       status: 'queued',
       progress: 0,
       artefacts: [],
       finished_at: null,
     })
-    expect(Object.values(detail.stages)).toHaveLength(9)
+    expect(Object.values(detail.stages)).toHaveLength(12)
     expect(new Set(Object.values(detail.stages).map((s) => s.status))).toEqual(new Set(['pending']))
     const song = await json(await alice.request('GET', `/v1/songs/${songId}`))
     expect(song).toMatchObject({ status: 'analysing', latest_analysis: { id } })
@@ -302,16 +324,9 @@ describe('POST /v1/analyses', () => {
     ])
     expect(byKind.get('chords')?.inputs.source).toBe(rawKey)
     expect(byKind.get('finalize')?.params).toEqual({ instruments: ['bass'], profile: 'lite' })
-    expect((await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))).type).toBe(
-      'lite',
-    )
-  })
-
-  it('gives instruments without a notes stage a chords-only finalize', async () => {
-    const { songId } = await uploadedSong('drums')
-    const rows = await jobsOf((await analyse(songId, 'full', 'drums')).analysis_id)
-    expect(rows.map((r) => r.kind)).not.toContain('notes.drums')
-    expect(Object.keys(rows.at(-1)?.payload.outputs ?? {})).toEqual(['summary', 'sections'])
+    const detail = await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))
+    // Lite has no parts: it stays tied to its instrument (test/song-level.test.ts).
+    expect(detail).toMatchObject({ type: 'lite', requested_instrument: 'bass' })
   })
 
   it('upgrades Lite to Full by reusing its decode and beats', async () => {
@@ -329,6 +344,9 @@ describe('POST /v1/analyses', () => {
       'stem_post',
       'chords',
       'notes.guitar',
+      'notes.bass',
+      'notes.piano',
+      'notes.vocals',
       'sections',
       'finalize',
     ])
@@ -645,7 +663,7 @@ describe('DELETE /v1/songs/{id}', () => {
   it('takes the queued jobs with it and cleans up now and again later', async () => {
     const { songId } = await uploadedSong()
     const { analysis_id: id } = await analyse(songId, 'full')
-    expect(await jobsOf(id)).toHaveLength(9)
+    expect(await jobsOf(id)).toHaveLength(12)
     expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
     expect(await jobsOf(id)).toEqual([])
     const { rows } = await sql(

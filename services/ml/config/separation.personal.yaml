@@ -103,6 +103,26 @@ instruments:
     mix_minus: complement
     quality: good
 
+# Song-level analysis (29 §3.2, step s49): one run for every part, each output mapped to an
+# instrument kept as a `part`; no target, no mix-minus. htdemucs_ft is not in the chain: its four
+# stems fold guitar and piano into "other". Vocals are the chain's own (step 28: SW within
+# 0.2-0.4 dB uSDR of the Kim head). The rules are piano's part-level ones.
+# The solo check keeps its htdemucs_6s pre-run: read from SW's own outputs (no `model`), drums +
+# bass + vocals reach -9.7 dB on one of the 24 P2p solo excerpts against -8.9 dB on the lowest of
+# 24 band excerpts, so no threshold splits them (htdemucs_6s: -19.5 against -8.3;
+# eval/results/song-level/2026-11-29-solo-check.md). When it fires the chain is skipped and the
+# song's one part is the mixture itself.
+song:
+  chain: [bs_roformer_sw, htdemucs_6s]
+  rules:
+    piano:
+      solo_check: {model: htdemucs_6s, threshold_db: -15}
+      # The keys fallback runs only when the song is on piano, as it ran only for piano learners
+      # before: on a whole song without keys (bass + drums + vocals) the tagger scored piano 0.10,
+      # and Mega-53 then took 80 s on the RTX 3060 to make a piano part that isn't there (step s49).
+      fallback_when_silent:
+        {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03, current_part_only: true}
+
 # Extra stems kept for the mixer and for chords (no-drums input, bass-root prior): every output of
 # the run that produced the learner's stem (s40a: the mixer plays each one). An extra the tagger
 # scores below keep_min_prob is dropped, but none is: PANNs scores on full mixes are low (bass

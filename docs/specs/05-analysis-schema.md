@@ -370,6 +370,13 @@ Schema `1.6.0` (additive; `pnpm contracts:gen` regenerated the JSON Schemas and 
 `SCHEMA_VERSION` is now **1.9.0** (an addition only; music-core goldens restamped):
 - **`Separation.fallback_when_silent`** (optional; piano): `target_db` (the chain's target stem energy vs the mixture, dB), `present_prob` (the tagger's, absent without usable tags), `applied`, and `provider` when applied. Applied, the fallback model's outputs for the target (Mega-53 keys + synth) replaced the target stem; `stem_post` then credits the target and mix-minus stems to that provider (`Stem.provider`) and marks them `rough` (06, step 29 notes).
 
+## Implementation notes (step s49, 2026-11-29)
+`SCHEMA_VERSION` is now **1.10.0** (additions, and one field made optional; 1.x documents stay valid; music-core goldens restamped). Song-level analysis (`29-song-level-analysis.md` §3.6):
+- **`Separation.scope`** (optional, `part` | `song`; absent = `part`). A song-level run has `scope: song`, no `target` (`Separation.target` is optional now, the one change that isn't additive; every reader is in this repo), `mix_minus: none` and every stem with the new role **`part`**.
+- **`Separation.solo_bypass.instrument`** and **`Separation.fallback_when_silent.instrument`** (optional): the rule's instrument in a song-level run (absent = `target`). A song-level run whose solo check applied has one stem, that instrument's, and it is the mixture itself.
+- `Stems`, `Presence`, `Notes` and `Summary` are unchanged. In a song-level analysis `stems.json` has no `mix_minus` stem and lists only the stems with sound; `summary.per_instrument` lists the parts that are in the song, the song's current part first (listed even when absent, as `chords_only` with `notes_unavailable`).
+- **`recommended_view` rule:** unchanged per instrument. `partial` in a song-level analysis: chords missing, stems missing, or a part with a stem but no notes; a part that isn't in the song never makes it partial.
+
 ## Implications for other docs
 - `03-data-model-and-storage.md`: `analyses`, `artefacts`, `correction_ops` tables and the storage layout.
 - `06-ml-pipeline-service.md`: every stage writes its artefact atomically (temp key, then rename via copy) and updates `manifest`.

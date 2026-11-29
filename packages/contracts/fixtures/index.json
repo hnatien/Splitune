@@ -21,6 +21,10 @@
       "type": "Separation"
     },
     {
+      "file": "separation.song.json",
+      "type": "Separation"
+    },
+    {
       "file": "presence.json",
       "type": "Presence"
     },

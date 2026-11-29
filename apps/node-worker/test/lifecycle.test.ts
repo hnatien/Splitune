@@ -265,6 +265,19 @@ describe('privacy jobs', () => {
       expiresAt: new Date(Date.now() + DAY),
     })
     await storage.putBytes(upload.objectKey, new Uint8Array(5), 'audio/mpeg')
+    // A song-level analysis (29) beside the part-level one: no requested instrument.
+    await repos.analyses.create(
+      userId,
+      songId,
+      {
+        pipelineVersion: 'test',
+        configProfile: 'personal',
+        requestedInstrument: null,
+        analysisType: 'full',
+        idempotencyKey: randomUUID(),
+      },
+      () => ({ jobs: [] }),
+    )
     const request = await repos.privacy.requestExport(userId, (id) => exportKey(userId, id))
     expect(await waitForJob('export_user_data', userId)).toMatchObject({
       status: 'done',
@@ -283,6 +296,7 @@ describe('privacy jobs', () => {
     const parsed = DataExport.parse(bundle)
     expect(parsed.account.id).toBe(userId)
     expect(parsed.songs).toHaveLength(1)
+    expect(parsed.songs[0]?.analyses.map((a) => a.instrument).sort()).toEqual(['guitar', null])
     // The user's own upload is linked while it exists.
     const link = parsed.songs[0]?.uploads[0]?.download_url
     expect(link).toBeTruthy()

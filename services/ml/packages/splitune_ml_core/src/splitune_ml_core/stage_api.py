@@ -39,7 +39,9 @@ class StageJob(BaseModel):
 
 
 class StageOutput(BaseModel):
-    status: Literal["done", "fallback"]
+    # skipped: the stage had nothing to do (a part that is absent from the song): no files, and
+    # `fallback_reason` says why.
+    status: Literal["done", "fallback", "skipped"]
     files: dict[str, str]  # output name -> local path
     # Binary objects referenced by the JSON outputs (stem audio): key relative to the outputs'
     # directory (e.g. "stems/guitar.m4a") -> local path. Uploaded before the JSON artefacts.

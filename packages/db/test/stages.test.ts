@@ -79,7 +79,12 @@ describe('stage bookkeeping as node_worker', () => {
         written: [summary(key)],
         modelRefs: [],
         primaryKind: 'summary',
-        analysisDone: { status: 'partial', summaryKind: 'summary', recommendedView: 'chords_only' },
+        analysisDone: {
+          status: 'partial',
+          summaryKind: 'summary',
+          recommendedView: 'chords_only',
+          partViews: { piano: 'chords_only', guitar: 'tab' },
+        },
       }),
     )
     expect(ok).toBe(true)
@@ -95,7 +100,12 @@ describe('stage bookkeeping as node_worker', () => {
     expect(run?.status).toBe('done')
     expect(run?.finishedAt).not.toBeNull()
     const [done] = await db.select().from(analyses).where(eq(analyses.id, analysisId))
-    expect(done).toMatchObject({ status: 'partial', progress: 1, recommendedView: 'chords_only' })
+    expect(done).toMatchObject({
+      status: 'partial',
+      progress: 1,
+      recommendedView: 'chords_only',
+      partViews: { piano: 'chords_only', guitar: 'tab' },
+    })
     const [jobRow] = await db.select().from(jobs).where(eq(jobs.id, job.id))
     expect(jobRow?.status).toBe('done')
     const events = await eventsOf()

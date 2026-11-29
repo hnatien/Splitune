@@ -190,6 +190,16 @@ HTTP/1.1 202 Accepted
 ## Implementation notes (step s39, 2026-11-19)
 - **`GET /v1/progress`** (additive, owner-approved before it was written): `days` (1–366, optional) keeps attempts and sessions to the last n days on the server's clock; each clip gains `name` and `last_attempt_at` (over all time, so "Worth a revisit" can see clips older than the window); each attempt gains `client_session_id`; the answer gains `sessions` (`client_session_id`, `song_id`, `started_at`, `ended_at` or null, `passes`, `clean_passes`, counted over every loop, saved as a clip or not). No migration: `practice_sessions` and `practice_attempts` held all of it. User-scoped through `practiceRepo.progress(userId, songId?, days?)` under `withUser` (RLS); another user's song id answers empty. The web asks for `days=31` once for every song (Progress tab and library share the answer), a stable URL the service worker's API cache keeps for offline use.
 
+## Implementation notes (step s49, 2026-11-29)
+Song-level analysis (`29-song-level-analysis.md` §5), the s49 rows:
+- **`POST /v1/analyses`**: `instrument` is optional. A Full analysis is song-level whatever it says: it requests no instrument, and the instrument given (default: the song's current part) only decides which part comes first in the summary and which one transcribes the mixture if separation fails. The call never changes `songs.instrument` (the web's "Pick another" already sends `PATCH /v1/songs/{id}` first; the create call then returns the same analysis). A Lite analysis is still for one instrument (the one given, else the song's current part).
+- **`POST /v1/analyses/{id}/rerun`**: a Full re-run is song-level around the song's current part, whatever the previous run was; a Lite re-run keeps its instrument. Charging is unchanged.
+- **`POST /v1/songs/import-url`**: `instrument` is still required (s50 makes it optional); it is the new song's current part, and a Full import is song-level.
+- **`Analysis.requested_instrument`** is nullable: null for a song-level analysis.
+- **`LibraryAnalysis.recommended_view`** is the view of the part the song is on now (`part_views[song.instrument]`), else the analysis' stored view.
+- Not in 29 §5, needed for the null: the server analytics event `analysis_done.instrument` and the data export's `songs[].analyses[].instrument` are nullable. `analysis_requested.instrument` stays an instrument (the song's current part).
+- No new event type: a skipped notes stage sends no `stage.completed` or `stage.failed`, only the `progress` event; `GET /v1/analyses/{id}` shows it as `skipped` with its `error_code`.
+
 ## Open questions
 - Whether native apps (v1) need a GraphQL-style aggregate endpoint for the practice screen to reduce round-trips (start with `GET /v1/songs/{id}` returning everything needed).
 - Whether to expose WebSocket instead of SSE for native (SSE works in WebViews and native HTTP clients; keep SSE unless measurements say otherwise).

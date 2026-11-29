@@ -14,6 +14,11 @@ the browser encodes (06 §4 stem_post).
    always listed.
 4. Loudness: one shared `mix_gain_db` brings the mixture to -14 LUFS; `gain_to_unity_db` brings a
    soloed stem to -14 LUFS (it replaces the shared gain while soloing).
+A song-level separation (`scope: song`, 29 §3.3) has no target: the lag comes from the sum of the
+kept stems, no mix-minus is written (the mixer plays every stem, and "the band" is every stem but
+the part), and each empty stem is left out of stems.json, which is how the notes stages and
+finalize know that part isn't in the song.
+
 5. Encode AAC (always) and Opus (optional), verify each against the PCM, write the JSON. The stems
    encode in parallel (each encode and its verifying decode is an ffmpeg process): one at a time,
    seven stems took a bass analysis 42 % longer than three (step s40a, G3).
@@ -74,14 +79,18 @@ def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> St
     """The key follows the raw stems' content (and the tagger's verdict), so a different model,
     or a re-run of the same one, gives a different stems.json. It also follows what each raw stem
     is for: since s40a every learner on a six-stem run keeps the same byte-identical outputs, and
-    only the target, the roles and the mix-minus mode tell a guitar analysis from a bass one."""
+    only the target, the roles and the mix-minus mode tell a guitar analysis from a bass one. A
+    song-level run has neither: its `scope` stands in their place."""
     separation = read_separation(inputs)
     tags = read_tags(inputs)
     effective = {**DEFAULTS, **{k: v for k, v in params.items() if k in DEFAULTS}}
     stems = sorted(f"{s.name}:{s.role}:{s.sha256}" for s in separation.stems)
     effective["separation"] = hashlib.sha256("\n".join(stems).encode()).hexdigest()
-    effective["target"] = separation.target
-    effective["mix_minus"] = separation.mix_minus
+    if separation.scope == "song":
+        effective["scope"] = separation.scope
+    else:
+        effective["target"] = separation.target
+        effective["mix_minus"] = separation.mix_minus
     if tags is not None:
         effective["tags"] = {t.instrument: t.present_prob for t in tags.instruments}
     return StageDescription(model_refs=separation.models, params=effective)
@@ -143,8 +152,12 @@ def run(job: StageJob) -> StageOutput:
     started = time.process_time()
     params = job.params
     separation = read_separation(job.inputs)
-    # The kept extras' instruments: an empty extra gets no stem (step 3 above).
-    extras = {s.instrument for s in separation.stems if s.role == "extra" and s.instrument}
+    song = separation.scope == "song"
+    # The instruments whose stem is left out when empty (step 3 above): the kept extras, and
+    # every part of a song-level run.
+    extras = {
+        s.instrument for s in separation.stems if s.role in ("extra", "part") and s.instrument
+    }
     tags = read_tags(job.inputs)
     tag_probs: dict[str, float] = (
         {t.instrument: t.present_prob for t in tags.instruments} if tags else {}
@@ -155,13 +168,21 @@ def run(job: StageJob) -> StageOutput:
     mixture = np.asarray(data, dtype=np.float32)
     frames = len(mixture)
     raw = {s.name: load_raw(Path(job.cache_dir), s, frames) for s in separation.stems}
-    target = next(s for s in separation.stems if s.role == "target")
-    lag = dsp.alignment_lag(mixture, raw[target.name], max_lag=int(params["align_max_lag"]))
+    target = next((s for s in separation.stems if s.role == "target"), None)
+    if song:
+        reference = np.sum(list(raw.values()), axis=0, dtype=np.float32)
+    elif target is not None:
+        reference = raw[target.name]
+    else:
+        raise StageError("separation_output_invalid", retry=False)
+    lag = dsp.alignment_lag(mixture, reference, max_lag=int(params["align_max_lag"]))
+    del reference
     aligned = {name: dsp.shift(audio, lag) for name, audio in raw.items()}
 
-    if separation.mix_minus == "subtract":
+    mix_minus: Audio | None = None
+    if target is not None and separation.mix_minus == "subtract":
         mix_minus = mixture - aligned[target.name]
-    else:
+    elif target is not None:
         parts = [aligned[s.name] for s in separation.stems if s.role != "target"]
         if not parts:
             raise StageError("separation_output_invalid", retry=False)
@@ -171,12 +192,15 @@ def run(job: StageJob) -> StageOutput:
     mix_loudness = dsp.loudness_lufs(mixture)
     mix_gain_db = round(dsp.TARGET_LUFS - mix_loudness, 2) if mix_loudness is not None else 0.0
     instrument_quality = {name: spec.quality for name, spec in cfg.instruments.items()}
-    # A target stem the fallback model replaced (step 29) is rough and credited to that model.
+    # A stem the fallback model replaced (step 29) is rough and credited to that model: the
+    # target, or in a song-level run the rule's instrument.
     fallback = separation.fallback_when_silent
-    target_provider = separation.provider
-    target_quality = instrument_quality.get(separation.target, "good")
+    providers: dict[str, str] = {}
     if fallback is not None and fallback.applied and fallback.provider is not None:
-        target_provider, target_quality = fallback.provider, "rough"
+        replaced = fallback.instrument or separation.target
+        if replaced is not None:
+            providers[replaced] = fallback.provider
+            instrument_quality[replaced] = "rough"
         # `separate` made "other" the rest of the mixture: rough like the stem it is cut from.
         instrument_quality["other"] = "rough"
 
@@ -185,27 +209,27 @@ def run(job: StageJob) -> StageOutput:
     for s in separation.stems:
         if s.role == "complement" or s.instrument is None:
             continue
-        target = s.role == "target"
         outputs.append(
             (
                 s.instrument,
                 "isolated",
                 s.instrument,
                 aligned[s.name],
-                target_quality if target else instrument_quality.get(s.instrument, "good"),
-                target_provider if target else separation.provider,
+                instrument_quality.get(s.instrument, "good"),
+                providers.get(s.instrument, separation.provider),
             )
         )
-    outputs.append(
-        (
-            f"mix_minus_{separation.target}",
-            "mix_minus",
-            None,
-            mix_minus.astype(np.float32),
-            target_quality,
-            target_provider,
+    if mix_minus is not None and separation.target is not None:
+        outputs.append(
+            (
+                f"mix_minus_{separation.target}",
+                "mix_minus",
+                None,
+                mix_minus.astype(np.float32),
+                instrument_quality.get(separation.target, "good"),
+                providers.get(separation.target, separation.provider),
+            )
         )
-    )
 
     stems: list[dict[str, Any]] = []
     presence: list[dict[str, Any]] = []
