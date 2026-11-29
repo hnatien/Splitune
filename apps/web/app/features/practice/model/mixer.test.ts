@@ -108,9 +108,53 @@ describe('channels', () => {
     ])
   })
 
-  it('has no channels when the part was not isolated, or the fallback has no mix-minus', () => {
+  it('has no channels when a part-level run did not isolate the part', () => {
     expect(mixChannels(fixture, 'piano')).toEqual([])
-    expect(mixChannels(doc(['guitar', 'drums'], { mixMinus: null }), 'guitar')).toEqual([])
+  })
+
+  // A song-level analysis (29): every stem of one run, no mix-minus, whatever the current part.
+  const SONG = doc(['guitar', 'bass', 'drums', 'vocals'], { mixMinus: null })
+
+  it('puts the part on screen first and keeps the same stems for every part of a song', () => {
+    expect(roles(mixChannels(SONG, 'guitar'))).toEqual([
+      ['guitar', 'part'],
+      ['vocals', 'stem'],
+      ['bass', 'stem'],
+      ['drums', 'stem'],
+    ])
+    expect(roles(mixChannels(SONG, 'bass'))).toEqual([
+      ['bass', 'part'],
+      ['guitar', 'stem'],
+      ['vocals', 'stem'],
+      ['drums', 'stem'],
+    ])
+    const ids = (part: string) =>
+      mixChannels(SONG, part)
+        .map((c) => c.stemId)
+        .sort()
+    expect(ids('bass')).toEqual(ids('guitar'))
+    expect(ids('vocals')).toEqual(ids('guitar'))
+  })
+
+  it('treats a song-level run as the whole song even with only drums and bass beside the part', () => {
+    expect(roles(mixChannels(doc(['guitar', 'drums'], { mixMinus: null }), 'guitar'))).toEqual([
+      ['guitar', 'part'],
+      ['drums', 'stem'],
+    ])
+  })
+
+  it('makes every stem a plain channel when the part is not in the song', () => {
+    const channels = mixChannels(SONG, 'piano')
+    expect(roles(channels)).toEqual([
+      ['guitar', 'stem'],
+      ['vocals', 'stem'],
+      ['bass', 'stem'],
+      ['drums', 'stem'],
+    ])
+    // The presets that need a part are not offered; the song plays as recorded.
+    expect(presetsFor(channels)).toEqual(['original', 'rhythm'])
+    expect(Object.values(defaultMix(channels)).map((s) => s.gain_db)).toEqual([0, 0, 0, 0])
+    expect(toggleMutePart(channels, defaultMix(channels))).toEqual(defaultMix(channels))
   })
 
   it('marks rough stems', () => {

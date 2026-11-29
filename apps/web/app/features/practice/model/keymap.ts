@@ -36,6 +36,7 @@ export const ACTIONS = [
   'mutePart',
   'tools',
   'view',
+  'nextPart',
   'marks',
   'nextUnsure',
   'previousUnsure',
@@ -71,6 +72,8 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   mutePart: ['m'],
   tools: ['x'],
   view: ['v'],
+  // The song's next part (29 §6): B, beside V.
+  nextPart: ['b'],
   marks: ['u'],
   // The Fix tab (12 §4): through the unsure spots, and the bar that's playing.
   nextUnsure: ['j'],

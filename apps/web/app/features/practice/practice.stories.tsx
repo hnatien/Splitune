@@ -389,173 +389,6 @@ export const SongGone: Story = {
   },
 }
 
-/** Local audio only (27 §3.7.3): Getting ready over a faint staff, the stages with what each
- * leaves, What works now as hairline rows whose state is a glyph and a word, and the analysing
- * status in the top bar. No card: the status sits on the paper. */
-export const Analysing: Story = {
-  render: screen([], { running: true }),
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    const ready = await canvas.findByRole('region', { name: m['practice.getting_ready']() })
-    await expect(ready).toBeVisible()
-    await expect(within(ready).getByRole('progressbar')).toBeVisible()
-    await expect(getComputedStyle(ready).borderTopWidth).toBe('0px')
-    const works = canvas.getByRole('region', { name: m['practice.what_works_now']() })
-    const rows = within(works).getAllByRole('listitem')
-    await expect(rows.length).toBeGreaterThan(2)
-    for (const row of rows) {
-      await expect(row.querySelector('[data-slot=status] svg')).not.toBeNull()
-    }
-    await expect(await canvas.findByText(/^Analysing 4 of 8/)).toBeVisible()
-    // Before the stems the Tools button says Tools, not a mix.
-    await expect(toolsButton(canvas)).toHaveAccessibleName('Tools')
-  },
-}
-
-export const AnalysingDaylight: Story = {
-  ...Analysing,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-}
-
-/** Getting ready on a phone: the stages and What works now stack in the paper, and the analysing
- * status in the top bar stays clear of the back link. */
-export const AnalysingPhone: Story = {
-  beforeEach: phone,
-  render: screen([], { running: true }),
-  globals: { ...PHONE_375 },
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
-    ).toBeVisible()
-    const status = await waitFor(() => {
-      const found = canvasElement.querySelector<HTMLElement>('[data-slot=analysing]')
-      if (!found) throw new Error('no analysing status yet')
-      return found
-    })
-    const back = (
-      canvas.getAllByRole('link', { name: /library/i })[0] as HTMLElement
-    ).getBoundingClientRect()
-    await expect(status.getBoundingClientRect().left).toBeGreaterThanOrEqual(back.right)
-  },
-}
-
-/** + beats: bar loops, count-in and the click work on the original; the card says so. */
-export const BeatsFound: Story = {
-  render: screen(['beats'], { running: true }),
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(await canvas.findByText(m['practice.practise_already_beats']())).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Count-in' })).toBeEnabled()
-  },
-}
-
-/** After tagging and before separation: "We hear guitar, bass, drums and vocals." with the part
- * question, Yes, guitar and Pick another (27 §3.7.3). */
-export const PartQuestion: Story = {
-  beforeEach: () => localStorage.removeItem('splitune.part-confirmed'),
-  render: screen(['beats'], { running: true, heard: ['guitar', 'bass', 'drums', 'vocals'] }),
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByText('We hear guitar, bass, drums and vocals.', undefined, {
-        timeout: 10_000,
-      }),
-    ).toBeVisible()
-    const question = canvas.getByRole('region', { name: 'Is guitar the part you play?' })
-    await expect(question).toBeVisible()
-    // The one decision comes before the stages, and its answer is not a second filled control.
-    const stages = canvas.getByRole('region', { name: m['practice.getting_ready']() })
-    await expect(
-      question.compareDocumentPosition(stages) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    const yes = canvas.getByRole('button', { name: 'Yes, guitar' })
-    await expect(isFilled(yes, canvas.getByRole('button', { name: 'Pick another' }))).toBe(false)
-    await expect(canvas.getByRole('button', { name: 'Pick another' })).toBeVisible()
-  },
-}
-
-/** Yes, guitar answers the question: it leaves the paper, and the stages carry on. */
-export const PartQuestionAnswered: Story = {
-  ...PartQuestion,
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    const yes = await canvas.findByRole('button', { name: 'Yes, guitar' }, { timeout: 10_000 })
-    await userEvent.click(yes)
-    await expect(canvas.queryByText('Is guitar the part you play?')).toBeNull()
-    await expect(canvas.getByRole('region', { name: m['practice.getting_ready']() })).toBeVisible()
-  },
-}
-
-/** The part question on a phone, where the chords are in and the glance view shows: the
- * question still reaches the learner, above the current chord. */
-export const PartQuestionPhone: Story = {
-  beforeEach: () => {
-    localStorage.removeItem('splitune.part-confirmed')
-    return phone()
-  },
-  render: screen(['beats', 'chords'], {
-    running: true,
-    heard: ['guitar', 'bass', 'drums', 'vocals'],
-  }),
-  globals: { ...PHONE_375 },
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    const glance = await canvas.findByRole('region', { name: 'Current chord' })
-    const question = await within(glance).findByRole(
-      'region',
-      { name: 'Is guitar the part you play?' },
-      { timeout: 10_000 },
-    )
-    await expect(question).toBeVisible()
-    await expect(within(question).getByRole('button', { name: 'Yes, guitar' })).toBeVisible()
-  },
-}
-
-export const PartQuestionDaylight: Story = {
-  ...PartQuestion,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByRole(
-        'region',
-        { name: 'Is guitar the part you play?' },
-        { timeout: 10_000 },
-      ),
-    ).toBeVisible()
-  },
-}
-
-/** The processing machine is offline: said once, with what happens next, never a stalled bar and
- * never a time it can't keep. What works now says Waiting with the queued glyph, and nothing in
- * it turns. */
-export const WorkerOffline: Story = {
-  render: screen(['beats'], { workerOffline: true }),
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(await canvas.findByText(m['analysis.queued_offline']())).toBeVisible()
-    await expect(canvas.queryByText(/min left/)).toBeNull()
-    await expect(canvas.queryByText(/^~\d/)).toBeNull()
-    const works = canvas.getByRole('region', { name: m['practice.what_works_now']() })
-    await expect(within(works).queryByText(/^In about/)).toBeNull()
-    await expect(works.querySelector('[data-slot=status][data-kind=working]')).toBeNull()
-    const waiting = within(works).getAllByText(m['practice.unlock_queued']())
-    await expect(waiting.length).toBeGreaterThan(0)
-    for (const word of waiting) {
-      await expect(word.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'queued')
-    }
-    await expect(within(works).getAllByText(m['practice.unlock_queued_when']()).length).toBe(
-      waiting.length,
-    )
-  },
-}
-
-export const WorkerOfflineDaylight: Story = {
-  ...WorkerOffline,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-}
-
 /** A failed run whose decode stage ends with `code` (the fixture's failure is unsupported_media). */
 const failedWith = (code: string) => (client: QueryClient) => {
   seed([], { analysisFailed: true })(client)
@@ -661,7 +494,7 @@ export const AnalysisFailedPhoneDaylight: Story = {
 
 /** Pedal presses that can't act yet still answer in the PedalHud (12 §8): no loop, no stems. */
 export const PedalBeforeLoop: Story = {
-  render: screen(['beats'], { running: true }),
+  render: screen(['beats', 'chords'], { failedStage: 'separate' }),
   play: async ({ canvasElement }) => {
     await playable(canvasElement)
     const hud = () => canvasElement.ownerDocument.querySelector('[data-slot=pedal-hud]')
@@ -672,9 +505,10 @@ export const PedalBeforeLoop: Story = {
   },
 }
 
-/** + stems + chords: the chord strip over the chord sheet, and the mix named on Tools. */
+/** Stems and chords without notes: the chord strip over the chord sheet, and the mix named on
+ * Tools. */
 export const Chords: Story = {
-  render: screen(['beats', 'stems', 'chords'], { running: true }),
+  render: screen(['beats', 'stems', 'chords']),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     // The chord sheet's code loads on demand.
@@ -1344,26 +1178,6 @@ export const Piano: Story = {
         hidden: true,
       }),
     ).toBeInTheDocument()
-  },
-}
-
-/** Piano while its notes are still being transcribed: the analysis status holds the paper and
- * nothing plays yet, though the beat, stems and chords are in; it all opens with the notes. */
-export const PianoAwaitingNotes: Story = {
-  render: screen(
-    PIANO_KINDS.filter((kind) => kind !== 'summary'),
-    { ...PIANO, running: true },
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText(m['practice.placeholder_piano'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
-    await expect(canvas.getByRole('progressbar')).toBeVisible()
-    await expect(canvas.queryByText(m['practice.practise_already_beats']())).toBeNull()
-    await expect(canvas.queryByRole('region', { name: 'Chord chart' })).toBeNull()
-    await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled()
-    await expect(canvas.getByRole('button', { name: 'Count-in' })).toBeDisabled()
   },
 }
 
@@ -2386,22 +2200,6 @@ export const Drums: Story = {
   },
 }
 
-/** Drums while their hits are still being transcribed: the analysis status holds the paper and
- * nothing plays yet; it all opens with the hits. */
-export const DrumsAwaitingNotes: Story = {
-  render: screen(
-    DRUM_KINDS.filter((kind) => kind !== 'summary' && kind !== 'notes.drums'),
-    { ...DRUMS, running: true },
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText(m['practice.placeholder_drums'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled()
-  },
-}
-
 /** Below the quality gate (recommended_view chords_only): the chord sheet by default, with "Show
  * notes anyway" in the banner. */
 export const DrumsBelowGate: Story = {
@@ -2552,9 +2350,9 @@ export const InspectorMix: Story = {
   },
 }
 
-/** Mix before the stems: the panel opens on Mix while the analysis runs. */
+/** Mix without stems (separation failed): the panel still opens on Mix. */
 export const InspectorMixBeforeStems: Story = {
-  render: screen(['beats', 'chords'], { running: true }, { tab: 'mix' }),
+  render: screen(['beats', 'chords'], { failedStage: 'separate' }, { tab: 'mix' }),
   play: async ({ canvasElement }) => {
     await playable(canvasElement)
     await toolsFrame(canvasElement, /^Mix/)
@@ -2590,10 +2388,10 @@ export const InspectorLoopEmpty: Story = {
   },
 }
 
-/** Before the beat is found Tools still opens the panel beside Getting ready; Tools says
- * "Tools" until there is a mix to name. */
+/** Without a beat (the analysis failed) Tools still opens the panel beside the failure; Tools
+ * says "Tools" while there is no mix to name. */
 export const InspectorLoopBeforeBeats: Story = {
-  render: screen([], { running: true }),
+  render: screen([], { analysisFailed: true }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     await expect(canvas.queryByRole('complementary', { name: 'Practice tools' })).toBeNull()
@@ -2907,30 +2705,6 @@ export const PianoHandsLeft: Story = {
     const hands = await canvas.findByRole('group', { name: m['practice.hands']() })
     await userEvent.click(within(hands).getByRole('button', { name: 'Left' }))
     await waitFor(() => expect(usePracticeDefaults.getState().pianoHands).toBe('left'))
-  },
-}
-
-/** Getting ready in Light at 1440 (Practice-Ready.dc.html). */
-export const GettingReadyDaylight: Story = {
-  render: screen(['beats'], { running: true }),
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
-    ).toBeVisible()
-  },
-}
-
-/** Getting ready at 1180 (27 §3.7.1 region behaviour, Practice-Ready.dc.html). */
-export const GettingReady1180: Story = {
-  render: screen(['beats'], { running: true }),
-  globals: { viewport: { value: 'desktop1180' } },
-  play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByRole('region', { name: m['practice.getting_ready']() }),
-    ).toBeVisible()
   },
 }
 

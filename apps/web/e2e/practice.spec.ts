@@ -21,8 +21,7 @@ const speedReadout = () => page.getByRole('button', { name: /^Speed: / })
 // stems; it opens the tools panel, where the Mix tab holds the mixer.
 const mixControl = () => transport().getByRole('button', { name: MIX_NAME })
 const MIX_NAME = /^(Tools|Your part loud|Minus-one|Rhythm only|Original)\b/
-// Once the stems are in, the Tools button names the mix instead of "Tools".
-const MIXED = /^(Your part loud|Minus-one|Rhythm only|Original)\b/
+
 async function openMix() {
   await mixControl().click()
   await page.getByRole('tab', { name: /^Mix/ }).click()
@@ -79,7 +78,7 @@ async function ready() {
   await expect(mixControl()).toBeEnabled()
 }
 
-test('a song opens in practice and fills in as its analysis lands', async () => {
+test('a song waits for its analysis, then opens in practice', async () => {
   await page.goto('/import')
   await page.getByRole('tab', { name: 'File' }).click()
   await page
@@ -88,14 +87,9 @@ test('a song opens in practice and fills in as its analysis lands', async () => 
   await page.getByRole('button', { name: 'Start practising' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
   songUrl = new URL(page.url()).pathname
-  // Getting ready holds the notation first (27 §3.7.3), then the layers replace it. A phone's
-  // glance view takes over as soon as the beats land, which the mock worker reaches within a
-  // second, sometimes before the lazy Getting ready card has loaded.
-  await expect(
-    mobile
-      ? page.getByRole('progressbar').or(page.getByRole('region', { name: 'Current chord' }))
-      : page.getByRole('progressbar'),
-  ).toBeVisible()
+  // The waiting screen holds the route until the analysis has finished (29 §6; waiting.spec.ts
+  // checks what it leaves out), then the practice screen opens complete.
+  await expect(page.locator('[data-slot=waiting-screen]')).toBeVisible()
   await ready()
   expect(errors).toEqual([])
 })
@@ -355,81 +349,6 @@ test('on the desktop editor, a chord and a note edit persist', async () => {
       .getByRole('button', { name: after }),
   ).toBeVisible()
   await expect(page.getByText('Am7').first()).toBeVisible()
-})
-
-test('layers appear one by one without moving the transport', async () => {
-  test.skip(mobile, 'desktop layout')
-  const songId = songUrl.split('/')[2] ?? ''
-  // The analysis, as if its stages were still landing: only released artefact kinds are listed,
-  // and the SSE stream nudges the page to refetch every 300 ms.
-  let released: string[] = []
-  const keep = (kind: string) =>
-    released.some((r) => kind === r || kind.startsWith(`${r}.`)) ||
-    ['probe', 'manifest'].includes(kind)
-  const filter = async (route: import('@playwright/test').Route) => {
-    // Resume-state PATCHes and other writes pass through untouched.
-    if (route.request().method() !== 'GET') return route.continue()
-    const response = await route.fetch()
-    const body = (await response.json()) as {
-      artefacts: { kind: string }[]
-      latest_analysis?: { artefacts: { kind: string }[]; status: string } | null
-      status?: string
-    }
-    body.artefacts = body.artefacts.filter((a) => keep(a.kind))
-    if (body.latest_analysis) {
-      body.latest_analysis.artefacts = body.latest_analysis.artefacts.filter((a) => keep(a.kind))
-    }
-    await route.fulfill({ response, json: body })
-  }
-  let eventId = 1_000_000
-  await page.route(new RegExp(`/v1/songs/${songId}$`), filter)
-  await page.route(/\/v1\/analyses\/[0-9a-f-]+$/, filter)
-  await page.route(/\/v1\/analyses\/[0-9a-f-]+\/events$/, (route) =>
-    route.fulfill({
-      status: 200,
-      headers: { 'content-type': 'text/event-stream' },
-      body: `retry: 300\nid: ${eventId++}\ndata: ${JSON.stringify({ type: 'progress', value: 0.5 })}\n\nid: ${eventId++}\ndata: ${JSON.stringify({ type: 'stage.started', stage: 'notes.guitar', at: new Date().toISOString() })}\n\n`,
-    }),
-  )
-  await page.goto(songUrl)
-  const boxes: string[] = []
-  const box = async () => JSON.stringify(await transport().boundingBox())
-
-  await expect(page.getByRole('heading', { name: 'Getting your part ready' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
-    timeout: 60_000,
-  })
-  boxes.push(await box())
-
-  released = ['beats']
-  await expect(
-    page.getByText(
-      'You can practise already: the beat is found, so loops, slow-down and count-in work on the original song.',
-    ),
-  ).toBeVisible({ timeout: 15_000 })
-  boxes.push(await box())
-
-  released = ['beats', 'stems']
-  // What works now marks the mixer ready on every layout; where the transport has room for a
-  // label (a fine pointer), Tools names the mix too. Stacked under 1024 px it stays "Tools".
-  await expect(
-    page.locator('[data-slot=list-row]', { hasText: 'Mixer: your part loud or muted' }),
-  ).toContainText('Ready to use', { timeout: 30_000 })
-  if (desktop) await expect(mixControl()).toHaveAccessibleName(MIXED)
-  boxes.push(await box())
-
-  released = ['beats', 'stems', 'chords']
-  await expect(page.locator('[data-slot=chord-sheet]')).toBeVisible({ timeout: 15_000 })
-  boxes.push(await box())
-
-  released = ['beats', 'stems', 'chords', 'notes', 'tab', 'render', 'summary']
-  await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
-    timeout: 30_000,
-  })
-  boxes.push(await box())
-
-  expect(new Set(boxes).size).toBe(1)
-  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('on a phone the glance view shows the chord, bar and speed', async () => {

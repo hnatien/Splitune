@@ -30,9 +30,6 @@ export interface InstrumentProfile {
   // The score the practice screen builds from the notes. Without a tab the web builds it after the
   // summary arrives.
   score: 'tab' | 'piano' | 'melody' | 'drums' | null
-  // The screen holds the analysis status until the notes arrive rather than opening on the chords
-  // alone: these instruments practise from their notes.
-  holdsForNotes: boolean
   levels: readonly Level[]
   defaultLevel: Level
 }
@@ -45,7 +42,6 @@ export const INSTRUMENTS = {
     notes: PITCHED,
     tab: true,
     score: 'tab',
-    holdsForNotes: false,
     levels: CHORD_LEVELS,
     defaultLevel: 'as_transcribed',
   },
@@ -53,7 +49,6 @@ export const INSTRUMENTS = {
     notes: PITCHED,
     tab: true,
     score: 'tab',
-    holdsForNotes: false,
     levels: ['roots', 'full'],
     defaultLevel: 'full',
   },
@@ -62,7 +57,6 @@ export const INSTRUMENTS = {
     notes: PITCHED,
     tab: false,
     score: 'piano',
-    holdsForNotes: true,
     levels: ['simplified', 'as_transcribed'],
     defaultLevel: 'as_transcribed',
   },
@@ -71,7 +65,6 @@ export const INSTRUMENTS = {
     notes: { reads: ['separation', 'stems', 'beats'], schema: 'hits', flag: 'v1.drums' },
     tab: false,
     score: 'drums',
-    holdsForNotes: true,
     levels: ['core_groove', 'simplified', 'as_transcribed'],
     defaultLevel: 'as_transcribed',
   },
@@ -79,7 +72,6 @@ export const INSTRUMENTS = {
     notes: PITCHED,
     tab: false,
     score: 'melody',
-    holdsForNotes: false,
     levels: CHORD_LEVELS,
     defaultLevel: 'as_transcribed',
   },
@@ -87,7 +79,6 @@ export const INSTRUMENTS = {
     notes: null,
     tab: false,
     score: null,
-    holdsForNotes: false,
     levels: CHORD_LEVELS,
     defaultLevel: 'as_transcribed',
   },

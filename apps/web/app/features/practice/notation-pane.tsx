@@ -23,13 +23,13 @@ const AlphaTabView = lazy(() =>
 const ScoreTools = lazy(() =>
   import('./score-tools').then((module) => ({ default: module.ScoreTools })),
 )
-// The progressive state's card loads while the notation is empty (27 §3.7.3).
-const GettingReady = lazy(() =>
-  import('./getting-ready').then((module) => ({ default: module.GettingReady })),
+// What the empty paper says (a failed run, a song without its file) loads only then.
+const AnalysisNotice = lazy(() =>
+  import('./analysis-notice').then((module) => ({ default: module.AnalysisNotice })),
 )
 
-// NotationView (12 §2–3, 27 §3.7.3): on the page in both themes. Before the tab exists it holds
-// Getting ready, then a chord-only sheet (for piano, the chord chart), then the tab or, when
+// NotationView (12 §2–3, 27 §3.7): on the page in both themes. A song with nothing to show (its
+// analysis failed) holds the reason; otherwise a chord-only sheet (for piano, the chord chart), then the tab or, when
 // chosen, guitar's Notes (for piano, the falling notes) — each layer fading in without moving the
 // transport. Bars are buttons: tap A then B loops them.
 
@@ -118,7 +118,7 @@ export function NotationPane({
               : m['practice.placeholder']()}
       </p>
       <Suspense fallback={null}>
-        <GettingReady />
+        <AnalysisNotice />
       </Suspense>
     </section>
   )

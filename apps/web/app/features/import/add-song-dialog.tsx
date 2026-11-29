@@ -4,7 +4,6 @@ import { LinkIcon, MicIcon, UploadIcon, XIcon } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { client, errorCode, errorData } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import type { InstrumentName } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
 import { reloadMe } from '@/lib/reload-me'
 import type { MeData } from '@/lib/session'
@@ -26,7 +25,6 @@ import { AnalysisChoice, type AnalysisKind, analysisAvailability } from './analy
 import { FileRow } from './file-row'
 import { hashFile } from './hash'
 import { isImportableUrl, LINK_FIELD_ID, LinkPanel, type LinkRequest } from './link-panel'
-import { type Hand, PartPicker } from './part-picker'
 import { RecordPanel } from './record-panel'
 import { DuplicateSongError, startImport } from './upload-manager'
 import { usePickedFile } from './use-picked-file'
@@ -64,8 +62,6 @@ export default function AddSongDialog({
   const online = useOnline()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<AddTab>(requested)
-  const [instrument, setInstrument] = useState<InstrumentName>(me.primary_instrument ?? 'guitar')
-  const [hand, setHand] = useState<Hand>(me.handedness)
   const available = analysisAvailability(me)
   const [type, setType] = useState<AnalysisKind>(
     available.full ? 'full' : available.lite ? 'lite' : 'full',
@@ -110,11 +106,6 @@ export default function AddSongDialog({
     setFailure(undefined)
     setAttempted(false)
     rememberTab(value)
-  }
-
-  const changeHand = (value: Hand) => {
-    setHand(value)
-    void client.me.update({ handedness: value }).then(() => reloadMe(queryClient))
   }
 
   const reading = tab === 'file' && file.picked?.status === 'reading'
@@ -171,7 +162,6 @@ export default function AddSongDialog({
       if (tab === 'link') {
         const accepted = await client.songs.importUrl({
           url: link.url.trim(),
-          instrument,
           type,
           download_video: link.downloadVideo,
         })
@@ -189,7 +179,6 @@ export default function AddSongDialog({
         title: (tab === 'file' && title.trim()) || titleOf(source),
         artist: tab === 'file' ? artist.trim() || undefined : undefined,
         sourceKind: tab === 'record' ? 'recording' : 'upload',
-        instrument,
         type,
         allowDuplicate,
       })
@@ -335,12 +324,6 @@ export default function AddSongDialog({
                 {show('no_recording') && <InlineError title={m['import.need_recording']()} />}
               </TabsContent>
               <div className="mt-6 flex flex-col gap-5 border-t border-border pt-4">
-                <PartPicker
-                  instrument={instrument}
-                  onInstrumentChange={setInstrument}
-                  hand={hand}
-                  onHandChange={changeHand}
-                />
                 <div className="flex flex-col gap-2">
                   <AnalysisChoice
                     me={me}

@@ -9,7 +9,8 @@ import { usePlaybackActive } from '@/lib/app-state'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
-import { instrumentLabel } from '@/lib/instruments'
+import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
+import { apiErrorMessage } from '@/lib/reasons'
 import { meQuery } from '@/lib/session'
 import { track, trackCorrection } from '@/lib/track'
 import { toast } from '@/ui/toast'
@@ -30,9 +31,11 @@ import {
 import {
   type ArtefactEntry,
   type PracticeData,
+  type SongAnalysis,
   sourceBytes,
   stemBytes,
   usePracticeData,
+  useSongAnalysis,
 } from './model/data'
 import type { Edit } from './model/edits'
 import { listenMix } from './model/fix-listen'
@@ -60,6 +63,7 @@ import {
   toDefault,
 } from './model/mixer'
 import type { MusicInput, MusicOptions, MusicOutput } from './model/music'
+import { nextPart, type PartList } from './model/parts'
 import { type PlayerContext, type PlayerState, playerMachine } from './model/player-machine'
 import { createResumeWriter, type ResumeState } from './model/player-state'
 import { type AudioInput, type Lane, PracticeAudio } from './model/practice-audio'
@@ -71,13 +75,13 @@ import {
   recordAttempt,
   startSession,
 } from './model/practice-sync'
-import { type PracticeSearch, planResume, savedView } from './model/resume'
+import { type PracticeSearch, partSaved, planResume, savedView } from './model/resume'
 import type { Layers } from './model/screen'
 import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
 import { buildViewModel, type ViewModel } from './model/view-model'
 import { waveformSummary } from './model/waveform-summary'
-import { INITIAL_UI, rememberedTab, showHud, usePracticeUi } from './practice-store'
+import { INITIAL_UI, leaveFix, rememberedTab, showHud, usePracticeUi } from './practice-store'
 
 // PracticeProvider (12 §2): the player machine, the audio adapter, the effective music from the
 // Worker and everything that persists (resume state, clips, passes, corrections). Components read
@@ -109,6 +113,16 @@ export interface PracticeValue {
   grid: PracticeGrid | undefined
   view: ViewModel | undefined
   layers: Layers
+  /** The song's parts (29 §6); the one on screen is `data.instrument`. */
+  parts: PartList
+  /** Moves to another present part: its notation, tools, view and mix; the position, speed, loop
+   * and clips stay, and the audio is not loaded again. */
+  setPart: (instrument: InstrumentName) => void
+  nextPart: () => void
+  /** An older song: analyse it again for every part, practising on as it is meanwhile. */
+  findParts: () => void
+  /** The other parts are being found (a newer analysis is running). */
+  findingParts: boolean
   channels: MixChannel[]
   mix: Mix
   setMix: (mix: Mix) => void
@@ -202,21 +216,32 @@ const fetchFromApi: FetchAudio = (request, signal) =>
       ? request.file.arrayBuffer()
       : sourceBytes(request.songId, signal)
 
-export function PracticeProvider({
-  songId,
-  search,
-  guest = false,
-  fetchAudio = fetchFromApi,
-  children,
-}: {
+interface ProviderProps {
   songId: string
   search: PracticeSearch
   guest?: boolean
   /** The API by default; stories pass generated audio. */
   fetchAudio?: FetchAudio
   children: React.ReactNode
-}) {
-  const data = usePracticeData(songId)
+}
+
+/** The provider for a screen that reads the song itself (the editor). */
+export function PracticeProvider(props: ProviderProps) {
+  const source = useSongAnalysis(props.songId)
+  return <PracticeSession {...props} source={source} />
+}
+
+/** The provider under the practice route, which has already read the song to decide between the
+ * waiting screen and practice (29 §6). */
+export function PracticeSession({
+  songId,
+  search,
+  guest = false,
+  fetchAudio = fetchFromApi,
+  source,
+  children,
+}: ProviderProps & { source: SongAnalysis }) {
+  const data = usePracticeData(source)
   const queryClient = useQueryClient()
   const defaults = usePracticeDefaults()
   const [audio] = useState(() => new PracticeAudio())
@@ -231,11 +256,14 @@ export function PracticeProvider({
   const state = useSelector(actor, (snapshot) => snapshot.value as PlayerState)
   const player = useSelector(actor, (snapshot) => snapshot.context)
   const instrument = data.instrument
-  const [options, setOptionsState] = useState<MusicOptions>(() => ({
+  const instrumentRef = useRef(instrument)
+  instrumentRef.current = instrument
+  const startOptions = (part: InstrumentName): MusicOptions => ({
     capo: 0,
-    level: instrumentProfile(instrument).defaultLevel,
+    level: instrumentProfile(part).defaultLevel,
     fingeringMode: 'easiest',
-  }))
+  })
+  const [options, setOptionsState] = useState<MusicOptions>(() => startOptions(instrument))
 
   // One practice screen at a time: fresh UI state (the inspector on ?tab= or this device's last
   // tab), the stored edits, a session and the wake lock.
@@ -251,7 +279,7 @@ export function PracticeProvider({
     })
     configureCorrections({ queryClient })
     void hydrateCorrections()
-    startSession(songId)
+    startSession(songId, instrumentRef.current)
     void audio
       .keepScreenOn()
       .then((held) => !held && usePracticeUi.setState({ screenMayLock: true }))
@@ -285,9 +313,11 @@ export function PracticeProvider({
       }
     : undefined
   const opsReady = data.ops.beats.ready && data.ops.chords.ready && data.ops.notes.ready
+  // The key leads with the part, so music computed for another part is told apart.
   const musicKey =
     input && opsReady
-      ? JSON.stringify([
+      ? `${instrument}|` +
+        JSON.stringify([
           data.entry.beats?.id,
           data.entry.chords?.id,
           data.notes.data ? data.entry.notes?.id : null,
@@ -298,7 +328,15 @@ export function PracticeProvider({
         ])
       : ''
   const musicState = useMusic(input, musicKey)
-  const music = musicState.music
+  // Just after a switch the Worker's answer is still the part before: its beats and chords stand,
+  // its notation does not.
+  const music = useMemo((): MusicOutput | undefined => {
+    const latest = musicState.music
+    if (!latest || musicState.key === undefined || musicState.key.startsWith(`${instrument}|`)) {
+      return latest
+    }
+    return { ...latest, tab: undefined, piano: undefined, drums: undefined, melody: undefined }
+  }, [musicState.music, musicState.key, instrument])
   const effectiveBeats = music?.beats ?? beatsDoc
   const grid = useMemo(
     () => (effectiveBeats ? practiceGrid(effectiveBeats) : undefined),
@@ -323,20 +361,18 @@ export function PracticeProvider({
     [data.stems.data, instrument],
   )
 
-  // Piano and drums open all at once when their notes are in the music (the Worker's pass after
-  // they land): until then no layer shows and no audio loads, so nothing plays ahead of the notes.
-  const holding =
-    data.awaitingNotes ||
-    (data.notes.data !== undefined &&
-      !musicState.failed &&
-      instrumentProfile(instrument).holdsForNotes &&
-      music?.piano === undefined &&
-      music?.drums === undefined)
-
-  // The first load is in (27 §4): the song, its analysis, every artefact it already has and the
-  // music made from them, so a refresh opens on the screen as it is instead of passing through
-  // the Getting ready cards. It stays true: artefacts landing later arrive as layers.
-  const loads = [data.song, data.analysis, data.beats, data.stems, data.chords, data.notes]
+  // The first load is in (27 §4): the song, its analysis, every artefact it has and the music
+  // made from them, so the screen opens complete. It stays true: a part's notes fetched after a
+  // switch arrive as a layer.
+  const loads = [
+    data.song,
+    data.analysis,
+    data.summary,
+    data.beats,
+    data.stems,
+    data.chords,
+    data.notes,
+  ]
   const firstLoadIn =
     !loads.some((query) => query.isLoading) &&
     opsReady &&
@@ -345,28 +381,40 @@ export function PracticeProvider({
   if (firstLoadIn && !settled) setSettled(true)
 
   const local = localFile(songId)
+  // The load in flight (or done) and its key: a re-render never cancels it, a new source does.
+  const loading = useRef<{ key: string; abort: AbortController } | null>(null)
+  // Stems that are loaded stay loaded whatever the part on screen (29 §6): a part switch never
+  // changes the audio, also on a song whose stems don't include that part.
+  const stemsId = data.entry.stems?.id
+  const stemsLoadedKey = stemsId !== undefined && loading.current?.key === `stems:${stemsId}`
   const targetKey = audioSourceKey({
-    holding,
-    stemsId: channels.length > 0 ? data.entry.stems?.id : undefined,
+    stemsId: channels.length > 0 || stemsLoadedKey ? stemsId : undefined,
     local: local !== undefined,
     sourceKind: data.song.data?.source_kind,
     download: data.analysis.data?.stages['url_import']?.status,
     analysed: Boolean(data.song.data?.latest_analysis || data.upload?.analysisId),
   })
   const [audioStatus, setAudioStatus] = useState<AudioStatus>('none')
-  const [lanes, setLanes] = useState<Lane[]>([])
+  // The audio is decoded once for every part (29 §6): a lane's role follows the part on screen.
+  const [decoded, setLanes] = useState<Lane[]>([])
+  const lanes = useMemo(
+    () =>
+      decoded.map((lane) => {
+        const role = channels.find((c) => c.stemId === lane.id)?.role
+        return role && role !== lane.role ? { ...lane, role } : lane
+      }),
+    [decoded, channels],
+  )
   const layers: Layers = {
-    beats: grid !== undefined && !holding,
+    beats: grid !== undefined,
     // Once the stems are decoded and playing through the mixer, not just listed.
-    stems: lanes.some((lane) => lane.role === 'part') && !holding,
-    chords: (view?.chords.length ?? 0) > 0 && !holding,
+    stems: lanes.length > 1 || lanes.some((lane) => lane.role === 'part'),
+    chords: (view?.chords.length ?? 0) > 0,
     tab: data.entry.tab !== undefined && music?.tab !== undefined,
-    roll: (music?.piano?.notes.length ?? 0) > 0 && !holding,
-    melody: (music?.melody?.notes.length ?? 0) > 0 && !holding,
-    drums: (music?.drums?.hits.length ?? 0) > 0 && !holding,
+    roll: (music?.piano?.notes.length ?? 0) > 0,
+    melody: (music?.melody?.notes.length ?? 0) > 0,
+    drums: (music?.drums?.hits.length ?? 0) > 0,
   }
-  // The load in flight (or done) and its key: a re-render never cancels it, a new source does.
-  const loading = useRef<{ key: string; abort: AbortController } | null>(null)
   const busy = BUSY.includes(state)
   useEffect(() => {
     usePlaybackActive.setState({ active: busy })
@@ -487,16 +535,25 @@ export function PracticeProvider({
     const limited = limitToUnity(
       states.map((s) => (s.muted ? Number.NEGATIVE_INFINITY : s.gain_db)),
     )
+    // The engine's channels are the lanes as they were decoded; the mixer's order ("Your part"
+    // first) changes with the part.
     audio.setMixer(
       stemsLoaded
-        ? channels.map((c, i) => {
+        ? lanes.map((lane) => {
+            const i = channels.findIndex((c) => c.stemId === lane.id)
             const s = states[i] ?? { gain_db: 0, muted: false, solo: false }
             const gainDb = s.muted ? s.gain_db : (limited[i] ?? s.gain_db)
-            return { gainDb, muted: s.muted, soloed: s.solo, soloGainDb: c.soloGainDb }
+            const soloGainDb = channels[i]?.soloGainDb
+            return {
+              gainDb,
+              muted: s.muted,
+              soloed: s.solo,
+              ...(soloGainDb === undefined ? {} : { soloGainDb }),
+            }
           })
         : [{ gainDb: 0, muted: songMuted, soloed: false }],
     )
-  }, [audio, channels, heard, stemsLoaded, songMuted])
+  }, [audio, channels, lanes, heard, stemsLoaded, songMuted])
 
   // Loop clips (12 §5): the active loop is a clip so it survives a reload; an unnamed clip is
   // reused for the next loop instead of piling up.
@@ -674,6 +731,91 @@ export function PracticeProvider({
     announced.current = { moves: ladderMoves, finishes: ladderFinishes }
   }, [ladderMoves, ladderFinishes, actor])
 
+  // What each part was left on (29 §5): its view and its mix, from the saved state and from this
+  // visit; its level and capo for this visit only.
+  type PartMemory = { view?: NonNullable<ResumeState['view']>; mix?: Mix; options?: MusicOptions }
+  const remembered = useRef<Partial<Record<InstrumentName, PartMemory>>>({})
+  // An example song has no audio of its own to analyse again (13 §1), and a visitor has no
+  // account to do it with: its one part is all there is, so nothing offers to find the others.
+  const example = guest || data.song.data?.source_kind === 'example'
+  const parts = useMemo(
+    () => (example && data.parts.older ? { ...data.parts, older: false } : data.parts),
+    [data.parts, example],
+  )
+  const setPart = (to: InstrumentName) => {
+    const from = instrument
+    if (to === from || !parts.parts.some((part) => part.instrument === to)) return
+    const ui = usePracticeUi.getState()
+    const view = savedView(ui.view, ui.forceTab)
+    remembered.current[from] = {
+      ...(view ? { view } : {}),
+      ...(savedMix ? { mix: savedMix } : {}),
+      options,
+    }
+    const next = remembered.current[to] ?? partSaved(data.song.data?.player_state ?? {}, to, false)
+    // Fix mode's spots and the pass question belong to the part being left.
+    if (ui.fixing || ui.editor) leaveFix()
+    usePracticeUi.setState({
+      view: next.view === 'chords_only' ? 'chords' : null,
+      forceTab: next.view === 'tab',
+      selection: INITIAL_UI.selection,
+    })
+    setSavedMix(next.mix as Mix | undefined)
+    setOptionsState(remembered.current[to]?.options ?? startOptions(to))
+    data.setPart(to)
+    track('part_switched', { from, to, song_ready: !parts.older })
+    showHud(m['practice.hud_part']({ part: instrumentLabel(to) }))
+  }
+
+  const [findingStarted, setFindingStarted] = useState(false)
+  const findParts = () => {
+    const analysis = data.analysis.data
+    if (!analysis || findingStarted || data.rerun) return
+    setFindingStarted(true)
+    void client.analyses
+      .rerun({ id: analysis.id })
+      .then(() =>
+        queryClient.invalidateQueries({
+          queryKey: orpc.songs.get.queryKey({ input: { id: songId } }),
+        }),
+      )
+      .catch((failure: { code?: string }) => {
+        setFindingStarted(false)
+        toast.add({
+          title: apiErrorMessage(failure.code as Parameters<typeof apiErrorMessage>[0]),
+          type: 'error',
+        })
+      })
+  }
+
+  // The newer analysis has finished: the song moved to it, with every part it found.
+  const wasFinding = useRef(false)
+  const older = parts.older
+  useEffect(() => {
+    if (data.rerun) {
+      wasFinding.current = true
+    } else if (wasFinding.current) {
+      wasFinding.current = false
+      setFindingStarted(false)
+      if (!older) toast.add({ title: m['practice.parts_found']() })
+    }
+  }, [data.rerun, older])
+
+  // The song's saved part isn't in it (29 §6): it opened on the first part it has. Said once; the
+  // part on screen is saved with the resume state, so the next visit opens there.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current || !data.summary.isFetched || instrument === data.songPart) return
+    opened.current = true
+    if (!parts.absent.includes(data.songPart)) return
+    toast.add({
+      title: m['practice.part_absent']({
+        absent: instrumentLabel(data.songPart).toLowerCase(),
+        part: instrumentLabel(instrument).toLowerCase(),
+      }),
+    })
+  }, [data.summary.isFetched, data.songPart, instrument, parts])
+
   // Resume (13 §5): search params first (bookmarkable), then the song's player_state.
   const resumed = useRef(false)
   const [isResumed, setIsResumed] = useState(false)
@@ -684,10 +826,16 @@ export function PracticeProvider({
     if ((song.player_state.selected_loop_id || search.loop) && !grid && data.entry.beats) return
     resumed.current = true
     setIsResumed(true)
+    for (const [part, saved] of Object.entries(song.player_state.parts ?? {})) {
+      remembered.current[part as InstrumentName] = {
+        ...(saved.view ? { view: saved.view } : {}),
+        ...(saved.mix ? { mix: saved.mix } : {}),
+      }
+    }
     const plan = planResume({
       search,
       saved: song.player_state,
-      instrument: song.instrument,
+      instrument,
       level: options.level,
       channels: channels.length > 0,
       grid,
@@ -710,21 +858,40 @@ export function PracticeProvider({
   // Resume state out: debounced whole-state PATCH, and a keepalive send when the page goes.
   const [writer] = useState(() => createResumeWriter(songId))
   const resumeView = usePracticeUi((s) => savedView(s.view, s.forceTab))
+  const own = {
+    ...(resumeView ? { view: resumeView } : {}),
+    ...(channels.length > 0 ? { mix } : {}),
+  }
+  // The view and the mix are kept per part (29 §5); the top-level pair is the part on screen.
   const resumeState: ResumeState = {
     speed_pct: player.speedPct,
-    ...(channels.length > 0 ? { mix } : {}),
-    ...(resumeView ? { view: resumeView } : {}),
+    ...own,
     selected_loop_id: clipId,
+    parts: {
+      ...Object.fromEntries(
+        Object.entries(remembered.current).map(([part, { options: _options, ...kept }]) => [
+          part,
+          kept,
+        ]),
+      ),
+      [instrument]: own,
+    },
   }
   const resumeKey = JSON.stringify(resumeState)
   useEffect(() => {
     if (!resumed.current) return
-    writer.write({ ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() })
-  }, [resumeKey, writer, audio])
+    writer.write(
+      { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
+      instrument,
+    )
+  }, [resumeKey, writer, audio, instrument])
   useEffect(() => {
     if (!resumed.current || busy) return
-    writer.write({ ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() })
-  }, [busy, resumeKey, writer, audio])
+    writer.write(
+      { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
+      instrument,
+    )
+  }, [busy, resumeKey, writer, audio, instrument])
   useEffect(() => {
     const leave = () => {
       writer.flush()
@@ -914,6 +1081,11 @@ export function PracticeProvider({
     grid,
     view,
     layers,
+    parts,
+    setPart,
+    nextPart: () => setPart(nextPart(parts, instrument)),
+    findParts,
+    findingParts: data.rerun || findingStarted,
     channels,
     mix,
     setMix,

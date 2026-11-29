@@ -47,13 +47,19 @@ export function configurePracticeSync(options: { db: OutboxDb }) {
   outbox = options.db
 }
 
-export function startSession(songId: string, now = new Date()): string {
+/** `instrument`: the part the session starts on (29 §5). */
+export function startSession(
+  songId: string,
+  instrument: NonNullable<Session['instrument']>,
+  now = new Date(),
+): string {
   modes.clear()
   const id = uuidv7(now.getTime())
   current = {
     id,
     client_session_id: id,
     song_id: songId,
+    instrument,
     started_at: now.toISOString(),
     input_mode: 'touch',
   }
