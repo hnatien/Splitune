@@ -125,6 +125,13 @@ The exact user-facing copy for these (and every other message) is the catalogue 
 - **Defaults by instrument/level:** level toggle simplified (guitar beginners) / roots (bass beginners) / chords only ("Something else"), mix "Your part loud", starting speed from the example (also stored as this device's default speed), example part by level (rhythm for guitar beginners, riff otherwise). The practice route gained `?level=`; resume waits for the beat grid when `?loop=` is set (it used to drop the loop if the song arrived first).
 - Example songs never show "Is this your guitar?" and never request their (non-existent) source audio.
 
+## Implementation notes (step s50, 2026-11-29)
+Song identity and part state (`29-song-level-analysis.md` §4–§6); no screen changed in this step.
+- **The first part of a new song:** `POST /v1/songs` and `POST /v1/songs/import-url` no longer need `instrument`; without it the song opens on the instrument onboarding stored (`users.primary_instrument`), else guitar. The web still sends the instrument its part question asked for until s51 removes that question.
+- **Duplicates:** the duplicate notice is by the file's bytes and never depended on the part, so a file already in the library is found whatever part its song is on. Two imports of the same file started at once (two tabs, a double submit) now make one song: the second gets the duplicate notice for the first one's song while that upload is still in progress. "Import anyway" still makes a second song.
+- **Resume state:** `player_state.parts` remembers the view and the mix per part; speed, playback key, position and the selected loop stay song-wide. The web keeps writing the top-level `view` and `mix` until s51 writes `parts`.
+- **Examples:** the two examples cut from one recording (`stitch-up` and its bass line) are one song in a learner's library after both are claimed: the second claim adds its analysis and puts the song on its part, and the loops, sessions and passes of both sit on that one song.
+
 ## Open questions
 - Will learners supply a file after pasting a video link (QU1)? Measure file-step drop-off from the first prototype.
 - Whether Web Share Target / Files integration on iPadOS is reliable enough to matter before native.

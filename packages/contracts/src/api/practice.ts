@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Instrument } from '../analysis/common.ts'
 
 const TempoPct = z.number().int().min(1).max(200)
 
@@ -11,6 +12,8 @@ export const PracticeSessionInput = z.object({
   started_at: z.iso.datetime(),
   ended_at: z.iso.datetime().optional(),
   input_mode: z.enum(['touch', 'keyboard', 'pedal', 'mixed']),
+  // The part the session started on (29 §4); clients from before parts don't send it.
+  instrument: Instrument.optional(),
 })
 
 export const PracticeAttemptInput = z.object({
@@ -62,6 +65,8 @@ export const ClipProgress = z.object({
 export const ProgressSession = z.object({
   client_session_id: z.uuid(),
   song_id: z.uuid(),
+  // The part the session started on (29 §4); null where it was never recorded.
+  instrument: Instrument.nullable(),
   started_at: z.iso.datetime(),
   ended_at: z.iso.datetime().nullable(),
   passes: z.number().int().nonnegative(),

@@ -38,6 +38,7 @@ Instrumentation for three audiences: engineers (errors, traces, SLOs), the busin
 | `loop_pass_completed` | tempo_pct, outcome (clean \| not_yet \| unrated), input_mode | Loop completions, clean passes |
 | `first_loop_reduced_speed` | ms_since_landing | Time-to-first-loop (target p50 ≤5 min) |
 | `speed_changed`, `mix_preset_applied`, `level_changed`, `view_changed` | values | Feature usage |
+| `part_switched` | from, to (instruments), song_ready | How often learners move between parts of one song (29; step s50 notes) |
 | `youtube_link_pasted` → `file_prompt_shown` → `file_added` \| `file_prompt_abandoned` | — | **File-step drop-off** (D1 risk R3) |
 | `upload_started` / `upload_completed` / `upload_failed` | bytes_bucket, mime, error_code | Import success (target ≥95%) |
 | `analysis_requested` | type (welcome \| full \| lite), instrument | Usage, plan design |
@@ -106,6 +107,10 @@ Instrumentation for three audiences: engineers (errors, traces, SLOs), the busin
 
 ## Implementation notes (step s39, 2026-11-19)
 - **Success metric (practice, 12 §5): "first clean pass next session"** (`first_clean_pass_next_session`): for a clip played clean on two different days, the speed of the first clean pass of the later day's first session with one, beside the earlier day's best clean pass. It is what stuck, not minutes. Computed in the web by `nextSessionRetention` (`apps/web/app/features/practice/model/progress-metrics.ts`) from `GET /v1/progress`, and shown to the learner as the Continue card's "Yesterday's first clean pass" and the dashed series of the Progress chart. No analytics event: the inputs already are rows (`practice_sessions`, `practice_attempts`), so a dashboard can compute it in SQL; an event would need an `AnalyticsEvent` change in contracts (follow-up if a dashboard wants it per cohort).
+
+## Implementation notes (step s50, 2026-11-29)
+- **`part_switched { from, to, song_ready }`** (browser event, `AnalyticsEvent` in `packages/contracts/src/api/analytics.ts`): the learner moved from one part of a song to another. `from` and `to` are instruments; `song_ready` is true when the song's analysis had every part (a song-level analysis) and false on an older, part-level one, where the other part has no notes yet. No song id, title or user id, like every event. Nothing sends it until the part switcher exists (s51).
+- **What it is for:** the share of practised songs with at least one switch, and which pairs (`from` → `to`) are common; together with `practice_sessions.instrument` (the part a session started on, 03 step s50 notes) it says whether learners use a song for more than one part.
 
 ## Open questions
 - PostHog region (EU vs US) and consent requirements (QL6).

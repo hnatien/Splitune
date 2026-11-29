@@ -127,6 +127,13 @@
       "when": 1795921972980,
       "tag": "0017_song_level_analysis",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795930727739,
+      "tag": "0018_song_identity_and_part_state",
+      "breakpoints": true
     }
   ]
 }

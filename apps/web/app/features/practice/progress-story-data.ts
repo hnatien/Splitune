@@ -44,6 +44,7 @@ export function storyProgress(sessions: StorySession[], now = new Date()): Progr
     out.sessions.push({
       client_session_id: sessionId(i + 1),
       song_id: s.clip.song_id,
+      instrument: null,
       started_at: start.toISOString(),
       ended_at: new Date(start.getTime() + s.minutes * 60_000).toISOString(),
       passes: s.passes.length,

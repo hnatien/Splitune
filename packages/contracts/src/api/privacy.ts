@@ -119,6 +119,8 @@ export const DataExport = z.object({
     z.object({
       id: z.uuid(),
       song_id: z.uuid(),
+      // The part the session started on (29 §4); null where it was never recorded.
+      instrument: Instrument.nullable(),
       started_at: Instant,
       ended_at: Instant.nullable(),
       input_mode: z.string(),

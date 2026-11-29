@@ -278,6 +278,11 @@ describe('privacy jobs', () => {
       },
       () => ({ jobs: [] }),
     )
+    // One session that knows its part and one from before parts.
+    await repos.practice.upsertSessions(userId, [
+      { clientSessionId: randomUUID(), songId, startedAt: new Date(Date.now() - DAY) },
+      { clientSessionId: randomUUID(), songId, startedAt: new Date(), instrument: 'bass' },
+    ])
     const request = await repos.privacy.requestExport(userId, (id) => exportKey(userId, id))
     expect(await waitForJob('export_user_data', userId)).toMatchObject({
       status: 'done',
@@ -297,6 +302,7 @@ describe('privacy jobs', () => {
     expect(parsed.account.id).toBe(userId)
     expect(parsed.songs).toHaveLength(1)
     expect(parsed.songs[0]?.analyses.map((a) => a.instrument).sort()).toEqual(['guitar', null])
+    expect(parsed.practice_sessions.map((s) => s.instrument)).toEqual([null, 'bass'])
     // The user's own upload is linked while it exists.
     const link = parsed.songs[0]?.uploads[0]?.download_url
     expect(link).toBeTruthy()

@@ -1,5 +1,6 @@
 import {
   AttemptOutcome,
+  Instrument,
   PracticeSessionInput,
   RestBetween,
   type SpeedTrainer,
@@ -74,9 +75,12 @@ export const practiceSessions = pgTable(
       .notNull()
       .default('touch'),
     clientSessionId: uuid('client_session_id').notNull().unique(),
+    // The part the session started on (29 §4); null for sessions from before parts.
+    instrument: text('instrument', { enum: values(Instrument) }),
   },
   (t) => [
     index('practice_sessions_user_song_idx').on(t.userId, t.songId),
+    check('practice_sessions_instrument_check', oneOf(t.instrument, values(Instrument))),
     check('practice_sessions_input_mode_check', oneOf(t.inputMode, values(InputMode))),
   ],
 )
