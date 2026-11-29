@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { Summary, Tab } from '@splitune/contracts'
+import { Beats, Chords, Sections, Summary, Tab } from '@splitune/contracts'
 import { createDb, createRepositories, type Database, queue } from '@splitune/db'
 import {
   artefactKey,
@@ -159,6 +159,44 @@ async function waitForJob(id: number, timeoutMs = 10_000) {
 const text = async (key: string) =>
   new TextDecoder().decode(await storage.getBytes(key, { maxBytes: 1 << 24 }))
 
+// 24 bars at 120 BPM, one chord per bar: verse, chorus, verse (fallback parts a, b, a).
+function sectionSong() {
+  const verse = ['A:min', 'F:maj', 'C:maj', 'G:maj']
+  const chorus = ['F:maj', 'G:maj', 'E:min', 'A:min']
+  const bars = [...verse, ...verse, ...chorus, ...chorus, ...verse, ...verse]
+  const duration = 0.5 + bars.length * 2 + 1
+  const id = (prefix: string, i: number) => `${prefix}${String(i).padStart(4, '0')}`
+  return {
+    beats: Beats.parse({
+      ...beats(),
+      duration_s: duration,
+      bpm: 120,
+      first_downbeat_t: 0.5,
+      beats: Array.from({ length: bars.length * 4 }, (_, i) => ({
+        id: id('b', i),
+        t: 0.5 + i * 0.5,
+        activation: 0.9,
+        is_downbeat: i % 4 === 0,
+        bar_index: Math.floor(i / 4),
+        beat_in_bar: (i % 4) + 1,
+      })),
+    }),
+    chords: Chords.parse({
+      ...chords(),
+      duration_s: duration,
+      segments: bars.map((label, k) => ({
+        id: id('c', k),
+        t0: 0.5 + 2 * k,
+        t1: 2.5 + 2 * k,
+        label,
+        confidence: 0.9,
+        top_k: [],
+        beat_aligned: true,
+      })),
+    }),
+  }
+}
+
 describe('node worker finalize', () => {
   it('claims a finalize job on NOTIFY and writes tab, alphaTex, summary and bookkeeping', async () => {
     const analysisId = await seedAnalysis()
@@ -271,6 +309,142 @@ describe('node worker finalize', () => {
     expect((await waitForJob(job.id)).status).toBe('done')
     const { rows } = await owner.query('select status from analyses where id = $1', [analysisId])
     expect(rows[0]).toEqual({ status: 'done' })
+  })
+
+  it("writes the fallback sections when the stage left none, and keeps the stage's own", async () => {
+    const song = sectionSong()
+    const lite = { instruments: ['guitar'], profile: 'lite' }
+    const outputs = (analysisId: string) => ({
+      'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+      'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+      summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+      sections: artefactKey(userId, analysisId, 1, 'sections.json'),
+    })
+
+    const failed = await seedAnalysis()
+    const payload = request(
+      failed,
+      {
+        beats: await upload(failed, 'beats.json', song.beats),
+        chords: await upload(failed, 'chords.json', song.chords),
+        sections: artefactKey(userId, failed, 1, 'sections.json'), // the stage failed
+      },
+      outputs(failed),
+      lite,
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId: failed })
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const fallback = Sections.parse(JSON.parse(await text(outputs(failed).sections)))
+    expect(fallback).toMatchObject({ analysis_id: failed, user_id: userId, artefact_version: 1 })
+    expect(fallback.segments.map((s) => s.id)).toEqual(['part-a1', 'part-b1', 'part-a2'])
+    const { rows } = await owner.query(
+      `select a.status, r.kind from analyses a join artefacts r on r.analysis_id = a.id
+       where a.id = $1 and r.kind = 'sections'`,
+      [failed],
+    )
+    expect(rows).toEqual([{ status: 'done', kind: 'sections' }])
+
+    const ran = await seedAnalysis()
+    const own = Sections.parse({
+      ...song.beats,
+      artefact: 'sections',
+      analysis_id: ran,
+      user_id: userId,
+      segments: [{ id: 's0000', t0: 0, t1: 49.5, label: 'verse', boundary_confidence: 1 }],
+    })
+    const kept = request(
+      ran,
+      {
+        beats: await upload(ran, 'beats.json', song.beats),
+        chords: await upload(ran, 'chords.json', song.chords),
+        sections: await upload(ran, 'sections.json', own),
+      },
+      outputs(ran),
+      lite,
+    )
+    const second = await queue.enqueue(ownerDb, 'finalize', 'node', kept, { analysisId: ran })
+    expect(await waitForJob(second.id)).toEqual({ status: 'done', error_code: null })
+    expect(Sections.parse(JSON.parse(await text(outputs(ran).sections))).segments).toEqual(
+      own.segments,
+    )
+  })
+
+  it('writes the fallback over a sections artefact it cannot read', async () => {
+    const song = sectionSong()
+    const analysisId = await seedAnalysis()
+    const sectionsKey = await record(analysisId, 'sections.json')
+    await storage.putBytes(
+      sectionsKey,
+      JSON.stringify({ artefact: 'sections' }),
+      'application/json',
+    )
+    const payload = request(
+      analysisId,
+      {
+        beats: await upload(analysisId, 'beats.json', song.beats),
+        chords: await upload(analysisId, 'chords.json', song.chords),
+        sections: sectionsKey,
+      },
+      {
+        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+        summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+        sections: sectionsKey,
+      },
+      { instruments: ['guitar'], profile: 'lite' },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const written = Sections.parse(JSON.parse(await text(sectionsKey)))
+    expect(written.segments.map((s) => s.id)).toEqual(['part-a1', 'part-b1', 'part-a2'])
+    const { rows } = await owner.query('select status from analyses where id = $1', [analysisId])
+    expect(rows[0]).toEqual({ status: 'done' })
+  })
+
+  it('ends the analysis done when the sections job fails on its only attempt', async () => {
+    const song = sectionSong()
+    const analysisId = await seedAnalysis()
+    const sectionsKey = artefactKey(userId, analysisId, 1, 'sections.json')
+    const sections = await queue.enqueue(
+      ownerDb,
+      'sections',
+      'python',
+      { analysis_id: analysisId, user_id: userId, stage: 'sections' },
+      { analysisId, maxAttempts: 1 },
+    )
+    const payload = request(
+      analysisId,
+      {
+        beats: await upload(analysisId, 'beats.json', song.beats),
+        chords: await upload(analysisId, 'chords.json', song.chords),
+        sections: sectionsKey,
+      },
+      {
+        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
+        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
+        summary: artefactKey(userId, analysisId, 1, 'summary.json'),
+        sections: sectionsKey,
+      },
+      { instruments: ['guitar'], profile: 'lite' },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, {
+      analysisId,
+      softDependsOn: [sections.id],
+    })
+    // The ML worker's part: a timeout asks for a retry, and one attempt leaves none.
+    const claimed = await queue.claim(ownerDb, 'python', 'ml-test', { kinds: ['sections'] })
+    expect(claimed?.id).toBe(sections.id)
+    expect(await queue.fail(ownerDb, sections.id, 'ml-test', 'stage_timeout')).toBe('failed')
+    await owner.query('select pg_notify($1, $2)', [queue.channelFor('node'), String(job.id)])
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const { rows } = await owner.query(
+      `select a.status, s.status as song_status from analyses a join songs s on s.id = a.song_id
+       where a.id = $1`,
+      [analysisId],
+    )
+    expect(rows[0]).toEqual({ status: 'done', song_status: 'ready' })
+    const fallback = Sections.parse(JSON.parse(await text(sectionsKey)))
+    expect(fallback.segments.map((s) => s.id)).toEqual(['part-a1', 'part-b1', 'part-a2'])
   })
 
   it('ends the analysis failed when beats never succeeded', async () => {

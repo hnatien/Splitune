@@ -1,0 +1,896 @@
+{
+  "command": "sections",
+  "input": {
+    "beats": {
+      "schema_version": "1.1.0",
+      "artefact_version": 1,
+      "analysis_id": "0192f6c4-8b00-7a00-8000-0000000000aa",
+      "user_id": "usr_test",
+      "audio_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sample_rate": 44100,
+      "models": [],
+      "params": {},
+      "created_at": "2026-10-20T12:00:00Z",
+      "artefact": "beats",
+      "duration_s": 47.125,
+      "beats": [
+        {
+          "id": "b0000",
+          "t": 0.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": -1,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0001",
+          "t": 1.125,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 0,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0002",
+          "t": 1.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 0,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0003",
+          "t": 2.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 0,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0004",
+          "t": 3,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 1,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0005",
+          "t": 3.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 1,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0006",
+          "t": 4.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 1,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0007",
+          "t": 4.875,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 2,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0008",
+          "t": 5.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 2,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0009",
+          "t": 6.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 2,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0010",
+          "t": 6.75,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 3,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0011",
+          "t": 7.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 3,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0012",
+          "t": 8,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 3,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0013",
+          "t": 8.625,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 4,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0014",
+          "t": 9.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 4,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0015",
+          "t": 9.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 4,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0016",
+          "t": 10.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 5,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0017",
+          "t": 11.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 5,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0018",
+          "t": 11.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 5,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0019",
+          "t": 12.375,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 6,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0020",
+          "t": 13,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 6,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0021",
+          "t": 13.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 6,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0022",
+          "t": 14.25,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 7,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0023",
+          "t": 14.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 7,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0024",
+          "t": 15.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 7,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0025",
+          "t": 16.125,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 8,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0026",
+          "t": 16.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 8,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0027",
+          "t": 17.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 8,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0028",
+          "t": 18,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 9,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0029",
+          "t": 18.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 9,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0030",
+          "t": 19.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 9,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0031",
+          "t": 19.875,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 10,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0032",
+          "t": 20.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 10,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0033",
+          "t": 21.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 10,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0034",
+          "t": 21.75,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 11,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0035",
+          "t": 22.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 11,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0036",
+          "t": 23,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 11,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0037",
+          "t": 23.625,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 12,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0038",
+          "t": 24.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 12,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0039",
+          "t": 24.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 12,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0040",
+          "t": 25.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 13,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0041",
+          "t": 26.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 13,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0042",
+          "t": 26.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 13,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0043",
+          "t": 27.375,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 14,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0044",
+          "t": 28,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 14,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0045",
+          "t": 28.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 14,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0046",
+          "t": 29.25,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 15,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0047",
+          "t": 29.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 15,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0048",
+          "t": 30.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 15,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0049",
+          "t": 31.125,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 16,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0050",
+          "t": 31.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 16,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0051",
+          "t": 32.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 16,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0052",
+          "t": 33,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 17,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0053",
+          "t": 33.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 17,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0054",
+          "t": 34.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 17,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0055",
+          "t": 34.875,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 18,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0056",
+          "t": 35.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 18,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0057",
+          "t": 36.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 18,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0058",
+          "t": 36.75,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 19,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0059",
+          "t": 37.375,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 19,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0060",
+          "t": 38,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 19,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0061",
+          "t": 38.625,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 20,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0062",
+          "t": 39.25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 20,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0063",
+          "t": 39.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 20,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0064",
+          "t": 40.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 21,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0065",
+          "t": 41.125,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 21,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0066",
+          "t": 41.75,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 21,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0067",
+          "t": 42.375,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 22,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0068",
+          "t": 43,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 22,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0069",
+          "t": 43.625,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 22,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0070",
+          "t": 44.25,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 23,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0071",
+          "t": 44.875,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 23,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0072",
+          "t": 45.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 23,
+          "beat_in_bar": 3
+        }
+      ],
+      "bpm": 96,
+      "meter": {
+        "numerator": 3,
+        "denominator": 4
+      },
+      "tempo_octave_ambiguous": false,
+      "first_downbeat_t": 1.125
+    },
+    "chords": {
+      "schema_version": "1.1.0",
+      "artefact_version": 1,
+      "analysis_id": "0192f6c4-8b00-7a00-8000-0000000000aa",
+      "user_id": "usr_test",
+      "audio_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sample_rate": 44100,
+      "models": [],
+      "params": {},
+      "created_at": "2026-10-20T12:00:00Z",
+      "artefact": "chords",
+      "duration_s": 47.125,
+      "vocabulary": "majmin",
+      "segments": [
+        {
+          "id": "c0000",
+          "t0": 0,
+          "t1": 1.125,
+          "label": "N",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0001",
+          "t0": 1.125,
+          "t1": 3,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0002",
+          "t0": 3,
+          "t1": 4.875,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0003",
+          "t0": 4.875,
+          "t1": 6.75,
+          "label": "D:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0004",
+          "t0": 6.75,
+          "t1": 10.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0005",
+          "t0": 10.5,
+          "t1": 12.375,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0006",
+          "t0": 12.375,
+          "t1": 14.25,
+          "label": "D:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0007",
+          "t0": 14.25,
+          "t1": 16.125,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0008",
+          "t0": 16.125,
+          "t1": 18,
+          "label": "E:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0009",
+          "t0": 18,
+          "t1": 19.875,
+          "label": "B:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0010",
+          "t0": 19.875,
+          "t1": 21.75,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0011",
+          "t0": 21.75,
+          "t1": 23.625,
+          "label": "D:7",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0012",
+          "t0": 23.625,
+          "t1": 25.5,
+          "label": "E:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0013",
+          "t0": 25.5,
+          "t1": 27.375,
+          "label": "B:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0014",
+          "t0": 27.375,
+          "t1": 29.25,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0015",
+          "t0": 29.25,
+          "t1": 31.125,
+          "label": "D:7",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0016",
+          "t0": 31.125,
+          "t1": 33,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0017",
+          "t0": 33,
+          "t1": 34.875,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0018",
+          "t0": 34.875,
+          "t1": 36.75,
+          "label": "D:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0019",
+          "t0": 36.75,
+          "t1": 40.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0020",
+          "t0": 40.5,
+          "t1": 42.375,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0021",
+          "t0": 42.375,
+          "t1": 44.25,
+          "label": "D:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0022",
+          "t0": 44.25,
+          "t1": 46.125,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        }
+      ],
+      "key": {
+        "tonic": "C",
+        "mode": "major",
+        "confidence": 0.5
+      },
+      "inputs_fused": [
+        "mixture"
+      ]
+    }
+  },
+  "expected": {
+    "segments": [
+      {
+        "id": "part-a1",
+        "t0": 0,
+        "t1": 8.625,
+        "label": "unknown",
+        "boundary_confidence": 1
+      },
+      {
+        "id": "part-a2",
+        "t0": 8.625,
+        "t1": 16.125,
+        "label": "unknown",
+        "boundary_confidence": 0
+      },
+      {
+        "id": "part-b1",
+        "t0": 16.125,
+        "t1": 31.125,
+        "label": "unknown",
+        "boundary_confidence": 0.5
+      },
+      {
+        "id": "part-a3",
+        "t0": 31.125,
+        "t1": 38.625,
+        "label": "unknown",
+        "boundary_confidence": 0.5
+      },
+      {
+        "id": "part-a4",
+        "t0": 38.625,
+        "t1": 47.125,
+        "label": "unknown",
+        "boundary_confidence": 0
+      }
+    ],
+    "params": {
+      "method": "chord_boundaries",
+      "music_core": "0.1.0",
+      "min_bars": 2,
+      "max_bars": 64,
+      "run_bars": 4,
+      "novelty_bars": 8,
+      "seam_weight": 2,
+      "part_cost": 1,
+      "half_grid_cost": 1.5,
+      "off_grid_cost": 3,
+      "long_cost": 2,
+      "repeat_similarity": 0.75,
+      "align_shift": 1
+    }
+  }
+}

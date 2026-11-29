@@ -1,0 +1,16 @@
+# Section analysis (06 §0 `sections`, 21 V3): allin1 in the legacy island on the decoded mixture,
+# split by allin1's own htdemucs (owner decision, s41a). Every value here is part of the stage's
+# params and so of its cache key. The stage runs on CUDA workers only. When it fails or doesn't run
+# (Lite, or a worker without CUDA such as the Mac), finalize writes the music-core fallback
+# ("Part A/B/C"; packages/music-core/src/sections/novelty.ts) instead.
+version: 1
+
+model: harmonix-all  # the 8-fold ensemble (harmonix-fold0..7 are single folds)
+demucs_overlap: 0.25  # htdemucs segment overlap (the library default)
+demucs_fp16: false
+# Boundaries snap to the nearest downbeat of beats.json; a segment shorter than this many bars
+# after snapping joins its neighbour (1 = only segments that snap to nothing are dropped).
+min_bars: 1
+# boundary_confidence = the highest boundary activation within this many seconds of allin1's
+# boundary (before snapping).
+confidence_window_s: 0.5

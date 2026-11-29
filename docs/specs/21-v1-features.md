@@ -34,10 +34,10 @@ Technical notes for the v1 tier in `research/product/feature-roadmap-beginner-to
 
 ## V3. Section navigation
 - **Gate:** counsel sign-off on `allin1` (MIT code, unstated weights, Harmonix training) or a green substitute.
-- **Pipeline:** `sections` stage on demixed stems (already in the stage graph; enabled by config). Fallback: novelty-based segmentation from chord/beat self-similarity in `music-core` (unsupervised, green) labelled "Part A/B/C".
+- **Pipeline:** `sections` stage on the decoded mixture (allin1 splits it with its own htdemucs; scheduled in the full stage graph). Fallback: novelty-based segmentation from chord/beat self-similarity in `music-core` (unsupervised, green) labelled "Part A/B/C".
 - **UI:** section chips above the timeline; tap → loop preset; labels editable (`set_section` op).
 - **Accept:** boundaries snap to downbeats; edits persist.
-- **State (2026-11-08):** section contracts exist (`set_section` op, section labels), but the ML stage `stage_sections` is an empty stub and isn't scheduled, so no song has sections yet.
+- **State (2026-11-08, s41a; merges after owner gate G3):** full analyses schedule `sections` (allin1 through all-in-one-infer in the legacy island, on the decoded mixture; boundaries snapped to the downbeats; a soft dependency of finalize). It runs on CUDA workers only (owner decision, 2026-11-28). When it fails, on a worker without CUDA (the Mac), and always in Lite (owner decision: no allin1 job there), finalize writes music-core's fallback "Part A/B/C" to the same `sections.json`: `label: unknown`, ids `part-a1`, `part-b1`, `part-a2`…, matching `/^part-([a-z]+)(\d+)$/`. No chords or a single part give no artefact, so no chips. `set_section` renames either kind by id.
 - **UI (redesign):** s41a builds `stage_sections` (the s18 plan: allin1 in a legacy island plus a `music-core` novelty fallback named "Part A/B/C") and schedules it (owner gate G3); s41b adds the **section chips** in the song map (`27` §3.7.1): flex-grown by bar count, tap loops exactly that section, the current one in the amber wash, rename through `set_section`; the Loop tab's heading badge names the section; ⌘K "Loop the next chorus". No chips are drawn until a song has sections; while analysing, "Sections appear when the chords are ready" shows only when the stage is scheduled.
 
 ## V4. Piano notes, hand split, falling-notes roll

@@ -36,6 +36,7 @@ run('uv', mlSyncArgs, join(root, 'services/ml'))
 // ML worker islands: one venv each (services/ml/islands/<name>, 06-ml-pipeline-service.md §0).
 run('uv', mlSyncArgs, join(root, 'services/ml/islands/torch'))
 run('uv', ['sync'], join(root, 'services/ml/islands/onnx-cpu'))
+run('uv', mlSyncArgs, join(root, 'services/ml/islands/legacy'))
 
 const envFile = join(root, '.env')
 if (existsSync(envFile)) {

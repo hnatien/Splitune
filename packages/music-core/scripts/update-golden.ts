@@ -5,6 +5,7 @@
 import { writeFileSync } from 'node:fs'
 import { COMMANDS } from '../src/cli.ts'
 import { drumSong, fixtures, makeBeats, makeChords, makeNotes } from '../test/helpers.ts'
+import { BRIDGE, CHORUS, INTRO, songForm, VERSE } from '../test/song-form.ts'
 
 const ops = fixtures.corrections()
 
@@ -53,6 +54,12 @@ const pianoPickup = pianoNotes([
   [69, 3.5, 5],
   [40, 3, 5],
 ])
+
+// Sections fallback songs (beats + chords only; `downbeats` is a test aid).
+const sectionsInput = (song: ReturnType<typeof songForm>) => ({
+  beats: song.beats,
+  chords: song.chords,
+})
 
 const CASES: Record<string, { command: string; input: unknown }> = {
   'key.fixture': {
@@ -209,6 +216,46 @@ const CASES: Record<string, { command: string; input: unknown }> = {
       })),
       config: { instrument: 'bass' },
     },
+  },
+  'sections.verse-chorus': {
+    command: 'sections',
+    input: sectionsInput(
+      songForm([
+        { bars: INTRO },
+        { bars: VERSE, repeat: 2 },
+        { bars: CHORUS, repeat: 2 },
+        { bars: VERSE, repeat: 2 },
+        { bars: CHORUS, repeat: 2 },
+        { bars: INTRO },
+      ]),
+    ),
+  },
+  'sections.aaba': {
+    command: 'sections',
+    input: sectionsInput(
+      songForm([
+        { bars: VERSE, repeat: 4 },
+        { bars: BRIDGE, repeat: 2 },
+        { bars: VERSE, repeat: 2 },
+      ]),
+    ),
+  },
+  'sections.pickup-three-four': {
+    command: 'sections',
+    input: sectionsInput(
+      songForm(
+        [
+          { bars: ['G:maj', 'C:maj', 'D:maj', 'G:maj'], repeat: 2 },
+          { bars: ['E:min', 'B:min', 'C:maj', 'D:7'], repeat: 2 },
+          { bars: ['G:maj', 'C:maj', 'D:maj', 'G:maj'], repeat: 2 },
+        ],
+        { numerator: 3, pickup: 1, bpm: 96 },
+      ),
+    ),
+  },
+  'sections.one-progression': {
+    command: 'sections',
+    input: sectionsInput(songForm([{ bars: VERSE, repeat: 6 }])),
   },
 }
 

@@ -3030,3 +3030,139 @@ Branch `impl/s40b-mixer` (worktree `.claude/worktrees/s40b-mixer`) from `dev` at
 **Not verified:** every number in 29 §8 is from earlier log entries or is a budget to measure; piano, bass and vocals notes stages have no whole-song timing; the solo-piano threshold is unmeasured on SW's outputs; duplicate songs in production are not counted. s49's first deliverable is the estimate and s50's is the duplicate count.
 
 **Next step needs to know:** `impl/s41a-sections` is unmerged and changes `pipeline.ts` and contracts, so s49 starts after it. The deferred s44 also names migration `0017`.
+
+## 2026-11-28 — Step s41a: review fixes, ready for G3
+Branch `impl/s41a-sections`, worktree `.claude/worktrees/s41a-sections`. `dev` (`2c6a3a1`) merged in as `3e10a5b`; the one conflict was the `TARGETS` list of `fetch_models.py` (both entries kept). Own CPU venv; the shared ML venv untouched; no weights fetched; the legacy island not installed here.
+
+**The review's findings, fixed**
+1. **Timeout retries.** The `sections` job gets one attempt. `PlannedJob` gains an optional `maxAttempts` (`packages/db/src/repo/analyses.ts`, carried into `enqueue`), and `pipeline.ts` plans `sections` with 1. A `stage_timeout` now fails the job at once and finalize writes the fallback, instead of up to three 360 s runs. One attempt also means a crashed island or a lost lock isn't retried: the song gets "Part A/B/C" instead.
+2. **Invalid artefact.** finalize treats a `sections.json` it can't parse, validate or read as absent (`execute.ts`, sections only, logged as `sections artefact unusable`) and writes the fallback over it.
+3. **Queue-level test.** `apps/node-worker/test/worker.test.ts`: a `sections` job with one attempt fails with `stage_timeout`, finalize (soft-dependent) still runs, the analysis ends `done`, the song `ready`, and the fallback parts are written.
+4. **Sample rate.** Both writers copy `sample_rate` from `beats.json`. Not from the probe: `probe.sample_rate` is the source file's rate, and the artefacts are on the decoded 44.1 kHz timeline (the contract's literal).
+5. **Downbeats.** Left as they are, because they are already the same: the beats stage writes the downbeats it infers (`label_beats`: a pickup of a bar or more, no downbeat found) into `is_downbeat`, so on a `beats.json` from the stage music-core's `labelBeats` infers nothing more. A comment in `stage.py` says so.
+6. **Spec lines.** 06 §2 "Profiles" (Lite runs no `sections` job; finalize writes the fallback), 06 "Local worker" (the legacy island exists), 06 "sections (v1)" (one attempt; fallback over an unusable artefact), 21 V3 "Pipeline" (the decoded mixture).
+7. **G3 test.** The `models` test accepts `sections_not_found` from the click track (allin1 loaded and ran, and heard only `start` / `end`) and fails with the stage's code on anything else.
+
+**Also done (review finding L1):** `islands/legacy` in CI's `uv lock --check`, in `scripts/audit.mjs` `PROJECTS` and in `scripts/setup.mjs`'s `uv sync`.
+
+**Deviation:** `packages/db/src/repo/analyses.ts` is outside the step's file list. The prompt's fix for finding 1 named `maxAttempts` from `pipeline.ts`, and the planned job had no field to carry it, so the field was added (optional, additive, no migration: `jobs.max_attempts` exists).
+
+**Verification (PC, 2026-11-28)**
+- `uv run --no-sync ruff check` and `ruff format --check`: clean. `pyright`: the 5 known errors in `test_guitab.py`.
+- `pytest packages/stage_sections`: 15 passed, 1 skipped (the `models` test: no island here). Full `pytest`: 391 passed, 5 skipped, 4 known failures (`test_recovery` ×2, `test_stem_post` ×2).
+- `uv lock --check` in `services/ml` and `--project islands/legacy`: up to date.
+- `pnpm --filter @splitune/music-core typecheck` and `test`: 195/195. `@splitune/db` typecheck and test: 162/162. `@splitune/api` typecheck and test: 219/219. `@splitune/node-worker` typecheck and test: 44/45 (the known `pg_dump` failure).
+- `pnpm contracts:check`: up to date. `pnpm eval:regression --smoke` (`SPLITUNE_DATASETS_DIR=D:/datasets`): PASS.
+- `pnpm exec biome check .`: no errors. `check-db-access`, `check-ui-tokens`, `pnpm lint`: pass.
+- Not run: `pnpm audit` over the legacy island's lock, the web tests (no web change), and everything in G3.
+
+**Known gaps and next**
+- **G3 (owner), then the merge into `dev`:** the six steps in the prompt's "Resume here" (install the island, fetch the weights, the `models` test, timing on both machines against the ~30 % rule, 3 songs plus 1 Lite by ear, the full `pnpm eval:regression`).
+- After the merge, on the workers: `git pull`, `uv sync` in `services/ml` and `islands/legacy`, `fetch_models.py allin1`, `pnpm workers restart`.
+- s41b: unchanged (its three web follow-ups are in its prompt). s49 starts after this merge.
+
+## 2026-11-28 — Step s41a: sections evaluation (G3 on the PC)
+Branch `impl/s41a-sections`. The owner replaced G3's ear check with an evaluation and allowed installing the legacy island and fetching the `allin1` weights here (95 MB, verified against the register).
+
+**Built:** `services/ml/eval/sections.py` (`fetch`, `predict`, `pop909`, `report`), results in `eval/results/sections/2026-11-28.{md,csv,json}`. It scores the two systems as an analysis runs them: `allin1` (the `sections` stage in the legacy island) and `fallback` (music-core `noveltySections` through its CLI, from the beats and chords stages), against a `bars8` baseline (a boundary every 8 bars of the same beat grid). Scores are mir_eval's boundary hit rate (F at ±0.5 s and ±3 s, first and last boundary left out), pairwise F and NCE F.
+
+**Material (downloaded to `D:/datasets/sections`)**
+- **SALAMI** annotations (CC0) with 31 of its Internet Archive live recordings: a seeded sample of the 93 that are 2 to 7 minutes long; the other 62 links are dead. Out of sample for allin1 (trained on Harmonix), and harder than studio pop.
+- **POP909 structure labels** (MIDI, no audio): 887 of 909 songs; the fallback alone, from the labels' own barline-aligned chords, so no beat or chord errors are in that score.
+
+**Results**
+
+| Set | Reference | System | Songs | No sections | F ±0.5 s | F ±3 s | Pairwise F | NCE F |
+|---|---|---|---|---|---|---|---|---|
+| SALAMI live | coarse segments | allin1 | 31 | 0 | 0.360 | 0.536 | 0.534 | 0.529 |
+| SALAMI live | coarse segments | fallback | 31 | 5 | 0.113 | 0.311 | 0.524 | 0.468 |
+| SALAMI live | coarse segments | bars8 | 31 | 0 | 0.102 | 0.347 | 0.304 | 0.520 |
+| POP909 | phrases, repeats merged | fallback | 887 | 15 | 0.271 | 0.357 | 0.591 | 0.605 |
+| POP909 | phrases, repeats merged | bars8 | 887 | 0 | 0.230 | 0.297 | 0.370 | 0.548 |
+| POP909 | phrases | fallback | 887 | 15 | 0.235 | 0.313 | 0.591 | 0.605 |
+| POP909 | phrases | bars8 | 887 | 0 | 0.279 | 0.361 | 0.370 | 0.548 |
+
+- **allin1 places boundaries well above the grid:** 3.5 times the baseline at ±0.5 s, and better than it at ±3 s in 27 of 31 songs. It never returned nothing.
+- **The fallback's boundaries are no better than a boundary every 8 bars,** end to end and with perfect chords alike. What it adds is the lettering: its pairwise F (which parts are the same material) is 0.52 to 0.59 against the grid's 0.30 to 0.37. It returned no parts for 5 of 31 live songs and 15 of 887 POP909 songs (no chips there, as designed).
+- **Every interior boundary of both systems is on a downbeat** of `beats.json`, in every song.
+- The `models` test: 1 passed on CUDA.
+
+**Time of `sections`**
+- **PC, RTX 3060:** median 16.9 s per song (median length 290 s), longest 26.2 s, 3.6 s per minute of audio, no failures in 31 runs. For the 244.5 s song of s40a's timing (61.3 s of ML stages) that is about 14.6 s, **+24 %**: inside Stop point 2's ~30 %, with little room.
+- **CPU (the Mac's path; measured on the PC's CPU, one song, twice):** 87 s for a 258 s song, 20 s per minute of audio. The Mac itself wasn't measured. Against its roughly 64 to 70 s Full analysis that would more than double it: **Stop point 2 applies there unless the Mac measures much faster.**
+
+**Deviations:** the island install and the weights fetch were done here with the owner's OK (the prompt leaves them to the owner). `eval/sections.py` and its results are outside the step's file list.
+
+**Verification:** `ruff check`, `ruff format --check` and `pyright` clean on `eval/sections.py`; `pytest packages/stage_sections -m models`: 1 passed.
+
+**Left for the owner (G3, then the merge)**
+1. **The Mac worker** (Stop point 2): keep allin1 there after timing it, or run `sections` only on CUDA workers and let the Mac's analyses get the fallback, or go fallback-only.
+2. **The fallback:** accept it as lettering on a coarse grid, or improve its boundaries before the merge (the evaluation is there to tune against).
+3. The full `pnpm eval:regression` on the GPU (D17). `--smoke` passes and no separation file differs from `dev`.
+
+## 2026-11-28 — Step s41a: sections on CUDA only
+**Owner decision (Stop point 2):** `sections` runs on CUDA workers only. On a CPU allin1 takes about 20 s per minute of audio (measured on the PC's CPU), which would more than double a Full analysis on the Mac.
+
+**Built**
+- `stage_sections/allin1.py`: `require_cuda()` runs before the weights are read or the library is imported. Without CUDA (MPS or CPU) the stage raises `cuda_required`, not retried. With the job's single attempt, finalize writes the "Part A/B/C" fallback right away. The CPU path is gone: the `mps → cpu` mapping, `Analysis.device` and the `cpu_s` metric.
+- The Mac worker needs neither `islands/legacy` nor the allin1 weights (`island_missing` has the same effect as `cuda_required`).
+- Docs: 06 (the `sections` row and "sections (v1)"), 21 V3 State, the register record's notes, the config's header, s41b's M1 note.
+
+**Verification:** `ruff check` and `ruff format --check` clean; `pyright packages/stage_sections` 0 errors; `pytest packages/stage_sections` 15 passed, the real model on CUDA included. The API, node-worker and music-core were not touched by this change.
+
+**Known gaps and next**
+- Every Full analysis on the Mac worker now records a failed `sections` stage (`stage.failed`, fallback `sections_novelty`) and ends `done` with the fallback parts. Until s41b fixes its M1 (the practice banner reads a failed stage as "We couldn't analyse this song"), that banner would show on those songs.
+- The evaluation's `timing()` reads `gpu_s`; the CPU figure in the previous entry can't be re-measured with the shipped stage.
+- Left for the owner before the merge: the fallback's accuracy (accept or improve), and the full `pnpm eval:regression` on the GPU.
+
+## 2026-11-28 — Step s41a: a better fallback
+**Owner decision:** improve the fallback's boundaries before the merge (it is what every Lite analysis and every analysis on the Mac worker gets).
+
+**What the evaluation showed first.** Tuning the old method's costs moved F ±0.5 s on POP909 from 0.27 to 0.28 at best. Measured per bar line against the POP909 labels, every chord cue is weak on its own (AUC 0.54 to 0.66), and reference parts are 8, 16 or 4 bars long far more often than anything else. So the method changed, not its numbers.
+
+**Built (`packages/music-core/src/sections/novelty.ts`, method `chord_boundaries`)**
+- Every bar line gets a score from four cues, each standardised over the song and weighted the same: a repeat starts here, a repeat ends here, the harmony changes (Foote novelty over 8 bars), and the chord is held over the bar line.
+- A fifth cue adds 2 where the old repetition cut puts a seam (it stays in the module as `repetitionSeams`): it still finds a verse and a chorus on different loops exactly.
+- Dynamic programming cuts where the scores are highest against a cost per part that prefers 8 or 16 bars: 1 per part, 1.5 more for a multiple of 4 that isn't one of 8, 3 more otherwise, 2 per 8 bars beyond 16.
+- Lettering, silent edges, ids and "no fake sections" are as before; a song whose parts all get one letter (one progression throughout) still gives no parts.
+- Options and the artefact's `params` changed with the method (CLI `sections`: `max_bars`, `run_bars`, `novelty_bars`, `seam_weight`, `part_cost`, `half_grid_cost`, `off_grid_cost`, `long_cost`). No contract change.
+- `eval/sections.py` now computes the fallback at report time from the kept beats and chords.
+
+**Tuning and its limits.** The costs and the seam weight were chosen on the odd-numbered POP909 songs (445); the even-numbered ones (442) and SALAMI were only read. The cue weights were left equal after a search gave them near-equal values.
+
+**Results (`eval/results/sections/2026-11-28.md`; the old method: `2026-11-28-before.md`)**
+
+| Set | Reference | System | F ±0.5 s | F ±3 s | Pairwise F | NCE F | No sections |
+|---|---|---|---|---|---|---|---|
+| POP909 | repeats merged | fallback, before | 0.271 | 0.357 | 0.591 | 0.605 | 15 of 887 |
+| POP909 | repeats merged | fallback, now | 0.386 | 0.463 | 0.609 | 0.629 | 7 of 887 |
+| POP909 | repeats merged | every 8 bars | 0.230 | 0.297 | 0.370 | 0.548 | 0 |
+| SALAMI live | coarse segments | fallback, before | 0.113 | 0.311 | 0.524 | 0.468 | 5 of 31 |
+| SALAMI live | coarse segments | fallback, now | 0.138 | 0.361 | 0.500 | 0.549 | 0 of 31 |
+| SALAMI live | coarse segments | every 8 bars | 0.102 | 0.347 | 0.304 | 0.520 | 0 |
+| SALAMI live | coarse segments | allin1 | 0.360 | 0.536 | 0.534 | 0.529 | 0 |
+
+- POP909 by split (the experiment harness, same scoring): tuning half 0.376, held-out half 0.395.
+- On SALAMI the gain is small and 31 songs can't confirm it: live recordings with estimated beats and chords stay hard for a chord-only method, and allin1 is far ahead there.
+- The number of parts stays near the references' (median 9 against 9 on POP909, 15 against 12 on SALAMI).
+
+**Deviations**
+- Expected values changed by design in `packages/music-core/test/sections.test.ts`, the four `sections.*` golden files and one line of `apps/node-worker/test/finalize.test.ts` (the method's name). On the synthetic forms the new method is less exact than the old one: back-to-back repeats come out as 8-bar parts with one letter (AABA gives A A B A), and in the long pop form a 4-bar pre-chorus stays with its neighbours (6 of 9 seams found, 3 extra boundaries). That is the price of the 8-bar preference that the real songs reward.
+
+**Verification**
+- `pnpm --filter @splitune/music-core typecheck` and `test`: 195/195 (goldens regenerated with `golden:update`; only the four `sections.*` files changed).
+- `pnpm --filter @splitune/node-worker typecheck` and `test`: 44/45 (the known `pg_dump` failure). `apps/api` `src/pipeline.test.ts`: 6/6.
+- `pnpm exec biome check .`: no errors. `ruff check`, `ruff format --check`, `pyright eval/sections.py`: clean.
+- `eval/sections.py pop909` and `report` rerun on the PC.
+
+**Known gaps and next**
+- Chords alone don't mark most section boundaries. The next real gain would come from audio features in finalize (which has none), or from the target instrument's notes.
+- Left for the owner before the merge: the full `pnpm eval:regression` on the GPU.
+
+## 2026-11-28 — Step s41a: full regression suite (G3)
+The owner asked for the full `pnpm eval:regression` to be run here.
+
+- **Result: PASS, 0 of 277 values outside tolerance** against the unchanged baseline, on CUDA (RTX 3060, torch 2.14.1+cu126), at `73da2ff`. Report: `services/ml/eval/results/regression/2026-11-28.md`. So sections doesn't change separation.
+- **How it ran:** this worktree's venv has CPU torch, so the suite ran with the shared CUDA venv's interpreter and this branch's sources first on `PYTHONPATH` (`python -m splitune_eval.cli regress`, which is what `pnpm eval:regression` calls). The shared venv was not synced or changed; the run printed this worktree's `stage_separation` path before starting.
+- **G3's checks are all done:** the island and weights, the `models` test, boundary accuracy by evaluation, timing (CUDA only), the improved fallback, and this suite. Left: the owner's go-ahead to merge `impl/s41a-sections` into `dev`.
+- **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then `pnpm workers restart`. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1` in the main checkout (they were done in the worktree and in `ML_MODELS_DIR`; the weights are already in place). The Mac needs neither.

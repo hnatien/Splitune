@@ -1,0 +1,1053 @@
+{
+  "command": "sections",
+  "input": {
+    "beats": {
+      "schema_version": "1.1.0",
+      "artefact_version": 1,
+      "analysis_id": "0192f6c4-8b00-7a00-8000-0000000000aa",
+      "user_id": "usr_test",
+      "audio_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sample_rate": 44100,
+      "models": [],
+      "params": {},
+      "created_at": "2026-10-20T12:00:00Z",
+      "artefact": "beats",
+      "duration_s": 49.5,
+      "beats": [
+        {
+          "id": "b0000",
+          "t": 0.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 0,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0001",
+          "t": 1,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 0,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0002",
+          "t": 1.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 0,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0003",
+          "t": 2,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 0,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0004",
+          "t": 2.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 1,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0005",
+          "t": 3,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 1,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0006",
+          "t": 3.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 1,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0007",
+          "t": 4,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 1,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0008",
+          "t": 4.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 2,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0009",
+          "t": 5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 2,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0010",
+          "t": 5.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 2,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0011",
+          "t": 6,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 2,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0012",
+          "t": 6.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 3,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0013",
+          "t": 7,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 3,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0014",
+          "t": 7.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 3,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0015",
+          "t": 8,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 3,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0016",
+          "t": 8.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 4,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0017",
+          "t": 9,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 4,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0018",
+          "t": 9.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 4,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0019",
+          "t": 10,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 4,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0020",
+          "t": 10.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 5,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0021",
+          "t": 11,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 5,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0022",
+          "t": 11.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 5,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0023",
+          "t": 12,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 5,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0024",
+          "t": 12.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 6,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0025",
+          "t": 13,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 6,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0026",
+          "t": 13.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 6,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0027",
+          "t": 14,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 6,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0028",
+          "t": 14.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 7,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0029",
+          "t": 15,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 7,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0030",
+          "t": 15.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 7,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0031",
+          "t": 16,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 7,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0032",
+          "t": 16.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 8,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0033",
+          "t": 17,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 8,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0034",
+          "t": 17.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 8,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0035",
+          "t": 18,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 8,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0036",
+          "t": 18.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 9,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0037",
+          "t": 19,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 9,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0038",
+          "t": 19.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 9,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0039",
+          "t": 20,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 9,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0040",
+          "t": 20.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 10,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0041",
+          "t": 21,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 10,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0042",
+          "t": 21.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 10,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0043",
+          "t": 22,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 10,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0044",
+          "t": 22.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 11,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0045",
+          "t": 23,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 11,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0046",
+          "t": 23.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 11,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0047",
+          "t": 24,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 11,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0048",
+          "t": 24.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 12,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0049",
+          "t": 25,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 12,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0050",
+          "t": 25.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 12,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0051",
+          "t": 26,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 12,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0052",
+          "t": 26.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 13,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0053",
+          "t": 27,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 13,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0054",
+          "t": 27.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 13,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0055",
+          "t": 28,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 13,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0056",
+          "t": 28.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 14,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0057",
+          "t": 29,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 14,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0058",
+          "t": 29.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 14,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0059",
+          "t": 30,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 14,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0060",
+          "t": 30.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 15,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0061",
+          "t": 31,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 15,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0062",
+          "t": 31.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 15,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0063",
+          "t": 32,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 15,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0064",
+          "t": 32.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 16,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0065",
+          "t": 33,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 16,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0066",
+          "t": 33.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 16,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0067",
+          "t": 34,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 16,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0068",
+          "t": 34.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 17,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0069",
+          "t": 35,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 17,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0070",
+          "t": 35.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 17,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0071",
+          "t": 36,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 17,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0072",
+          "t": 36.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 18,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0073",
+          "t": 37,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 18,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0074",
+          "t": 37.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 18,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0075",
+          "t": 38,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 18,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0076",
+          "t": 38.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 19,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0077",
+          "t": 39,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 19,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0078",
+          "t": 39.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 19,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0079",
+          "t": 40,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 19,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0080",
+          "t": 40.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 20,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0081",
+          "t": 41,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 20,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0082",
+          "t": 41.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 20,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0083",
+          "t": 42,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 20,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0084",
+          "t": 42.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 21,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0085",
+          "t": 43,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 21,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0086",
+          "t": 43.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 21,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0087",
+          "t": 44,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 21,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0088",
+          "t": 44.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 22,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0089",
+          "t": 45,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 22,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0090",
+          "t": 45.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 22,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0091",
+          "t": 46,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 22,
+          "beat_in_bar": 4
+        },
+        {
+          "id": "b0092",
+          "t": 46.5,
+          "activation": 0.9,
+          "is_downbeat": true,
+          "bar_index": 23,
+          "beat_in_bar": 1
+        },
+        {
+          "id": "b0093",
+          "t": 47,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 23,
+          "beat_in_bar": 2
+        },
+        {
+          "id": "b0094",
+          "t": 47.5,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 23,
+          "beat_in_bar": 3
+        },
+        {
+          "id": "b0095",
+          "t": 48,
+          "activation": 0.9,
+          "is_downbeat": false,
+          "bar_index": 23,
+          "beat_in_bar": 4
+        }
+      ],
+      "bpm": 120,
+      "meter": {
+        "numerator": 4,
+        "denominator": 4
+      },
+      "tempo_octave_ambiguous": false,
+      "first_downbeat_t": 0.5
+    },
+    "chords": {
+      "schema_version": "1.1.0",
+      "artefact_version": 1,
+      "analysis_id": "0192f6c4-8b00-7a00-8000-0000000000aa",
+      "user_id": "usr_test",
+      "audio_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sample_rate": 44100,
+      "models": [],
+      "params": {},
+      "created_at": "2026-10-20T12:00:00Z",
+      "artefact": "chords",
+      "duration_s": 49.5,
+      "vocabulary": "majmin",
+      "segments": [
+        {
+          "id": "c0000",
+          "t0": 0.5,
+          "t1": 2.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0001",
+          "t0": 2.5,
+          "t1": 4.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0002",
+          "t0": 4.5,
+          "t1": 6.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0003",
+          "t0": 6.5,
+          "t1": 8.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0004",
+          "t0": 8.5,
+          "t1": 10.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0005",
+          "t0": 10.5,
+          "t1": 12.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0006",
+          "t0": 12.5,
+          "t1": 14.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0007",
+          "t0": 14.5,
+          "t1": 16.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0008",
+          "t0": 16.5,
+          "t1": 18.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0009",
+          "t0": 18.5,
+          "t1": 20.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0010",
+          "t0": 20.5,
+          "t1": 22.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0011",
+          "t0": 22.5,
+          "t1": 24.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0012",
+          "t0": 24.5,
+          "t1": 26.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0013",
+          "t0": 26.5,
+          "t1": 28.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0014",
+          "t0": 28.5,
+          "t1": 30.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0015",
+          "t0": 30.5,
+          "t1": 32.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0016",
+          "t0": 32.5,
+          "t1": 34.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0017",
+          "t0": 34.5,
+          "t1": 36.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0018",
+          "t0": 36.5,
+          "t1": 38.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0019",
+          "t0": 38.5,
+          "t1": 40.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0020",
+          "t0": 40.5,
+          "t1": 42.5,
+          "label": "A:min",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0021",
+          "t0": 42.5,
+          "t1": 44.5,
+          "label": "F:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0022",
+          "t0": 44.5,
+          "t1": 46.5,
+          "label": "C:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        },
+        {
+          "id": "c0023",
+          "t0": 46.5,
+          "t1": 48.5,
+          "label": "G:maj",
+          "confidence": 0.9,
+          "top_k": [],
+          "beat_aligned": true
+        }
+      ],
+      "key": {
+        "tonic": "C",
+        "mode": "major",
+        "confidence": 0.5
+      },
+      "inputs_fused": [
+        "mixture"
+      ]
+    }
+  },
+  "expected": {
+    "segments": [],
+    "params": {
+      "method": "chord_boundaries",
+      "music_core": "0.1.0",
+      "min_bars": 2,
+      "max_bars": 64,
+      "run_bars": 4,
+      "novelty_bars": 8,
+      "seam_weight": 2,
+      "part_cost": 1,
+      "half_grid_cost": 1.5,
+      "off_grid_cost": 3,
+      "long_cost": 2,
+      "repeat_similarity": 0.75,
+      "align_shift": 1
+    }
+  }
+}
