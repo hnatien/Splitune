@@ -347,8 +347,8 @@ export function songsRepo(db: Database) {
         })
       }),
 
-    // The song, its latest analysis (stages and artefacts: analyses.detail) and YouTube
-    // reference; opening a song also bumps last_opened_at (library order). Undefined if the song
+    // The song, its latest analysis (stages and artefacts: analyses.detail), the newest finished
+    // analysis when the latest one has not finished (29 §6), and YouTube reference; opening a song also bumps last_opened_at (library order). Undefined if the song
     // is not the user's.
     open: (userId: string, songId: string) =>
       withUser(db, userId, async (tx) => {
@@ -364,6 +364,24 @@ export function songsRepo(db: Database) {
           .where(and(eq(analyses.userId, userId), eq(analyses.songId, songId)))
           .orderBy(desc(analyses.createdAt))
           .limit(1)
+        const unfinished =
+          latestAnalysis !== undefined &&
+          latestAnalysis.status !== 'done' &&
+          latestAnalysis.status !== 'partial'
+        const [finishedAnalysis] = unfinished
+          ? await tx
+              .select()
+              .from(analyses)
+              .where(
+                and(
+                  eq(analyses.userId, userId),
+                  eq(analyses.songId, songId),
+                  inArray(analyses.status, ['done', 'partial']),
+                ),
+              )
+              .orderBy(desc(analyses.createdAt))
+              .limit(1)
+          : []
         const [youtube] = await tx
           .select()
           .from(youtubeRefs)
@@ -378,6 +396,7 @@ export function songsRepo(db: Database) {
         return {
           song,
           latestAnalysis,
+          finishedAnalysis,
           youtube: youtube ? { videoId: youtube.videoId, syncPoints: points } : undefined,
         }
       }),

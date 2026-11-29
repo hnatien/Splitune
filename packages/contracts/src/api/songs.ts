@@ -116,8 +116,12 @@ export const SyncPoint = z.object({
 
 export const YoutubeVideoId = z.string().regex(/^[A-Za-z0-9_-]{11}$/)
 
+// `finished_analysis`: the newest analysis that finished (done or partial) while a newer one,
+// `latest_analysis`, has not (it is queued or running, or it failed or was cancelled); null
+// otherwise. The song stays practisable on it while the other parts are found (29 §6).
 export const SongDetail = Song.extend({
   latest_analysis: Analysis.nullable(),
+  finished_analysis: Analysis.nullable(),
   artefacts: z.array(ArtefactIndexEntry),
   youtube: z.object({ video_id: YoutubeVideoId, sync_points: z.array(SyncPoint) }).nullable(),
 })
