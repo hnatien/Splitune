@@ -22,11 +22,11 @@ import type { z } from 'zod'
 //   lite: [url_import →] decode → beats → chords (mixture) → finalize
 //
 // A full analysis is song-level when it requests no instrument (29 §3.1): `separate` runs without
-// a target (`scope: song`), every part with a notes stage gets `notes.<i>`, and finalize takes
-// them all, the song's current part first. Only that part's notes stage is `required`: it alone
-// transcribes the mixture when separation fails, the others end skipped. With a requested
-// instrument the plan is part-level, as before song-level analysis: one target, one notes stage.
-// Lite is always part-level.
+// a target (`scope: song`, and the song's current part as `part`), every part with a notes stage
+// gets `notes.<i>`, and finalize takes them all, the current part first. Only that part's notes
+// stage is `required`: it alone transcribes the mixture when separation fails, the others end
+// skipped. With a requested instrument the plan is part-level, as before song-level analysis: one
+// target, one notes stage. Lite is always part-level.
 //
 // sections (allin1, 21 V3) reads the decoded mixture and snaps to the beats; its soft edge to
 // stem_post only orders it after separation on the GPU slot. finalize may write `sections.json`
@@ -174,7 +174,8 @@ export function planAnalysis({
       { ...audio, tags },
       { separation },
       { hard: ['decode'], soft: ['tag'] },
-      songLevel ? { scope: 'song' } : { instrument },
+      // `part`: for rules that only run for the part the song is on (the piano keys fallback).
+      songLevel ? { scope: 'song', part: instrument } : { instrument },
     )
     add(
       'stem_post',

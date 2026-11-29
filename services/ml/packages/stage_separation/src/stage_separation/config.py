@@ -117,16 +117,27 @@ class InstrumentSpec(BaseModel):
 
 
 class SongSoloCheck(BaseModel):
-    # Song-level run: the chain always runs, so the check reads its own drums, bass and vocals
-    # outputs against the mixture; below `threshold_db` the song is the instrument alone (its
-    # notes then use the mixture; the stems stay as separated).
+    # Song-level run: with a `model`, that model runs before the chain as in a part-level run
+    # (SoloCheck: when the song is the instrument alone the chain is skipped). Without one the
+    # chain always runs and the check reads the chain's own drums, bass and vocals outputs.
+    # Either way, when it fires the song has one part, the instrument, whose stem is the mixture
+    # itself, and the instrument's notes use the mixture.
+    model: str | None = None
     threshold_db: float
+
+
+class SongFallbackWhenSilent(FallbackWhenSilent):
+    # Song-level run: with `current_part_only` the fallback model runs only when the instrument
+    # is the part the song is on (`params.part`), as it ran only for that instrument's learners
+    # in a part-level run. The tagger scores piano at 0.03 or more on whole songs without keys
+    # (step s49), so without it the model would run on most songs that have no piano.
+    current_part_only: bool = False
 
 
 class SongRules(BaseModel):
     model_config = ConfigDict(extra="forbid")
     solo_check: SongSoloCheck | None = None
-    fallback_when_silent: FallbackWhenSilent | None = None
+    fallback_when_silent: SongFallbackWhenSilent | None = None
 
 
 class SongSpec(BaseModel):
@@ -156,6 +167,16 @@ class SeparationConfig(BaseModel):
             for model in self.song.chain:
                 if name not in self.models[model].outputs.values():
                     raise ValueError(f"song: {model} has no {name} output")
+            check = rules.solo_check
+            if (
+                check is not None
+                and check.model is not None
+                and (
+                    check.model not in self.models
+                    or name not in self.models[check.model].outputs.values()
+                )
+            ):
+                raise ValueError(f"song: solo check model {check.model} has no {name} output")
             fallback = rules.fallback_when_silent
             if fallback is not None and (
                 fallback.model not in self.models

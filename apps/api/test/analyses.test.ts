@@ -239,7 +239,7 @@ describe('POST /v1/analyses', () => {
     })
     // Song-level (29 §3.1): no target, and only the current part transcribes the mixture when
     // separation fails.
-    expect(byKind.get('separate')?.params).toEqual({ scope: 'song' })
+    expect(byKind.get('separate')?.params).toEqual({ scope: 'song', part: 'guitar' })
     expect(byKind.get('notes.guitar')?.params).toEqual({ required: true })
     expect(byKind.get('notes.bass')?.params).toEqual({ required: false })
     expect(byKind.get('chords')?.inputs).toEqual({

@@ -1019,4 +1019,4 @@ class Notes(BaseModel):
     tuning: RecordingTuning | None = None
 
 
-SCHEMA_VERSION = "1.9.0"
+SCHEMA_VERSION = "1.10.0"
