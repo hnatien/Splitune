@@ -112,11 +112,11 @@ function useDetail(song: Song, status: CardStatus, workerOffline: boolean): stri
       return [reason, m['library.didnt_use']()].filter(Boolean).join(' ')
     }
     case 'queued':
-      return workerOffline ? m['library.queued_offline']() : m['library.can_loop']()
+      return workerOffline ? m['library.queued_offline']() : m['library.opens_when_ready']()
     case 'analysing':
     case 'downloading': {
       const stage = analysis && currentStage(analysis)
-      if (!stage) return m['library.can_loop']()
+      if (!stage) return m['library.opens_when_ready']()
       const left = remainingSeconds(analysis, stats.data?.stages ?? [])
       return left === undefined
         ? stageLabel(stage)
@@ -126,7 +126,7 @@ function useDetail(song: Song, status: CardStatus, workerOffline: boolean): stri
           })
     }
     case 'uploading':
-      return m['library.can_loop']()
+      return m['library.opens_when_ready']()
     case 'stems_expired':
       return m['practice.stems_expired']()
     case 'chords_only':
@@ -177,7 +177,6 @@ export function SongTile({
       if (kind === 'full' || !latest) {
         return client.analyses.create({
           song_id: song.id,
-          instrument: song.instrument,
           type: 'full',
         })
       }
@@ -267,7 +266,14 @@ export function SongTile({
     </DropdownMenu>
   )
 
-  const meta = [song.artist, instrumentLabel(song.instrument)].filter(Boolean).join(' · ')
+  // The part the song is on and, once an analysis has found several, how many it has (29 §6).
+  const meta = [
+    song.artist,
+    instrumentLabel(song.instrument),
+    song.parts.length > 1 ? m['library.parts_count']({ count: String(song.parts.length) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const onPicture = unavailable || songNeed(status) !== 'ready'
   const Instrument = INSTRUMENT_ICON[song.instrument]
 

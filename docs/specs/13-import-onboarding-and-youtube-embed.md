@@ -14,7 +14,7 @@ Implements M1 (import own file / record), M2 (instant local playback while the j
 ## TL;DR
 - **First run never touches the network-heavy path:** pick instrument + level → bundled example song with precomputed analysis → isolated part → phrase looped at 70%. Target: first slowed loop ≤5 min after landing (p50).
 - **Import = local decode first, upload second.** The browser decodes the file, starts playback/loop/slow-down immediately (M2), computes a provisional PCM hash, then uploads resumably in the background; the server re-validates with ffprobe and runs the analysis.
-- **Progressive reveal** follows artefact availability: waveform + local playback → beat grid (≤10 s) → stems → chords → tab. Honest time estimate and a notification when done.
+- **A song opens when its analysis has finished** (`29` §6, s51; it replaces the progressive reveal): until then its route is the waiting screen, with the steps and an honest time estimate.
 - **YouTube link → embed + "add your file" prompt.** Only documented IFrame API calls (`setPlaybackRate`, `seekTo`, `getCurrentTime`, state events); tabs render beside/below, never over, the ≥200×200 px player; sync via user-tapped syncpoints. Shipped only after counsel answers QL1 (else v1).
 - **Failure flows are first-class:** unsupported/corrupt file, too long, not music, low quality, offline — each with a plain-language reason and a lawful alternative.
 
@@ -47,8 +47,8 @@ flowchart TD
 3. **Pre-flight checks:** duration, silence ratio, clipping, mono/stereo, "is this music?" heuristic (spectral flatness); warn on likely poor results ("live recording / very quiet / spoken word") with continue/cancel.
 4. **File hash** (SHA-256 of the original bytes, in a Worker) → ask API whether this user already has a byte-identical upload (jumps to the existing song). Re-encodes are caught later by the server's PCM `audio_hash`, which merges into the existing song for that user.
 5. **Create song + upload session** (`POST /songs`, `POST /uploads`) → resumable multipart upload of the **original file** directly to object storage via signed part URLs; persists across reloads (resume token in IndexedDB).
-6. **Choose part** (defaults to profile instrument; "full mix" option always available) → `POST /analyses`.
-7. **Progress UI** subscribes to the analysis event stream (`04-api-contract.md`), revealing artefacts as they land.
+6. `POST /analyses` when the last part is in. No part is chosen (s51, `29` §6): the song is created on the learner's own instrument and a Full analysis works out every part.
+7. **The waiting screen** (`27` §3.7.3) subscribes to the analysis event stream (`04-api-contract.md`) and shows the steps; the practice screen opens when the analysis has finished.
 
 ### Server steps
 `uploaded` → ffprobe validation in a sandboxed worker (container, duration, codecs, bomb checks; `17-security.md`) → `validated` → analysis job admission (entitlement + cap check; `14-auth-billing-and-entitlements.md`) → pipeline (`06-ml-pipeline-service.md`).
@@ -57,17 +57,18 @@ flowchart TD
 - `getUserMedia` with processing off → MediaRecorder (Opus/WebM; AAC/MP4 on Safari) → same import pipeline with `source_kind='recording'`.
 - Use cases: record a teacher/bandmate, own performance; level meter + count-in + optional click.
 
-## 4. Progressive results and waiting
+## 4. Waiting for the analysis (s51, `29` §6)
+A song shows only its progress until its analysis has finished, then opens complete (`27` §3.7.3). The progressive results of steps 11–12 (local playback on import, then beats, stems, chords and the tab as they landed, with the "is this your part?" question) are gone.
+
 | Moment | UI |
 |---|---|
-| Upload in progress | Local playback, loop, slow-down already usable; progress bar with bytes and ETA |
-| `beats` ready (≤10 s after start) | Bar numbers, bar-snapped loop, count-in/metronome enabled |
-| `stems` ready | Mixer appears; "audition: is this your part?" clip with "wrong instrument" correction (Journey stage 5) |
-| `chords` ready | Chord strip with confidence styles |
-| `notes`/`tab` ready | Tab view (or chords-only fallback per `summary.recommended_view`, with a banner explaining why) |
-| Done | Push/email notification if the tab is in the background (opt-in) |
+| Upload in progress | The waiting screen: the title, "Uploading 42 %"; an interrupted upload asks for the file again |
+| Analysis queued or running | The waiting screen: the overall bar with the ETA and the steps; "Processing machine offline…" while it is queued behind an offline machine |
+| `done` or `partial` | The practice screen opens once, complete, on the song's current part (the first present part if that one is absent) |
+| `failed` or `cancelled` | The practice screen with the failure message and Try again (`27` §3.11) |
+| A finished song analysed again | It stays practisable on its finished analysis and moves to the new one when that has finished (`27` §3.7.7) |
 
-ETA = queue position × median stage time from recent runs; never show a fake progress bar.
+ETA = the median stage times of recent runs for every stage not yet finished; never a fake progress bar.
 
 ## 5. Library (M14)
 - List of songs with last practised, tempo reached per clip, status (ready/partial/stems expired/taken down).
@@ -131,6 +132,11 @@ Song identity and part state (`29-song-level-analysis.md` §4–§6); no screen 
 - **Duplicates:** the duplicate notice is by the file's bytes and never depended on the part, so a file already in the library is found whatever part its song is on. Two imports of the same file started at once (two tabs, a double submit) now make one song: the second gets the duplicate notice for the first one's song while that upload is still in progress. "Import anyway" still makes a second song.
 - **Resume state:** `player_state.parts` remembers the view and the mix per part; speed, playback key, position and the selected loop stay song-wide. The web keeps writing the top-level `view` and `mix` until s51 writes `parts`.
 - **Examples:** the two examples cut from one recording (`stitch-up` and its bass line) are one song in a learner's library after both are claimed: the second claim adds its analysis and puts the song on its part, and the loops, sessions and passes of both sit on that one song.
+
+## Implementation notes (step s51, 2026-11-29)
+- **Add song asks for no part:** `startImport` and `songs.importUrl` send no `instrument` (the API's default is the learner's `primary_instrument`, else guitar), and `analyses.create` sends none either. The part rows and the Hand toggle left the dialog (`part-picker.tsx` is deleted); handedness is the profile's setting.
+- **Local playback on import is gone** with the progressive screen: the picked file is still decoded in the dialog for its waveform and pre-flight checks, but the song's route plays nothing until the analysis has finished.
+- **Onboarding** is unchanged: it still asks for the learner's instrument, which is the first current part of every new song.
 
 ## Open questions
 - Will learners supply a file after pasting a video link (QU1)? Measure file-step drop-off from the first prototype.

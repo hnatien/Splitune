@@ -1,4 +1,4 @@
-import type { AnalysisType, Instrument } from '@splitune/contracts'
+import type { AnalysisType } from '@splitune/contracts'
 import type { z } from 'zod'
 
 // The resume token of a browser upload (13 §2 step 5): the upload's ids, the parts S3 already
@@ -9,7 +9,6 @@ export type PendingUpload = {
   uploadId: string
   songId: string
   title: string
-  instrument: z.infer<typeof Instrument>
   type: z.infer<typeof AnalysisType>
   fileSha256: string
   bytes: number

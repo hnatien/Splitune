@@ -3,21 +3,24 @@ import {
   Beats,
   Chords,
   DrumNotes,
+  type Instrument,
   instrumentProfile,
   Notes,
   Stems,
   Summary,
 } from '@splitune/contracts'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import type { z } from 'zod'
 import { useAnalysisEvents } from '@/lib/analysis-events'
 import { client, orpc } from '@/lib/api'
 import { useUploads } from '../../import/upload-store'
 import { effectiveOps, type Op, useCorrections } from './corrections'
+import { openingPart, partList } from './parts'
 
-// What the practice screen reads (13 §4 progressive results): the song, its latest analysis (kept
-// current by SSE), and each artefact document as soon as its stage lands. Artefacts are immutable
-// per version, so documents are cached for the page's lifetime.
+// What the practice screen reads (29 §6): the song, the finished analysis it practises on, the
+// part on screen and that part's artefact documents. Artefacts are immutable per version, so
+// documents are cached for the page's lifetime.
 
 type Entry = z.infer<typeof ArtefactIndexEntry>
 
@@ -64,17 +67,57 @@ export function useOps(entry: Entry | undefined): { ops: Op[]; rev: number; read
   }
 }
 
-export function usePracticeData(songId: string) {
+const UNFINISHED = new Set(['queued', 'running'])
+
+/**
+ * The song and the analysis its route shows (29 §6): the latest one, or, while a newer run has not
+ * finished ("Find the other parts", Analyse again), the finished one before it, which stays
+ * practisable. `rerun` is that newer run while it is queued or running; when it finishes the song
+ * is refetched and moves to it.
+ */
+export function useSongAnalysis(songId: string) {
   const song = useQuery(orpc.songs.get.queryOptions({ input: { id: songId } }))
   const upload = useUploads((state) => state.items[songId])
-  const analysisId = song.data?.latest_analysis?.id ?? upload?.analysisId
+  const latest = song.data?.latest_analysis
+  const finished = song.data?.finished_analysis
+  const analysisId = finished?.id ?? latest?.id ?? upload?.analysisId
   const analysis = useQuery({
     ...orpc.analyses.get.queryOptions({ input: { id: analysisId ?? '' } }),
     enabled: Boolean(analysisId),
   })
   const live = useAnalysisEvents(analysisId, songId)
-  const entries = analysis.data?.artefacts ?? song.data?.artefacts ?? []
-  const instrument = song.data?.instrument ?? 'guitar'
+  const rerunId = finished && latest && UNFINISHED.has(latest.status) ? latest.id : undefined
+  useAnalysisEvents(rerunId, songId)
+  return { song, upload, analysis, live, rerun: rerunId !== undefined }
+}
+
+/** Whether the song's route shows the waiting screen (29 §6): its only analysis is queued or
+ * running, or its upload is still on the way to one. A song with a finished analysis never
+ * waits. */
+export function isWaiting({ song, upload, analysis }: SongAnalysis) {
+  if (!song.data || song.data.finished_analysis) return false
+  const status = analysis.data?.status ?? song.data.latest_analysis?.status
+  if (status !== undefined) return UNFINISHED.has(status)
+  return upload !== undefined
+}
+
+export type SongAnalysis = ReturnType<typeof useSongAnalysis>
+
+export function usePracticeData(source: SongAnalysis) {
+  const { song, upload, analysis, live, rerun } = source
+  const shown = song.data?.finished_analysis ?? song.data?.latest_analysis
+  const entries = analysis.data?.artefacts ?? shown?.artefacts ?? []
+  const summaryEntry = latestOf(entries, 'summary')
+  const summary = useQuery(artefactDocQuery(summaryEntry, Summary))
+  // The part on screen (29 §6): the one chosen here, else the song's, else (that one absent) the
+  // first part the song has.
+  const [chosen, setPart] = useState<z.infer<typeof Instrument> | null>(null)
+  const parts = useMemo(
+    () => partList(analysis.data ?? shown ?? undefined, summary.data),
+    [analysis.data, shown, summary.data],
+  )
+  const songPart = song.data?.instrument ?? 'guitar'
+  const instrument = chosen ?? openingPart(parts, songPart)
   const profile = instrumentProfile(instrument)
   const stemsEntry = latestOf(entries, 'stems')
   // Stems the sweeper removed after 180 days unused (15 §3): the song's own audio plays instead,
@@ -86,7 +129,7 @@ export function usePracticeData(songId: string) {
     chords: latestOf(entries, 'chords'),
     notes: latestOf(entries, `notes.${instrument}`),
     tab: latestOf(entries, `tab.${instrument}`),
-    summary: latestOf(entries, 'summary'),
+    summary: summaryEntry,
   }
   const beats = useQuery(artefactDocQuery(entry.beats, Beats))
   const stems = useQuery(artefactDocQuery(entry.stems, Stems))
@@ -101,15 +144,18 @@ export function usePracticeData(songId: string) {
       profile.notes?.schema === 'hits' ? DrumNotes : Notes,
     ),
   )
-  const summary = useQuery(artefactDocQuery(entry.summary, Summary))
-  // Piano and drums practise from their notes: while the notes stage is still to come (or its
-  // document is on the way) the screen holds the analysis status rather than opening on the chords
-  // alone.
-  const running = analysis.data?.status === 'queued' || analysis.data?.status === 'running'
-  const awaitingNotes =
-    profile.holdsForNotes &&
-    analysis.data?.stages[`notes.${instrument}`] !== undefined &&
-    (running || (notesReady !== undefined && entry.notes !== undefined && notes.isPending))
+  // The other parts' notes are fetched ahead, so a switch finds them in the cache.
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    for (const part of parts.parts) {
+      const notesOf = instrumentProfile(part.instrument).notes
+      const other = latestOf(entries, `notes.${part.instrument}`)
+      if (part.instrument === instrument || !notesOf || !other || !summaryEntry) continue
+      void queryClient.prefetchQuery(
+        artefactDocQuery(other, notesOf.schema === 'hits' ? DrumNotes : Notes),
+      )
+    }
+  }, [parts, entries, instrument, summaryEntry, queryClient])
   const ops = {
     beats: useOps(entry.beats),
     chords: useOps(entry.chords),
@@ -128,8 +174,13 @@ export function usePracticeData(songId: string) {
     summary,
     ops,
     instrument,
+    /** The part the song is saved on; `instrument` differs after a switch here. */
+    songPart,
+    parts,
+    setPart,
+    /** A newer analysis is running while this one is practised (29 §6). */
+    rerun,
     stemsExpired,
-    awaitingNotes,
   }
 }
 

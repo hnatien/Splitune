@@ -136,6 +136,7 @@ As built (s49): the stage decides in `describe`, before any model is looked up, 
 | `LibrarySong` | new `parts: Instrument[]` (present parts, from `part_views`; empty for older analyses) | s50 |
 | Practice sessions input | optional `instrument` | s50 |
 | Analytics | new event `part_switched { from, to, song_ready }` (16 §2) | s50 |
+| `SongDetail` | new `finished_analysis: Analysis | null`: the newest analysis that finished (`done` or `partial`) while a newer one, `latest_analysis`, has not (queued, running, failed or cancelled); null otherwise. The song is practised on it meanwhile (§6, older songs) | s51 (as built; the owner's OK of 2026-11-29) |
 
 Upload dedupe (`findByAudioHash`) drops its instrument argument: the same audio is the same song. As built (s50): the upload duplicate check is by the file's bytes (`uploads.file_sha256`) and never used the instrument; `findByAudioHash` lost its argument and has no caller yet. What s50 added is that two imports of one file started together make one song (04, step s50 notes).
 
@@ -214,6 +215,18 @@ Where the build decided otherwise than §4 and §5, they are corrected in place 
 - **`LibrarySong.parts` and the filter** read the latest analysis that has `part_views`, not the latest analysis: a re-run that is still going ("Find the other parts") must not empty the list. `parts` can hold `other` when it is the song's current part (finalize lists the current part always).
 - **Examples:** two of the three examples are one recording, so "found again by `(user, audio_hash)`" needed a rule for the second one claimed: its analysis is added to the same song and the song moves to its part (03, step s50 notes). The examples are still part-level analyses; rebuilding them song-level (`pnpm examples:build`) would make them one analysis with both parts.
 - **Not built here:** everything marked s51. The web is unchanged but for two test fixtures that needed `parts`; it does not write `player_state.parts`, send `instrument` with a session or send `part_switched` yet.
+
+## Implementation notes (step s51, 2026-11-29)
+The screens are specified in `27` §3.7.3 (waiting screen), §3.7.7 (parts), §3.5 and §3.6; the practice model in `12` (step s51 notes). Where the build decided otherwise than §5 and §6:
+- **`SongDetail.finished_analysis`** (§5) is the one API addition: without it a reload during "Find the other parts" (or Analyse again) could not tell that the song has a finished analysis, and would show the waiting screen. `repo.songs.open` reads it only when the latest analysis has not finished.
+- **Failed and cancelled** keep the practice screen of before s51 (the failure message in the notation's place, the song's own audio playing), as §6 says "as today"; only queued and running analyses show the waiting screen.
+- **The waiting screen asks for no artefact at all** (not only no stem, source audio or notes): its detail lines are fixed texts, so the result lines of the old stage list ("84 BPM in 4/4") are gone.
+- **Phones** have the parts in the ⋯ panel: the 48 px bar has no room for a fifth control at 375 px.
+- **The top-level `player_state.view` and `mix`** are the fallback for the part a song opens on only; another part without an entry starts on its defaults (a mix saved on guitar is not a bass player's mix).
+- **A part with notes but no stem** (the mock workers' fixture, or stems that came out empty after the notes ran) keeps the loaded stems playing on a switch; its mixer then has no "Your part".
+- **The library** still lists a practisable song that is being analysed again under Getting ready with its progress; opening it shows practice, not the waiting screen.
+- **Add song's Hand toggle** went with the part rows; handedness is the profile's setting.
+- **Not built:** "Look for keys" and "Find the parts" on a Lite song (open questions below); the examples are still part-level analyses with one part each. An example song has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher until the examples are rebuilt song-level (`pnpm examples:build`).
 
 ## Open questions
 - **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening (the s29 session already holds SW, Kim and Leap v1 on three clips). Still open after s49, which ships SW's vocals: it is part of the owner's gate.

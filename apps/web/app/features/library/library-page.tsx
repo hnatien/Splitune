@@ -81,7 +81,7 @@ function statusLabel(status: StatusFilter | undefined): string {
 // 24 at a time, closing with the tile that adds the next song. The toolbar (instrument, title
 // search, what to show and the sort, all in the URL and each naming its current value) appears
 // once there is something to find: from seven songs, or while a filter is on (one row from 1280 px). The instrument
-// choices are the instruments the library has. The progress parts read the practice progress
+// choices are the parts the library's songs have (29 §5). The progress parts read the practice progress
 // (library-progress.tsx, s39).
 export function LibraryPage({ search }: { search: LibrarySearch }) {
   const navigate = useNavigate({ from: '/library' })
@@ -141,12 +141,14 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
   })).filter((group) => group.songs.length > 0)
 
   const tools = filtered || songs.hasNextPage === true || count >= TOOLBAR_FROM
-  // Every instrument while more songs can still load or a filter hides some; otherwise the ones
-  // the library has. One instrument alone is nothing to choose between.
+  // Every instrument while more songs can still load or a filter hides some; otherwise the parts
+  // its songs have. One instrument alone is nothing to choose between.
   const present =
     filtered || songs.hasNextPage
       ? INSTRUMENTS
-      : INSTRUMENTS.filter((value) => items.some((song) => song.instrument === value))
+      : INSTRUMENTS.filter((value) =>
+          items.some((song) => song.instrument === value || song.parts.includes(value)),
+        )
   const choices = present.length > 1 || search.instrument ? present : []
 
   // The tile that adds a song closes the whole list: not a page that has more to load, and not a

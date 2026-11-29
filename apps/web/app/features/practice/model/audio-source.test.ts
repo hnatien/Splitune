@@ -3,7 +3,6 @@ import { type AudioSourceInput, audioSourceKey } from './audio-source'
 
 const key = (input: Partial<AudioSourceInput>) =>
   audioSourceKey({
-    holding: false,
     stemsId: undefined,
     local: false,
     sourceKind: 'upload',
@@ -17,10 +16,6 @@ describe('audioSourceKey', () => {
     expect(key({ stemsId: 'st1', local: true })).toBe('stems:st1')
     expect(key({ local: true })).toBe('local')
     expect(key({})).toBe('source')
-  })
-
-  it('loads nothing while the screen holds for the notes', () => {
-    expect(key({ holding: true, stemsId: 'st1' })).toBe('')
   })
 
   it('waits for an upload’s analysis and a link’s download', () => {

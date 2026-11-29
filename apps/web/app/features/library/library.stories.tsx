@@ -272,7 +272,9 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
     `/songs/${songId(4)}/practice?loop=3-4&tab=progress`,
   )
   // What each state means and what to do, beside it.
-  await expect(canvas.getAllByText('You can loop it already').length).toBeGreaterThan(0)
+  await expect(canvas.getAllByText('Opens when the analysis has finished').length).toBeGreaterThan(
+    0,
+  )
   await expect(canvas.getByText('Add stems + tab with a Full analysis')).toBeVisible()
   await settled(await canvas.findByText(/Isolating your part · about \d+ min left/))
   await settled(await canvas.findByText(/This didn't use an analysis\./))

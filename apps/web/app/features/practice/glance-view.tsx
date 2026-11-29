@@ -6,20 +6,18 @@ import { m } from '@/lib/i18n'
 import { Button } from '@/ui/button'
 import { ChordSymbol } from '@/ui/chord-chip'
 import { ChordShape } from './chord-shape'
-import { running } from './model/getting-ready'
 import { chordsAround, noteName } from './model/view-model'
 import { usePianoVoicings } from './piano-voicing'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The analysis' decisions load only while there is one to show (12 §10 route budget).
-const GettingReady = lazy(() =>
-  import('./getting-ready').then((module) => ({ default: module.GettingReady })),
+// A failed run's message loads only when there is one to show (12 §10 route budget).
+const AnalysisNotice = lazy(() =>
+  import('./analysis-notice').then((module) => ({ default: module.AnalysisNotice })),
 )
 
 // Glance view (26 §6.3, 27 §3.7.2): a phone's Chords view, read from the music stand. From the
-// top: what the analysis needs from the learner, if anything (the part question, a failure, the
-// queued line), then "Now · bar 6.2" over the current chord at the largest reading size with its
+// top: a failed analysis and what to do about it, if there is one, then "Now · bar 6.2" over the current chord at the largest reading size with its
 // guitar shape (for piano, its voicing on a keyboard), "Next" over the next chord a size down,
 // and one line for the loop and the speed with "Loop this bar". The current chord rises in when
 // it changes and a long name (or "No chord") shrinks to fit the width (the fit rule, 26 §6.3).
@@ -57,7 +55,7 @@ export function GlanceView() {
   }, [audio, grid, view])
 
   const analysis = data.analysis.data
-  const analysing = running(analysis) || analysis?.status === 'failed'
+  const failed = analysis?.status === 'failed' || analysis?.status === 'cancelled'
   const voicing = voicings[now.index]
   const name = now.chord || m['practice.no_chord']()
   const where = !grid
@@ -71,9 +69,9 @@ export function GlanceView() {
       data-slot="glance-view"
       className="@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-paper px-4 pt-3 pb-4 text-ink"
     >
-      {analysing && (
+      {failed && (
         <Suspense fallback={null}>
-          <GettingReady compact />
+          <AnalysisNotice compact />
         </Suspense>
       )}
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-5 py-4">
