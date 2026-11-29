@@ -3177,3 +3177,112 @@ The owner asked for everything to be pushed to `dev`. `impl/s41a-sections` is me
 **Next steps need to know**
 - s41b: every Full analysis on the Mac worker has a failed `sections` stage (`cuda_required`) and fallback parts; its banner fix (M1) is now needed for those songs.
 - s49 can start (it waited for this merge).
+
+## 2026-11-29 — Step s49: every part from one analysis, backend (done, not merged; owner's gate next)
+Branch `impl/49-all-parts-backend` from `dev` (`14c6d4a`), worktree `.claude/worktrees/49-all-parts-backend`. Spec: `docs/specs/29-song-level-analysis.md`. The owner's instruction for this run was to implement the step end to end without asking questions, so the prompt's stop points were not waited at: each one that came up is listed under "Stop points" with what was decided and the alternative, for the gate.
+
+**Built**
+- **Contracts** (`SCHEMA_VERSION` 1.10.0): `SeparatedStem.role` adds `part`; `Separation.scope` (`part` | `song`), `target` optional, `mix_minus` adds `none`, `solo_bypass.instrument`, `fallback_when_silent.instrument`; `Analysis.requested_instrument` nullable; `CreateAnalysisInput.instrument` optional; fixture `separation.song.json`; generated JSON Schema and Pydantic; music-core goldens restamped.
+- **`separate`** (`stage_separation`): the `song:` map entry and `scope: song` in `plan`, `roles` and `run`. Every output mapped to an instrument is a `part`; no target, no mix-minus. Part-level params are unchanged (a test pins the guitar plan's dict).
+- **`stem_post`:** the lag from the sum of the kept stems, no mix-minus, empty parts left out of `stems.json`, `scope` in the cache key.
+- **`notes.<i>`** (all five, drums included): `skipped` with `part_absent` or `stems_unavailable`, decided in `describe` before any model is looked up; `params.required`.
+- **ML worker** (`splitune_ml_core`): `StageOutput.status` gains `skipped`; the executor writes the stage run as `skipped` with its code, no artefact row, no stage event, the job `done`.
+- **Planner, API, DB:** the song-level plan (`separate {scope: song, part}`, one notes stage per part with a notes stage, `required` only on the current part, finalize with every planned part and `scope: song`); the idempotency key of a Full analysis without the instrument; `rerun` song-level; migration `0017_song_level_analysis` (`requested_instrument` nullable, `part_views`, the grant for `node_worker`); `LibraryAnalysis.recommended_view` from `part_views[song.instrument]`; nullable instrument in the `analysis_done` event and the data export.
+- **Finalize:** `scope: song` lists the parts that are in the song (the current part first and always), a part that isn't there never makes the analysis partial, `part_views` written with the end state.
+- **Docs:** "Implementation notes (step s49)" in 03, 04, 05 and 06; 29 corrected in place where the build decided otherwise, with §8.1 (measurements); `packages/db/README.md` "Analysis graphs".
+
+**Estimate and measurement (deliverable 1 and 8)**
+The estimate was not posted ahead of the code (see above); it is given here beside what was measured. PC: RTX 3060 12 GB, CUDA, torch 2.14.1+cu126, the local stack (Docker Postgres and SeaweedFS, web/API and node worker from this worktree, the ML worker from this worktree with every island on the shared CUDA venv through a wrapper that puts this branch's sources first). Each song ran as the guitar analysis `dev` plans today (a part-level plan through `planAnalysis`) and as the song-level analysis, each under a new user with `CACHE_SCOPE=user` so nothing was a cache hit, models warm, `v1.drums` on for the song-level runs. Wall seconds per stage are `stage_runs.started_at → finished_at`; the total is `analyses.created_at → finished_at`, which is the create call to `analysis.done`. `sections` did not run in this setup (the shared venv has no allin1; it failed at once in every run, the same for both kinds).
+
+| Stage (wall s; GPU s) | Band, today | Band, song-level | Band, song-level, on piano | Solo piano, today | Solo piano, song-level | No guitar, today | No guitar, song-level |
+|---|---|---|---|---|---|---|---|
+| decode | 0.7 | 0.6 | 0.7 | 0.6 | 0.6 | 0.7 | 0.7 |
+| beats | 1.2 (0.9) | 1.3 (1.0) | 1.1 (0.8) | 1.2 (1.0) | 1.0 (0.8) | 1.1 (0.9) | 1.2 (0.9) |
+| tag | 4.4 | 5.0 | 6.2 | 4.2 | 4.3 | 4.5 | 6.8 |
+| separate | 24.3 (19.6) | 36.2 (28.9) | 36.9 (29.6) | 23.0 (19.0) | 10.1 (8.6) | 25.9 (19.8) | 40.6 (35.0) |
+| stem_post | 15.8 | 17.2 | 14.1 | 12.0 | 3.8 | 12.9 | 12.7 |
+| chords | 2.2 | 2.2 | 2.8 | 2.3 | 1.3 | 2.3 | 2.3 |
+| notes.guitar | 28.4 | 25.2 | 32.7 | 23.7 | skipped (`part_absent`) | 31.9 | skipped (`part_absent`) |
+| notes.bass | — | 5.5 | 6.0 | — | skipped | — | 3.2 |
+| notes.piano | — | 19.6 | 16.9 | — | 14.4 | — | skipped |
+| notes.drums | — | 1.1 | 1.0 | — | skipped | — | 1.3 |
+| notes.vocals | — | 3.1 | 3.9 | — | skipped | — | 3.1 |
+| finalize | 0.1 | 0.1 | 0.1 | 0.0 | 0.0 | 0.0 | 0.1 |
+| **create → `analysis.done`** | **73.8** | **88.5 (+20 %)** | **90.8 (+23 %)** | **63.6** | **34.7 (−45 %)** | **76.1** | **64.6 (−15 %)** |
+| Stored | 30.3 MB, 7 stem files | 25.5 MB, 6 | 25.5 MB, 6 | 10.6 MB, 3 | 5.1 MB, 1 | 17.6 MB, 5 | 11.2 MB, 3 |
+| Summary | guitar | guitar, bass, piano, drums, vocals | piano, guitar, bass, drums, vocals | guitar (chords only) | guitar (chords only, absent), piano | guitar (chords only) | guitar (chords only, absent), bass, drums, vocals |
+
+Songs: MUSDB18-HQ "The Mountaineering Club – Mallory" (244.5 s); SMD Bach BWV 849 (238.9 s); the bass, drums and vocals stems of "Mallory" summed (no guitar, no piano). All seven analyses ended `done`. A first round on the same songs gave 67.3 → 82.2 s for the band song (+22 %); with `v1.drums` off it took 79.6 s.
+
+- **What a song-level analysis adds for a 4-minute song on the RTX 3060 (measured):** the solo pre-run in `separate`, +9 GPU s (+12 s wall); `notes.piano` 17–20 s (GPU slot), `notes.bass` 3–6 s, `notes.vocals` 3–4 s, `notes.drums` 1 s; a skipped notes stage 0.0–0.2 s. They run beside `notes.guitar` on the other slots, so the total grows by 15–17 s, not by their sum. `stem_post` encodes one stem fewer.
+- **On the M4 (estimated from logged numbers, not measured):** the pre-run 51 s (htdemucs_6s warm, 4-minute song, step 07b); `notes.piano` about 22 s on MPS (step 18, a 3:42 song); `notes.bass` and `notes.vocals` (Basic Pitch on CPU) a few seconds each, `notes.drums` 1–2 s. Against a guitar analysis of about 170–190 s (step 09's estimate; SW 187 s, step 07b) that is +27–30 % for the pre-run alone and about +35–40 % with the notes stages.
+- **Peak memory (PC, one song-level analysis sampled twice a second, warm models):** GPU memory in use 4.1 GB at most (during `separate`), 3.8 GB during the notes stages; the island processes together 7.9 GB RSS at most (the GPU slot's process 4.8 GB, the two CPU slots' 2.5 and 1.5 GB). Not measured per notes stage in isolation, and not on the Mac.
+- **What the cache-key change recomputes:** the first song-level analysis of a song computes `separate` and `stem_post` again (new keys). decode, beats and tag are reused or cache hits; chords and a part's notes hit the cache when the new run's raw stems are byte-identical to an earlier run's. Part-level cache entries are untouched.
+- **Storage per analysis:** one AAC file fewer (the mix-minus, 5.1 MB for this song), about 0.35 MB more notes JSON: 30.3 → 25.5 MB for the band song.
+
+**Budgets of 29 §8**
+| Budget | Result |
+|---|---|
+| Song-level Full ≤ +30 % over today's guitar analysis, PC | **Met** (+20 %, +23 % on piano; the other two songs are faster) |
+| The same, Mac | **Not measured**; estimated over the budget because of the solo pre-run (stop point 2 below) |
+| Time until the learner can practise | 88.5 s on the PC for the band song (measured); Mac not measured |
+| Peak memory on the 16 GB Mac | **Not measured** (PC numbers above) |
+| R2 storage lower | **Met** |
+
+**Stop points that came up (decided here, for the owner's gate)**
+1. **Stop point 3, the solo threshold on SW's outputs.** `services/ml/eval/solo_check.py` on the 48 P2p excerpts on disk (`eval/results/song-level/2026-11-29-solo-check.md`): on SW's own drums + bass + vocals the highest solo excerpt is at −9.7 dB and the lowest band excerpt at −8.9 dB; −15 dB catches 23 of 24 solos with no wrong bypass. On htdemucs_6s: −19.5 against −8.3 dB, 24 of 24. The one miss is a rendered solo piano that SW splits into bass and vocals. **Decided:** keep the htdemucs_6s pre-run, as the prompt says for this case. The other option is one line in the map (`solo_check: {threshold_db: -15}`, no `model`): free, 23 of 24.
+2. **Stop point 2, a budget missed, twice.**
+   - *The keys fallback.* As specified it ran for every song: on the no-guitar song the tagger scored piano 0.10 (the 0.03 threshold came from 30-second windows), Mega-53 ran for 80 s and the analysis took 153.9 s against 76.6 s (+101 %), ending with a rough piano part and a rough "other" that aren't in the song. **Decided:** `current_part_only: true`: it runs only when the song is on piano, as it ran only for piano analyses before. After the change the same song takes 64.6 s. The cost of this choice: a synth- or organ-keys song analysed while on another part has no piano part until it is analysed again while on piano.
+   - *The pre-run on the Mac* (estimated, above). **Decided:** shipped with the pre-run, as point 1; the owner chooses at the gate with the Mac in front of them.
+3. **Found by the measurement, not a stop point: a solo piano song.** With the pre-run's six stems kept as parts, the solo piano song got a guitar part with a tab (htdemucs_6s left 2.5 % of the energy in "guitar", 35 % in "other", 41 % in "piano"). **Decided:** when the solo check fires, the song has one part, the instrument, and its stem is the mixture itself. Then: one stem stored, the other notes stages skipped, 34.7 s.
+4. **Stop point 5, another unmerged step changing contracts.** `impl/30-drum-kit-pieces` (one commit, 2026-11-21; s30 is "not started" in `docs/status.md`) changes `separation.ts`, `stems.ts` and `common.ts`. Not waited for: it will have to merge `dev` and take the next schema version.
+5. **Stop point 7, files outside "Owned".** Needed and changed: `splitune_ml_core` (`stage_api.py`, `executor.py`, a worker test) for `skipped`; `stage_notes/drums.py` (the same skip as the other four); `packages/contracts/src/api/{analytics,privacy}.ts` (the nullable instrument) and `analysis/common.ts` (the version); `packages/db/README.md`; music-core goldens (the stamp). `apps/web` is untouched.
+6. **Stop point 4, SW's vocals by ear:** not listened to; open for the gate.
+7. **Stop point 6:** not hit; the baseline is untouched.
+
+**Deviations from doc 29 (all written into it)**
+- §3.2: the solo pre-run kept; a solo song is one part made of the mixture; the keys fallback for the current part only; `separate` gets `part`.
+- §3.4: the skip is decided in `describe`; `required` is not in the notes cache key; no event for a skipped stage.
+- §4: `pipelineVersion` is the deployed commit, so the deploy is the bump.
+- §5: `analyses.create` does not set the song's current part (the web's `songs.update` does); Lite stays per instrument.
+- §9: no regression rows added: the suite scores models, and a song-level run uses the same models and inference settings (SW's vocals rows are in the baseline already).
+
+**Viewed in the local app** (the built-in browser, a local test account, the unchanged web from this worktree): the song-level analysis of the band song opens on Guitar with its tab and chords; the Mix tab lists Guitar (your part), Vocals, Bass, Drums, Piano and Other with all four presets; the six stem files are fetched and no mix-minus is asked for; Play runs (0:02 of 4:04). The solo piano song on Piano opens its Notes roll and plays the original audio (one stem is no mixer for the unchanged web). The banner "We couldn't analyse this song" shows on both: it is the failed `sections` stage of this setup (the known s41b banner).
+
+**Verification (PC, this worktree; local Postgres and SeaweedFS running)**
+- `pnpm lint`: passes (Biome, check-db-access, check-ui-tokens, ruff). It failed on `dev` on the formatting of two s41a report files (`eval/results/sections/2026-11-28*.json`); they are formatted in their own commit.
+- `pnpm typecheck`: 13 of 14 tasks; `@splitune/ml` fails on pyright's 5 known errors in `stage_notes/tests/test_guitab.py` (on `dev` too) and nothing else; its `tsc -p tsconfig.json` run by hand is clean.
+- `pnpm test`: contracts 62, music-core 195, storage 50, audio-engine 69, notation 48, analytics 19, ui-tokens 1371, listening 10, config 1 pass. Turbo stops at the two known failures, so the rest ran by package:
+  - `pnpm --filter @splitune/db test`: 162 pass (in the turbo run its known flaky "claims a run once per due time" failed once);
+  - `pnpm --filter @splitune/node-worker test`: 50 pass, 1 known failure (pg-dump: no `pg_dump` on this PC);
+  - `pnpm --filter @splitune/api test`: 229 pass (22 files; new: `src/pipeline.song.test.ts`, `test/song-level.test.ts`);
+  - `pnpm --filter @splitune/web test`: 402 pass (the web is unchanged);
+  - `cd services/ml && uv run --no-sync pytest -m "not models"` (CPU venv): 416 pass, 1 skipped, 2 known failures (`test_stem_post` ×2, the AAC residual on this PC's FFmpeg).
+- `pnpm contracts:check`: "Generated contracts are up to date." `pnpm --filter @splitune/db check`: "Migrations match the schema."
+- `SPLITUNE_DATASETS_DIR=D:/datasets pnpm eval:regression --smoke` (through `uv run --no-sync splitune-eval regress --smoke`): PASS.
+- **Full `eval:regression` on CUDA: PASS, 0 of 277 values outside tolerance** against the unchanged baseline (`services/ml/eval/results/regression/2026-11-29.md`, code `d0ee2d1` plus the uncommitted solo and fallback changes). Run with the shared CUDA venv's interpreter and this branch's sources first on `PYTHONPATH` (`python -m splitune_eval.cli regress`), as s41a did. The process then exited 1 on its last line: printing "→ path" to a redirected cp1252 stdout raises `UnicodeEncodeError` on Windows after the report is written (`splitune_eval/regress.py`, not changed here).
+- `models` tests on CUDA, the same way: `pytest -m models packages/stage_separation packages/stage_notes`: 6 pass, 2 skipped.
+- Part-level plans: the jobs `planAnalysis` plans for every instrument as Full and Lite and for a URL import are byte-identical to `dev`'s (compared as JSON from both checkouts, then pinned by sha256 in `pipeline.song.test.ts`).
+- Not run: `test:stories` and e2e (the web is unchanged), anything on the Mac.
+
+**Known gaps**
+- The Mac: nothing was run there. Time, memory and the pre-run's cost are estimates.
+- `sections` was not part of the timed runs (no allin1 in the one-venv setup used for the islands).
+- **The unchanged web until s51:**
+  - a song-level analysis whose only stems are the current part, bass and drums gets no mixer and plays the original audio: `mixChannels` takes such a list for a pre-s40a analysis and looks for a mix-minus that isn't there. Likewise a song whose current part is absent, and a solo song (one stem). s51's `mixChannels` change covers all three;
+  - its "Getting ready" list shows five notes stages, and a part that isn't in the song shows as skipped.
+- A wrong solo bypass (a band taken for solo piano) would now leave the song with one part; the check had no wrong bypass on 24 band excerpts here and 57 in step 24.
+- SW's vocals were not listened to.
+- Peak memory per notes stage in isolation was not measured.
+- Local database: the measurement left 18 analyses under local test users (`s49_…`) and their objects in the local bucket.
+
+**Owner actions (the gate)**
+1. Read the timing table and the stop-point decisions above; approve or change: the solo pre-run (`services/ml/config/separation.personal.yaml`, `song.rules.piano.solo_check`), `current_part_only`, SW's vocals (the s29 listening session).
+2. The full `pnpm eval:regression` and the `models` tests were run here on the RTX 3060 (results above); approve them or run them again: `SPLITUNE_DATASETS_DIR=D:/datasets pnpm eval:regression` and `cd services/ml && uv run --no-sync pytest -m models packages/stage_separation packages/stage_notes`, both with a CUDA venv.
+3. On the Mac, after the merge: one Full analysis of a 4-minute song, for the real time and memory.
+4. After the merge: on each worker host `git pull`, `uv sync` in `services/ml` (the Mac), `pnpm workers restart`; then the deploy, which runs migration `0017` and changes the pipeline version.
+
+**Next steps need to know**
+- s50: `analyses.requested_instrument` is null for every new Full analysis; `part_views` has the parts of the song (a key per listed part); `separate` already gets the current part; the song's unique key, `findByAudioHash` and `practice_sessions.instrument` are untouched.
+- s51: `summary.per_instrument` lists the parts in the song, the current part first even when absent (`chords_only`, `notes_unavailable`); a solo song has one stem; the three mixer cases under "Known gaps"; "Look for keys" (29, open questions).
+- s30 (drum kit pieces) must merge `dev` first: it changes the same contract files and needs the next schema version and migration number.
