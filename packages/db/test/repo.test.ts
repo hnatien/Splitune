@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   type Analysis,
@@ -11,6 +11,7 @@ import {
   createRepositories,
   hitRateLimit,
   jobs,
+  practiceSessions,
   queue,
   type SongCursor,
   stageRuns,
@@ -69,7 +70,7 @@ describe('songs', () => {
     expect(await repo.songs.get(alice, song.id)).toBeUndefined()
   })
 
-  it('finds the per-user duplicate by audio hash', async () => {
+  it('finds the per-user duplicate by audio hash, whatever part the song is on', async () => {
     const audioHash = 'f'.repeat(64)
     const song = await repo.songs.create(alice, {
       title: 'Dup',
@@ -77,9 +78,21 @@ describe('songs', () => {
       instrument: 'guitar',
       audioHash,
     })
-    expect((await repo.songs.findByAudioHash(alice, audioHash, 'guitar'))?.id).toBe(song.id)
-    expect(await repo.songs.findByAudioHash(alice, audioHash, 'bass')).toBeUndefined()
-    expect(await repo.songs.findByAudioHash(bob, audioHash, 'guitar')).toBeUndefined()
+    expect((await repo.songs.findByAudioHash(alice, audioHash))?.id).toBe(song.id)
+    await repo.songs.update(alice, song.id, { instrument: 'bass' })
+    expect((await repo.songs.findByAudioHash(alice, audioHash))?.id).toBe(song.id)
+    expect(await repo.songs.findByAudioHash(bob, audioHash)).toBeUndefined()
+  })
+
+  it('holds one song per user and audio, on any part', async () => {
+    const audioHash = '9'.repeat(64)
+    const create = (userId: string, instrument: 'guitar' | 'bass') =>
+      repo.songs.create(userId, { title: 'Same', sourceKind: 'upload', instrument, audioHash })
+    await create(alice, 'guitar')
+    await expect(create(alice, 'bass')).rejects.toMatchObject({
+      cause: { constraint: 'songs_user_audio_key' },
+    })
+    await create(bob, 'bass')
   })
 
   it('pages the library in opened-then-created order', async () => {
@@ -474,6 +487,28 @@ describe('practice sync', () => {
     expect(await repo.practice.recordAttempts(alice, [attempt])).toEqual([attempt.clientAttemptId])
   })
 
+  it('stores the part a session started on, and none for older clients', async () => {
+    const onBass = randomUUID()
+    const unknown = randomUUID()
+    const session = { songId: graph.song.id, startedAt: new Date('2026-11-29T10:00:00Z') }
+    await repo.practice.upsertSessions(alice, [
+      { ...session, clientSessionId: onBass, instrument: 'bass' },
+      { ...session, clientSessionId: unknown },
+    ])
+    // A replay from a client that has moved on to another part does not rewrite it.
+    await repo.practice.upsertSessions(alice, [
+      { ...session, clientSessionId: onBass, instrument: 'guitar', endedAt: new Date() },
+    ])
+    const rows = await db
+      .select()
+      .from(practiceSessions)
+      .where(inArray(practiceSessions.clientSessionId, [onBass, unknown]))
+    expect(Object.fromEntries(rows.map((r) => [r.clientSessionId, r.instrument]))).toEqual({
+      [onBass]: 'bass',
+      [unknown]: null,
+    })
+  })
+
   it('ignores sessions for songs the user does not own', async () => {
     expect(
       await repo.practice.upsertSessions(bob, [
@@ -633,6 +668,45 @@ describe('uploads', () => {
     expect(
       await repo.uploads.transition(alice, row.id, 'pending', { status: 'deleted' }),
     ).toBeUndefined()
+  })
+
+  it('creates one upload when the same file is imported into two songs at once', async () => {
+    const sha = '7'.repeat(64)
+    const since = new Date(Date.now() - 3_600_000)
+    const newSong = () =>
+      repo.songs.create(alice, { title: 'Twice', sourceKind: 'upload', instrument: 'guitar' })
+    const [one, two] = await Promise.all([newSong(), newSong()])
+    const results = await Promise.all(
+      [one, two].map((song) =>
+        repo.uploads.createUnlessDuplicate(alice, upload(song.id, sha), since),
+      ),
+    )
+    const created = results.flatMap((r) => ('upload' in r ? [r.upload] : []))
+    const refused = results.flatMap((r) => ('duplicate' in r ? [r.duplicate] : []))
+    expect(created).toHaveLength(1)
+    expect(refused.map((u) => u.id)).toEqual(created.map((u) => u.id))
+
+    // The same song may start over; another user and an upload abandoned long ago don't count.
+    const winner = created[0]?.songId as string
+    const other = winner === one.id ? two.id : one.id
+    expect(
+      await repo.uploads.createUnlessDuplicate(alice, upload(winner, sha), since),
+    ).toHaveProperty('upload')
+    const bobs = await repo.songs.create(bob, {
+      title: 'Twice',
+      sourceKind: 'upload',
+      instrument: 'guitar',
+    })
+    expect(
+      await repo.uploads.createUnlessDuplicate(bob, upload(bobs.id, sha), since),
+    ).toHaveProperty('upload')
+    expect(
+      await repo.uploads.createUnlessDuplicate(
+        alice,
+        upload(other, sha),
+        new Date(Date.now() + 1000),
+      ),
+    ).toHaveProperty('upload')
   })
 
   it('reports duplicates only for completed uploads of the user', async () => {

@@ -1,4 +1,4 @@
-import { StageName } from '@splitune/contracts'
+import { Instrument, StageName } from '@splitune/contracts'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import { type Database, withUser } from '../client.ts'
 import { enqueue } from '../jobs/queue.ts'
@@ -52,6 +52,9 @@ type AnalysisRow = typeof analyses.$inferSelect
 
 export interface LibraryEntry {
   song: Song
+  // The parts the song has (29 §5): the keys of the part_views of its latest analysis that has
+  // them, in the order of Instrument; empty while none has.
+  parts: Song['instrument'][]
   // The song's latest analysis; stages finished (done, failed or skipped) of those planned, with
   // the decode and beats it reuses from its base analysis counted as finished.
   latestAnalysis: {
@@ -78,6 +81,15 @@ const LIBRARY_STATUS: Record<LibraryStatus, Song['status'][]> = {
   analysing: ['importing', 'analysing'],
   failed: ['failed'],
 }
+
+// The library's instrument filter (29 §5): songs that have the part, by the part_views of their
+// latest analysis that has them; a song without one counts by the part it is on.
+const hasPart = (userId: string, instrument: Song['instrument']) =>
+  sql`coalesce((
+    select jsonb_exists(a.part_views, ${instrument}) from ${analyses} a
+    where a.song_id = ${songs.id} and a.user_id = ${userId} and a.part_views is not null
+    order by a.created_at desc limit 1
+  ), ${songs.instrument} = ${instrument})`
 
 // LIKE pattern for a literal substring.
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
@@ -191,7 +203,7 @@ export function songsRepo(db: Database) {
         const filters: (SQL | undefined)[] = [
           eq(songs.userId, userId),
           query.q === undefined ? undefined : ilike(songs.title, contains(query.q)),
-          query.instrument === undefined ? undefined : eq(songs.instrument, query.instrument),
+          query.instrument === undefined ? undefined : hasPart(userId, query.instrument),
           query.status === undefined
             ? undefined
             : inArray(songs.status, LIBRARY_STATUS[query.status]),
@@ -219,6 +231,20 @@ export function songsRepo(db: Database) {
               eq(analyses.userId, userId),
               inArray(analyses.songId, songIds),
               inArray(analyses.status, ['done', 'partial']),
+            ),
+          )
+          .orderBy(analyses.songId, desc(analyses.createdAt))
+        const withParts = await tx
+          .selectDistinctOn([analyses.songId], {
+            songId: analyses.songId,
+            partViews: analyses.partViews,
+          })
+          .from(analyses)
+          .where(
+            and(
+              eq(analyses.userId, userId),
+              inArray(analyses.songId, songIds),
+              isNotNull(analyses.partViews),
             ),
           )
           .orderBy(analyses.songId, desc(analyses.createdAt))
@@ -307,8 +333,10 @@ export function songsRepo(db: Database) {
           const finishedId = finished.find((a) => a.songId === song.id)?.id
           const stemRow = stems.find((r) => r.analysisId === finishedId)
           const clip = best.find((b) => b.songId === song.id)
+          const partViews = withParts.find((a) => a.songId === song.id)?.partViews ?? {}
           return {
             song,
+            parts: Instrument.options.filter((instrument) => instrument in partViews),
             latestAnalysis,
             stems: stemRow === undefined ? 'none' : stemRow.live ? 'available' : 'expired',
             bestClean:
@@ -354,18 +382,13 @@ export function songsRepo(db: Database) {
         }
       }),
 
-    findByAudioHash: (userId: string, audioHash: string, instrument: Song['instrument']) =>
+    // The same audio is the same song, whatever part it is on (29 §5).
+    findByAudioHash: (userId: string, audioHash: string) =>
       withUser(db, userId, async (tx) => {
         const [row] = await tx
           .select()
           .from(songs)
-          .where(
-            and(
-              eq(songs.userId, userId),
-              eq(songs.audioHash, audioHash),
-              eq(songs.instrument, instrument),
-            ),
-          )
+          .where(and(eq(songs.userId, userId), eq(songs.audioHash, audioHash)))
         return row
       }),
 

@@ -63,14 +63,14 @@ create table songs (
   artist        text,
   source_kind   text not null check (source_kind in ('upload','recording','url','example','licensed')),
   source_url    text,                            -- personal mode URL import (25-personal-mode.md §4)
-  instrument    text not null,                   -- the part the learner is learning
+  instrument    text not null,                   -- the current part: the one the practice screen opens on (29 §4)
   duration_s    numeric(9,3),
   audio_hash    text,                            -- sha256 of canonical PCM; unique per user
   status        text not null default 'importing' check (status in ('importing','analysing','ready','partial','failed','taken_down')),
   last_opened_at timestamptz,
   player_state  jsonb not null default '{}',     -- speed, mix, playback key, view, last position (M5, M14)
   created_at    timestamptz not null default now(),
-  unique (user_id, audio_hash, instrument)
+  unique (user_id, audio_hash)                   -- one song per audio (29 §4, step s50)
 );
 create index on songs (user_id, last_opened_at desc);
 
@@ -171,7 +171,8 @@ create table practice_sessions (
   song_id       uuid not null references songs(id) on delete cascade,
   started_at    timestamptz not null, ended_at timestamptz,
   input_mode    text not null default 'touch',   -- touch | keyboard | pedal | mixed (hands-busy metric)
-  client_session_id uuid not null unique
+  client_session_id uuid not null unique,
+  instrument    text                             -- the part the session started on; null before step s50
 );
 
 create table practice_attempts (
@@ -274,7 +275,7 @@ create table audit_log (
 ```
 
 Notes:
-- `songs.unique(user_id, audio_hash, instrument)` gives per-user dedupe; a second user with the same file gets their own song, analysis and artefacts (D7).
+- `songs.unique(user_id, audio_hash)` gives per-user dedupe, whatever part the song is on (step s50); a second user with the same file gets their own song, analysis and artefacts (D7).
 - `dmca_notices`, `dmca_actions` and `audit_log` deliberately **survive** user deletion (legal record), but hold no audio and only the minimum identifiers counsel requires.
 - Example songs (M13) are owned by a system user; each learner gets a lightweight `songs` row with `source_kind='example'` pointing at shared, Splitune-owned artefacts. This is not a cross-user cache of user content: the content is Splitune's own recordings.
 
@@ -342,7 +343,7 @@ Code: `packages/db` (schema, migrations, RLS, repositories, job queue; protocol 
 - **Stage cache key as computed by the ML worker:** `sha256(scope \n audio_id \n stage \n sorted("model_id@version:weights_sha256", …) \n canonical_json(params))`; newline separators so adjacent fields can't run together. `audio_id` = `audio_hash`, except for `decode`, which produces it: there it is the sha256 of the source file. `params` are the stage's *effective* params (defaults filled in); for decode they include the ffmpeg version.
 - **Cache reuse:** a finished `stage_runs` row with the same key (this analysis first) whose artefact rows all exist and whose objects still match their sha256. Same analysis → no work at all; another analysis → artefacts re-issued under its own keys with `analysis_id`/`user_id`/`artefact_version`/`created_at` rewritten (new sha256, no recompute).
 - **Decoded FLAC lives only on the Mac:** `{ML_CACHE_DIR}/decoded/{audio_hash}.flac` (24-bit). Stages needing audio take `inputs.probe` (for `audio_hash`/`duration_s`) and `inputs.source`; a missing FLAC is re-decoded from `source` and checked against `audio_hash`.
-- **Duplicate audio:** decode sets `songs.audio_hash`/`duration_s`; if that violates `unique (user_id, audio_hash, instrument)` the song is left unchanged and the worker logs `duplicate_audio_hash`. Acting on it (pointing at the existing song) is the API/orchestrator's job (step 09).
+- **Duplicate audio:** decode sets `songs.audio_hash`/`duration_s`; if that violates `unique (user_id, audio_hash)` (with `instrument` until step s50) the song is left unchanged and the worker logs `duplicate_audio_hash`. Acting on it (pointing at the existing song) is the API/orchestrator's job (step 09).
 
 ## Implementation notes (step 09, 2026-10-21)
 - Migration `0005` (generated): `jobs.soft_depends_on bigint[]` (claim waits until those jobs are `done`/`failed`/`cancelled`; failures there cancel nothing) and `analyses.base_analysis_id` (the earlier analysis whose decode + beats this one reuses — Lite → Full upgrade; `on delete set null`).
@@ -363,7 +364,7 @@ Code: `packages/db` (schema, migrations, RLS, repositories, job queue; protocol 
 ## Implementation notes (step 13, 2026-10-22)
 - **Example songs as built:** one bucket in personal mode, so the assets prefix is `assets/examples/{example_id}/{build}/` in `splitune-media` (R2 in production, SeaweedFS locally), `build` = UTC stamp `20261022T090536Z`, so a rebuild never overwrites cached files. Files: `beats.json`, `chords.json`, `stems.json` + `stems/*.m4a|webm`, `notes.<i>.json`, `tab.<i>.json`, `summary.json` (what practice reads). Keys: `examplePrefix`/`exampleKey`/`assertWithin` in `@splitune/storage`.
 - The committed manifest is `apps/api/examples.json` (schema `ExamplesManifest`, `@splitune/contracts/examples-manifest`); the API ships it (or reads `EXAMPLES_MANIFEST`). Runtime needs no system-user rows: the system user (`system`, `ensureSystemUser()`) owns only the build-time analyses.
-- **Claiming** (`examples.claim` repo): a `songs` row (`source_kind 'example'`, status `ready`, found again by `(user, audio_hash, instrument)`), a finished `analyses` row (type `full`, never charged: usage is the ledger) and `artefacts` rows with the shared `object_key`s and `expires_at` null (never swept). Loops keep the device's ids (`on conflict (id) do nothing`). Migration `0009_example_artefacts`: `GRANT INSERT ON artefacts TO app` plus a **restrictive** RLS policy allowing app inserts only for `object_key LIKE 'assets/examples/%'`. Deleting the song deletes the rows; the shared objects stay.
+- **Claiming** (`examples.claim` repo): a `songs` row (`source_kind 'example'`, status `ready`, found again by `(user, audio_hash)`; step s50 notes), a finished `analyses` row (type `full`, never charged: usage is the ledger) and `artefacts` rows with the shared `object_key`s and `expires_at` null (never swept). Loops keep the device's ids (`on conflict (id) do nothing`). Migration `0009_example_artefacts`: `GRANT INSERT ON artefacts TO app` plus a **restrictive** RLS policy allowing app inserts only for `object_key LIKE 'assets/examples/%'`. Deleting the song deletes the rows; the shared objects stay.
 
 ## Implementation notes (step 14, 2026-10-22)
 - Migration `0010_billing_events` (generated): `billing_events (id text pk = provider event id, provider, type, user_id → users on delete cascade, payload jsonb, received_at)` and `subscriptions.renewal_reminder_for` (the period end the yearly reminder was sent for).
@@ -384,6 +385,15 @@ Song-level analysis (`29-song-level-analysis.md` §4), as built:
 - `stage_runs.status = 'skipped'` now also comes from the ML worker: a notes stage with nothing to transcribe ends `skipped` with `error_code` `part_absent` or `stems_unavailable`, no artefact row, and its job `done` (06, step s49 notes).
 - Storage per analysis: see the step s49 entry of `docs/progress-log.md` (six stems or fewer and no mix-minus, against seven files before).
 - Not changed here (s50): the songs' unique key, `practice_sessions.instrument`, `findByAudioHash`. The dashboards' views group a song-level analysis under a null instrument.
+
+## Implementation notes (step s50, 2026-11-29)
+One song per audio and state per part (`29-song-level-analysis.md` §4), as built:
+- Migration `0018_song_identity_and_part_state`: the duplicate merge below, then `songs_user_audio_key unique (user_id, audio_hash)` in place of `songs_user_audio_instrument_key`, and `practice_sessions.instrument` (nullable, checked against the instruments). No grant changes: the workers never read practice data, and `app` has the table.
+- **The merge** (SQL in the migration, so it runs in the migrator's one transaction with the key change): per `(user_id, audio_hash)` group a song that can be practised (`ready` or `partial`) stays before one that cannot, then the one opened most recently (never-opened ones last, then the newest); the others' `loop_clips` and `practice_sessions` move to it (attempts follow their session and clip); the others are deleted and their uploads, analyses, artefact rows and corrections cascade. A moved session gets `instrument` = the deleted song's part, the one thing the merge would otherwise lose. The deleted songs' objects go the way `songs.delete` sends them: two `delete_prefix` jobs per song (now, and after 30 minutes) with `u/<user>/raw/<upload>/` and `u/<user>/a/<analysis>/`; a claimed example's analysis prefix is empty (its objects are the shared ones under `assets/examples/`, which stay). The deleted song's `player_state`, YouTube reference and corrections are not carried over. Songs without `audio_hash` are never merged. Test: `packages/db/test/song-merge.test.ts` migrates a database to `0017`, seeds duplicates and applies `0018`.
+- **A second song of the same audio** (a different file of the same recording, "Import anyway", a second URL import) keeps `audio_hash` null: decode's update violates the key and the ML worker leaves the row as it is, as before. Such a song still plays and analyses; it is only not the audio's song.
+- **Upload dedupe** is by the file's bytes (`uploads.file_sha256`), not by `audio_hash`, and never looked at the instrument. New: `uploadsRepo.createUnlessDuplicate` checks and inserts under one advisory lock per user and file, and also counts another song's upload that is still `pending` and younger than the part URLs' one hour, so two imports of one file started together make one song. `songsRepo.findByAudioHash(userId, audioHash)` has no instrument argument (no caller in the API yet).
+- **Examples:** a claimed example is found again by `(user, audio_hash)` and its analysis by its idempotency key (`example:<id>:<build>`). Two examples are parts of one recording (`stitch-up` guitar and its bass line): the second one claimed adds its analysis to the same example song and puts the song on its part; a replay adds nothing and leaves the part alone. The user's own upload of the recording is reused as it is, with no example analysis added.
+- **Library:** `songsRepo.library` returns each song's `parts` (the keys of `part_views` of its latest analysis that has them, in the order of `Instrument`) and filters `instrument` by them; a song with no such analysis counts by `songs.instrument`.
 
 ## Open questions
 - Values of N (raw upload retention) and M (stem inactivity) — counsel (QL3) and cost data.

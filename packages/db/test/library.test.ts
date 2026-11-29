@@ -125,6 +125,47 @@ describe('library', () => {
     expect(await allTitles(erin, { status: 'ready' })).toEqual(['Alpha'])
   })
 
+  it('lists the parts a song has and filters by them', async () => {
+    const user = await createUser(db)
+    const at = (minute: number) => new Date(`2026-11-29T10:${String(minute).padStart(2, '0')}:00Z`)
+    // Analysed for every part: on guitar, has guitar and bass.
+    const band = await song(user, { title: 'band', createdAt: at(1) })
+    await analysis(user, band.id, {
+      requestedInstrument: null,
+      status: 'done',
+      partViews: { bass: 'tab', guitar: 'tab' },
+    })
+    // The newest analysis with part_views decides; the one still running has none yet.
+    const rerun = await song(user, { title: 'rerun', instrument: 'piano', createdAt: at(2) })
+    await analysis(user, rerun.id, {
+      status: 'done',
+      partViews: { guitar: 'tab', piano: 'roll' },
+      createdAt: at(3),
+    })
+    await analysis(user, rerun.id, {
+      status: 'done',
+      partViews: { piano: 'chords_only' },
+      createdAt: at(4),
+    })
+    await analysis(user, rerun.id, { version: 3, createdAt: at(5) })
+    // Analysed before part_views: counts by the part it is on.
+    const older = await song(user, { title: 'older', instrument: 'bass', createdAt: at(6) })
+    await analysis(user, older.id, { requestedInstrument: 'bass', status: 'done' })
+    await song(user, { title: 'new', instrument: 'guitar', createdAt: at(7) })
+
+    const parts = Object.fromEntries(
+      (await repo.songs.library(user, {})).map((entry) => [entry.song.title, entry.parts]),
+    )
+    expect(parts).toEqual({ band: ['guitar', 'bass'], rerun: ['piano'], older: [], new: [] })
+
+    const titles = async (instrument: Song['instrument']) =>
+      (await allTitles(user, { instrument, sort: 'title' })).sort()
+    expect(await titles('guitar')).toEqual(['band', 'new'])
+    expect(await titles('bass')).toEqual(['band', 'older'])
+    expect(await titles('piano')).toEqual(['rerun'])
+    expect(await titles('vocals')).toEqual([])
+  })
+
   it('refuses a cursor of another sort', async () => {
     const [first] = await repo.songs.library(erin, { sort: 'title', limit: 1 })
     if (!first) throw new Error('no song')

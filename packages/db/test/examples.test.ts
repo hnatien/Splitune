@@ -98,6 +98,57 @@ describe('examples.claim', () => {
     expect((await repo.loops.list(alice, first.song.id)).map((l) => l.id)).toEqual([loopId])
   })
 
+  it('claims two examples of one recording as one song with an analysis each', async () => {
+    const hash = randomUUID().replaceAll('-', '').padEnd(64, '2')
+    const guitar = copy(hash)
+    const bass: ExampleCopy = {
+      ...copy(hash),
+      instrument: 'bass',
+      analysis: { ...guitar.analysis, idempotencyKey: `example:bass-line:${hash}` },
+      artefacts: guitar.artefacts.map((a) => ({
+        ...a,
+        objectKey: a.objectKey.replace('ill-fate', 'bass-line'),
+      })),
+    }
+    const loopId = randomUUID()
+    const first = await repo.examples.claim(alice, guitar, { playerState: {}, loops: [] })
+    const second = await repo.examples.claim(alice, bass, {
+      playerState: { speed_pct: 60 },
+      loops: [loop(loopId)],
+    })
+    expect(second.created).toBe(false)
+    expect(second.song.id).toBe(first.song.id)
+    // The song moves to the part just claimed; its saved state is not overwritten.
+    expect(second.song).toMatchObject({ instrument: 'bass', playerState: {} })
+    expect((await repo.loops.list(alice, first.song.id)).map((l) => l.id)).toEqual([loopId])
+    const bassBeats = await repo.artefacts.get(alice, second.artefactIds.get('beats') ?? '')
+    expect(bassBeats?.objectKey).toContain('bass-line')
+    const opened = await repo.songs.open(alice, first.song.id)
+    expect(opened?.latestAnalysis).toMatchObject({ version: 2, requestedInstrument: 'bass' })
+
+    // Replays of either claim add nothing and leave the song on the part it is on.
+    const guitarAgain = await repo.examples.claim(alice, guitar, { playerState: {}, loops: [] })
+    expect(guitarAgain.artefactIds).toEqual(first.artefactIds)
+    expect(guitarAgain.song.instrument).toBe('bass')
+    expect(
+      (await repo.examples.claim(alice, bass, { playerState: {}, loops: [] })).artefactIds,
+    ).toEqual(second.artefactIds)
+  })
+
+  it("reuses the user's own upload of the recording as it is", async () => {
+    const hash = randomUUID().replaceAll('-', '').padEnd(64, '3')
+    const own = await repo.songs.create(alice, {
+      title: 'My rip',
+      sourceKind: 'upload',
+      instrument: 'piano',
+      audioHash: hash,
+    })
+    const claimed = await repo.examples.claim(alice, copy(hash), { playerState: {}, loops: [] })
+    expect(claimed.song).toMatchObject({ id: own.id, instrument: 'piano', sourceKind: 'upload' })
+    expect(claimed.artefactIds.size).toBe(0)
+    expect((await repo.songs.open(alice, own.id))?.latestAnalysis).toBeUndefined()
+  })
+
   it("never takes over another user's loop id", async () => {
     const hash = randomUUID().replaceAll('-', '').padEnd(64, '1')
     const loopId = randomUUID()

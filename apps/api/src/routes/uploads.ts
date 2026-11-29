@@ -83,26 +83,42 @@ export const uploads = {
       const multipartUploadId = await deps.storage.createMultipartUpload(objectKey, {
         contentType: input.mime,
       })
+      const row = {
+        id,
+        songId: song.id,
+        objectKey,
+        multipartUploadId,
+        partSize,
+        bytes: input.bytes,
+        mime: input.mime,
+        fileSha256: input.file_sha256,
+        rightsWarrantyAt: input.rights_warranty ? new Date() : null,
+        status: 'pending' as const,
+        expiresAt: new Date(Date.now() + RAW_RETENTION_MS),
+      }
+      // Best effort; a failure leaves an incomplete multipart upload behind, so it is logged.
+      const abort = () =>
+        deps.storage.abortMultipartUpload(objectKey, multipartUploadId).catch((error) => {
+          context.log.warn({ err_name: s3ErrorName(error) }, 'multipart abort without an upload')
+        })
       let upload: Upload
       try {
-        upload = await deps.repos.uploads.create(userId, {
-          id,
-          songId: song.id,
-          objectKey,
-          multipartUploadId,
-          partSize,
-          bytes: input.bytes,
-          mime: input.mime,
-          fileSha256: input.file_sha256,
-          rightsWarrantyAt: input.rights_warranty ? new Date() : null,
-          status: 'pending',
-          expiresAt: new Date(Date.now() + RAW_RETENTION_MS),
-        })
+        if (input.allow_duplicate) {
+          upload = await deps.repos.uploads.create(userId, row)
+        } else {
+          // The check above again, now in one step with the insert and counting an import of the
+          // same file that is still on its first part URLs: two imports started at once make one
+          // song (29 §5).
+          const pendingSince = new Date(Date.now() - PUT_TTL_S * 1000)
+          const created = await deps.repos.uploads.createUnlessDuplicate(userId, row, pendingSince)
+          if ('duplicate' in created) {
+            await abort()
+            return { duplicate_of_song_id: created.duplicate.songId as string }
+          }
+          upload = created.upload
+        }
       } catch (error) {
-        // Best effort; a failure leaves an incomplete multipart upload behind, so it is logged.
-        await deps.storage.abortMultipartUpload(objectKey, multipartUploadId).catch((abort) => {
-          context.log.warn({ err_name: s3ErrorName(abort) }, 'multipart abort after failed insert')
-        })
+        await abort()
         throw error
       }
       const { parts, expires_at } = await presignParts(deps.storage, upload, range(partCount))

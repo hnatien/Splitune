@@ -26,14 +26,25 @@ export const StemMix = z.object({
   solo: z.boolean(),
 })
 
-// Resume state (13-import-onboarding-and-youtube-embed.md §5); the client debounces PATCHes.
+const Mix = z.record(z.string(), StemMix) // key = stem_id
+
+// What is remembered for one part of a song (29 §5): its view and its mix.
+export const PartState = z.object({
+  view: RecommendedView.optional(),
+  mix: Mix.optional(),
+})
+
+// Resume state (13-import-onboarding-and-youtube-embed.md §5); the client debounces PATCHes. The
+// view and the mix are per part in `parts`; the top-level `view` and `mix` are what state saved
+// before parts holds, and the fallback for a part without an entry.
 export const PlayerState = z.object({
   speed_pct: z.number().int().min(25).max(200).optional(),
-  mix: z.record(z.string(), StemMix).optional(), // key = stem_id
+  mix: Mix.optional(),
   playback_key_semitones: z.number().int().min(-12).max(12).optional(),
   view: RecommendedView.optional(),
   position_s: z.number().nonnegative().optional(),
   selected_loop_id: z.uuid().nullable().optional(),
+  parts: z.partialRecord(Instrument, PartState).optional(),
 })
 
 export const Song = z.object({
@@ -55,6 +66,8 @@ export const Song = z.object({
 export const LibrarySort = z.enum(['last_practised', 'added', 'title'])
 export const LibraryStatusFilter = z.enum(['ready', 'partial', 'analysing', 'failed'])
 
+// `instrument` keeps the songs that have that part (29 §5): a key of the analysis' part_views, or
+// the song's current part while no analysis of it has part_views.
 export const ListSongsInput = PageInput.extend({
   q: z.string().trim().min(1).max(200).optional(),
   instrument: Instrument.optional(),
@@ -86,7 +99,10 @@ export const BestClean = z.object({
 // (songs.update); null until then.
 export const SongWaveform = z.array(z.number().int().min(0).max(100)).length(96)
 
+// `parts`: the parts the song's analysis found (29 §5), in the order of Instrument; empty until an
+// analysis with part_views has finished.
 export const LibrarySong = Song.extend({
+  parts: z.array(Instrument),
   waveform: SongWaveform.nullable(),
   latest_analysis: LibraryAnalysis.nullable(),
   stems: z.enum(['available', 'expired', 'none']),
@@ -107,10 +123,12 @@ export const SongDetail = Song.extend({
 })
 
 // URL songs are created by import-url and example songs by onboarding, never through this call.
+// `instrument` is the part the song opens on (29 §5); without it, the learner's primary instrument,
+// else guitar.
 export const CreateSongInput = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   artist: z.string().trim().min(1).max(200).optional(),
-  instrument: Instrument,
+  instrument: Instrument.optional(),
   source_kind: z.enum(['upload', 'recording']),
 })
 
@@ -127,7 +145,7 @@ export const UpdateSongInput = z.object({
 
 export const ImportUrlInput = z.object({
   url: z.url({ protocol: /^https?$/ }),
-  instrument: Instrument,
+  instrument: Instrument.optional(), // as in CreateSongInput
   type: AnalysisType,
   download_video: z.boolean().optional(),
 })

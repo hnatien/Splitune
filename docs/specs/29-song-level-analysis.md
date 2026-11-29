@@ -113,7 +113,7 @@ As built (s49): the stage decides in `describe`, before any model is looked up, 
 |---|---|---|
 | `analyses` | `requested_instrument` nullable (null = song-level); new `part_views jsonb` (`{ "<instrument>": "<recommended_view>" }`, written by finalize, null for older analyses) | s49 |
 | `songs` | unique `(user_id, audio_hash, instrument)` → unique `(user_id, audio_hash)`; `instrument` stays not null and means the current part | s50 |
-| `practice_sessions` | new nullable `instrument` (the part practised; null for sessions before this change) | s50 |
+| `practice_sessions` | new nullable `instrument` (the part the session started on; null for sessions before this change, except those the duplicate merge moved, which keep their deleted song's part) | s50 |
 | `loop_clips`, `practice_attempts`, `correction_ops`, `artefacts` | unchanged | — |
 
 - **Existing duplicates.** A library may hold the same audio twice under two instruments. The new unique key can't be added while such rows exist. s50 counts them in the local and the production database first and stops for the owner's choice (Stop point): the proposal is to keep, per group, the song opened most recently, move the others' `loop_clips` and `practice_sessions` to it and delete the others (their analyses and artefact rows cascade; bucket objects go through the existing deletion path). Nothing is deleted without the owner's yes.
@@ -137,7 +137,7 @@ As built (s49): the stage decides in `describe`, before any model is looked up, 
 | Practice sessions input | optional `instrument` | s50 |
 | Analytics | new event `part_switched { from, to, song_ready }` (16 §2) | s50 |
 
-Upload dedupe (`findByAudioHash`) drops its instrument argument: the same audio is the same song.
+Upload dedupe (`findByAudioHash`) drops its instrument argument: the same audio is the same song. As built (s50): the upload duplicate check is by the file's bytes (`uploads.file_sha256`) and never used the instrument; `findByAudioHash` lost its argument and has no caller yet. What s50 added is that two imports of one file started together make one song (04, step s50 notes).
 
 ## 6. Web (`apps/web`)
 Designed in doc 27 before it is built (s51 writes §3.7's part-switcher section first), within docs 26–28: `app/ui` components and tokens only, both themes, stories for every state.
@@ -207,6 +207,13 @@ Where the build decided otherwise than the sections above, they are corrected in
 - **`skipped` from the ML worker** is new: `StageOutput.status` gains `skipped` (`splitune_ml_core`), the one path every notes stage uses (`stage_notes.stage.skip_description` / `skipped`, drums included).
 - **Regression suite:** no rows added. The suite scores models, and a song-level run uses the same models with the same inference settings as part-level runs (SW's vocals rows are already in the baseline); the baseline is untouched.
 - **Not built here:** everything marked s50 or s51. Until s51 the unchanged web keeps its progressive screen; with five notes stages its "Getting ready" list is longer.
+
+## Implementation notes (step s50, 2026-11-29)
+Where the build decided otherwise than §4 and §5, they are corrected in place ("as built"). The rest:
+- **Duplicates (§4):** the merge is the one proposed there, written as SQL in migration `0018` (03, step s50 notes), with one addition: a song that can be practised (`ready` or `partial`) is kept before a failed or unfinished one, whichever was opened last. The local database had two groups; production is the owner's query before the deploy (`docs/progress-log.md`, step s50).
+- **`LibrarySong.parts` and the filter** read the latest analysis that has `part_views`, not the latest analysis: a re-run that is still going ("Find the other parts") must not empty the list. `parts` can hold `other` when it is the song's current part (finalize lists the current part always).
+- **Examples:** two of the three examples are one recording, so "found again by `(user, audio_hash)`" needed a rule for the second one claimed: its analysis is added to the same song and the song moves to its part (03, step s50 notes). The examples are still part-level analyses; rebuilding them song-level (`pnpm examples:build`) would make them one analysis with both parts.
+- **Not built here:** everything marked s51. The web is unchanged but for two test fixtures that needed `parts`; it does not write `player_state.parts`, send `instrument` with a session or send `part_switched` yet.
 
 ## Open questions
 - **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening (the s29 session already holds SW, Kim and Leap v1 on three clips). Still open after s49, which ships SW's vocals: it is part of the owner's gate.

@@ -3301,3 +3301,84 @@ The owner asked for everything to be pushed to `dev`. `impl/49-all-parts-backend
 
 **Next steps need to know**
 - s50 and s51 can start. Until s51, the unchanged web shows no mixer (it plays the original audio) for a song-level analysis whose current part is absent, that has stems only for the part, bass and drums, or that is a solo song.
+
+## 2026-11-29 — Step s50: one song per audio, state per part (done, not merged)
+Branch `impl/50-song-identity-and-part-state` from `dev` (`5435f9e`), worktree `.claude/worktrees/50-song-identity-and-part-state`. Spec: `docs/specs/29-song-level-analysis.md` §4, §5. The owner's instruction for this run was to own the codebase and not ask questions, so the prompt's stop points were not waited at; each is listed under "Stop points" with what was decided.
+
+**Built**
+- **Contracts** (API only; nothing generated changed, `SCHEMA_VERSION` stays 1.10.0): `CreateSongInput.instrument` and `ImportUrlInput.instrument` optional; `PlayerState.parts` (`PartState { view?, mix? }` per instrument) with the top-level `view` and `mix` kept; `LibrarySong.parts`; `PracticeSessionInput.instrument` optional (so the example claim's sessions take it too); the browser event `part_switched { from, to, song_ready }`.
+- **Migration `0018_song_identity_and_part_state`:** `practice_sessions.instrument`; the duplicate merge (below); `songs_user_audio_key unique (user_id, audio_hash)` in place of the three-column key.
+- **DB:** `songsRepo.findByAudioHash(userId, audioHash)`; `songsRepo.library` returns `parts` and filters `instrument` by them; `uploadsRepo.createUnlessDuplicate` (check and insert under one advisory lock per user and file); `examplesRepo.claim` by `(user, audio_hash)` with the example's analysis found by its idempotency key.
+- **API:** `songs.create` and `songs.importUrl` default the part (`primary_instrument`, else guitar); `toLibrarySong.parts`; `uploads.create` uses the atomic check; `practice.sync` and `examples.claim` pass the session's instrument.
+- **Web:** two fixtures got `parts: []` (`features/story-fixtures.ts`, `features/library/song-status.test.ts`), the only compile breaks. No screen changed.
+- **Docs:** "Implementation notes (step s50)" in 03, 04, 13, 16 and 29; 03's DDL and key lines and 04's rows corrected in place.
+
+**Duplicate report (deliverable 1)**
+Local database (`splitune` on the compose Postgres), 24 songs, all with `audio_hash`: **2 groups**.
+
+| User | Title | Part | Status | Last opened | Clips | Sessions | Analyses | Merge |
+|---|---|---|---|---|---|---|---|---|
+| the owner's account | Strawberry Guy - Mrs Magic (Strings Version) | vocals | ready | 2026-10-27 | 0 | 11 | 4 | **kept** |
+| | the same | piano | ready | 2026-10-24 | 0 | 28 | 2 | deleted; its 28 sessions move to the kept song as piano sessions |
+| an s49 test user | s49 solo-piano.flac (song) on piano r2 | piano | ready | 2026-11-29 | 0 | 1 | 1 | **kept** |
+| | s49 solo-piano.flac (song) | guitar | ready | never | 0 | 0 | 1 | deleted |
+
+Production was not queried (the shared context forbids connecting to it). The read-only query for the owner, which lists every song of every duplicate group, the one that would stay first:
+
+```sql
+select s.user_id, left(s.audio_hash, 12) as audio, s.id, s.title, s.instrument, s.status,
+       s.last_opened_at, s.created_at,
+       (select count(*) from loop_clips c where c.song_id = s.id) as clips,
+       (select count(*) from practice_sessions p where p.song_id = s.id) as sessions,
+       (select count(*) from analyses a where a.song_id = s.id) as analyses,
+       row_number() over (
+         partition by s.user_id, s.audio_hash
+         order by (s.status in ('ready', 'partial')) desc, s.last_opened_at desc nulls last,
+                  s.created_at desc, s.id
+       ) = 1 as kept
+from songs s
+where s.audio_hash is not null
+  and exists (select 1 from songs o where o.user_id = s.user_id and o.audio_hash = s.audio_hash
+                and o.id <> s.id)
+order by s.user_id, s.audio_hash, kept desc;
+```
+
+A claimed example pair (`stitch-up` and its bass line share one recording) shows up as a group there if both were claimed.
+
+**Stop points (not waited at)**
+1. **The duplicate report and deleting song rows.** The merge of 29 §4 is in the migration as proposed, with one addition: a `ready` or `partial` song is kept before a failed or unfinished one whichever was opened last. Alternative if the owner wants no deletion: before the deploy, set `audio_hash = null` on the songs the query marks `kept = false`; the migration then merges nothing and those songs stay as separate songs without a hash. Nothing has run against production: the merge happens when the deploy runs migration `0018`.
+2. **A contract change that breaks stored state or a client call.** None: every change is optional or an added output field. The old web keeps working against the new API (its e2e run below).
+3. **Another unmerged contracts step.** `impl/30-drum-kit-pieces` (one commit, 2026-11-21) changes `analysis/stems.ts`, `api/flags.ts` and the generated contracts. Not waited for, as in s49: this step touches none of those files, and s30 has to merge `dev` and take migration number `0019` if it needs one.
+4. **A file outside "Owned".** `packages/db/src/repo/uploads.ts` (new method `createUnlessDuplicate`): the acceptance criterion "two concurrent uploads of the same audio create one song" needs the check and the insert in one transaction, and the repo is where transactions live. Nothing billable.
+
+**Deviations from the docs and why**
+- **Upload dedupe is not `findByAudioHash`** (29 §5 assumed it): it is by the file's bytes and never looked at the instrument, so "returns the existing song whatever its current part" already held; a test now pins it. `findByAudioHash` lost its argument and still has no caller.
+- **Two concurrent uploads make one song** through `uploads.create`, not through the songs key: the browser creates the song row before the upload, so the second import's empty song exists for a moment and the client deletes it on `duplicate_of_song_id`, as it already does. A pending upload counts as a duplicate only while it is under an hour old (the life of its first part URLs), so an abandoned upload does not block the file for the seven days its row lives.
+- **Examples:** two examples share one recording, so the second one claimed adds its analysis to the same song and moves the song to its part (03 notes). The user's own upload of the recording is reused without an example analysis.
+- **`parts` and the filter** read the latest analysis that has `part_views`, not the latest analysis (29 notes).
+- **Moved sessions get their part** (`practice_sessions.instrument` = the deleted song's instrument); every other existing session stays null as 29 §4 says.
+
+**Verification (PC, 2026-11-29; local compose Postgres and SeaweedFS)**
+- `pnpm lint`: pass.
+- `pnpm exec turbo run typecheck --filter=!@splitune/ml`: pass (13 tasks). Pyright not run: the worktree has no ML venv and no Python changed.
+- `pnpm contracts:check` (shared ML venv): "Generated contracts are up to date."
+- `pnpm --filter @splitune/db check`: "Migrations match the schema."
+- `pnpm exec turbo run test --filter=!@splitune/ml --continue`: contracts 66, analytics 19, music-core 195, notation 48, audio-engine 69, storage 50, ui-tokens 1371, web 402 pass; db 171 of 172, node-worker 50 of 51, api 238 of 240. The four failures are the ones `00-shared-context.md` lists for this PC: db `lifecycle.test.ts` "claims a run once per due time", node-worker pg-dump (no `pg_dump`), and api `pipeline.test.ts` ×2, which pass when run alone with the shared ML venv (`vitest run test/pipeline.test.ts`: 2 of 2).
+- New tests: `packages/db/test/song-merge.test.ts` (4: the merge on a database migrated to `0017` and seeded), `packages/db/test/{repo,library,examples}.test.ts` (7 added), `apps/api/test/song-identity.test.ts` (11), `packages/contracts/src/api/songs.test.ts` (4).
+- Stories: `pnpm --filter @splitune/web test:stories --project=storybook app/features/library app/features/import`: 56 pass (the stories that use the changed fixture). The whole story run and WebKit were not run.
+- E2E: `pnpm --filter @splitune/web build`, then `pnpm exec playwright test --project=chromium` in `apps/web` (its own throwaway database, mock ML worker on the shared venv): 83 pass, 5 skipped, 12.8 min. The other six browser projects were not run.
+- Not run: pytest (`pnpm test`'s ML half fails to start without a venv in the worktree; no Python changed).
+
+**Known gaps**
+- The data export has no `practice_sessions[].instrument`, and `GET /v1/progress` does not return it (the export contract and `apps/node-worker` are outside this step).
+- The ML worker's docstring on the duplicate key still says "audio and instrument" (`services/ml`, not this step's); its behaviour is right for the new key.
+- The examples are still part-level analyses, one per part.
+
+**Owner actions**
+- Run the query above on production and look at what would be deleted; answer by doing nothing (the merge runs) or by clearing `audio_hash` on the songs to keep apart.
+- Back the production database up before the deploy (`25` §7): migration `0018` deletes the merged songs' rows, and their objects 0 and 30 minutes later through the node worker.
+- The deploy runs migrations `0017` (if s49 is not deployed yet) and `0018`. No worker update is needed for s50.
+
+**Next steps need to know**
+- s51 writes `player_state.parts`, sends `instrument` with each practice session and `part_switched` on a switch, reads `LibrarySong.parts` for the tile, and can drop `instrument` from `songs.create` and `songs.importUrl`.
+- `impl/30-drum-kit-pieces` must merge `dev` first; its next migration is `0019`.
