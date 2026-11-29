@@ -3006,3 +3006,27 @@ Branch `impl/s40b-mixer` (worktree `.claude/worktrees/s40b-mixer`) from `dev` at
 - **Songs already in a library have no waveform** until they are opened in Practice once; until then the lead and their tiles show the instrument's drawing.
 - **Production:** nothing deployed. The migration runs by itself before a deploy (`preDeploy` in `infra/railway/railway.ts`).
 - Clips and sections on the lead's waveform (the first mockup showed clips) are not built.
+
+## Song-level analysis: audit and spec (2026-11-28)
+
+**Instruction (owner):** change the analysis flow so that a learner adds a song once, the system works out every instrument in it, and the learner switches instruments to practise without analysing again; audit whether it is feasible, then "write the spec".
+
+**Audit (code and docs read at `2c6a3a1`; nothing run):** feasible. Stems (s40a), the notes stages (they read a stem whether its role is `target` or `extra`), finalize (`instruments[]`, `summary.per_instrument[]`) and the mixer (s40b) already handle several instruments. What ties an analysis to one instrument: the planner (`separate` with `instrument`, one notes stage), the separation target (mix-minus, the two-stem vocals head, piano's `solo_check` and `fallback_when_silent`), the song's unique key `(user, audio_hash, instrument)`, the analysis idempotency key, `analyses.recommended_view` and the web's part question.
+
+**Written (no code changed)**
+- `docs/specs/29-song-level-analysis.md`: the design. Separation with `scope: song` and role `part`, no mix-minus; `notes.<i>` for every part, `skipped` / `part_absent` when the stem is empty; finalize over present parts and `analyses.part_views`; one song per audio with `songs.instrument` as the current part; per-part view and mix; the part switcher.
+- Step prompts `s49-all-parts-backend.md`, `s50-song-identity-and-part-state.md`, `s51-part-switcher.md`; rows in `docs/steps/README.md`, `docs/specs/README.md`, `docs/status.md`; the spec range in `docs/README.md` and `CLAUDE.md`.
+
+**Decisions in the spec (the lead's; for the owner)**
+1. **Vocals come from SW's own output**, not a second run with a vocals head (+136 s on the M4). Step 28 measured SW above Kim; the listening decision is still open, and s49 stops if the owner's ear rejects it.
+2. **No mix-minus for a song-level run:** the band is every stem but the part, as the mixer already does for whole runs.
+3. **Absence is decided by `stem_post`'s empty check**, not by the tagger (s40a, G3).
+4. **The mixture fallback runs for the current part only** when separation fails.
+5. **`Separation.target` becomes optional**: the one contract change that isn't additive.
+6. **Old analyses are never rewritten;** an older song gets "Find the other parts" (a free re-run through the pipeline-version rule).
+
+**Owner's decision, same day:** the practice screen opens only when the whole analysis has finished; nothing is shown early. Doc 29 §6 replaces the progressive Getting ready states with a waiting screen (s51), the planner gives no part a head start, and per-part finalize is dropped. The cost, stated in 29 §8: the wait before practising goes from seconds to the whole analysis (about 3 minutes or more on the M4 for a 4-minute song).
+
+**Not verified:** every number in 29 §8 is from earlier log entries or is a budget to measure; piano, bass and vocals notes stages have no whole-song timing; the solo-piano threshold is unmeasured on SW's outputs; duplicate songs in production are not counted. s49's first deliverable is the estimate and s50's is the duplicate count.
+
+**Next step needs to know:** `impl/s41a-sections` is unmerged and changes `pipeline.ts` and contracts, so s49 starts after it. The deferred s44 also names migration `0017`.

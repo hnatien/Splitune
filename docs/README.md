@@ -8,8 +8,8 @@ Splitune is a web-first practice app for people learning an instrument. A learne
 | Folder / file | What it is | Read it when |
 |---|---|---|
 | [`status.md`](status.md) | One table: every step, its state, open owner checks | You want to know what exists |
-| [`specs/`](specs/README.md) | The build specs `00`–`28`: stack, architecture, contracts, ML pipeline, music algorithms, audio engine, UI, ops | You build or change something |
-| [`steps/`](steps/README.md) | One prompt per implementation step (`s01`–`s45`; the redesign steps are `s31a`–`s46`), each run by a fresh agent session | You start a step |
+| [`specs/`](specs/README.md) | The build specs `00`–`29`: stack, architecture, contracts, ML pipeline, music algorithms, audio engine, UI, ops, song-level analysis | You build or change something |
+| [`steps/`](steps/README.md) | One prompt per implementation step (`s01`–`s51`; the redesign steps are `s31a`–`s46`), each run by a fresh agent session | You start a step |
 | [`progress-log.md`](progress-log.md) | What each step actually built, decided, verified and left open, newest at the bottom | You need the history or a step's details |
 | [`research/`](research/README.md) | The evidence behind the specs (2026-10-20, plus the 2026-11-07 separation and instrument research): ML models, users, UX, market, legal, decisions D1–D13 | You need to know *why* |
 

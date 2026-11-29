@@ -61,6 +61,7 @@ The original commercial constraints (user files only, per-user storage, licence 
 | 26 | `26-design-system.md` | Black-and-white visual direction after OpenAI's interface language (s46; no accent colour, the ink as primary action and "now", colour only for status, stems and hands), Dark/Light themes, tokens with verified contrast and a CVD-tested stem palette, confidence encoding, Figtree type + reading sizes by distance, targets, shape, motion, brand marks, component inventory. Visual source: the code (`packages/ui-tokens`, `apps/web/app/ui`, Storybook); `redesign/mockups/` (Night Rehearsal) and `assets/design/reference.html` (Music Stand) are history, not sources |
 | 27 | `27-screens-flows-and-content.md` | Shells and navigation, every screen's layout and states, practice regions + progressive states, voice/terminology/style, message catalogue |
 | 28 | `28-ui-quality-and-design-review.md` | Storybook workbench, token/a11y/visual-regression checks, design QA checklist, usability rounds, review rubric |
+| 29 | `29-song-level-analysis.md` | One analysis per song instead of per instrument: separation without a target, a notes stage for every present part, song identity by audio, the part switcher (steps s49–s51) — overrides 03, 04, 05, 06, 12, 13, 14, 23 and 27 where they differ |
 
 ## The steps at a glance
 ```mermaid
