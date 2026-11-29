@@ -24,6 +24,9 @@ import { recommendView, type ViewsConfig } from './views.ts'
 // finalize (06 §2): notes + beats + chords → tab.* and render.* (music-core buildTab) and the
 // per-instrument summary that drives the chords-only fallback, plus the fallback sections (21 V3:
 // music-core's "Part A/B/C" from the chords) when the allin1 stage failed or didn't run (Lite).
+// A song-level analysis (29 §3.5) plans a notes stage for every part: finalize then lists the
+// parts that are in the song (a stem stem_post kept, or notes), the song's current part first and
+// always, and a part that isn't there never makes the analysis partial.
 // Pure: the worker does the I/O.
 
 type InstrumentName = z.infer<typeof Instrument>
@@ -43,7 +46,10 @@ export interface FinalizeInputs {
 }
 
 export interface FinalizeOptions {
+  // What the analysis was planned for: one instrument, or with `scope: 'song'` the song's current
+  // part and then every other part with a notes stage.
   instruments: readonly InstrumentName[]
+  scope?: 'song'
   fingeringMode?: FingeringMode
   // lite runs no separation or transcription: only missing chords make it partial.
   profile?: 'full' | 'lite'
@@ -58,7 +64,8 @@ export interface FinalizeResult {
   // The fallback sections to write; absent when the stage's own exist, without chords, or when
   // the chords show a single part (no fake sections). Sections never make an analysis partial.
   sections?: z.infer<typeof Sections>
-  // partial: some part of the requested result is missing (notes, chords or stems).
+  // partial: some part of the requested result is missing (chords, stems, or the notes of an
+  // instrument; in a song-level analysis only of a part that is in the song).
   status: 'done' | 'partial'
 }
 
@@ -131,7 +138,16 @@ export function finalize(
   views: ViewsConfig,
 ): FinalizeResult {
   const tabs: FinalizeResult['tabs'] = []
-  const perInstrument = options.instruments.map((instrument) => {
+  const hasStem = (i: InstrumentName) => isolatedStemQuality(inputs.stems, i) !== undefined
+  // The current part is listed even when absent (chords only, notes_unavailable), so the screen
+  // has something to say.
+  const listed =
+    options.scope === 'song'
+      ? options.instruments.filter(
+          (i, index) => index === 0 || hasStem(i) || inputs.notes[i] !== undefined,
+        )
+      : options.instruments
+  const perInstrument = listed.map((instrument) => {
     const notes = inputs.notes[instrument]
     if (notes !== undefined && !('hits' in notes) && instrumentProfile(instrument).tab) {
       const lowBandEnergy = Object.fromEntries(
@@ -180,7 +196,9 @@ export function finalize(
     inputs.chords === undefined ||
     (options.profile !== 'lite' &&
       (inputs.stems === undefined ||
-        options.instruments.some((i) => inputs.notes[i] === undefined)))
+        listed.some(
+          (i) => inputs.notes[i] === undefined && (options.scope !== 'song' || hasStem(i)),
+        )))
   return {
     tabs,
     summary,

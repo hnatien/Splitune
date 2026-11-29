@@ -116,12 +116,78 @@ class InstrumentSpec(BaseModel):
     fallback_when_silent: FallbackWhenSilent | None = None
 
 
+class SongSoloCheck(BaseModel):
+    # Song-level run: with a `model`, that model runs before the chain as in a part-level run
+    # (SoloCheck: when the song is the instrument alone the chain is skipped). Without one the
+    # chain always runs and the check reads the chain's own drums, bass and vocals outputs.
+    # Either way, when it fires the song has one part, the instrument, whose stem is the mixture
+    # itself, and the instrument's notes use the mixture.
+    model: str | None = None
+    threshold_db: float
+
+
+class SongFallbackWhenSilent(FallbackWhenSilent):
+    # Song-level run: with `current_part_only` the fallback model runs only when the instrument
+    # is the part the song is on (`params.part`), as it ran only for that instrument's learners
+    # in a part-level run. The tagger scores piano at 0.03 or more on whole songs without keys
+    # (step s49), so without it the model would run on most songs that have no piano.
+    current_part_only: bool = False
+
+
+class SongRules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    solo_check: SongSoloCheck | None = None
+    fallback_when_silent: SongFallbackWhenSilent | None = None
+
+
+class SongSpec(BaseModel):
+    # A song-level run (29 §3.2): one chain for every part, each output mapped to an instrument
+    # kept, and the per-instrument rules that part-level chains carry on their instrument.
+    model_config = ConfigDict(extra="forbid")
+    chain: list[str] = Field(min_length=1)
+    rules: dict[Instrument, SongRules] = Field(default_factory=dict[Instrument, SongRules])
+
+
 class SeparationConfig(BaseModel):
     version: int
     models: dict[str, ModelSpec]
     instruments: dict[Instrument, InstrumentSpec]
+    song: SongSpec | None = None
     keep: list[Instrument]
     keep_min_prob: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _song_is_usable(self) -> Self:
+        if self.song is None:
+            return self
+        for model in self.song.chain:
+            if model not in self.models:
+                raise ValueError(f"song: unknown model {model}")
+        for name, rules in self.song.rules.items():
+            for model in self.song.chain:
+                if name not in self.models[model].outputs.values():
+                    raise ValueError(f"song: {model} has no {name} output")
+            check = rules.solo_check
+            if (
+                check is not None
+                and check.model is not None
+                and (
+                    check.model not in self.models
+                    or name not in self.models[check.model].outputs.values()
+                )
+            ):
+                raise ValueError(f"song: solo check model {check.model} has no {name} output")
+            fallback = rules.fallback_when_silent
+            if fallback is not None and (
+                fallback.model not in self.models
+                or name not in self.models[fallback.model].outputs.values()
+            ):
+                raise ValueError(f"song: fallback model {fallback.model} has no {name} output")
+        # separation.json records one solo bypass and one silent fallback.
+        for rule in ("solo_check", "fallback_when_silent"):
+            if sum(getattr(r, rule) is not None for r in self.song.rules.values()) > 1:
+                raise ValueError(f"song: {rule} on more than one instrument")
+        return self
 
     @model_validator(mode="after")
     def _chains_are_usable(self) -> Self:

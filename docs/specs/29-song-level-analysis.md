@@ -11,7 +11,7 @@ The owner's decision of 2026-11-28: a learner adds a song once, Splitune works o
 
 ## TL;DR
 - **One analysis per song, not per instrument.** A Full analysis separates once, transcribes every part that has a notes stage and is present in the song, and finalizes all of them. `analyses.requested_instrument` is null for such a run.
-- **Separation has no target.** One six-stem run (BS-Roformer-SW, then `htdemucs_6s`) yields every stem. No mix-minus is written: the mixer already plays each stem (s40b), and "the band" is every stem but the part.
+- **Separation has no target.** One six-stem run (BS-Roformer-SW, then `htdemucs_6s`) yields every stem. No mix-minus is written: the mixer already plays each stem (s40b), and "the band" is every stem but the part. A song that is one instrument alone (the piano solo check) has one part, and its stem is the recording itself.
 - **A part that isn't in the song is skipped, not guessed.** Each `notes.<instrument>` stage ends as `skipped` when `stem_post` found its stem empty. The tagger doesn't decide: its scores on full mixes are too low (s40a, G3).
 - **The practice screen opens only when the whole analysis has finished** (owner's decision, 2026-11-28). Until then the song shows its progress and nothing to play: no early chords, no source audio, no part arriving before the others. This replaces the progressive states of docs 12, 13 and 27.
 - **Switching a part is a client action.** The stems are already decoded and the artefacts already listed, so the switch changes which notes, tab and "Your part" channel are shown. Position, speed, loop and clips stay.
@@ -48,7 +48,7 @@ Lite is unchanged (no separation, no notes).
 
 ### 3.1 Planner (`apps/api/src/pipeline.ts`)
 - A song-level plan adds `notes.<i>` for every instrument whose profile has a notes stage and whose flag, if any, is on. Edges per stage are as today (hard `decode`, soft `stem_post`, plus soft `beats` where the stage reads them).
-- `separate` gets `params: { scope: 'song' }` instead of `instrument`.
+- `separate` gets `params: { scope: 'song', part: <current part> }` instead of `instrument` (as built: `part` only decides rules that are for the current part, §3.2, and is not in the cache key).
 - Every notes job has the analysis' priority: nothing is shown before the whole analysis ends (§6), so no part needs to finish first. The current part's notes stage carries `params.required: true`, each other one `required: false` (§3.4).
 - `finalize` gets `instruments:` every planned part (current part first) and `tab.<i>` / `render.<i>` outputs for each fretted one.
 - A part-level plan (an explicit `instrument`) stays available to the planner for tests and the examples build; the API no longer asks for it (§5).
@@ -60,15 +60,15 @@ Lite is unchanged (no separation, no notes).
     chain: [bs_roformer_sw, htdemucs_6s]
     rules:
       piano:
-        solo_check: {threshold_db: -15}          # on the chain's own outputs, see below
-        fallback_when_silent: {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03}
+        solo_check: {model: htdemucs_6s, threshold_db: -15}   # the pre-run stays, see below
+        fallback_when_silent: {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03, current_part_only: true}
   ```
   `htdemucs_ft` is not in the chain: its four stems fold guitar and piano into "other".
 - Every output mapped to an instrument is kept with the new role **`part`** (`other` included). There is no target, no complement and no mix-minus.
 - **Vocals** come from the chain's own vocals output. Step 28 measured SW 0.2–0.4 dB uSDR above the current Kim head on most clips; the listening decision is still open (s29). A dedicated vocals head as a second run (+136 s on the M4 for a 4-minute song, s07b) is not planned. If the owner's listening rejects SW's vocals, s49 stops and proposes that second run as an option (Stop point).
-- **Piano solo check.** Today a fast `htdemucs_6s` pre-run decides and, when it fires, replaces the chain. In a song-level run the chain always runs, so the check reads the chain's own drums + bass + vocals level against the mixture. `solo_bypass` in `separation.json` then means "the song is that instrument alone": `notes.piano` transcribes the mixture with the `solo` transcriber as today, and the stems are kept as separated. The −15 dB threshold was measured on `htdemucs_6s` (24/24 solos, 0/57 band excerpts, step 24): s49 re-measures it on SW's outputs with the P2p items before using it, and keeps the pre-run if SW can't separate the two groups.
-- **Fallback when silent** keeps its rule and now names its instrument: after the chain, a piano stem below the threshold while the tagger heard piano is replaced by the fallback model's mapped outputs, and "other" becomes the mixture minus every other kept stem (s40a).
-- `plan()`'s effective params (the cache key) hold `scope`, the chain, each model's inference, the rules and `STEM_STORE`. Part-level params are untouched, so old cache entries stay valid for part-level runs.
+- **Piano solo check (as built, s49).** The `htdemucs_6s` pre-run stays: it runs before the chain and, when its drums + bass + vocals are below −15 dB of the mixture, the song is piano alone. The chain is then skipped, **the song has one part, piano, and its stem is the mixture itself**, and `notes.piano` transcribes the mixture with the `solo` transcriber as today. `solo_bypass` in `separation.json` names the instrument. The pre-run's own six stems are not kept as parts: on a solo piano recording (SMD, Bach BWV 849) `htdemucs_6s` left 41 % of the energy in "piano", 35 % in "other" and 2.5 % in "guitar", which the first build listed as a guitar part with a tab. The proposal was to read the level from the chain's own outputs instead; s49 measured that on the 48 P2p excerpts on disk (`services/ml/eval/results/song-level/2026-11-29-solo-check.md`): on SW's outputs the highest solo excerpt is at −9.7 dB and the lowest band excerpt at −8.9 dB (0.8 dB apart; −15 dB catches 23 of 24 solos), against −19.5 and −8.3 dB on `htdemucs_6s` (24 of 24, 0 wrong). One rendered solo piano that SW splits into its bass and vocals outputs can't be told from a band, so no threshold on SW decides it. The map still accepts a `solo_check` without `model` (the chain then always runs and the check reads its outputs), which costs nothing extra and misses that kind of solo; the cost of the pre-run is in §8.
+- **Fallback when silent** keeps its rule and now names its instrument: after the chain, a piano stem below the threshold while the tagger heard piano is replaced by the fallback model's mapped outputs, and "other" becomes the mixture minus every other kept stem (s40a). **As built (s49) it runs only when piano is the song's current part** (`current_part_only: true`; the planner passes the part as `separate`'s `params.part`), as it ran only for piano learners before. Without that limit it missed the budget: on a whole song without keys (the bass, drums and vocals of MUSDB "Mallory") the tagger scored piano 0.10, above the 0.03 that step 29 set on 30-second windows, so Mega-53 ran for 80 s on the RTX 3060 (the analysis took 154 s against 77 s) and made a rough piano part and a rough "other" that aren't in the song. A song on another part whose keys SW misses therefore has no piano part until it is analysed again while on piano (`analyses.rerun`).
+- `plan()`'s effective params (the cache key) hold `scope`, the chain, each model's inference, the rules and `STEM_STORE`. Part-level params are untouched, so old cache entries stay valid for part-level runs. The current part is not in the key; only the fallback's yes/no is, so songs on any part but piano share one key.
 
 ### 3.3 `stem_post`
 - Alignment lag: from the sum of the kept stems against the mixture (there is no target to take it from).
@@ -87,11 +87,14 @@ Lite is unchanged (no separation, no notes).
 
 The mixture fallback runs for the current part only: five mixture transcriptions would be slow (YourMT3+ for piano peaks near 14 GB on the Mac, step 08) and mostly wrong.
 
+As built (s49): the stage decides in `describe`, before any model is looked up, and `run` returns `skipped` with the reason; the worker completes the job, writes the stage run as `skipped` with that `error_code`, records no artefact and sends no `stage.completed` or `stage.failed` (only `progress`). `required` is not part of the notes cache key. With a separation but without `stems.json` (stem_post failed) nothing is known about presence and the raw stem is transcribed, as before.
+
 ### 3.5 `finalize`
 - `summary.per_instrument` lists every **present** part, the current part first. An absent part is not listed. If the current part is absent it is listed with `recommended_view: chords_only` and reason `notes_unavailable`, so the screen has something to say.
 - `partial` when chords are missing, stems are missing, or a present part has no notes. A skipped absent part never makes an analysis partial.
 - Writes `analyses.part_views` (§4) and, for old readers, `recommended_view` = the current part's view at that moment.
 - Finalize runs once, after every notes stage, and its end is what opens the practice screen (§6).
+- As built (s49): finalize gets `params.scope: song` and takes "present" from what it reads: a part is listed when `stems.json` has its isolated stem or its notes exist (the solo instrument, the mixture fallback). `part_views` is written for every analysis finalized from now on, part-level ones included (one key).
 
 ### 3.6 Artefact contracts (`packages/contracts/src/analysis`)
 | Schema | Change |
@@ -115,14 +118,14 @@ The mixture fallback runs for the current part only: five mixture transcriptions
 
 - **Existing duplicates.** A library may hold the same audio twice under two instruments. The new unique key can't be added while such rows exist. s50 counts them in the local and the production database first and stops for the owner's choice (Stop point): the proposal is to keep, per group, the song opened most recently, move the others' `loop_clips` and `practice_sessions` to it and delete the others (their analyses and artefact rows cascade; bucket objects go through the existing deletion path). Nothing is deleted without the owner's yes.
 - **Idempotency key** of a song-level analysis: user, source, type, pipeline version, config profile. No instrument.
-- **`pipelineVersion` is bumped** with s49, so re-analysing an older song is free by the existing rule (23 §2: a re-run after a model upgrade never uses an allowance).
+- **`pipelineVersion` is bumped** with s49, so re-analysing an older song is free by the existing rule (23 §2: a re-run after a model upgrade never uses an allowance). As built: the version is the deployed commit (`RAILWAY_GIT_COMMIT_SHA`), so the deploy of s49 is the bump; there is no constant to edit.
 - **Reuse:** a song-level re-run of a part-level song reuses decode and beats through `reusableStages`, as a Lite → Full upgrade does.
 - `usage_ledger.kind = 'extra_instrument'` (14, 23) has no writer any more. The value stays in the check constraint for old rows.
 
 ## 5. API (`packages/contracts/src/api`, `apps/api`)
 | Procedure | Change | Step |
 |---|---|---|
-| `analyses.create` | `instrument` optional and ignored for planning scope: every Full analysis is song-level. It may still set the song's current part | s49 |
+| `analyses.create` | `instrument` optional and ignored for planning scope: every Full analysis is song-level. As built it does not set the song's current part (the web sends `songs.update` first); it only says which part the plan is built around (default: the current part). Lite stays per instrument | s49 |
 | `analyses.rerun` | re-runs as song-level whatever the previous run was | s49 |
 | `Analysis.requested_instrument` | nullable | s49 |
 | `LibraryAnalysis.recommended_view` | `part_views[song.instrument]`, else the stored `recommended_view` | s49 |
@@ -170,6 +173,26 @@ Worker hosts: a song analysed on one machine can't be finished on the other (`25
 
 Existing songs are not re-analysed automatically. The `separate` and `stem_post` cache keys of a song-level run are new, so the first song-level analysis of any song computes everything after beats.
 
+### 8.1 Measured in s49 (PC: RTX 3060, CUDA, warm models, 2026-11-29)
+Three 4-minute songs through the local stack, each as the guitar analysis `dev` plans today and as the song-level analysis (five notes stages, `v1.drums` on). `sections` did not run in this setup (it failed at once in both); on a CUDA worker it adds the same time to both. Full table: step s49 in `docs/progress-log.md`.
+
+| Song | Today (guitar) | Song-level | Change | Stored |
+|---|---|---|---|---|
+| Band (MUSDB "Mallory", 244 s) | 73.8 s | 88.5 s | +20 % | 30.3 → 25.5 MB (7 → 6 stem files) |
+| The same, the song on piano | 73.8 s | 90.8 s | +23 % | 25.5 MB |
+| Solo piano (SMD, Bach BWV 849, 239 s) | 63.6 s | 34.7 s | −45 % | 10.6 → 5.1 MB (one stem) |
+| No guitar, no piano (bass + drums + vocals of "Mallory") | 76.1 s | 64.6 s | −15 % | 17.6 → 11.2 MB |
+
+| Budget | Result |
+|---|---|
+| A song-level Full analysis takes at most +30 % over today's guitar analysis, PC | **Met:** +20 % and +23 % on the band song, faster on the other two. Of the +14.7 s, about 12 s is `separate` (the solo pre-run) and the rest the wait for the slowest notes stage |
+| The same on the Mac | **Not measured; at risk.** Estimated from logged M4 numbers: the `htdemucs_6s` pre-run is 51 s warm for this song (step 07b) on a guitar analysis of about 170–190 s (step 09's estimate, SW 187 s), so +27–30 % before the notes stages (`notes.piano` about 22 s on MPS, step 18). The owner's choice at the gate: keep the pre-run (solo piano is found on 24 of 24 excerpts), or drop its `model` so the check reads SW's outputs for free (23 of 24) |
+| Time until the learner can practise (create → `analysis.done`) | 88.5 s for the band song on the PC; on the Mac estimated at 4 to 4.5 minutes (not measured) |
+| Peak memory on the 16 GB Mac | **Not measured.** On the PC during a song-level analysis: GPU memory in use peaked at 4.1 GB (`separate`) and 3.8 GB during the notes stages; the island processes together peaked at 7.9 GB RSS with warm models (the GPU slot's 4.8 GB, the CPU slots' 2.5 and 1.5 GB). New in a song-level run: Transkun (GPU slot) beside Guitab and Basic Pitch (the two CPU slots). YourMT3+ runs only when separation failed and piano is the current part, so never beside separation |
+| R2 storage lower | **Met:** 25.5 MB against 30.3 MB for the band song (no mix-minus); fewer still when parts are absent |
+
+The keys fallback (Mega-53) is outside these numbers: it runs only for a song on piano whose SW piano stem is silent, as before (about 10 s per 30 s on the RTX 3060).
+
 ## 9. Testing
 - **ML (CPU venv, no weights):** `plan`/`roles` for `scope: song` on a six-stem head and on the `htdemucs_6s` fallback; the piano rules on a song-level run; `stem_post` without a target (lag, no mix-minus, empty stems left out, cache key); each notes stage's four situations of §3.4.
 - **Regression:** `pnpm eval:regression` passes against the **unchanged** baseline for part-level items; song-level items are added as new rows, never by editing old ones. `models` tests and the full suite are an owner action on the GPU machine.
@@ -177,8 +200,18 @@ Existing songs are not re-analysed automatically. The `separate` and `stem_post`
 - **Node worker:** `finalize` with absent parts (not partial), a present part without notes (partial), the absent current part.
 - **Web:** unit tests for `data.ts` and `mixer.ts` per part; stories for the switcher's states in both themes with axe; stories and an e2e for the waiting screen (no transport, notation or audio request before `analysis.done`; one move to practice after it); an e2e that analyses a fixture song once and switches guitar → bass → back with the position, loop and speed kept.
 
+## Implementation notes (step s49, 2026-11-29)
+Where the build decided otherwise than the sections above, they are corrected in place ("as built"). The rest:
+- **Planner:** `planAnalysis` takes the song's current part as `part`; an analysis that requests no instrument and is Full is song-level. A part-level plan (an explicit instrument) is byte for byte what `dev` planned before (pinned by hash in `apps/api/src/pipeline.song.test.ts`). The current part is always first in finalize's `instruments`, also when it has no notes stage (`other`, or drums with `v1.drums` off). Lite is always part-level.
+- **Contracts:** `SCHEMA_VERSION` 1.10.0 (05, step s49 notes). Besides §3.6: the analytics event `analysis_done.instrument` and the data export's analysis `instrument` are nullable.
+- **`skipped` from the ML worker** is new: `StageOutput.status` gains `skipped` (`splitune_ml_core`), the one path every notes stage uses (`stage_notes.stage.skip_description` / `skipped`, drums included).
+- **Regression suite:** no rows added. The suite scores models, and a song-level run uses the same models with the same inference settings as part-level runs (SW's vocals rows are already in the baseline); the baseline is untouched.
+- **Not built here:** everything marked s50 or s51. Until s51 the unchanged web keeps its progressive screen; with five notes stages its "Getting ready" list is longer.
+
 ## Open questions
-- **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening (the s29 session already holds SW, Kim and Leap v1 on three clips).
+- **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening (the s29 session already holds SW, Kim and Leap v1 on three clips). Still open after s49, which ships SW's vocals: it is part of the owner's gate.
+- **The solo pre-run on the Mac:** keep it (+51 s estimated per song that isn't solo piano) or read the level from SW's outputs (free, misses the solo piano SW splits into bass and vocals)? §8.1.
+- **Keys on a song that isn't on piano:** the keys fallback runs only for the current part (§3.2), so a synth- or organ-keys song analysed while on guitar has no piano part. s51 could offer "Look for keys" (a re-run while on piano) on such a song.
 - **The wait with the Mac off:** an analysis queued while no worker is on has nothing to show but the waiting screen. "Notify when ready" (s44, deferred) would matter more under this rule.
 - **Best clean tempo** on a clip is shared by every part today. Whether it should be per part (a clip a guitarist cleared isn't cleared on bass) waits for use; `practice_sessions.instrument` keeps the data to decide.
 - **Lite analyses** have no parts. Whether the switcher should offer "Find the parts" on a Lite song (an upgrade to Full) follows 23's paywall rules and is left to s51's design.

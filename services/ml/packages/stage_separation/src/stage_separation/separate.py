@@ -16,6 +16,14 @@ Kept outputs: the learner's stem, the `keep` extras (every other instrument the 
 step s40a, so the mixer can play each stem) unless the tagger is near-certain they are absent, and
 the complement parts when mix-minus is `complement`.
 
+A song-level run (`params.scope: song`, 29 §3.2) has no learner instrument: the `song` chain runs
+once and every output mapped to an instrument is kept with the role `part`, so each part's notes
+stage and the mixer read the same run. Its per-instrument rules are the part-level ones, except
+that the solo check may leave out its model and read the chain's own outputs instead (the chain
+then always runs; BS-Roformer-SW's outputs can't decide it, step s49, so the shipped map keeps the
+pre-run), and that the silent fallback can be limited to the song's current part (`params.part`).
+When the solo check fires, the song has one part, the instrument, and its stem is the mixture.
+
 Raw stems are cached as 24-bit FLAC, or as float32 WAV when they peak above full scale (a loud
 master's stems do, though its mixture doesn't), so `mixture - stem` stays exact (step 28).
 """
@@ -42,7 +50,8 @@ from .config import ModelSpec, SeparationConfig
 
 log = logging.getLogger("splitune.separate")
 
-Role = Literal["target", "complement", "extra"]
+Role = Literal["target", "complement", "extra", "part"]
+SONG = "song"
 # One model run: its name, map entry, register ref and output files.
 type SeparationRun = tuple[str, ModelSpec, contracts.ModelRef, models.Result]
 # A model may pad or trim a few samples at the end; anything bigger means a broken run.
@@ -73,6 +82,8 @@ def present_prob(tags: contracts.Tags | None, instrument: str) -> float | None:
 def plan(
     cfg: SeparationConfig, params: dict[str, Any], tags: contracts.Tags | None
 ) -> dict[str, Any]:
+    if params.get("scope") == SONG:
+        return plan_song(cfg, tags, params.get("part"))
     instrument = params.get("instrument")
     if instrument not in cfg.instruments:
         raise StageError("invalid_params", retry=False)
@@ -105,6 +116,58 @@ def plan(
     return planned
 
 
+def plan_song(
+    cfg: SeparationConfig, tags: contracts.Tags | None, part: object = None
+) -> dict[str, Any]:
+    """Effective params of a song-level run. They share no key with a part-level run's but the
+    chain's, so the two never hit each other's cache entries. `part` (the song's current part)
+    is not among them: it only decides a rule that is for the current part alone, so learners of
+    other parts share one key."""
+    spec = cfg.song
+    if spec is None:
+        raise StageError("invalid_params", retry=False)
+    rules: dict[str, dict[str, Any]] = {}
+    for instrument, rule in spec.rules.items():
+        entry: dict[str, Any] = {}
+        check = rule.solo_check
+        if check is not None:
+            entry["solo_check"] = (
+                {"threshold_db": check.threshold_db}
+                if check.model is None
+                else {**check.model_dump(), "inference": cfg.models[check.model].inference}
+            )
+        fallback = rule.fallback_when_silent
+        if fallback is not None:
+            prob = present_prob(tags, instrument)
+            wanted = part == instrument or not fallback.current_part_only
+            entry["fallback_when_silent"] = {
+                **fallback.model_dump(),
+                "inference": cfg.models[fallback.model].inference,
+                "tagged": wanted and prob is not None and prob >= fallback.min_present_prob,
+            }
+        rules[instrument] = entry
+    return {
+        "scope": SONG,
+        "chain": spec.chain,
+        "inference": {name: cfg.models[name].inference for name in spec.chain},
+        "rules": rules,
+        "config_version": cfg.version,
+        "stem_store": STEM_STORE,
+    }
+
+
+def song_rule(params: dict[str, Any], rule: str) -> tuple[str, dict[str, Any]] | None:
+    """The instrument of a song-level run that has `rule`, and the rule (the config allows one)."""
+    return next(
+        (
+            (instrument, entry[rule])
+            for instrument, entry in params["rules"].items()
+            if rule in entry
+        ),
+        None,
+    )
+
+
 def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
     """`model_refs` name the chain's first model: the cache key follows the configured map."""
     cfg = config.load()
@@ -116,6 +179,8 @@ def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> St
 
 def roles(spec: ModelSpec, params: dict[str, Any]) -> dict[str, Role]:
     """Model outputs to keep and why."""
+    if params.get("scope") == SONG:
+        return {name: "part" for name, instrument in spec.outputs.items() if instrument is not None}
     out: dict[str, Role] = {}
     for name, instrument in spec.outputs.items():
         if instrument == params["instrument"]:
@@ -244,28 +309,38 @@ def run(job: StageJob) -> StageOutput:
         ref = models.model_ref(spec)
         return name, spec, ref, models.separate(name, spec, mixture, workdir / "separated" / name)
 
+    song = params.get("scope") == SONG
+    # The instrument a rule is for and the rule: the learner's in a part-level run.
+    solo: tuple[str, dict[str, Any]] | None
+    silent: tuple[str, dict[str, Any]] | None
+    if song:
+        solo = song_rule(params, "solo_check")
+        silent = song_rule(params, "fallback_when_silent")
+    else:
+        learner = str(params["instrument"])
+        check_rule, silent_rule = params.get("solo_check"), params.get("fallback_when_silent")
+        solo = None if check_rule is None else (learner, check_rule)
+        silent = None if silent_rule is None else (learner, silent_rule)
+
+    def measure(run: SeparationRun, instrument: str, rule: dict[str, Any]) -> dict[str, Any]:
+        level = solo_bypass(
+            run[1], run[3].files, instrument, frames, mixture_energy, float(rule["threshold_db"])
+        )
+        return {**level, "instrument": instrument} if song else level
+
     chosen: SeparationRun | None = None
     bypass: dict[str, Any] | None = None
     seconds = 0.0
-    check = params.get("solo_check")
-    if check is not None:
+    if solo is not None and solo[1].get("model") is not None:
+        model = str(solo[1]["model"])
         try:
-            checked = attempt(str(check["model"]))
+            checked = attempt(model)
             seconds += checked[3].seconds
-            bypass = solo_bypass(
-                checked[1],
-                checked[3].files,
-                params["instrument"],
-                frames,
-                mixture_energy,
-                float(check["threshold_db"]),
-            )
+            bypass = measure(checked, *solo)
             if bypass["applied"]:
                 chosen = checked
         except StageError as exc:
-            log.warning(
-                "solo check failed", extra={"model": check["model"], "error_code": exc.code}
-            )
+            log.warning("solo check failed", extra={"model": model, "error_code": exc.code})
     attempts: list[dict[str, str]] = []
     if chosen is None:
         for candidate in params["chain"]:
@@ -280,20 +355,33 @@ def run(job: StageJob) -> StageOutput:
                 attempts.append({"model": candidate, "error_code": exc.code})
         else:
             raise StageError("stems_unavailable", retry=False)
+        # A check without a model of its own reads the chain's outputs (song-level runs only).
+        if solo is not None and solo[1].get("model") is None:
+            bypass = measure(chosen, *solo)
     name, spec, ref, result = chosen
-    kept = roles(spec, params)
-    stems = {stem: load_stem(result.files.get(stem), frames) for stem in kept}
+    kept: dict[str, Role] = roles(spec, params)
+    if song and bypass is not None and bypass["applied"]:
+        # The song is that instrument alone, so it has one part and that part is the recording
+        # itself: a model's split of a solo piano puts some of it in "guitar" and "other", which
+        # would show as parts that aren't there (step s49).
+        only = next(stem for stem in kept if spec.outputs[stem] == bypass["instrument"])
+        kept = {only: "part"}
+        stems = {only: load_stem(mixture, frames)}
+    else:
+        stems = {stem: load_stem(result.files.get(stem), frames) for stem in kept}
 
     refs = [ref]
     peak_mb = result.peak_mb
     replaced: SeparationRun | None = None
     silence: dict[str, Any] | None = None
-    rule = params.get("fallback_when_silent")
-    if rule is not None and not (bypass is not None and bypass["applied"]):
-        target = next(stem for stem, role in kept.items() if role == "target")
+    if silent is not None and not (bypass is not None and bypass["applied"]):
+        instrument, rule = silent
+        target = next(stem for stem in kept if spec.outputs[stem] == instrument)
         level = level_db(stems[target], mixture_energy)
         silence = {"target_db": round(level, 1), "applied": False}
-        prob = present_prob(read_tags(job.inputs), params["instrument"])
+        if song:
+            silence["instrument"] = instrument
+        prob = present_prob(read_tags(job.inputs), instrument)
         if prob is not None:
             silence["present_prob"] = prob
         if level < float(rule["threshold_db"]) and rule["tagged"]:
@@ -307,9 +395,7 @@ def run(job: StageJob) -> StageOutput:
             else:
                 seconds += replaced[3].seconds
                 peak_mb = max(peak_mb, replaced[3].peak_mb)
-                stems[target] = summed_outputs(
-                    replaced[1], replaced[3].files, params["instrument"], frames
-                )
+                stems[target] = summed_outputs(replaced[1], replaced[3].files, instrument, frames)
                 silence |= {"applied": True, "provider": replaced[1].provider}
                 refs.append(replaced[2])
                 other = next((s for s in stems if spec.outputs[s] == "other"), None)
@@ -349,9 +435,12 @@ def run(job: StageJob) -> StageOutput:
             "models": [r.model_dump(mode="json") for r in refs],
             "params": params,
             "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "target": params["instrument"],
+            **(
+                {"scope": SONG, "mix_minus": "none"}
+                if song
+                else {"target": params["instrument"], "mix_minus": params["mix_minus"]}
+            ),
             "provider": spec.provider,
-            "mix_minus": params["mix_minus"],
             "device": device,
             "stems": entries,
             "failed_attempts": attempts,

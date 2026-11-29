@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto'
 import {
   type AnalysisType,
   type FlagKey,
+  INSTRUMENTS,
+  type Instrument,
   instrumentProfile,
   type JobEvent,
+  type NotesStage,
 } from '@splitune/contracts'
 import type { Analysis, AnalysisPlan, PlannedJob, ReusableStages } from '@splitune/db'
 import { artefactKey, rawUploadKey, rawVideoKey, renderKey } from '@splitune/storage'
@@ -18,6 +21,13 @@ import type { z } from 'zod'
 //         → finalize
 //   lite: [url_import →] decode → beats → chords (mixture) → finalize
 //
+// A full analysis is song-level when it requests no instrument (29 §3.1): `separate` runs without
+// a target (`scope: song`, and the song's current part as `part`), every part with a notes stage
+// gets `notes.<i>`, and finalize takes them all, the current part first. Only that part's notes
+// stage is `required`: it alone transcribes the mixture when separation fails, the others end
+// skipped. With a requested instrument the plan is part-level, as before song-level analysis: one
+// target, one notes stage. Lite is always part-level.
+//
 // sections (allin1, 21 V3) reads the decoded mixture and snaps to the beats; its soft edge to
 // stem_post only orders it after separation on the GPU slot. finalize may write `sections.json`
 // itself: the music-core fallback ("Part A/B/C") when the stage failed, and always in Lite, which
@@ -25,6 +35,7 @@ import type { z } from 'zod'
 // gets one attempt: a retried timeout would hold `analysis.done` back for a stage with a fallback.
 
 type Event = z.infer<typeof JobEvent>
+type InstrumentName = z.infer<typeof Instrument>
 
 export const CONFIG_PROFILE = 'personal'
 
@@ -37,6 +48,9 @@ export interface PlanOptions {
   userId: string
   analysis: Analysis
   type: z.infer<typeof AnalysisType>
+  // The song's current part, which an analysis that requests no instrument (song-level) plans
+  // around; a part-level plan doesn't read it.
+  part?: InstrumentName
   // The audio to analyse: a raw object that exists, or a URL download that url_import makes first.
   source: { rawKey: string } | { download: DownloadRequest }
   // decode and beats of an earlier analysis of the song, reused instead of run again.
@@ -58,19 +72,31 @@ export function planAnalysis({
   userId,
   analysis,
   type,
+  part,
   source,
   reuse,
   priority,
   flags = {},
 }: PlanOptions): AnalysisPlan {
   const { id: analysisId, version } = analysis
-  const instrument = analysis.requestedInstrument
-  // The instrument's notes stage in services/ml; without one it gets a chords-only summary.
-  const profile = instrumentProfile(instrument)
-  const notesStage =
-    profile.notes !== null && (profile.notes.flag === undefined || flags[profile.notes.flag])
-      ? profile.notes
-      : undefined
+  const songLevel = analysis.requestedInstrument === null && type === 'full'
+  const instrument = analysis.requestedInstrument ?? part
+  if (instrument === undefined) throw new Error('analysis plan: a song-level plan needs the part')
+  // An instrument's notes stage in services/ml; without one it gets a chords-only summary.
+  const notesStageOf = (i: InstrumentName): NotesStage | undefined => {
+    const { notes } = instrumentProfile(i)
+    return notes !== null && (notes.flag === undefined || flags[notes.flag]) ? notes : undefined
+  }
+  // What finalize summarizes: the one instrument, or the current part and then every other part
+  // with a notes stage.
+  const instruments: InstrumentName[] = songLevel
+    ? [
+        instrument,
+        ...(Object.keys(INSTRUMENTS) as InstrumentName[]).filter(
+          (i) => i !== instrument && notesStageOf(i) !== undefined,
+        ),
+      ]
+    : [instrument]
   const key = (file: string) => artefactKey(userId, analysisId, version, file)
   const jobs: PlannedJob[] = []
   const add = (
@@ -148,9 +174,8 @@ export function planAnalysis({
       { ...audio, tags },
       { separation },
       { hard: ['decode'], soft: ['tag'] },
-      {
-        instrument,
-      },
+      // `part`: for rules that only run for the part the song is on (the piano keys fallback).
+      songLevel ? { scope: 'song', part: instrument } : { instrument },
     )
     add(
       'stem_post',
@@ -165,17 +190,20 @@ export function planAnalysis({
       { hard: ['decode', 'beats'], soft: ['stem_post'] },
     )
     finalizeInputs.set('stems', stems)
-    if (notesStage !== undefined) {
-      const notes = key(`notes.${instrument}.json`)
-      const reads = { separation, stems, beats }
+    const reads = { separation, stems, beats }
+    for (const i of instruments) {
+      const notesStage = notesStageOf(i)
+      if (notesStage === undefined) continue
+      const notes = key(`notes.${i}.json`)
       const withBeats = notesStage.reads.includes('beats')
       add(
-        `notes.${instrument}`,
+        `notes.${i}`,
         { ...audio, ...Object.fromEntries(notesStage.reads.map((r) => [r, reads[r]])) },
         { notes },
         { hard: ['decode'], soft: withBeats ? ['stem_post', 'beats'] : ['stem_post'] },
+        songLevel ? { required: i === instrument } : {},
       )
-      finalizeInputs.set(`notes.${instrument}`, notes)
+      finalizeInputs.set(`notes.${i}`, notes)
     }
     add(
       'sections',
@@ -196,15 +224,17 @@ export function planAnalysis({
     {
       summary: key('summary.json'),
       sections,
-      ...(profile.tab
-        ? {
-            [`tab.${instrument}`]: key(`tab.${instrument}.json`),
-            [`render.${instrument}`]: renderKey(userId, analysisId, version, instrument),
-          }
-        : {}),
+      ...Object.fromEntries(
+        instruments
+          .filter((i) => instrumentProfile(i).tab)
+          .flatMap((i) => [
+            [`tab.${i}`, key(`tab.${i}.json`)],
+            [`render.${i}`, renderKey(userId, analysisId, version, i)],
+          ]),
+      ),
     },
     { soft: jobs.map((j) => j.name) },
-    { instruments: [instrument], profile: type },
+    { instruments, profile: type, ...(songLevel ? { scope: 'song' } : {}) },
   )
 
   return {

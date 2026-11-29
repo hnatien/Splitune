@@ -8,6 +8,10 @@ confidence through `config/calibration/<record>@<version>[.<instrument>].json`. 
 carry `low_band_energy` for music-core's octave correction (07 §3). With `a4_compensation` the
 source's offset from A440 is estimated (tuning.py), the transcriber compensates it and the artefact
 records it under `tuning`, with the likely open-string tuning when `tuning_suggestion` is on.
+In a song-level analysis (29 §3.4) every part has a notes stage, and one with nothing to
+transcribe ends `skipped` without an artefact: `part_absent` when `stem_post` found the part's stem
+empty, `stems_unavailable` when separation failed and the stage is not the `required` one (the
+song's current part, which alone gets the mixture fallback).
 With `string_cue` guitar notes carry `string_probs`: a tab model's own (Guitab) or the string
 classifier's (strings.py). Guitab's `bends` run a Basic Pitch pass, recorded among the models.
 """
@@ -48,11 +52,15 @@ def read_separation(inputs: dict[str, str] | None) -> contracts.Separation | Non
     )
 
 
-def read_offset(inputs: dict[str, str] | None) -> int:
+def read_stems(inputs: dict[str, str] | None) -> contracts.Stems | None:
     if not inputs or "stems" not in inputs:
-        return 0
-    stems = contracts.Stems.model_validate_json(Path(inputs["stems"]).read_text(encoding="utf-8"))
-    return stems.alignment_offset_samples
+        return None
+    return contracts.Stems.model_validate_json(Path(inputs["stems"]).read_text(encoding="utf-8"))
+
+
+def read_offset(inputs: dict[str, str] | None) -> int:
+    stems = read_stems(inputs)
+    return 0 if stems is None else stems.alignment_offset_samples
 
 
 def source_stem(
@@ -64,7 +72,7 @@ def source_stem(
         (
             s
             for s in separation.stems
-            if s.instrument == instrument and s.role in ("target", "extra")
+            if s.instrument == instrument and s.role in ("target", "extra", "part")
         ),
         None,
     )
@@ -73,11 +81,46 @@ def source_stem(
 def solo(separation: contracts.Separation | None, instrument: str) -> bool:
     """The separation found the song to be this instrument alone (solo bypass): its notes come
     from the mixture with the stem transcriber, and that is not a fallback."""
-    return (
-        separation is not None
-        and separation.target == instrument
-        and separation.solo_bypass is not None
-        and separation.solo_bypass.applied
+    if separation is None or separation.solo_bypass is None:
+        return False
+    bypass = separation.solo_bypass
+    return bypass.applied and (bypass.instrument or separation.target) == instrument
+
+
+def skip_reason(
+    separation: contracts.Separation | None,
+    stems: contracts.Stems | None,
+    instrument: str,
+    params: dict[str, Any],
+) -> str | None:
+    """Why this stage has nothing to transcribe (29 §3.4), or None. Without a separation only the
+    `required` stage (the default) transcribes the mixture. In a song-level run a part whose stem
+    `stem_post` left out of stems.json is absent from the song; without stems.json nothing is
+    known and the raw stem is transcribed."""
+    if separation is None:
+        return None if params.get("required", True) else "stems_unavailable"
+    if separation.scope != "song" or stems is None or solo(separation, instrument):
+        return None
+    present = any(s.kind == "isolated" and s.instrument == instrument for s in stems.stems)
+    return None if present else "part_absent"
+
+
+def skip_description(
+    params: dict[str, Any], inputs: dict[str, str] | None, instrument: str
+) -> StageDescription | None:
+    """The description of a stage with nothing to transcribe. It is decided here, before any model
+    is looked up (the worker may lack one it won't run), and `run` acts on its `skip` param."""
+    reason = skip_reason(read_separation(inputs), read_stems(inputs), instrument, params)
+    if reason is None:
+        return None
+    return StageDescription(model_refs=[], params={"instrument": instrument, "skip": reason})
+
+
+def skipped(params: dict[str, Any]) -> StageOutput | None:
+    if "skip" not in params:
+        return None
+    return StageOutput(
+        status="skipped", files={}, model_refs=[], fallback_reason=str(params["skip"])
     )
 
 
@@ -131,6 +174,9 @@ def bind(
     """describe/run for one instrument (the `notes.<instrument>` stage modules)."""
 
     def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
+        skip = skip_description(params, inputs, instrument)
+        if skip is not None:
+            return skip
         separation = read_separation(inputs)
         stem = None if solo(separation, instrument) else source_stem(separation, instrument)
         transcriber, effective = transcribers.for_instrument(
@@ -203,6 +249,9 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
         raise StageError("decoded_audio_missing", retry=False)
     started = time.process_time()
     params = job.params
+    nothing = skipped(params)
+    if nothing is not None:
+        return nothing
     stem_id, audio = load_source(job, instrument)
     bypass = solo(read_separation(job.inputs), instrument)
     transcriber, _ = transcribers.for_instrument(

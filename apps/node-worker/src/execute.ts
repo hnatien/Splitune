@@ -74,6 +74,9 @@ const FinalizeParams = z.object({
   fingering_mode: z.enum(['easiest', 'as_played']).optional(),
   // lite (23 §2): beats and chords only, so missing stems and notes are expected, not partial.
   profile: z.enum(['full', 'lite']).optional(),
+  // song (29 §3.5): `instruments` are every planned part, the song's current part first; the
+  // summary lists the ones in the song.
+  scope: z.literal('song').optional(),
 })
 
 // Payload the API writes when a song is deleted (RLS policy jobs_owner_cleanup checks it).
@@ -249,6 +252,7 @@ async function run(
       instruments: params.instruments,
       ...(params.fingering_mode === undefined ? {} : { fingeringMode: params.fingering_mode }),
       ...(params.profile === undefined ? {} : { profile: params.profile }),
+      ...(params.scope === undefined ? {} : { scope: params.scope }),
       ...(sectionsKey === undefined
         ? {}
         : {
@@ -313,13 +317,16 @@ async function run(
     written,
     modelRefs: [],
     primaryKind: 'summary',
-    // The requested instrument comes first (the API plans `instruments: [requested]`).
+    // The requested instrument, or the song's current part, comes first (the API plans it so).
     analysisDone: {
       status: result.status,
       summaryKind: 'summary',
       ...(result.summary.per_instrument[0] === undefined
         ? {}
         : { recommendedView: result.summary.per_instrument[0].recommended_view }),
+      partViews: Object.fromEntries(
+        result.summary.per_instrument.map((p) => [p.instrument, p.recommended_view]),
+      ),
     },
   })
 }

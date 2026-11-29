@@ -17,7 +17,10 @@ import pytest
 from pydantic import TypeAdapter
 from splitune_ml_core import contracts, devtools
 from splitune_ml_core import queue as q
+from splitune_ml_core.backends import FixtureBackend
 from splitune_ml_core.db import Connection
+from splitune_ml_core.stage_api import StageJob, StageOutput
+from splitune_ml_core.stages import StageSpec
 from splitune_ml_core.storage import Storage
 from splitune_ml_core.worker import Worker
 
@@ -637,3 +640,54 @@ def test_failed_optional_stage_reports_its_fallback_and_unblocks_soft_dependants
         }
     ]
     contracts.StageFailedEvent.model_validate(failed[0])
+
+
+class AbsentBass(FixtureBackend):
+    """The mock backend, with a bass that is absent from in the song."""
+
+    def run(self, spec: StageSpec, job: StageJob) -> StageOutput:
+        if spec.name != "notes.bass":
+            return super().run(spec, job)
+        return StageOutput(status="skipped", files={}, model_refs=[], fallback_reason="part_absent")
+
+
+def test_a_skipped_stage_completes_its_job_without_an_artefact_and_unblocks_dependants(
+    owner: Connection,
+    storage: Storage,
+    make_settings: SettingsFactory,
+    user_id: str,
+    click_track: Any,
+    running: list[Worker],
+) -> None:
+    _, analysis_id = devtools.seed_analysis(owner, user_id)
+    decode_id, beats_id, source_key = enqueue_chain(
+        owner, storage, user_id, analysis_id, click_track()
+    )
+    notes = devtools.stage_request(
+        "notes.bass", user_id=user_id, analysis_id=analysis_id, source_key=source_key
+    )
+    notes_id = q.enqueue(
+        owner, "notes.bass", "python", notes, analysis_id=analysis_id, depends_on=[decode_id]
+    ).id
+    tag = devtools.stage_request(
+        "tag", user_id=user_id, analysis_id=analysis_id, source_key=source_key
+    )
+    tag_id = q.enqueue(
+        owner,
+        "tag",
+        "python",
+        tag,
+        analysis_id=analysis_id,
+        depends_on=[decode_id, notes_id],
+    ).id
+    start(running, Worker(make_settings(ML_MODE="mock"), AbsentBass))
+    jobs = wait_for(owner, [decode_id, beats_id, notes_id, tag_id])
+    # The job is done (a hard dependant runs); the stage run says what happened.
+    assert [jobs[i]["status"] for i in (notes_id, tag_id)] == ["done", "done"]
+    run = stage_runs(owner, analysis_id)["notes.bass"]
+    assert (run["status"], run["error_code"]) == ("skipped", "part_absent")
+    assert run["finished_at"] is not None
+    assert "notes.bass" not in {r["kind"] for r in artefact_rows(owner, analysis_id)}
+    assert storage.head(notes["outputs"]["notes"]) is None
+    about_bass = [e for e in events(owner, analysis_id) if e.get("stage") == "notes.bass"]
+    assert about_bass == [{"type": "stage.started", "stage": "notes.bass", "at": ANY_TIME}]

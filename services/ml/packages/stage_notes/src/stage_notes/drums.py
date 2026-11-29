@@ -19,7 +19,16 @@ from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
 
 from . import drum_kit, transcribers
-from .stage import MIXTURE, load_source, read_offset, read_separation, solo, source_stem
+from .stage import (
+    MIXTURE,
+    load_source,
+    read_offset,
+    read_separation,
+    skip_description,
+    skipped,
+    solo,
+    source_stem,
+)
 
 INSTRUMENT = "drums"
 
@@ -39,6 +48,9 @@ def read_downbeats(inputs: dict[str, str] | None) -> list[float] | None:
 
 
 def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
+    skip = skip_description(params, inputs, INSTRUMENT)
+    if skip is not None:
+        return skip
     separation = read_separation(inputs)
     stem = None if solo(separation, INSTRUMENT) else source_stem(separation, INSTRUMENT)
     transcriber, effective = drum_transcriber(
@@ -66,6 +78,9 @@ def run(job: StageJob) -> StageOutput:
         raise StageError("decoded_audio_missing", retry=False)
     started = time.process_time()
     params = job.params
+    nothing = skipped(params)
+    if nothing is not None:
+        return nothing
     stem_id, audio = load_source(job, INSTRUMENT)
     bypass = solo(read_separation(job.inputs), INSTRUMENT)
     transcriber, _ = drum_transcriber(MIXTURE if stem_id == MIXTURE and not bypass else "stem")

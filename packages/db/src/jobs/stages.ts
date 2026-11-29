@@ -14,6 +14,7 @@ import {
   JOB_RUNNERS,
   type JobRunner,
   jobEvents,
+  type PartViews,
   stageRuns,
   workerHeartbeats,
 } from '../schema/index.ts'
@@ -45,12 +46,14 @@ export interface StageFinish {
   written: WrittenArtefact[]
   modelRefs: z.infer<typeof ModelRef>[]
   primaryKind: string
-  // finalize: the analysis' end state, written with an `analysis.done` event, and the view the
-  // summary recommends for the requested instrument.
+  // finalize: the analysis' end state, written with an `analysis.done` event, the view the
+  // summary recommends for each part it lists and, for readers that know one part, the view of
+  // the first of them (the requested instrument, or the song's current part).
   analysisDone?: {
     status: 'done' | 'partial'
     summaryKind: string
     recommendedView?: z.infer<typeof RecommendedView>
+    partViews?: PartViews
   }
 }
 
@@ -200,7 +203,7 @@ export async function finishStage(db: Executor, finish: StageFinish): Promise<bo
         at: now(),
       })
       if (finish.analysisDone !== undefined) {
-        const { status, summaryKind, recommendedView } = finish.analysisDone
+        const { status, summaryKind, recommendedView, partViews } = finish.analysisDone
         await tx
           .update(analyses)
           .set({
@@ -208,6 +211,7 @@ export async function finishStage(db: Executor, finish: StageFinish): Promise<bo
             progress: 1,
             finishedAt: sql`now()`,
             ...(recommendedView === undefined ? {} : { recommendedView }),
+            ...(partViews === undefined ? {} : { partViews }),
           })
           .where(eq(analyses.id, analysis.id))
         await setSongStatus(tx, analysis.id, status)
