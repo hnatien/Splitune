@@ -65,6 +65,9 @@ The agent works on a new branch `impl/NN-<name>` from the latest `dev` (the inte
 | s44 | `s44-notify-when-ready.md` — **deferred by the owner** — Web Push end to end, migration `0016` (VAPID keys are an owner action) | 34, G1 | practice lane, s36 (never s41a; not another contracts/migration step) |
 | s45 | `s45-hardening-and-qa.md` — WCAG 2.2 gates, perf gate, full visual matrix after **G4**, Music Stand removal, docs; **G5** human checks, then **G6** final merge | all of s32–s44 | — |
 | s46 | (no prompt file; see its progress-log entry) — black-and-white redesign after OpenAI's interface language: tokens, Figtree, pills and hairlines, every screen, Home art. Replaced Night Rehearsal: docs 26–28 now describe the shipped look, so s40b–s45 follow docs 26–28 and the code, and use the mockups for structure only | s38 (branched from `dev` after it) | — |
+| s49 | `s49-all-parts-backend.md` — every part from one analysis (doc 29): separation without a target, a notes stage per present part, song-level planner, finalize and `part_views`, migration (**estimate first; merges after the owner's gate**: config and cache-key approval, `eval:regression`, timing) | s41a merged (both change `pipeline.ts` and contracts) | screens lane (not another contracts or migration step) |
+| s50 | `s50-song-identity-and-part-state.md` — one song per audio, `songs.instrument` as the current part, per-part view and mix, `practice_sessions.instrument`, library parts and filter (**stops for the owner's choice on duplicate songs**) | 49 | not another contracts or migration step |
+| s51 | `s51-part-switcher.md` — the part switcher on the practice screen, a waiting screen until the whole analysis has finished (no progressive states), no part question, "Find the other parts" for older songs, Add song without an instrument (**design first, owner picks**) | 49, 50 | backend lane (not another practice-screen step) |
 
 ```mermaid
 flowchart LR
@@ -132,6 +135,6 @@ git worktree add ../splitune-s11 -b impl/11-audio-engine dev
 - The practice route has a 320 KB gzip JS budget (D6): new practice UI loads on demand and reports before/after bytes.
 - The owner doesn't play an instrument: no step may depend on owner-played recordings.
 
-Letter suffixes slot a step between existing ones without renumbering: run s10a before s10 and s15a before s16; s09c (the owner's Windows PC as a second worker host) runs after s09. s21–s24 (2026-10-24) are v1 follow-ups: the guitar/bass Notes view, guitar accuracy, vocal accuracy and piano accuracy. s25 (2026-10-28) takes drums over from s19. s28 (2026-11-06) re-evaluates separation on real-upload conditions. s31a–s45 (2026-11-08) are the "Night Rehearsal" redesign (see "Redesign steps" above).
+Letter suffixes slot a step between existing ones without renumbering: run s10a before s10 and s15a before s16; s09c (the owner's Windows PC as a second worker host) runs after s09. s21–s24 (2026-10-24) are v1 follow-ups: the guitar/bass Notes view, guitar accuracy, vocal accuracy and piano accuracy. s25 (2026-10-28) takes drums over from s19. s28 (2026-11-06) re-evaluates separation on real-upload conditions. s31a–s45 (2026-11-08) are the "Night Rehearsal" redesign (see "Redesign steps" above). s49–s51 (2026-11-28) move analysis from one instrument to the whole song (`docs/specs/29-song-level-analysis.md`); they run in order.
 
 Edit `00-shared-context.md` once to change a rule for every step.

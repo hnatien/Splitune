@@ -10,7 +10,7 @@ Web-first practice app for instrument learners: bring a song (upload, recording 
 `docs/specs/25-personal-mode.md` is binding and overrides docs 00–24: Railway Hobby (`app` + Postgres), Cloudflare R2 free tier (bucket `splitune-media`), ML and Node workers on the owner's Mac, mock billing, no copyright gating. Never create, scale or enable billable Railway or Cloudflare resources without asking first.
 
 ## Where things live
-- `docs/` is tracked in git; start at `docs/README.md`. `docs/research/` (evidence), `docs/specs/` (specs `00`–`28`; "doc 06 §4" in code means `docs/specs/06-…` §4), `docs/steps/` (one prompt per step, `sNN-…`), `docs/status.md` (what's built), `docs/progress-log.md` (log of every step).
+- `docs/` is tracked in git; start at `docs/README.md`. `docs/research/` (evidence), `docs/specs/` (specs `00`–`29`; "doc 06 §4" in code means `docs/specs/06-…` §4), `docs/steps/` (one prompt per step, `sNN-…`), `docs/status.md` (what's built), `docs/progress-log.md` (log of every step).
 - Precedence when docs disagree: `docs/specs/25-personal-mode.md` → `docs/specs/README.md` → the step's spec → research docs.
 - `apps/` (web, api, node-worker, listening), `packages/` (contracts, db, storage, music-core, audio-dsp, audio-engine, notation, ui-tokens, analytics, config), `services/ml` (uv workspace), `compliance/register`, `infra/` (docker-compose, railway, r2), `scripts/` (root tooling behind the `pnpm` scripts).
 
