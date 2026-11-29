@@ -34,6 +34,7 @@ const session = (n: number, start: string, end: string | null, extra: Partial<Se
   ({
     client_session_id: id(n),
     song_id: SONG,
+    instrument: null,
     started_at: start,
     ended_at: end,
     passes: 0,

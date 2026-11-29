@@ -3370,7 +3370,6 @@ A claimed example pair (`stitch-up` and its bass line share one recording) shows
 - Not run: pytest (`pnpm test`'s ML half fails to start without a venv in the worktree; no Python changed).
 
 **Known gaps**
-- The data export has no `practice_sessions[].instrument`, and `GET /v1/progress` does not return it (the export contract and `apps/node-worker` are outside this step).
 - The ML worker's docstring on the duplicate key still says "audio and instrument" (`services/ml`, not this step's); its behaviour is right for the new key.
 - The examples are still part-level analyses, one per part.
 
@@ -3382,3 +3381,5 @@ A claimed example pair (`stitch-up` and its bass line share one recording) shows
 **Next steps need to know**
 - s51 writes `player_state.parts`, sends `instrument` with each practice session and `part_switched` on a switch, reads `LibrarySong.parts` for the tile, and can drop `instrument` from `songs.create` and `songs.importUrl`.
 - `impl/30-drum-kit-pieces` must merge `dev` first; its next migration is `0019`.
+
+**Follow-up (same branch, on the owner's word):** the data export's `practice_sessions[]` and the sessions of `GET /v1/progress` now return `instrument` (null where it was never recorded): `UserDataExport` and `ProgressSession` in the contracts, `apps/node-worker/src/privacy.ts`, `practiceRepo.progress`, the progress route; the web's pending sessions and two fixtures carry the field. Files outside the step's "Owned" list, done because the owner asked. Verification (PC, 2026-11-29): `pnpm lint` pass; `pnpm exec turbo run typecheck --filter=!@splitune/ml` pass (13 tasks); `pnpm contracts:check` up to date; tests: contracts 66, web 402 and db 172 of 172 pass, node-worker 50 of 51 (pg-dump, no `pg_dump` on the PC), api 238 of 240 (`pipeline.test.ts` ×2, which pass alone: 2 of 2); `pnpm --filter @splitune/web test:stories --project=storybook app/features/practice`: 262 pass. New assertions: the export's sessions in `apps/node-worker/test/lifecycle.test.ts`, the progress sessions in `apps/api/test/song-identity.test.ts`. Not run: pytest, pyright, WebKit, e2e (no screen or route used by the web changed its behaviour).

@@ -54,6 +54,7 @@ export const practice = {
       sessions: sessions.map((s) => ({
         client_session_id: s.clientSessionId,
         song_id: s.songId,
+        instrument: s.instrument,
         started_at: s.startedAt.toISOString(),
         ended_at: s.endedAt?.toISOString() ?? null,
         passes: s.passes,

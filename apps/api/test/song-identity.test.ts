@@ -246,7 +246,7 @@ describe('GET /v1/songs: parts', () => {
 })
 
 describe('practice sessions and events', () => {
-  it('stores the part a session started on', async () => {
+  it('stores the part a session started on and returns it with the progress', async () => {
     const songId = await createSong(alice)
     await finishedAnalysis(aliceId, songId, { guitar: 'tab', bass: 'tab' })
     const session = (instrument?: string) => ({
@@ -270,6 +270,15 @@ describe('practice sessions and events', () => {
           r.instrument,
         ]),
       ),
+    ).toEqual({
+      [sessions[0]?.client_session_id as string]: 'bass',
+      [sessions[1]?.client_session_id as string]: null,
+    })
+    const progress = await json<{
+      sessions: { client_session_id: string; instrument: string | null }[]
+    }>(await alice.request('GET', `/v1/progress?song_id=${songId}`))
+    expect(
+      Object.fromEntries(progress.sessions.map((s) => [s.client_session_id, s.instrument])),
     ).toEqual({
       [sessions[0]?.client_session_id as string]: 'bass',
       [sessions[1]?.client_session_id as string]: null,
