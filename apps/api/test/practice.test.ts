@@ -339,6 +339,7 @@ describe('practice sync and progress', () => {
       {
         client_session_id: sid,
         song_id: songId,
+        instrument: null,
         started_at: '2026-10-22T10:00:00.000Z',
         ended_at: null,
         passes: 3,

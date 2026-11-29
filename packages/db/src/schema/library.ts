@@ -36,6 +36,7 @@ export const songs = pgTable(
     artist: text('artist'),
     sourceKind: text('source_kind', { enum: values(SourceKind) }).notNull(),
     sourceUrl: text('source_url'),
+    // The part the practice screen opens on (29 §4); changing it never needs an analysis.
     instrument: text('instrument', { enum: values(Instrument) }).notNull(),
     durationS: seconds('duration_s'),
     audioHash: text('audio_hash'),
@@ -53,7 +54,9 @@ export const songs = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [
-    unique('songs_user_audio_instrument_key').on(t.userId, t.audioHash, t.instrument),
+    // One song per audio (29 §4). decode fills audio_hash, so a second song of the same audio
+    // keeps it null (the ML worker leaves the row as it is on this key's violation).
+    unique('songs_user_audio_key').on(t.userId, t.audioHash),
     index('songs_user_last_opened_idx').on(t.userId, t.lastOpenedAt.desc()),
     check('songs_source_kind_check', oneOf(t.sourceKind, values(SourceKind))),
     check('songs_instrument_check', oneOf(t.instrument, values(Instrument))),

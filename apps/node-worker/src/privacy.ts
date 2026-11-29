@@ -158,6 +158,7 @@ export async function buildBundle(
     practice_sessions: rows.sessions.map((session) => ({
       id: session.id,
       song_id: session.songId,
+      instrument: session.instrument,
       started_at: session.startedAt.toISOString(),
       ended_at: iso(session.endedAt),
       input_mode: session.inputMode,

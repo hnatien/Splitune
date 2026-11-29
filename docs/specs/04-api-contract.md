@@ -58,10 +58,10 @@ Codes and statuses live in `packages/contracts/src/api/errors.ts` (`ERROR_STATUS
 ### Songs, uploads, recordings
 | Method & path | Purpose | Notes |
 |---|---|---|
-| `POST /v1/songs` | Create song `{ title?, artist?, instrument, source_kind: "upload" \| "recording" }` | Returns `song_id`; URL songs come from import-url, example songs from onboarding |
+| `POST /v1/songs` | Create song `{ title?, artist?, instrument?, source_kind: "upload" \| "recording" }` | Returns `song_id`; URL songs come from import-url, example songs from onboarding |
 | `GET /v1/songs` | Library list | Sorted by `last_opened_at` |
 | `GET /v1/songs/{id}` | Song detail, latest analysis, artefact index, player_state | |
-| `PATCH /v1/songs/{id}` | Title/artist/instrument/player_state | `player_state` patch is debounced client-side |
+| `PATCH /v1/songs/{id}` | Title/artist/instrument/player_state | `player_state` patch is debounced client-side; `instrument` is the current part and never starts an analysis (step s50) |
 | `DELETE /v1/songs/{id}` | Delete song + cascade | `15-privacy-dmca-and-data-lifecycle.md` |
 | `POST /v1/uploads` | `{ song_id, filename, bytes, mime, file_sha256, rights_warranty?: true, tos_version? }` (warranty dropped in personal mode) → `{ upload_id, part_size, parts: [{n, url}] }` or `{ duplicate_of_song_id }` | Part URLs expire in 1 h; `POST /v1/uploads/{id}/parts` refreshes |
 | `POST /v1/uploads/{id}/complete` | `{ parts: [{n, etag}] }` | Triggers server validation |
@@ -88,7 +88,7 @@ Codes and statuses live in `packages/contracts/src/api/errors.ts` (`ERROR_STATUS
 ### URL import (personal mode)
 | Method & path | Purpose |
 |---|---|
-| `POST /v1/songs/import-url` | `{ url, instrument, type: "full" \| "lite", download_video?: boolean }` → `202 { song_id, analysis_id, status }`; creates the song (`source_kind='url'`) + `url_import` job; progress on the analysis SSE stream; errors `url_unsupported`, `url_download_failed` |
+| `POST /v1/songs/import-url` | `{ url, instrument?, type: "full" \| "lite", download_video?: boolean }` → `202 { song_id, analysis_id, status }`; creates the song (`source_kind='url'`) + `url_import` job; progress on the analysis SSE stream; errors `url_unsupported`, `url_download_failed` |
 
 ### YouTube reference (embed fallback when a URL can't be downloaded)
 | Method & path | Purpose |
@@ -199,6 +199,18 @@ Song-level analysis (`29-song-level-analysis.md` §5), the s49 rows:
 - **`LibraryAnalysis.recommended_view`** is the view of the part the song is on now (`part_views[song.instrument]`), else the analysis' stored view.
 - Not in 29 §5, needed for the null: the server analytics event `analysis_done.instrument` and the data export's `songs[].analyses[].instrument` are nullable. `analysis_requested.instrument` stays an instrument (the song's current part).
 - No new event type: a skipped notes stage sends no `stage.completed` or `stage.failed`, only the `progress` event; `GET /v1/analyses/{id}` shows it as `skipped` with its `error_code`.
+
+
+## Implementation notes (step s50, 2026-11-29)
+Song identity and part state (`29-song-level-analysis.md` §5), the s50 rows. Every change is additive: no stored `player_state` and no existing client call breaks.
+- **`POST /v1/songs`, `POST /v1/songs/import-url`**: `instrument` is optional. Without it the song opens on the learner's `primary_instrument`, else on `guitar`; a URL import plans its analysis around that part.
+- **`PATCH /v1/songs/{id}` `{ instrument }`** sets the current part and nothing else: no analysis, no job, no ledger row (test `apps/api/test/song-identity.test.ts`).
+- **`PlayerState.parts`**: optional `{ "<instrument>": { view?, mix? } }` (any subset of the instruments). The top-level `view` and `mix` stay: they are what state saved before parts holds, and the fallback for a part without an entry. The client still sends the whole state; the server stores it as sent.
+- **`GET /v1/songs`**: each item has `parts` (the parts its analysis found, in the order `guitar, bass, piano, drums, vocals, other`; `[]` until an analysis with `part_views` has finished). `?instrument=` returns the songs that have that part, and a song without `part_views` by the part it is on.
+- **`POST /v1/uploads`** → `{ duplicate_of_song_id }` also when another song's upload of the same bytes is still in progress and under an hour old, so two imports of one file started together make one song: one call gets the upload, the other the first one's song (the web already deletes the empty song it made and shows the duplicate notice). `allow_duplicate` skips this as it skips the completed-upload check. `GET /v1/uploads/lookup` is unchanged (completed uploads only). Neither ever depended on the song's part.
+- **`POST /v1/practice/sync`** (and the sessions of `POST /v1/examples/{id}/claim`): each session takes an optional `instrument`, the part it started on. It is set when the session is first stored and not rewritten by a replay. `GET /v1/progress` returns it on each session (`instrument`, null where it was never recorded).
+- **`POST /v1/events`**: new browser event `part_switched` (16, step s50 notes).
+- **Data export:** each of `practice_sessions[]` has `instrument` (null where it was never recorded).
 
 ## Open questions
 - Whether native apps (v1) need a GraphQL-style aggregate endpoint for the practice screen to reduce round-trips (start with `GET /v1/songs/{id}` returning everything needed).

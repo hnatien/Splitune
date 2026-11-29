@@ -95,8 +95,8 @@ export const examples = {
     )
   }),
 
-  // Idempotent by the song's dedupe key and the device's client ids, so a retry, a second tab or
-  // a second sign-in sends the same progress again without doubling it.
+  // Idempotent by the song's dedupe key (user and audio) and the device's client ids, so a retry,
+  // a second tab or a second sign-in sends the same progress again without doubling it.
   claim: authed.examples.claim.handler(async ({ context, input }) => {
     const { deps, userId } = context
     const example = find(deps, input.id)
@@ -150,6 +150,7 @@ export const examples = {
         startedAt: new Date(s.started_at),
         endedAt: s.ended_at === undefined ? null : new Date(s.ended_at),
         inputMode: s.input_mode,
+        instrument: s.instrument ?? null,
       })),
     )
     await deps.repos.practice.recordAttempts(

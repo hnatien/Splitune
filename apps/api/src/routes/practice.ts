@@ -13,6 +13,7 @@ export const practice = {
         startedAt: new Date(s.started_at),
         endedAt: s.ended_at === undefined ? null : new Date(s.ended_at),
         inputMode: s.input_mode,
+        instrument: s.instrument ?? null,
       })),
     )
     const acceptedAttempts = await deps.repos.practice.recordAttempts(
@@ -53,6 +54,7 @@ export const practice = {
       sessions: sessions.map((s) => ({
         client_session_id: s.clientSessionId,
         song_id: s.songId,
+        instrument: s.instrument,
         started_at: s.startedAt.toISOString(),
         ended_at: s.endedAt?.toISOString() ?? null,
         passes: s.passes,

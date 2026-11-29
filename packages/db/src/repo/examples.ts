@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq, max } from 'drizzle-orm'
 import { type Database, withUser } from '../client.ts'
 import { analyses, artefacts, loopClips, songs, users } from '../schema/index.ts'
 import type { Analysis } from './analyses.ts'
@@ -28,7 +28,8 @@ export interface ExampleCopy {
 
 export interface ClaimedExample {
   song: Song
-  // Latest artefact id per kind of the song's latest analysis (corrections attach to these).
+  // Latest artefact id per kind of the example's analysis (corrections attach to these); of the
+  // song's latest analysis when the song is the user's own upload of the recording.
   artefactIds: Map<string, string>
   created: boolean
 }
@@ -50,10 +51,12 @@ export function examplesRepo(db: Database) {
       return SYSTEM_USER.id
     },
 
-    // Idempotent: the song is found again by (user, audio_hash, instrument), the songs table's
-    // dedupe key, so a second claim (or the user's own upload of the same recording) reuses it.
-    // Loops keep the ids the device gave them; ids already stored are skipped. `playerState`
-    // applies only to a new song, never over one the user has practised since.
+    // Idempotent: the song is found again by (user, audio_hash), the songs table's dedupe key, and
+    // the example's analysis by its idempotency key, so a second claim reuses both. Two examples
+    // can be parts of one recording (29 §4): the second one claimed adds its analysis to the same
+    // example song and puts the song on its part. The user's own upload of the recording is left
+    // as it is. Loops keep the ids the device gave them; ids already stored are skipped.
+    // `playerState` applies only to a new song, never over one the user has practised since.
     claim: (
       userId: string,
       copy: ExampleCopy,
@@ -63,31 +66,10 @@ export function examplesRepo(db: Database) {
         const [existing] = await tx
           .select()
           .from(songs)
-          .where(
-            and(
-              eq(songs.userId, userId),
-              eq(songs.audioHash, copy.audioHash),
-              eq(songs.instrument, copy.instrument),
-            ),
-          )
-        let song: Song
-        let artefactRows: ArtefactRow[]
-        if (existing) {
-          song = existing
-          const [latest] = await tx
-            .select({ id: analyses.id })
-            .from(analyses)
-            .where(and(eq(analyses.userId, userId), eq(analyses.songId, song.id)))
-            .orderBy(desc(analyses.createdAt))
-            .limit(1)
-          artefactRows = latest
-            ? await tx
-                .select()
-                .from(artefacts)
-                .where(and(eq(artefacts.userId, userId), eq(artefacts.analysisId, latest.id)))
-            : []
-        } else {
-          const now = new Date()
+          .where(and(eq(songs.userId, userId), eq(songs.audioHash, copy.audioHash)))
+        const now = new Date()
+        let song = existing
+        if (!song) {
           const [inserted] = await tx
             .insert(songs)
             .values({
@@ -104,12 +86,24 @@ export function examplesRepo(db: Database) {
             })
             .returning()
           song = inserted as Song
+        }
+        const ofSong = and(eq(analyses.userId, userId), eq(analyses.songId, song.id))
+        const [claimed] = await tx
+          .select({ id: analyses.id })
+          .from(analyses)
+          .where(and(ofSong, eq(analyses.idempotencyKey, copy.analysis.idempotencyKey)))
+        const [last] = await tx
+          .select({ version: max(analyses.version) })
+          .from(analyses)
+          .where(ofSong)
+        let analysisId = claimed?.id
+        if (analysisId === undefined && song.sourceKind === 'example') {
           const [analysis] = await tx
             .insert(analyses)
             .values({
               userId,
               songId: song.id,
-              version: 1,
+              version: (last?.version ?? 0) + 1,
               pipelineVersion: copy.analysis.pipelineVersion,
               configProfile: copy.analysis.configProfile,
               requestedInstrument: copy.instrument,
@@ -121,23 +115,44 @@ export function examplesRepo(db: Database) {
               finishedAt: copy.analysis.finishedAt ?? now,
             })
             .returning({ id: analyses.id })
-          artefactRows = await tx
-            .insert(artefacts)
-            .values(
-              copy.artefacts.map((a) => ({
-                ...a,
-                userId,
-                analysisId: (analysis as { id: string }).id,
-                // Shared objects: never swept with the user's stems.
-                expiresAt: null,
-              })),
-            )
-            .returning()
+          analysisId = (analysis as { id: string }).id
+          await tx.insert(artefacts).values(
+            copy.artefacts.map((a) => ({
+              ...a,
+              userId,
+              analysisId: analysisId as string,
+              // Shared objects: never swept with the user's stems.
+              expiresAt: null,
+            })),
+          )
+          if (song.instrument !== copy.instrument) {
+            const [moved] = await tx
+              .update(songs)
+              .set({ instrument: copy.instrument })
+              .where(and(eq(songs.userId, userId), eq(songs.id, song.id)))
+              .returning()
+            song = moved as Song
+          }
         }
+        if (analysisId === undefined) {
+          const [latest] = await tx
+            .select({ id: analyses.id })
+            .from(analyses)
+            .where(and(ofSong, eq(analyses.version, last?.version ?? 0)))
+          analysisId = latest?.id
+        }
+        const artefactRows =
+          analysisId === undefined
+            ? []
+            : await tx
+                .select()
+                .from(artefacts)
+                .where(and(eq(artefacts.userId, userId), eq(artefacts.analysisId, analysisId)))
+        const songId = song.id
         if (progress.loops.length > 0) {
           await tx
             .insert(loopClips)
-            .values(progress.loops.map((loop) => ({ ...loop, userId, songId: song.id })))
+            .values(progress.loops.map((loop) => ({ ...loop, userId, songId })))
             .onConflictDoNothing({ target: loopClips.id })
         }
         const latestByKind = new Map<string, ArtefactRow>()
