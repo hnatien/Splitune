@@ -278,7 +278,7 @@ export function detail(
     waveform: _waveform,
     ...base
   } = entry
-  return { ...base, latest_analysis: run, artefacts: [], youtube: null }
+  return { ...base, latest_analysis: run, finished_analysis: null, artefacts: [], youtube: null }
 }
 
 export const STATS: z.infer<typeof SystemStats> = {

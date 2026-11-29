@@ -164,13 +164,17 @@ export const songs = {
     const { repos } = context.deps
     const opened = await repos.songs.open(context.userId, input.id)
     if (!opened) throw apiError('not_found')
-    const { song, latestAnalysis, youtube } = opened
+    const { song, latestAnalysis, finishedAnalysis, youtube } = opened
     const latest = latestAnalysis
       ? await repos.analyses.detail(context.userId, latestAnalysis.id)
+      : undefined
+    const finished = finishedAnalysis
+      ? await repos.analyses.detail(context.userId, finishedAnalysis.id)
       : undefined
     const detail: z.infer<typeof SongDetailSchema> = {
       ...toSong(song),
       latest_analysis: latest ? toAnalysis(latest) : null,
+      finished_analysis: finished ? toAnalysis(finished) : null,
       artefacts: latest ? artefactIndex(latest) : [],
       youtube: youtube
         ? {
