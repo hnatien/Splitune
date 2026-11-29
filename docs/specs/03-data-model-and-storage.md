@@ -374,6 +374,17 @@ Code: `packages/db` (schema, migrations, RLS, repositories, job queue; protocol 
 ## Implementation notes (step 15, 2026-10-22)
 - Migrations `0012` (generated: `data_exports`, `schedule_runs`, `artefacts.purged_at`, `analytics_events.user_hash`), `0013` (drops `analytics_events.user_id` and its policy), `0014` (custom: policies/grants for the new tables and jobs, `dashboard_reader`, maintenance read on sequences/`drizzle`, the `dashboards` views). Retention as built: stems 180 days unused (`purged_at`), raw uploads kept (expiry optional), export bundles 24 h, YouTube titles nulled after 30 days, dumps 14.
 - Library "Stems expired" now derives from `purged_at`, not `expires_at`.
+## Implementation notes (step s49, 2026-11-29)
+Song-level analysis (`29-song-level-analysis.md` §4), as built:
+- Migration `0017_song_level_analysis` (generated, with a grant added): `analyses.requested_instrument` is nullable (null = a song-level analysis; the check constraint still limits a non-null value) and `analyses.part_views jsonb` holds `{ "<instrument>": "<recommended_view>" }` for every part `summary.json` lists; `GRANT UPDATE (part_views) ON analyses TO node_worker`. Analyses finalized before it have `part_views` null. Finalize writes it for part-level analyses too (one key).
+- `analyses.recommended_view` stays, for readers that know one part: the view of the first listed part, which is the song's current part when the analysis was planned. The library reads `part_views[songs.instrument]` and falls back to it.
+- **Analysis idempotency key:** a Full analysis has no instrument in it: `sha256(user ‖ source ‖ full ‖ pipeline_version ‖ config_profile)`, so asking again for another instrument returns the same run. A Lite analysis keeps the instrument in its key. A URL import's key is `sha256(user ‖ url:<import_id> ‖ type)`.
+- **`pipeline_version`** is the deployed commit (`RAILWAY_GIT_COMMIT_SHA`, or `PIPELINE_VERSION`), so it changes with the deploy that carries this step and no constant is bumped: re-analysing an older song after it is a re-run after a model upgrade, which uses no allowance (23 §2).
+- **Stage cache keys:** a song-level `separate` and `stem_post` have their own keys (`scope` instead of the instrument, the target and the mix-minus mode), so the first song-level analysis of a song computes both again; part-level keys are unchanged. A notes stage's key does not hold `required`, so a part's notes are shared between analyses as before.
+- `stage_runs.status = 'skipped'` now also comes from the ML worker: a notes stage with nothing to transcribe ends `skipped` with `error_code` `part_absent` or `stems_unavailable`, no artefact row, and its job `done` (06, step s49 notes).
+- Storage per analysis: see the step s49 entry of `docs/progress-log.md` (six stems or fewer and no mix-minus, against seven files before).
+- Not changed here (s50): the songs' unique key, `practice_sessions.instrument`, `findByAudioHash`. The dashboards' views group a song-level analysis under a null instrument.
+
 ## Open questions
 - Values of N (raw upload retention) and M (stem inactivity) — counsel (QL3) and cost data.
 - Whether `birth_year`/age gating is needed (teen persona P5; QL6).
