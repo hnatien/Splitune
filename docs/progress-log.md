@@ -3286,3 +3286,18 @@ Songs: MUSDB18-HQ "The Mountaineering Club – Mallory" (244.5 s); SMD Bach BWV 
 - s50: `analyses.requested_instrument` is null for every new Full analysis; `part_views` has the parts of the song (a key per listed part); `separate` already gets the current part; the song's unique key, `findByAudioHash` and `practice_sessions.instrument` are untouched.
 - s51: `summary.per_instrument` lists the parts in the song, the current part first even when absent (`chords_only`, `notes_unavailable`); a solo song has one stem; the three mixer cases under "Known gaps"; "Look for keys" (29, open questions).
 - s30 (drum kit pieces) must merge `dev` first: it changes the same contract files and needs the next schema version and migration number.
+
+## 2026-11-29 — Step s49 (done): merged into `dev`
+The owner asked for everything to be pushed to `dev`. `impl/49-all-parts-backend` is merged as `d02d6b0` without conflicts. Nothing was rerun for the merge: `dev` had not moved since the branch was cut from it (`14c6d4a`).
+
+**Still open (the gate's items the merge did not wait for)**
+- SW's vocals stem has not been listened to.
+- Nothing is measured on the Mac. The band song is estimated over the +30 % budget there because of the solo pre-run; dropping `model` from `song.rules.piano.solo_check` in `services/ml/config/separation.personal.yaml` removes it (doc 29 §8.1).
+
+**Owner actions**
+- Workers: `git pull` and `pnpm workers restart` on each host (`uv sync` in `services/ml` on the Mac; no new weights, no dependency change).
+- Not deployed. The deploy runs migration `0017`; update the workers with it, since new Full analyses are planned song-level by the new app.
+- `impl/30-drum-kit-pieces` changes the same contract files and has to merge `dev` before it continues.
+
+**Next steps need to know**
+- s50 and s51 can start. Until s51, the unchanged web shows no mixer (it plays the original audio) for a song-level analysis whose current part is absent, that has stems only for the part, bass and drums, or that is a solo song.
