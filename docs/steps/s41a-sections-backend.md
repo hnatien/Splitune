@@ -3,7 +3,7 @@
 Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), backend lane. Read `docs/steps/00-shared-context.md` first, including its "Redesign steps" section (frozen decisions, decisions D1–D21, environment, known failures, owner gates); this prompt holds what is specific to s41a. It carries out the sections part of the s18 plan (`docs/steps/s18-v1-practice-depth.md` Deliverable 4). **The pipeline change ships only after owner gate G3.**
 
 ## Resume here (state on 2026-11-28)
-Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean worktree `D:/Projects/Splitune/.claude/worktrees/s41a-sections`. The code is finished: only owner gate G3 and the merge are left. What it built and measured is in the progress-log entries "Step s41a: sections backend (in progress)" and "Step s41a: review fixes, ready for G3".
+Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean worktree `D:/Projects/Splitune/.claude/worktrees/s41a-sections`. The step is done and merged into `dev` (`07664e5`). What it built and measured is in the progress-log entries "Step s41a: sections backend (in progress)" and "Step s41a: review fixes, ready for G3".
 - **Owner answers:** D19.
 - **Approved extra files:**
   - finalize writes the fallback (Deliverable 4 option a);
@@ -30,7 +30,7 @@ Built on `impl/s41a-sections` (`dev` at `2c6a3a1` merged in), in the clean workt
   6. **Owner decision: improve the fallback before the merge.** Done: its boundary F ±0.5 s went from 0.27 to 0.39 on POP909 (0.40 on the songs it wasn't tuned on) and from 0.11 to 0.14 on the SALAMI live recordings (`eval/results/sections/2026-11-28.md`; before: `2026-11-28-before.md`).
   7. Done: the full `pnpm eval:regression` on the GPU: PASS, 0 of 277 values outside tolerance (`eval/results/regression/2026-11-28.md`).
 
-  **G3's checks are all done. Left: the owner's go-ahead to merge into `dev`.**
+  **Done: merged into `dev` (`07664e5`) on 2026-11-29 at the owner's request.**
 - **Done (review finding L1):** `islands/legacy` is in the `uv lock --check` list of `.github/workflows/ci.yml`, in `PROJECTS` of `scripts/audit.mjs` and in the `uv sync` of `scripts/setup.mjs`.
 - **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then restart the workers. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1`; the Mac needs neither.
 

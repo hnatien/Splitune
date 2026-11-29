@@ -3166,3 +3166,14 @@ The owner asked for the full `pnpm eval:regression` to be run here.
 - **How it ran:** this worktree's venv has CPU torch, so the suite ran with the shared CUDA venv's interpreter and this branch's sources first on `PYTHONPATH` (`python -m splitune_eval.cli regress`, which is what `pnpm eval:regression` calls). The shared venv was not synced or changed; the run printed this worktree's `stage_separation` path before starting.
 - **G3's checks are all done:** the island and weights, the `models` test, boundary accuracy by evaluation, timing (CUDA only), the improved fallback, and this suite. Left: the owner's go-ahead to merge `impl/s41a-sections` into `dev`.
 - **After the merge, on the workers:** `git pull` and `uv sync` in `services/ml`, then `pnpm workers restart`. On the PC (CUDA) also `uv sync --extra cuda` in `islands/legacy` and `fetch_models.py allin1` in the main checkout (they were done in the worktree and in `ML_MODELS_DIR`; the weights are already in place). The Mac needs neither.
+
+## 2026-11-29 — Step s41a (done): merged into `dev`
+The owner asked for everything to be pushed to `dev`. `impl/s41a-sections` is merged as `07664e5` (one conflict: both sides appended to this log; both kept), after the pending song-level analysis docs (spec 29, the s49–s51 prompts) were committed as `ab788da`. Nothing was rerun for the merge: `dev` had not moved since it was merged into the branch, apart from those docs.
+
+**Owner actions**
+- Workers: `git pull` and `uv sync` in `services/ml`, then `pnpm workers restart`. On the PC also `uv sync --extra cuda` in `services/ml/islands/legacy` (the weights are in place). The Mac needs neither the island nor the weights.
+- Not deployed.
+
+**Next steps need to know**
+- s41b: every Full analysis on the Mac worker has a failed `sections` stage (`cuda_required`) and fallback parts; its banner fix (M1) is now needed for those songs.
+- s49 can start (it waited for this merge).
