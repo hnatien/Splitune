@@ -3383,3 +3383,17 @@ A claimed example pair (`stitch-up` and its bass line share one recording) shows
 - `impl/30-drum-kit-pieces` must merge `dev` first; its next migration is `0019`.
 
 **Follow-up (same branch, on the owner's word):** the data export's `practice_sessions[]` and the sessions of `GET /v1/progress` now return `instrument` (null where it was never recorded): `UserDataExport` and `ProgressSession` in the contracts, `apps/node-worker/src/privacy.ts`, `practiceRepo.progress`, the progress route; the web's pending sessions and two fixtures carry the field. Files outside the step's "Owned" list, done because the owner asked. Verification (PC, 2026-11-29): `pnpm lint` pass; `pnpm exec turbo run typecheck --filter=!@splitune/ml` pass (13 tasks); `pnpm contracts:check` up to date; tests: contracts 66, web 402 and db 172 of 172 pass, node-worker 50 of 51 (pg-dump, no `pg_dump` on the PC), api 238 of 240 (`pipeline.test.ts` ×2, which pass alone: 2 of 2); `pnpm --filter @splitune/web test:stories --project=storybook app/features/practice`: 262 pass. New assertions: the export's sessions in `apps/node-worker/test/lifecycle.test.ts`, the progress sessions in `apps/api/test/song-identity.test.ts`. Not run: pytest, pyright, WebKit, e2e (no screen or route used by the web changed its behaviour).
+
+## 2026-11-29 — Step s50 (done): merged into `dev`
+The owner asked for everything to be pushed to `dev`. `impl/50-song-identity-and-part-state` (`efb728f`, `ea7bf1e`) is merged as `be766a3` without conflicts. Nothing was rerun for the merge: `dev` had not moved since the branch was cut from it (`5435f9e`).
+
+**The owner's decision on the duplicate merge**
+- Before the push the owner was told that `dev` autodeploys `app` when `apps/` or `packages/` change (19) and that the pre-deploy migration `0018` deletes the songs it merges; the answer was to push. The read-only duplicate query was not run on production and no backup was taken for it, so the merge ran (or runs with the deploy) as 29 §4 defines it, with a practisable song kept first.
+
+**Owner actions**
+- Check the deploy and that migrations `0017` and `0018` applied; the node worker has to be running for the merged songs' objects to be deleted (two `delete_prefix` jobs per song, at once and 30 minutes later).
+- Workers: `git pull` and `pnpm workers restart` on each host (the node worker's export now writes each session's part; no ML change).
+- `impl/30-drum-kit-pieces` has to merge `dev` before it continues; its next migration is `0019`.
+
+**Next steps need to know**
+- s51 can start (design first). It writes `player_state.parts`, sends `instrument` with each practice session and `part_switched` on a switch.
