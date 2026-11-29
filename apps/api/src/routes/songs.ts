@@ -18,10 +18,11 @@ import { z } from 'zod'
 import { admitAnalysis, reserving } from '../admission.ts'
 import { apiError } from '../errors.ts'
 import { analysisKey, CONFIG_PROFILE, planAnalysis } from '../pipeline.ts'
-import { authed, userRateLimit } from '../procedures.ts'
+import { type ApiDeps, authed, userRateLimit } from '../procedures.ts'
 import { artefactIndex, recordRequested, requestedInstrument, toAnalysis } from './analyses.ts'
 
 type SongOut = z.infer<typeof SongSchema>
+type InstrumentName = Song['instrument']
 
 const DEFAULT_PAGE = 50
 
@@ -47,6 +48,7 @@ type LibrarySongOut = z.infer<typeof LibrarySongSchema>
 
 const toLibrarySong = (entry: LibraryEntry): LibrarySongOut => ({
   ...toSong(entry.song),
+  parts: entry.parts,
   waveform: entry.song.waveform,
   latest_analysis: entry.latestAnalysis && {
     id: entry.latestAnalysis.id,
@@ -120,13 +122,18 @@ function decodeCursor(cursor: string, sort: LibrarySort): LibraryCursor {
   }
 }
 
+// The part a new song opens on when the request names none (29 §5): the learner's instrument.
+async function firstPart(deps: ApiDeps, userId: string, instrument: InstrumentName | undefined) {
+  return instrument ?? (await deps.repos.users.get(userId))?.primaryInstrument ?? 'guitar'
+}
+
 export const songs = {
   create: authed.songs.create.handler(async ({ context, input }) => {
     const song = await context.deps.repos.songs.create(context.userId, {
       // Uploads fill in the title from the file's tags later; this is the placeholder.
       title: input.title ?? 'Untitled',
       artist: input.artist ?? null,
-      instrument: input.instrument,
+      instrument: await firstPart(context.deps, context.userId, input.instrument),
       sourceKind: input.source_kind,
     })
     return { song_id: song.id }
@@ -179,6 +186,7 @@ export const songs = {
     const patch: SongPatch = {}
     if (input.title !== undefined) patch.title = input.title
     if (input.artist !== undefined) patch.artist = input.artist
+    // The current part (29 §5): a field of the song, so changing it starts no analysis.
     if (input.instrument !== undefined) patch.instrument = input.instrument
     // The client owns the whole resume state and sends it complete (debounced).
     if (input.player_state !== undefined) patch.playerState = input.player_state
@@ -227,6 +235,7 @@ export const songs = {
       }
       if (!importable(input.url)) throw apiError('url_unsupported')
       const flags = await deps.flags.all()
+      const instrument = await firstPart(deps, userId, input.instrument)
       const admission = await admitAnalysis(deps, userId, input.type)
       const importId = randomUUID()
       const created = await reserving(admission, () =>
@@ -236,12 +245,12 @@ export const songs = {
             title: 'Untitled',
             sourceKind: 'url',
             sourceUrl: input.url,
-            instrument: input.instrument,
+            instrument,
           },
           {
             pipelineVersion: deps.config.pipelineVersion,
             configProfile: CONFIG_PROFILE,
-            requestedInstrument: requestedInstrument(input.type, input.instrument),
+            requestedInstrument: requestedInstrument(input.type, instrument),
             analysisType: admission.kind,
             // Every import makes a new song, so the import itself is the source.
             idempotencyKey: analysisKey([userId, `url:${importId}`, input.type]),
@@ -251,7 +260,7 @@ export const songs = {
               userId,
               analysis,
               type: input.type,
-              part: input.instrument,
+              part: instrument,
               source: { download: { importId, video: input.download_video ?? true } },
               priority: admission.priority,
               flags,
@@ -261,7 +270,7 @@ export const songs = {
       )
       await recordRequested(deps, userId, {
         type: admission.kind,
-        instrument: input.instrument,
+        instrument,
         source: 'link',
       })
       return {

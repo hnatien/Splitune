@@ -94,6 +94,12 @@ export const AnalyticsEvent = z.discriminatedUnion('name', [
     name: z.literal('view_changed'),
     props: z.object({ view: z.enum(['tab', 'notes', 'staff', 'chords', 'glance']) }),
   }),
+  // The learner moved to another part of a song (29 §5); `song_ready`: its analysis had every part
+  // (false on an older, part-level analysis).
+  z.object({
+    name: z.literal('part_switched'),
+    props: z.object({ from: Instrument, to: Instrument, song_ready: z.boolean() }),
+  }),
   z.object({
     name: z.literal('upload_started'),
     props: z.object({ source: z.enum(['file', 'recording']), bytes_bucket: BytesBucket }),

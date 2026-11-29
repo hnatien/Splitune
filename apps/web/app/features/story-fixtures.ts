@@ -145,6 +145,7 @@ function song(
     stems: 'available',
     best_clean: null,
     waveform: null,
+    parts: [],
     ...patch,
   }
 }

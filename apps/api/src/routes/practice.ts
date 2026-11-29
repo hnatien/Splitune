@@ -13,6 +13,7 @@ export const practice = {
         startedAt: new Date(s.started_at),
         endedAt: s.ended_at === undefined ? null : new Date(s.ended_at),
         inputMode: s.input_mode,
+        instrument: s.instrument ?? null,
       })),
     )
     const acceptedAttempts = await deps.repos.practice.recordAttempts(

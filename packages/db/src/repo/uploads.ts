@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import { type Database, withUser } from '../client.ts'
 import { uploads } from '../schema/index.ts'
 
@@ -27,6 +27,43 @@ export function uploadsRepo(db: Database) {
           .values({ ...input, userId })
           .returning()
         return row as Upload
+      }),
+
+    // Creates the upload unless another song of the user already has these bytes: a completed
+    // upload, or one still in progress that started at or after `pendingSince`. One advisory lock
+    // per user and file makes the check and the insert one step, so two imports of the same file
+    // started together make one song (29 §5); the other gets the first one's upload back.
+    createUnlessDuplicate: (
+      userId: string,
+      input: NewUpload & { songId: string },
+      pendingSince: Date,
+    ) =>
+      withUser(db, userId, async (tx): Promise<{ upload: Upload } | { duplicate: Upload }> => {
+        const lock = `upload:${userId}:${input.fileSha256}`
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`)
+        const [duplicate] = await tx
+          .select()
+          .from(uploads)
+          .where(
+            and(
+              eq(uploads.userId, userId),
+              eq(uploads.fileSha256, input.fileSha256),
+              isNotNull(uploads.songId),
+              ne(uploads.songId, input.songId),
+              or(
+                inArray(uploads.status, ['uploaded', 'validated']),
+                and(eq(uploads.status, 'pending'), gte(uploads.createdAt, pendingSince)),
+              ),
+            ),
+          )
+          .orderBy(desc(uploads.createdAt))
+          .limit(1)
+        if (duplicate) return { duplicate }
+        const [row] = await tx
+          .insert(uploads)
+          .values({ ...input, userId })
+          .returning()
+        return { upload: row as Upload }
       }),
 
     get: (userId: string, uploadId: string) =>
