@@ -136,7 +136,7 @@ describe('song-level analyses', () => {
     expect(second).not.toBe(first)
     expect(await requested(second)).toBeNull()
     const byKind = new Map((await jobsOf(second)).map((r) => [r.kind, r.payload]))
-    expect(byKind.get('separate')?.params).toEqual({ scope: 'song' })
+    expect(byKind.get('separate')?.params).toEqual({ scope: 'song', part: 'bass' })
     expect(byKind.get('notes.bass')?.params).toEqual({ required: true })
     expect(byKind.get('finalize')?.params).toEqual({
       instruments: ['bass', 'guitar', 'piano', 'vocals'],

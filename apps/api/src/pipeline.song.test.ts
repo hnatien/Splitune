@@ -63,7 +63,7 @@ describe('planAnalysis, song-level', () => {
       'finalize',
     ])
     const separate = jobs.find((j) => j.name === 'separate')
-    expect(io(separate).params).toEqual({ scope: 'song' })
+    expect(io(separate).params).toEqual({ scope: 'song', part: 'bass' })
     expect(io(jobs.find((j) => j.name === 'stem_post')).params).toEqual({})
   })
 

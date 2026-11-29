@@ -1253,6 +1253,7 @@ def test_wrapper_settings_change_a_real_roformer_and_stay_deterministic(tmp_path
 # --- song-level runs (29 §3.2, step s49) -----------------------------------------------------
 
 SONG = {"scope": "song"}
+ON_PIANO = {"scope": "song", "part": "piano"}  # the song's current part is piano
 SIX = {"bass", "drums", "guitar", "piano", "vocals", "other"}
 
 
@@ -1292,7 +1293,7 @@ def test_a_song_level_plan_has_the_chain_and_the_rules_and_no_target() -> None:
     check = cfg.song.rules["piano"].solo_check
     assert rule is not None
     assert check is not None
-    planned = separate.plan(cfg, SONG, tags({"piano": 0.65}))
+    planned = separate.plan(cfg, ON_PIANO, tags({"piano": 0.65}))
     assert planned == {
         "scope": "song",
         "chain": ["bs_roformer_sw", "htdemucs_6s"],
@@ -1302,7 +1303,11 @@ def test_a_song_level_plan_has_the_chain_and_the_rules_and_no_target() -> None:
         },
         "rules": {
             "piano": {
-                "solo_check": {"threshold_db": check.threshold_db},
+                "solo_check": {
+                    "model": "htdemucs_6s",
+                    "threshold_db": check.threshold_db,
+                    "inference": cfg.models["htdemucs_6s"].inference,
+                },
                 "fallback_when_silent": {
                     **rule.model_dump(),
                     "inference": cfg.models[rule.model].inference,
@@ -1313,11 +1318,38 @@ def test_a_song_level_plan_has_the_chain_and_the_rules_and_no_target() -> None:
         "config_version": cfg.version,
         "stem_store": separate.STEM_STORE,
     }
+    assert "part" not in planned
     # Never without usable tags, as in a part-level run.
-    untagged = separate.plan(cfg, SONG, None)
+    untagged = separate.plan(cfg, ON_PIANO, None)
     assert untagged["rules"]["piano"]["fallback_when_silent"]["tagged"] is False
     # An instrument beside the scope leaves it a song-level run.
-    assert separate.plan(cfg, {**SONG, "instrument": "bass"}, None) == untagged
+    assert separate.plan(cfg, {**ON_PIANO, "instrument": "bass"}, None) == untagged
+
+
+def test_the_keys_fallback_of_a_song_level_run_is_for_songs_on_piano() -> None:
+    """The tagger hears a piano in whole songs that have none, so the fallback model runs only
+    when piano is the song's current part; learners of the other parts share one cache key."""
+    cfg = config.load()
+    heard = tags({"piano": 0.65})
+    assert cfg.song is not None
+    rule = cfg.song.rules["piano"].fallback_when_silent
+    assert rule is not None
+    assert rule.current_part_only
+    plans = {
+        part: separate.plan(cfg, SONG if part is None else {**SONG, "part": part}, heard)
+        for part in (None, "guitar", "bass", "drums", "vocals", "other", "piano")
+    }
+    for part, planned in plans.items():
+        tagged = planned["rules"]["piano"]["fallback_when_silent"]["tagged"]
+        assert tagged is (part == "piano"), part
+    assert plans["guitar"] == plans["bass"] == plans["vocals"] == plans[None]
+    assert plans["piano"] != plans["guitar"]
+    # A map that drops the limit runs it for every part, as 29 first proposed.
+    everyone = rule.model_copy(update={"current_part_only": False})
+    piano = cfg.song.rules["piano"].model_copy(update={"fallback_when_silent": everyone})
+    song = cfg.song.model_copy(update={"rules": {"piano": piano}})
+    unlimited = separate.plan(cfg.model_copy(update={"song": song}), SONG, heard)
+    assert unlimited["rules"]["piano"]["fallback_when_silent"]["tagged"] is True
 
 
 def test_a_song_level_run_needs_the_song_entry() -> None:
@@ -1349,18 +1381,40 @@ def test_every_mapped_output_of_a_song_level_run_is_a_part(model: str) -> None:
     assert separate.roles(two, separate.plan(cfg, SONG, None)) == {"vocals": "part"}
 
 
+def own_outputs() -> config.SeparationConfig:
+    """The shipped map with the song-level solo check reading the chain's own outputs."""
+    cfg = config.load()
+    assert cfg.song is not None
+    piano = cfg.song.rules["piano"].model_copy(
+        update={"solo_check": config.SongSoloCheck(threshold_db=-15)}
+    )
+    song = cfg.song.model_copy(update={"rules": {**cfg.song.rules, "piano": piano}})
+    return cfg.model_copy(update={"song": song})
+
+
 def song_run(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     fake: FakeModels,
     document: contracts.Tags | None = None,
+    cfg: config.SeparationConfig | None = None,
+    request: dict[str, Any] | None = None,
 ) -> tuple[StageJob, contracts.Separation, str]:
     monkeypatch.setattr(models, "separate", fake.separate)
-    job = make_job(tmp_path, separate.plan(config.load(), SONG, document))
+    job = make_job(tmp_path, separate.plan(cfg or config.load(), request or SONG, document))
     if document is not None:
         with_tags(job, tmp_path, document)
     path = separate.run(job).files["separation"]
     return job, contracts.Separation.model_validate_json(Path(path).read_text()), path
+
+
+def test_the_song_level_solo_check_may_read_the_chain_instead_of_a_model_of_its_own() -> None:
+    planned = separate.plan(own_outputs(), SONG, None)
+    assert planned["rules"]["piano"]["solo_check"] == {"threshold_db": -15}
+    raw = yaml.safe_load(config.DEFAULT_PATH.read_text(encoding="utf-8"))
+    raw["song"]["rules"]["piano"]["solo_check"]["model"] = "bs_roformer_viperx_1297"
+    with pytest.raises(ValidationError, match="solo check model"):
+        config.SeparationConfig.model_validate(raw)
 
 
 @pytest.mark.parametrize(
@@ -1387,36 +1441,69 @@ def test_a_song_level_run_keeps_six_parts_and_writes_no_mix_minus(
     assert all(not s.empty and s.quality_hint == "good" for s in stems.stems)
 
 
-def test_a_solo_piano_song_keeps_its_stems_and_leaves_the_empty_ones_out_of_stems_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("own", "calls", "provider"),
+    [
+        # The shipped map: the htdemucs_6s pre-run decides and the chain is skipped.
+        (False, ["htdemucs_6s"], "htdemucs_6s"),
+        # Without a model of its own the check reads the chain, which always runs.
+        (True, ["bs_roformer_sw"], "bs_roformer:BS-Roformer-SW"),
+    ],
+)
+def test_a_solo_piano_song_has_one_part_and_it_is_the_recording_itself(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    own: bool,
+    calls: list[str],
+    provider: str,
 ) -> None:
-    """The chain always runs in a song-level run: the solo check reads its own drums, bass and
-    vocals, the six stems stay as separated, and stem_post lists only the ones with sound."""
+    """A model's split of a solo piano leaves some of it in other outputs (htdemucs_6s put a
+    third in "other" and a guitar part in the list, step s49): the song's one part is the piano
+    and its stem is the mixture, bit for bit what the notes stage transcribes."""
     from stage_separation import stem_post
 
     fake = FakeModels({}, ("drums", "bass", "vocals"))
-    job, doc, path = song_run(tmp_path, monkeypatch, fake)
-    assert fake.calls == ["bs_roformer_sw"]
+    cfg = own_outputs() if own else None
+    job, doc, path = song_run(tmp_path, monkeypatch, fake, tags({"piano": 0.65}), cfg, ON_PIANO)
+    assert fake.calls == calls
     assert doc.solo_bypass is not None
     assert (doc.solo_bypass.applied, doc.solo_bypass.instrument) == (True, "piano")
-    assert doc.provider == "bs_roformer:BS-Roformer-SW"
-    assert {s.name for s in doc.stems} == SIX
+    assert doc.provider == provider
+    assert [(s.name, s.instrument, s.role) for s in doc.stems] == [("piano", "piano", "part")]
     assert doc.fallback_when_silent is None  # a solo piano needs no keys fallback
-    stems = stems_after(job, path)
-    assert [s.stem_id for s in stems.stems] == ["guitar", "piano", "other"]
-    presence = contracts.Presence.model_validate_json(
-        (Path(job.workdir).parent / "stem_post" / "presence.json").read_text()
+    stored, _ = sf.read(
+        str(Path(job.cache_dir) / "separated" / doc.stems[0].file), dtype="float32", always_2d=True
     )
-    assert {p.instrument for p in presence.instruments} == SIX  # absent parts stay in presence
+    mix, _ = sf.read(job.decoded_path or "", dtype="float32", always_2d=True)
+    np.testing.assert_allclose(stored, mix, atol=2.0**-23)  # the 24-bit FLAC of the mixture
+    stems = stems_after(job, path)
+    assert [(s.stem_id, s.quality_hint) for s in stems.stems] == [("piano", "good")]
+    assert stems.stems[0].energy_ratio_to_mix == pytest.approx(1.0, abs=1e-3)
+    assert stems.alignment_offset_samples == 0
     assert stem_post.describe({}, {"separation": path}).params["scope"] == "song"
+
+
+def test_a_band_song_runs_the_solo_check_and_then_the_chain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeModels({})
+    _, doc, _ = song_run(tmp_path, monkeypatch, fake)
+    assert fake.calls == ["htdemucs_6s", "bs_roformer_sw"]
+    assert doc.provider == "bs_roformer:BS-Roformer-SW"
+    assert doc.solo_bypass is not None
+    assert (doc.solo_bypass.applied, doc.solo_bypass.instrument) == (False, "piano")
+    assert [m.model_id for m in doc.models] == [
+        models.model_ref(config.load().models["bs_roformer_sw"]).model_id
+    ]
 
 
 def test_a_silent_piano_part_the_tagger_hears_gets_the_fallback_and_is_rough(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = FakeModels({}, ("piano",))
-    job, doc, path = song_run(tmp_path, monkeypatch, fake, tags({"piano": 0.65}))
-    assert fake.calls == ["bs_roformer_sw", "mega53_keys"]
+    heard = tags({"piano": 0.65})
+    job, doc, path = song_run(tmp_path, monkeypatch, fake, heard, request=ON_PIANO)
+    assert fake.calls == ["htdemucs_6s", "bs_roformer_sw", "mega53_keys"]
     check = doc.fallback_when_silent
     assert check is not None
     assert (check.applied, check.instrument, check.present_prob) == (True, "piano", 0.65)
@@ -1437,6 +1524,21 @@ def test_a_silent_piano_part_the_tagger_hears_gets_the_fallback_and_is_rough(
     rest = ("bass", "drums", "guitar", "vocals")
     assert {stems[i].quality_hint for i in rest} == {"good"}
     assert {stems[i].provider for i in rest} == {"bs_roformer:BS-Roformer-SW"}
+
+
+def test_a_silent_piano_stays_silent_when_the_song_is_on_another_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeModels({}, ("piano",))
+    heard = tags({"piano": 0.65})
+    job, doc, path = song_run(tmp_path, monkeypatch, fake, heard, request={**SONG, "part": "bass"})
+    assert fake.calls == ["htdemucs_6s", "bs_roformer_sw"]  # no fallback model
+    check = doc.fallback_when_silent
+    assert check is not None
+    assert (check.applied, check.instrument, check.provider) == (False, "piano", None)
+    stems = {s.stem_id: s for s in stems_after(job, path).stems}
+    assert set(stems) == SIX - {"piano"}  # no piano part in this song
+    assert {s.quality_hint for s in stems.values()} == {"good"}
 
 
 def test_song_level_and_part_level_runs_never_share_a_cache_entry(

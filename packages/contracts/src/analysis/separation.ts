@@ -37,8 +37,9 @@ export const Separation = ArtefactHeader.extend({
   // Solo-instrument check (step 24, piano): energy of a fast model's drums, bass and vocals outputs
   // relative to the mixture. `applied` = below the configured threshold: the song is the target
   // instrument alone, that model's run is this separation (the chain was skipped) and notes are
-  // transcribed from the mixture. In a song-level run the chain's own outputs are measured, the
-  // stems stay as separated and `instrument` names the rule's instrument (absent = `target`).
+  // transcribed from the mixture. In a song-level run `instrument` names the rule's instrument
+  // (absent = `target`) and, applied, the song has one stem: that instrument's, which is the
+  // mixture itself.
   solo_bypass: z
     .object({ rhythm_db: z.number(), applied: z.boolean(), instrument: Instrument.optional() })
     .optional(),
