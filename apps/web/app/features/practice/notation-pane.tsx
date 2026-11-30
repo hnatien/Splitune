@@ -138,7 +138,28 @@ function TabView({
   className?: string | undefined
 }) {
   const practice = usePractice()
-  const { music, grid, view, audio, player, musicState, data } = practice
+  const { audio, player, musicState, data, nextPaper, paperDrawn, tabViews } = practice
+  // The part's tab, or, during a switch of part, the next part's: the score draws it before the
+  // rest of the screen moves, so no part's tab stands under another part's name (29 §6). The
+  // score is handed the next part's tab only once it has finished what it was drawing (a resize,
+  // an edit): alphaTab would read the answer for the score before into the new one.
+  const [idle, setIdle] = useState(false)
+  const [taken, setTaken] = useState<typeof nextPaper>()
+  const ahead = nextPaper && (idle || taken === nextPaper) ? nextPaper : undefined
+  const paper = ahead ?? {
+    tab: practice.music?.tab,
+    grid: practice.grid,
+    view: practice.view,
+    noteOps: data.ops.notes.ops,
+  }
+  const { tab, grid, view, noteOps } = paper
+  useEffect(() => setTaken(ahead), [ahead])
+  useEffect(() => {
+    tabViews.current += 1
+    return () => {
+      tabViews.current -= 1
+    }
+  }, [tabViews])
   const { scoreTools } = useScreen('desktop')
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const motion = useNotationMotion()
@@ -151,10 +172,8 @@ function TabView({
   const pane = useSize(host)
   const paneWidth = pane.width
   const ref = useRef<AlphaTabViewHandle>(null)
-  const tab = music?.tab
   // Notes the learner edited carry the edited mark (26 §5); "Show original" shows none.
   const showOriginal = usePracticeUi((s) => s.showOriginal)
-  const noteOps = data.ops.notes.ops
   const marks = useMemo(() => {
     const edited = new Set(
       showOriginal ? [] : noteOps.flatMap((op) => (op.op === 'set_note' ? [op.note_id] : [])),
@@ -196,12 +215,22 @@ function TabView({
 
   // Re-render timing after an edit or a capo/level change (12 §10: ≤150 / ≤300 ms).
   const onRendered = (renderMs: number) => {
+    setIdle(true)
+    if (ahead) paperDrawn()
     const started = musicState.requestedAt
     if (started === undefined) return
     const total = performance.now() - started
     host?.setAttribute('data-render-ms', renderMs.toFixed(0))
     host?.setAttribute('data-update-ms', total.toFixed(0))
   }
+
+  // What makes the score draw again (the view's own list): it is busy from then until it says it
+  // has drawn.
+  const tex = tab?.alphaTex
+  const times = grid?.times
+  const bars = theme ? barsPerSystem(paneWidth, theme.tabPx) : 0
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these starts a drawing
+  useEffect(() => setIdle(false), [tex, marks, times, theme, motion.layout, bars])
 
   if (!tab || !grid || !view || !theme || !marks || paneWidth === 0) {
     return (
@@ -225,7 +254,7 @@ function TabView({
           times={grid.times}
           theme={theme}
           layout={motion.layout}
-          barsPerRow={barsPerSystem(paneWidth, theme.tabPx)}
+          barsPerRow={bars}
           playhead={motion.playhead}
           stepped={motion.stepped}
           shakyBars={view.unsureBars}

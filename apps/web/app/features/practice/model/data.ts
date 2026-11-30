@@ -59,10 +59,15 @@ export function useOps(entry: Entry | undefined): { ops: Op[]; rev: number; read
     enabled: entry !== undefined,
   })
   const pending = useCorrections((state) => state.pending)
-  const records = server.data?.ops ?? []
+  const records = server.data?.ops
+  // One list until the edits change: the music and the notation's marks are rebuilt from it.
+  const ops = useMemo(
+    () => effectiveOps(records ?? [], pending, entry?.id),
+    [records, pending, entry?.id],
+  )
   return {
-    ops: effectiveOps(records, pending, entry?.id),
-    rev: records.at(-1)?.rev ?? 0,
+    ops,
+    rev: records?.at(-1)?.rev ?? 0,
     ready: entry === undefined || server.isSuccess || server.isError,
   }
 }
@@ -118,32 +123,27 @@ export function usePracticeData(source: SongAnalysis) {
   )
   const songPart = song.data?.instrument ?? 'guitar'
   const instrument = chosen ?? openingPart(parts, songPart)
-  const profile = instrumentProfile(instrument)
   const stemsEntry = latestOf(entries, 'stems')
   // Stems the sweeper removed after 180 days unused (15 §3): the song's own audio plays instead,
   // and the banner offers "Re-create stems".
   const stemsExpired = Boolean(stemsEntry?.purged_at)
+  const own = usePartNotes(entries, summaryEntry, instrument)
+  // The part being switched to (29 §6): its notes and edits are read while the part before it is
+  // still on screen, so the switch shows the new part's notation at once.
+  const [ahead, setAhead] = useState<z.infer<typeof Instrument> | null>(null)
+  const next = usePartNotes(entries, summaryEntry, ahead)
   const entry = {
     beats: latestOf(entries, 'beats'),
     stems: stemsExpired ? undefined : stemsEntry,
     chords: latestOf(entries, 'chords'),
-    notes: latestOf(entries, `notes.${instrument}`),
-    tab: latestOf(entries, `tab.${instrument}`),
+    notes: own.entry.notes,
+    tab: own.entry.tab,
     summary: summaryEntry,
   }
   const beats = useQuery(artefactDocQuery(entry.beats, Beats))
   const stems = useQuery(artefactDocQuery(entry.stems, Stems))
   const chords = useQuery(artefactDocQuery(entry.chords, Chords))
-  // Notes are read once the tab exists: the tab layer appears with finalize (27 §3.7.3). Piano,
-  // vocals and drums have no tab: their notes appear with the summary.
-  const notesReady =
-    entry.tab ?? (profile.notes !== null && !profile.tab ? entry.summary : undefined)
-  const notes = useQuery(
-    artefactDocQuery(
-      notesReady ? entry.notes : undefined,
-      profile.notes?.schema === 'hits' ? DrumNotes : Notes,
-    ),
-  )
+  const notes = own.notes
   // The other parts' notes are fetched ahead, so a switch finds them in the cache.
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -159,7 +159,7 @@ export function usePracticeData(source: SongAnalysis) {
   const ops = {
     beats: useOps(entry.beats),
     chords: useOps(entry.chords),
-    notes: useOps(entry.notes),
+    notes: own.ops,
   }
   return {
     song,
@@ -178,6 +178,9 @@ export function usePracticeData(source: SongAnalysis) {
     songPart,
     parts,
     setPart,
+    /** The part being prepared for a switch, with its notes and their edits. */
+    ahead: ahead === null ? undefined : { instrument: ahead, ...next },
+    setAhead,
     /** A newer analysis is running while this one is practised (29 §6). */
     rerun,
     stemsExpired,
@@ -185,6 +188,29 @@ export function usePracticeData(source: SongAnalysis) {
 }
 
 export type PracticeData = ReturnType<typeof usePracticeData>
+
+/** One part's notes: the entries, the document and its edits. Nothing is read for `null`. */
+function usePartNotes(
+  entries: readonly Entry[],
+  summaryEntry: Entry | undefined,
+  part: z.infer<typeof Instrument> | null,
+) {
+  const profile = part === null ? undefined : instrumentProfile(part)
+  const entry = {
+    notes: part === null ? undefined : latestOf(entries, `notes.${part}`),
+    tab: part === null ? undefined : latestOf(entries, `tab.${part}`),
+  }
+  // Notes are read once the tab exists: the tab layer appears with finalize (27 §3.7.3). Piano,
+  // vocals and drums have no tab: their notes appear with the summary.
+  const ready = entry.tab ?? (profile?.notes && !profile.tab ? summaryEntry : undefined)
+  const notes = useQuery(
+    artefactDocQuery(
+      ready ? entry.notes : undefined,
+      profile?.notes?.schema === 'hits' ? DrumNotes : Notes,
+    ),
+  )
+  return { entry, notes, ops: useOps(entry.notes) }
+}
 
 /** Bytes of one stem's audio (AAC in MP4 decodes in every Tier 1 browser). */
 export async function stemBytes(stemsArtefactId: string, stemId: string, signal?: AbortSignal) {

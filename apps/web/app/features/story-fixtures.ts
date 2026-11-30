@@ -142,7 +142,11 @@ function song(
             recommended_view: 'tab',
             ...analysis,
           },
-    stems: 'available',
+    // The stems of the newest finished analysis: a song still on its first run has none.
+    stems:
+      analysis === undefined || (analysis.status !== undefined && analysis.status !== 'partial')
+        ? 'none'
+        : 'available',
     best_clean: null,
     waveform: null,
     parts: [],

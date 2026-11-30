@@ -2,7 +2,15 @@ import { FLAGS, instrumentProfile, type LoopClip } from '@splitune/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useActorRef, useSelector } from '@xstate/react'
 import type * as React from 'react'
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { z } from 'zod'
 import { client, orpc } from '@/lib/api'
 import { usePlaybackActive } from '@/lib/app-state'
@@ -24,6 +32,7 @@ import {
   configureCorrections,
   dismissRejected,
   hydrateCorrections,
+  type Op,
   redoCorrection,
   undoCorrection,
   useCorrections,
@@ -79,7 +88,7 @@ import { type PracticeSearch, partSaved, planResume, savedView } from './model/r
 import type { Layers } from './model/screen'
 import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
-import { buildViewModel, type ViewModel } from './model/view-model'
+import { buildViewModel, type Confirmed, type ViewModel } from './model/view-model'
 import { waveformSummary } from './model/waveform-summary'
 import { INITIAL_UI, leaveFix, rememberedTab, showHud, usePracticeUi } from './practice-store'
 
@@ -123,6 +132,12 @@ export interface PracticeValue {
   findParts: () => void
   /** The other parts are being found (a newer analysis is running). */
   findingParts: boolean
+  /** The next part's tab while a switch of part waits for the score to have drawn it (29 §6): a
+   * tab view shows it at once, counts itself in `tabViews` and calls `paperDrawn` when it is on
+   * screen, and the rest of the screen then moves to the part. */
+  nextPaper: Paper | undefined
+  tabViews: React.RefObject<number>
+  paperDrawn: () => void
   channels: MixChannel[]
   mix: Mix
   setMix: (mix: Mix) => void
@@ -181,6 +196,41 @@ export function usePractice(): PracticeValue {
 }
 
 const BUSY: PlayerState[] = ['countIn', 'playing', 'loopRest', 'assess', 'audition']
+/** How long a switch of part waits for the next part's music before it shows the part anyway,
+ * and then for the tab view to have drawn it. */
+const PART_WAIT_MS = 600
+const PAPER_WAIT_MS = 1000
+
+// One grid per beats document and one view model per music: the paper drawn ahead of a switch of
+// part (29 §6) is then the very object the part shows after it, and the score is not drawn twice.
+type BeatsDoc = Parameters<typeof practiceGrid>[0]
+const grids = new WeakMap<BeatsDoc, PracticeGrid>()
+function gridOf(beats: BeatsDoc): PracticeGrid {
+  const known = grids.get(beats)
+  if (known) return known
+  const grid = practiceGrid(beats)
+  grids.set(beats, grid)
+  return grid
+}
+const views = new WeakMap<MusicOutput, { grid: PracticeGrid; confirmed: string; view: ViewModel }>()
+function viewOf(music: MusicOutput, grid: PracticeGrid, confirmed?: Confirmed): ViewModel {
+  const signature = confirmed
+    ? JSON.stringify([[...confirmed.chords], [...confirmed.notes]])
+    : 'original'
+  const known = views.get(music)
+  if (known && known.grid === grid && known.confirmed === signature) return known.view
+  const view = buildViewModel(music, grid, confirmed)
+  views.set(music, { grid, confirmed: signature, view })
+  return view
+}
+
+/** A part's tab as the tab view draws it. */
+export interface Paper {
+  tab: NonNullable<MusicOutput['tab']>
+  grid: PracticeGrid
+  view: ViewModel
+  noteOps: readonly Op[]
+}
 
 function hudText(hud: Hud): string {
   switch (hud.kind) {
@@ -314,34 +364,70 @@ export function PracticeSession({
     : undefined
   const opsReady = data.ops.beats.ready && data.ops.chords.ready && data.ops.notes.ready
   // The key leads with the part, so music computed for another part is told apart.
+  const keyOf = (
+    part: InstrumentName,
+    of: MusicInput,
+    notes: { id: string | undefined; read: boolean },
+  ) =>
+    `${part}|` +
+    JSON.stringify([
+      data.entry.beats?.id,
+      data.entry.chords?.id,
+      notes.read ? notes.id : null,
+      data.chords.data ? 1 : 0,
+      of.ops,
+      of.beatsRev,
+      of.options,
+    ])
   const musicKey =
     input && opsReady
-      ? `${instrument}|` +
-        JSON.stringify([
-          data.entry.beats?.id,
-          data.entry.chords?.id,
-          data.notes.data ? data.entry.notes?.id : null,
-          data.chords.data ? 1 : 0,
-          input.ops,
-          input.beatsRev,
-          options,
-        ])
+      ? keyOf(instrument, input, {
+          id: data.entry.notes?.id,
+          read: data.notes.data !== undefined,
+        })
       : ''
   const musicState = useMusic(input, musicKey)
-  // Just after a switch the Worker's answer is still the part before: its beats and chords stand,
-  // its notation does not.
+
+  // A switch of part (29 §6) is prepared before it is shown: the next part's music is computed
+  // while the part before it stays on screen, whole, and the screen moves once it is there. So the
+  // notation never drops to the chords in between, and no part's notation stands under another
+  // part's name.
+  const ahead = data.ahead
+  // What the next part opens with: its level and capo, and whether on its notation (not chords).
+  const [aheadPlan, setAheadPlan] = useState({ options, paper: false })
+  const aheadInput: MusicInput | undefined =
+    ahead && input
+      ? {
+          ...input,
+          notes: ahead.notes.data,
+          ops: showOriginal ? input.ops : { ...input.ops, notes: ahead.ops.ops },
+          options: aheadPlan.options,
+        }
+      : undefined
+  const aheadKey =
+    ahead && aheadInput && data.ops.beats.ready && data.ops.chords.ready && ahead.ops.ready
+      ? !ahead.notes.isLoading
+        ? keyOf(ahead.instrument, aheadInput, {
+            id: ahead.entry.notes?.id,
+            read: ahead.notes.data !== undefined,
+          })
+        : ''
+      : ''
+  const aheadState = useMusic(aheadInput, aheadKey)
+  // The music the switch was prepared with, until the part's own request has answered (the same
+  // object, from the Worker's kept answers).
+  const [prepared, setPrepared] = useState<{ key: string; music: MusicOutput }>()
+  // Just after an unprepared switch the Worker's answer is still the part before: its beats and
+  // chords stand, its notation does not.
   const music = useMemo((): MusicOutput | undefined => {
     const latest = musicState.music
-    if (!latest || musicState.key === undefined || musicState.key.startsWith(`${instrument}|`)) {
-      return latest
-    }
+    const own = `${instrument}|`
+    if (!latest || musicState.key === undefined || musicState.key.startsWith(own)) return latest
+    if (prepared?.key.startsWith(own)) return prepared.music
     return { ...latest, tab: undefined, piano: undefined, drums: undefined, melody: undefined }
-  }, [musicState.music, musicState.key, instrument])
+  }, [musicState.music, musicState.key, instrument, prepared])
   const effectiveBeats = music?.beats ?? beatsDoc
-  const grid = useMemo(
-    () => (effectiveBeats ? practiceGrid(effectiveBeats) : undefined),
-    [effectiveBeats],
-  )
+  const grid = effectiveBeats ? gridOf(effectiveBeats) : undefined
   // "It's right" (12 §4): a confirmed chord or note keeps its place and loses its unsure mark.
   const chordOps = data.ops.chords.ops
   const noteOps = data.ops.notes.ops
@@ -353,9 +439,33 @@ export function PracticeSession({
     [chordOps, noteOps, showOriginal],
   )
   const view = useMemo(
-    () => (music && grid ? buildViewModel(music, grid, confirmed) : undefined),
+    () => (music && grid ? viewOf(music, grid, confirmed) : undefined),
     [music, grid, confirmed],
   )
+  // The next part's tab, once its music is there, for a tab view that is showing the tab of the
+  // part before it: the score draws it first, and the screen moves when it has (alphaTab keeps the
+  // score it has until the new one is laid out, which would stand under the new part's name).
+  const aheadMusic = aheadKey !== '' && aheadState.key === aheadKey ? aheadState.music : undefined
+  const aheadNoteOps = ahead?.ops.ops
+  const showsTab = music?.tab !== undefined
+  const nextPaper = useMemo((): Paper | undefined => {
+    const beats = aheadMusic?.beats ?? beatsDoc
+    if (!aheadPlan.paper || !aheadMusic?.tab || !aheadNoteOps || !showsTab || !beats) {
+      return undefined
+    }
+    const paperGrid = gridOf(beats)
+    const marks = showOriginal
+      ? undefined
+      : { chords: confirmedEntities(chordOps), notes: confirmedEntities(aheadNoteOps) }
+    return {
+      tab: aheadMusic.tab,
+      grid: paperGrid,
+      view: viewOf(aheadMusic, paperGrid, marks),
+      noteOps: aheadNoteOps,
+    }
+  }, [aheadPlan.paper, aheadMusic, aheadNoteOps, showsTab, beatsDoc, showOriginal, chordOps])
+  /** How many tab views are on screen: each counts itself in. */
+  const tabViews = useRef(0)
   const channels = useMemo(
     () => (data.stems.data ? mixChannels(data.stems.data, instrument) : []),
     [data.stems.data, instrument],
@@ -742,9 +852,11 @@ export function PracticeSession({
     () => (example && data.parts.older ? { ...data.parts, older: false } : data.parts),
     [data.parts, example],
   )
-  const setPart = (to: InstrumentName) => {
+  const optionsFor = (part: InstrumentName) =>
+    remembered.current[part]?.options ?? startOptions(part)
+  /** Shows `to`: its view, mix, level and capo, with the music prepared for it if there is any. */
+  const showPart = (to: InstrumentName) => {
     const from = instrument
-    if (to === from || !parts.parts.some((part) => part.instrument === to)) return
     const ui = usePracticeUi.getState()
     const view = savedView(ui.view, ui.forceTab)
     remembered.current[from] = {
@@ -761,10 +873,54 @@ export function PracticeSession({
       selection: INITIAL_UI.selection,
     })
     setSavedMix(next.mix as Mix | undefined)
-    setOptionsState(remembered.current[to]?.options ?? startOptions(to))
+    setOptionsState(optionsFor(to))
+    setPrepared(aheadMusic ? { key: aheadKey, music: aheadMusic } : undefined)
+    data.setAhead(null)
     data.setPart(to)
     track('part_switched', { from, to, song_ready: !parts.older })
-    showHud(m['practice.hud_part']({ part: instrumentLabel(to) }))
+  }
+  const setPart = (to: InstrumentName) => {
+    if (!parts.parts.some((part) => part.instrument === to)) return
+    // The press is confirmed at once (27 §3.7.6); the screen follows when the music is there.
+    if (to !== (ahead?.instrument ?? instrument)) {
+      showHud(m['practice.hud_part']({ part: instrumentLabel(to) }))
+    }
+    if (to === instrument) {
+      data.setAhead(null)
+      return
+    }
+    const saved = (
+      remembered.current[to] ?? partSaved(data.song.data?.player_state ?? {}, to, false)
+    ).view
+    const chordsOnly = parts.parts.some((part) => part.instrument === to && part.chordsOnly)
+    setAheadPlan({
+      options: optionsFor(to),
+      paper: saved === 'tab' || (saved !== 'chords_only' && !chordsOnly),
+    })
+    data.setAhead(to)
+  }
+  // The switch itself: when the next part's music has been computed and, where a tab view is
+  // showing, drawn (it says so with `paperDrawn`); at once on a song with no beat to compute from;
+  // and in any case after PART_WAIT_MS (its notes may still be on the way: the notation then
+  // arrives as a layer) or PAPER_WAIT_MS (the score gave no answer).
+  const pending = ahead?.instrument
+  const aheadReady =
+    pending !== undefined && (!input || (aheadKey !== '' && aheadState.key === aheadKey))
+  const offered = nextPaper !== undefined
+  const showPending = useEffectEvent(() => {
+    if (pending !== undefined) showPart(pending)
+  })
+  useEffect(() => {
+    if (pending === undefined) return
+    if (aheadReady && !(offered && tabViews.current > 0)) {
+      showPending()
+      return
+    }
+    const timer = setTimeout(showPending, aheadReady ? PAPER_WAIT_MS : PART_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [pending, aheadReady, offered])
+  const paperDrawn = () => {
+    if (aheadReady && pending !== undefined) showPart(pending)
   }
 
   const [findingStarted, setFindingStarted] = useState(false)
@@ -1083,9 +1239,12 @@ export function PracticeSession({
     layers,
     parts,
     setPart,
-    nextPart: () => setPart(nextPart(parts, instrument)),
+    nextPart: () => setPart(nextPart(parts, ahead?.instrument ?? instrument)),
     findParts,
     findingParts: data.rerun || findingStarted,
+    nextPaper: pending !== undefined && aheadReady ? nextPaper : undefined,
+    tabViews,
+    paperDrawn,
     channels,
     mix,
     setMix,

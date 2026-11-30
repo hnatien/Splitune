@@ -25,7 +25,7 @@ test.afterAll(async () => {
 
 interface AnalysisBody {
   status: string
-  stages: Record<string, { status: string }>
+  stages: { finalize?: { status: string } }
   artefacts: unknown[]
 }
 
@@ -33,7 +33,7 @@ test('a song shows only its progress until the analysis has finished, then opens
   let released = false
   const running = (analysis: AnalysisBody) => {
     analysis.status = 'running'
-    analysis.stages['finalize'] = { status: 'running' }
+    analysis.stages.finalize = { status: 'running' }
     analysis.artefacts = []
   }
   const hold = async (route: Route) => {
@@ -106,6 +106,14 @@ test('a song shows only its progress until the analysis has finished, then opens
   ).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Song map' })).toHaveCount(0)
+  expect(audio()).toEqual([])
+
+  // The full editor is no way round it (27 §3.8): its route leads to the waiting screen too.
+  await page.goto(`/songs/${songId}/edit`)
+  await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
+  await expect(waiting.getByRole('heading', { level: 1, name: 'Waiting riff' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tab', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0)
   expect(audio()).toEqual([])
   await page.evaluate(() => {
     ;(window as unknown as { __waited?: boolean }).__waited = true

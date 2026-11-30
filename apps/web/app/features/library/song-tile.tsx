@@ -93,7 +93,8 @@ function practisedLine(song: Song): string | undefined {
  */
 function useDetail(song: Song, status: CardStatus, workerOffline: boolean): string | undefined {
   const analysisId = song.latest_analysis?.id
-  const live = isInProgress(status)
+  // A practisable song being analysed again says so in one fixed line: no stage is read for it.
+  const live = isInProgress(status) && status.kind !== 'ready'
   const detail = useQuery({
     ...orpc.analyses.get.queryOptions({ input: { id: analysisId ?? '' } }),
     enabled: Boolean(analysisId) && (live || status.kind === 'failed'),
@@ -132,6 +133,12 @@ function useDetail(song: Song, status: CardStatus, workerOffline: boolean): stri
     case 'chords_only':
       return m['library.add_stems']()
     case 'ready':
+      if (status.again) {
+        return status.again === 'parts'
+          ? m['library.finding_parts']()
+          : m['library.analysing_again']()
+      }
+      return practisedLine(song)
     case 'partial':
       return practisedLine(song)
     default:

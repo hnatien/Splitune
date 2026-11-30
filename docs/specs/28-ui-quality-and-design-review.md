@@ -90,8 +90,9 @@ Rule: a feature that needs a new visual pattern adds it to `app/ui` with stories
 | Screen (fixture data) | Themes | Viewports |
 |---|---|---|
 | Home, Library (with progress), Add song (file picked), Settings → Display & practice | Dark, Light | 390 × 844 (touch), 1180 × 820, 1440 × 900 |
-| Practice: Tab with loop and ladder, Chords + Mix tab, Fix mode, Getting ready | Dark, Light | 1180 × 820, 1440 × 900 |
-| Practice: phone tab, phone glance (the Chords view), the tools sheet | Dark, Light | 390 × 844 (touch) |
+| Practice: Tab with loop and ladder, Chords + Mix tab, Fix mode, the part menu open (`27` §3.7.7) | Dark, Light | 1180 × 820, 1440 × 900 |
+| Practice: the waiting screen (`27` §3.7.3; it replaced "Getting ready" in s51) | Dark, Light | 390 × 844 (touch), 1180 × 820, 1440 × 900 |
+| Practice: phone tab, phone glance (the Chords view), the tools sheet, the parts in the ⋯ panel | Dark, Light | 390 × 844 (touch) |
 | Stand view | Dark, Light | 1180 × 820 (touch) |
 | Practice Tab, increased contrast | Dark | 1440 × 900 |
 | System states (unsupported, 404, failure card, delete dialog), Sign in, Pricing | Dark | 390 × 844, 1440 × 900 |
