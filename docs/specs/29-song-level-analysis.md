@@ -153,7 +153,7 @@ Designed in doc 27 before it is built (s51 writes §3.7's part-switcher section 
 - **Mixer:** `mixChannels` takes the current part; with no stem for it (absent part) every stem is a plain channel and the presets that need a part ("Your part loud", "Minus one") are not offered.
 - **Older songs** (part-level latest analysis): the switcher shows the one part and an action "Find the other parts", which calls `analyses.rerun`. The song stays practisable on its old, finished analysis while the new one runs (a status line says the other parts are being found), and moves to the new one when it has finished: a song that already has a finished analysis never goes back to the waiting screen.
 - **Add song and onboarding:** Add song no longer asks for an instrument. Onboarding still asks for the learner's instrument (`users.primary_instrument`), which becomes the first current part of every new song.
-- **Library:** a song still analysing keeps its "Getting ready" state and progress on its tile; opening it shows the waiting screen. A tile shows the current part and, from `LibrarySong.parts`, how many parts the song has; the instrument filter follows §5.
+- **Library:** a song still analysing keeps its "Getting ready" state and progress on its tile; opening it shows the waiting screen. A song that has a finished analysis while a newer one runs is listed with the songs to practise, and its line says the other parts are being found (as built: the step s51 notes). A tile shows the current part and, from `LibrarySong.parts`, how many parts the song has; the instrument filter follows §5.
 - **Budget:** the practice route stays under 320 KB gzip (D6); the switcher loads with the status bar, anything heavier on demand.
 
 ## 7. Compatibility and rollout
@@ -224,7 +224,9 @@ The screens are specified in `27` §3.7.3 (waiting screen), §3.7.7 (parts), §3
 - **Phones** have the parts in the ⋯ panel: the 48 px bar has no room for a fifth control at 375 px.
 - **The top-level `player_state.view` and `mix`** are the fallback for the part a song opens on only; another part without an entry starts on its defaults (a mix saved on guitar is not a bass player's mix).
 - **A part with notes but no stem** (the mock workers' fixture, or stems that came out empty after the notes ran) keeps the loaded stems playing on a switch; its mixer then has no "Your part".
-- **The library** still lists a practisable song that is being analysed again under Getting ready with its progress; opening it shows practice, not the waiting screen.
+- **The library** lists a practisable song that is being analysed again under Ready to practise, with "Finding the other parts. You can keep practising." or "Analysing again. You can keep practising." (`27` §3.5). The web tells it from what `songs.list` already gives: `stems` is read from the newest finished analysis and `parts` from the newest analysis with part views, so `stems !== 'none'` or a non-empty `parts` means there is a finished analysis. **One case it cannot tell:** a Lite song that finished before s50 (no stems, no part views) while its Full analysis runs is still listed under Getting ready, though it opens on practice; closing that needs a field on `LibrarySong` (open question below).
+- **The editor route** waits like the practice route: a song whose analysis has not finished is sent to its practice route, the waiting screen.
+- **A switch is prepared** before it is shown, so the notation of the part before stays until the next part's is there (`12`, step s51 notes, with the measurements).
 - **Add song's Hand toggle** went with the part rows; handedness is the profile's setting.
 - **Not built:** "Look for keys" and "Find the parts" on a Lite song (open questions below); the examples are still part-level analyses with one part each. An example song has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher until the examples are rebuilt song-level (`pnpm examples:build`).
 
@@ -235,6 +237,7 @@ The screens are specified in `27` §3.7.3 (waiting screen), §3.7.7 (parts), §3
 - **The wait with the Mac off:** an analysis queued while no worker is on has nothing to show but the waiting screen. "Notify when ready" (s44, deferred) would matter more under this rule.
 - **Best clean tempo** on a clip is shared by every part today. Whether it should be per part (a clip a guitarist cleared isn't cleared on bass) waits for use; `practice_sessions.instrument` keeps the data to decide.
 - **Lite analyses** have no parts. Whether the switcher should offer "Find the parts" on a Lite song (an upgrade to Full) follows 23's paywall rules and is left to s51's design.
+- **A finished-analysis flag on `LibrarySong`:** the library tells a practisable song that is being analysed again from `stems` and `parts` (step s51 notes), which misses a Lite song that finished before s50 while its Full analysis runs. A boolean on `LibrarySong` (contracts, `repo.songs.list`, the route) would close it; it is a contract change, so it waits for the owner.
 - **Two guitars, backing vocals:** one stem per instrument class. Splitting parts within a class is out of scope (s22 measured a two-guitar chain and did not ship it).
 
 ## Sources

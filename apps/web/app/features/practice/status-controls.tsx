@@ -97,7 +97,8 @@ function ViewSwitch({
   layout: PracticeLayout
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    // Centred while there is room; from the start of the row once a phone's bar scrolls it.
+    <div className="flex items-center gap-1.5 max-sm:mx-auto">
       <ToggleGroup
         aria-label={m['practice.view']()}
         size={isPhone(layout) ? 'sm' : 'md'}

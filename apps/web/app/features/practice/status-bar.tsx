@@ -83,7 +83,10 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
           </span>
         )}
       </div>
-      <div className="flex flex-1 shrink-0 items-center justify-center gap-2">
+      {/* A phone narrower than the bar's controls (three view tabs need 363 px) scrolls the tabs
+          in their own place: the bar never grows past the screen, which would cut ⋯ off and let a
+          tap on it shift the whole page sideways. */}
+      <div className="flex flex-1 shrink-0 items-center justify-center gap-2 max-sm:-mx-1 max-sm:min-w-0 max-sm:shrink max-sm:justify-start max-sm:overflow-x-auto max-sm:px-1 max-sm:py-1">
         <Suspense fallback={null}>
           {fixing ? <FixPill /> : <StatusControls layout={layout} />}
         </Suspense>

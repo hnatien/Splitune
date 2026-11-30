@@ -9,7 +9,7 @@ let worker: Worker | undefined
 let next = 0
 const waiting = new Map<number, (response: MusicResponse) => void>()
 
-function compute(input: MusicInput): Promise<MusicResponse> {
+function post(input: MusicInput): Promise<MusicResponse> {
   worker ??= (() => {
     const created = new Worker(new URL('./music.worker.ts', import.meta.url), { type: 'module' })
     created.onmessage = (event: MessageEvent<MusicResponse>) => {
@@ -23,6 +23,34 @@ function compute(input: MusicInput): Promise<MusicResponse> {
     waiting.set(id, resolve)
     worker?.postMessage({ id, input } satisfies MusicRequest)
   })
+}
+
+// The last few answers by key: music prepared for the part being switched to (29 §6) is the very
+// object the screen reads after the switch, and going back to a part asks the Worker nothing. An
+// answer stands for the documents it was computed from, not only for their ids in the key.
+const KEPT = 4
+type Kept = Pick<MusicInput, 'beats' | 'chords' | 'notes'> & { answer: Promise<MusicResponse> }
+const answers = new Map<string, Kept>()
+
+function compute(key: string, input: MusicInput): Promise<MusicResponse> {
+  const known = answers.get(key)
+  if (
+    known &&
+    known.beats === input.beats &&
+    known.chords === input.chords &&
+    known.notes === input.notes
+  ) {
+    return known.answer
+  }
+  const answer = post(input)
+  answers.delete(key)
+  answers.set(key, { beats: input.beats, chords: input.chords, notes: input.notes, answer })
+  const oldest = answers.keys().next().value
+  if (answers.size > KEPT && oldest !== undefined) answers.delete(oldest)
+  void answer.then((response) => {
+    if (!response.ok && answers.get(key)?.answer === answer) answers.delete(key)
+  })
+  return answer
 }
 
 export interface MusicState {
@@ -52,7 +80,7 @@ export function useMusic(input: MusicInput | undefined, key: string): MusicState
     if (!current || key === '') return
     const request = ++latest.current
     const requestedAt = performance.now()
-    void compute(current).then((response) => {
+    void compute(key, current).then((response) => {
       if (request !== latest.current) return
       setState(
         response.ok

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openStory } from './story'
 
-// The visual matrix of 28 §4 (~36 images per engine): key screens × appearances × viewports,
+// The visual matrix of 28 §4 (~48 images per engine): key screens × appearances × viewports,
 // each a Screens/ story with fixture data. The clock is fixed so relative dates, renewal dates
 // and the evening Stage hint never change between runs.
 
@@ -42,7 +42,8 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       appearances: ['light', 'dark', 'stage'],
       viewports: ALL,
     },
-    // Stems ready, tab pending (27 §3.7.3).
+    // A song whose part has no notation: the chord strip over the chord sheet. (The row keeps the
+    // name it had when this was the "tab pending" state of the progressive screen, before s51.)
     {
       name: 'practice-tab-pending',
       story: 'screens-practice--chords',
@@ -54,6 +55,26 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       story: 'screens-practice--stems-expired',
       appearances: ['light'],
       viewports: ['tablet'],
+    },
+    // The waiting screen (27 §3.7.3): a song-level analysis still running, nothing to play.
+    {
+      name: 'practice-waiting',
+      story: 'screens-practice-parts--waiting',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    // The part switcher's menu open (27 §3.7.7); phones have the parts in the ⋯ panel.
+    {
+      name: 'practice-part-menu',
+      story: 'screens-practice-parts--menu',
+      appearances: ['light', 'dark'],
+      viewports: ['tablet', 'desktop'],
+    },
+    {
+      name: 'practice-parts-phone',
+      story: 'screens-practice-parts--phone',
+      appearances: ['light', 'dark'],
+      viewports: ['phone'],
     },
     {
       name: 'mock-checkout',

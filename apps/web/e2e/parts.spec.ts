@@ -132,6 +132,21 @@ test('guitar → bass → guitar while playing keeps the loop, the speed and the
   expect(errors).toEqual([])
 })
 
+test('opening ⋯ on a phone does not move the page sideways', async () => {
+  test.skip(!phone, 'the parts are in the ⋯ panel on phones only')
+  const shell = page.locator('[data-density=practice]')
+  const offset = () =>
+    shell.evaluate((element) => ({
+      left: element.scrollLeft,
+      over: element.scrollWidth - element.clientWidth,
+    }))
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('radiogroup', { name: 'Parts in this song' })).toBeVisible()
+  expect(await offset()).toEqual({ left: 0, over: 0 })
+  await page.keyboard.press('Escape')
+  expect(await offset()).toEqual({ left: 0, over: 0 })
+})
+
 test('a stem is never fetched again by a switch', async () => {
   const stems: string[] = []
   const listen = (request: import('@playwright/test').Request) => {

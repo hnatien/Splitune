@@ -1,12 +1,14 @@
 import summary from '@splitune/contracts/fixtures/summary.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
+import { useRouterState } from '@tanstack/react-router'
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { EditPage } from './edit-page'
 import type { AudioRequest, FetchAudio } from './practice-context'
 import { PracticePage } from './practice-page'
 import {
@@ -40,6 +42,7 @@ const VIEWPORTS = {
     type: 'desktop',
   },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
+  phone320: { name: 'Phone 320', styles: { width: '320px', height: '740px' }, type: 'mobile' },
 }
 const meta = {
   title: 'Screens/Practice parts',
@@ -162,7 +165,18 @@ export const Switching: Story = {
       // The menu has gone: the page has its keys back.
       await waitFor(() => expect(page(canvasElement).queryByRole('menu')).toBeNull())
     }
+    // Between two parts with a tab the tab stays: it never gives way to the chords while the
+    // next part's music is worked out, and the name changes with the notation.
+    const tab = () => canvasElement.querySelector(':is(section, [role=region])[aria-label="Tab"]')
+    let gone = 0
+    const watch = new MutationObserver(() => {
+      if (!tab()) gone += 1
+    })
+    watch.observe(canvasElement, { childList: true, subtree: true })
     await choose('Guitar', 'Bass')
+    watch.disconnect()
+    await expect(tab()).not.toBeNull()
+    await expect(gone).toBe(0)
     await waitFor(() => expect(views()).toEqual(['Tab', 'Notes', 'Chords']))
     // A view chosen on bass is bass's own.
     await userEvent.click(
@@ -239,6 +253,43 @@ export const Phone: Story = {
 
 export const PhoneLight: Story = { ...Phone, globals: { ...PHONE, ...LIGHT } }
 
+/** The narrowest phone (320 px): three view tabs are wider than the bar has room for, so they
+ * scroll in their own place. The bar stays the screen's width, ⋯ is whole, and opening it does not
+ * move the page sideways. */
+export const Phone320: Story = {
+  beforeEach: phone,
+  render: screen(BAND_KINDS, band()),
+  globals: { viewport: { value: 'phone320', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const shell = canvasElement.querySelector('[data-density=practice]') as HTMLElement
+    const held = async () => {
+      await expect(shell.scrollWidth).toBeLessThanOrEqual(shell.clientWidth)
+      await expect(shell.scrollLeft).toBe(0)
+    }
+    await held()
+    const more = canvas.getByRole('button', { name: 'More' })
+    const width = canvasElement.ownerDocument.documentElement.clientWidth
+    await expect(more.getBoundingClientRect().right).toBeLessThanOrEqual(width)
+    await userEvent.click(more)
+    await page(canvasElement).findByRole('radiogroup', { name: 'Parts in this song' })
+    await held()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(page(canvasElement).queryByRole('dialog', { name: 'More' })).toBeNull(),
+    )
+    await held()
+    // The view that was out of sight is reached by scrolling the tabs, not the page.
+    const views = canvas.getByRole('group', { name: 'View' })
+    const chords = within(views).getByRole('button', { name: 'Chords' })
+    chords.scrollIntoView({ inline: 'end' })
+    await expect(chords.getBoundingClientRect().right).toBeLessThanOrEqual(
+      more.getBoundingClientRect().left,
+    )
+    await held()
+  },
+}
+
 const ONE_PART: Patch = {
   summary: { ...summary, per_instrument: summary.per_instrument.slice(0, 1) },
 }
@@ -294,6 +345,33 @@ export const FindingParts: Story = {
     await expect(menu).toHaveTextContent('Finding the other parts.')
   },
 }
+
+/** The other parts have been found while the song is open: it moves to the new analysis, says so
+ * once, and the switcher has every part. The line above the music goes. */
+export const PartsFound: Story = {
+  render: screen(ALL, { ...ONE_PART, finding: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(canvas.getByText(m['practice.finding_parts_banner']())).toBeVisible()
+    if (!cache) throw new Error('no cache')
+    // What the song reads as once the newer analysis has finished: it is the latest, and no
+    // finished one stands in for it.
+    seed(BAND_KINDS, band())(cache)
+    await expect(await page(canvasElement).findByText('The other parts are ready.')).toBeVisible()
+    await waitFor(() => expect(canvas.queryByText(m['practice.finding_parts_banner']())).toBeNull())
+    const menu = await openMenu(canvasElement, 'Guitar')
+    await expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent),
+    ).toEqual(['Guitar', 'Bass', 'Vocals'])
+    await expect(within(menu).queryByRole('menuitem', { name: 'Find the other parts' })).toBeNull()
+    await expect(menu).not.toHaveTextContent('Finding the other parts.')
+  },
+}
+
+export const PartsFoundLight: Story = { ...PartsFound, globals: { ...WIDE, ...LIGHT } }
 
 /** The song was saved on piano and has none: it opens on the first part it has, and says so. */
 export const AbsentPart: Story = {
@@ -386,5 +464,41 @@ export const WaitingThenPractice: Story = {
       ).toHaveLength(3),
     )
     await expect(requests.filter((request) => request.kind === 'stem')).toHaveLength(4)
+  },
+}
+
+function Path() {
+  const path = useRouterState({ select: (state) => state.location.pathname })
+  return (
+    <output data-testid="path" hidden>
+      {path}
+    </output>
+  )
+}
+
+/** The full editor of a song still being analysed (27 §3.8): it mounts nothing of practice, asks
+ * for no audio and goes to the song's practice route, which is the waiting screen. */
+export const EditorWaits: Story = {
+  render: () => (
+    <AppStory
+      path={`/songs/${SONG_ID}/edit`}
+      seed={(client) => {
+        requests = []
+        seed([], { running: true, songLevel: WAITING_PARTS })(client)
+      }}
+    >
+      <EditPage songId={SONG_ID} fetchAudio={audio} />
+      <Path />
+    </AppStory>
+  ),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() =>
+      expect(canvas.getByTestId('path')).toHaveTextContent(`/songs/${SONG_ID}/practice`),
+    )
+    await expect(canvas.queryByRole('region', { name: 'Tab' })).toBeNull()
+    await expect(canvas.queryByRole('toolbar', { name: 'Editing tools' })).toBeNull()
+    await noPractice(canvasElement)
   },
 }
