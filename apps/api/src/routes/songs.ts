@@ -62,6 +62,7 @@ const toLibrarySong = (entry: LibraryEntry): LibrarySongOut => ({
       entry.latestAnalysis.partViews?.[entry.song.instrument] ??
       entry.latestAnalysis.recommendedView,
   },
+  has_finished_analysis: entry.hasFinishedAnalysis,
   stems: entry.stems,
   best_clean: entry.bestClean && {
     tempo_pct: entry.bestClean.tempoPct,

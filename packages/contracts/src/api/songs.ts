@@ -100,9 +100,12 @@ export const BestClean = z.object({
 export const SongWaveform = z.array(z.number().int().min(0).max(100)).length(96)
 
 // `parts`: the parts the song's analysis found (29 §5), in the order of Instrument; empty until an
-// analysis with part_views has finished.
+// analysis with part_views has finished. `has_finished_analysis`: an analysis of the song has
+// finished (done or partial), so the song is practisable even while `latest_analysis` is a newer
+// run that has not (29 §6).
 export const LibrarySong = Song.extend({
   parts: z.array(Instrument),
+  has_finished_analysis: z.boolean(),
   waveform: SongWaveform.nullable(),
   latest_analysis: LibraryAnalysis.nullable(),
   stems: z.enum(['available', 'expired', 'none']),
