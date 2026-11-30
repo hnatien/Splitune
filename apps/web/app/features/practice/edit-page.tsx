@@ -36,15 +36,17 @@ export function EditPage({ songId, fetchAudio }: { songId: string; fetchAudio?: 
   const navigate = useNavigate()
   const source = useSongAnalysis(songId)
   const waiting = isWaiting(source)
+  const read = !source.song.isPending
   useEffect(() => {
-    if (!coarse && !waiting) return
+    // One move, decided once the song is read: two in a row cut each other's transition short.
+    if (!read || (!coarse && !waiting)) return
     void navigate({
       to: '/songs/$songId/practice',
       params: { songId },
       search: waiting ? {} : { tab: 'fix' },
       replace: true,
     })
-  }, [coarse, waiting, navigate, songId])
+  }, [read, coarse, waiting, navigate, songId])
   if (source.song.isPending || waiting) return <PracticeLoading />
   return (
     <PracticeSession
