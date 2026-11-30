@@ -89,11 +89,17 @@ describe('GET /v1/songs (library)', () => {
         stages_total: 2,
         recommended_view: 'chords_only',
       },
+      has_finished_analysis: true,
       stems: 'available',
       best_clean: { tempo_pct: 85, start_bar: 16, end_bar: 19 },
     })
     const fresh = await json<Page>(await alice.request('GET', '/v1/songs?q=another'))
-    expect(fresh.items[0]).toMatchObject({ latest_analysis: null, stems: 'none', best_clean: null })
+    expect(fresh.items[0]).toMatchObject({
+      latest_analysis: null,
+      has_finished_analysis: false,
+      stems: 'none',
+      best_clean: null,
+    })
   })
 
   it('keeps the waveform the practice screen sends', async () => {

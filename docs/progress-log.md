@@ -3549,3 +3549,9 @@ The owner started Docker Desktop; the compose Postgres and SeaweedFS were up. Sa
 - `packages/notation`: ignore a render answer that belongs to an earlier score (the Beat Fix error).
 - Firefox at 200 % text on the library, and the 409 on mobile-safari's first a11y page: both on `dev`'s side of this branch.
 - The visual baselines, all of them, are the owner's to look at and regenerate.
+
+## 2026-11-30 — Step s51b (continued): `LibrarySong.has_finished_analysis`
+The owner said yes to the field the library was missing. `LibrarySong.has_finished_analysis` (boolean: an analysis of the song is done or partial) is in the contract, `repo.songs.library` (it already looked up the newest finished analysis for the stems) and `routes/songs.ts`. `song-status.ts` reads it instead of inferring it from `stems` and `parts`, which closes the last case: a Lite song from before part views whose Full analysis is running is now under Ready to practise. Additive: no migration, no worker change, nothing regenerated (`pnpm contracts:gen` wrote no file; the generated schemas cover the analysis documents, not this API type). Deploy: the web and the API ship together in the one `app` service.
+
+**Verification:** `pnpm lint` pass; `turbo run typecheck --filter=!@splitune/ml` 13 of 13; `pnpm contracts:check` up to date; db 172 of 172 (`library.test.ts` now pins the upgraded Lite song as finished and a song with no analysis as not); API 241 of 241; contracts 66; web unit 417; Chromium stories for library, import and shell 103 of 103; build and `budget --enforce` 311.3 KB; `e2e/find-parts.spec.ts` and `e2e/journey.spec.ts` on chromium and mobile-chrome 18 of 18. Not repeated: pytest, the WebKit story run, the other e2e projects and specs.
+

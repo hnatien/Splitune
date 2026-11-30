@@ -21,10 +21,6 @@ export type CardStatus =
   | { kind: 'partial' }
   | { kind: 'ready'; again?: 'parts' | 'analysis' }
 
-/** The song has an analysis that finished: the list reads `stems` from the newest finished one and
- * `parts` from the newest with part views, so either says there is one. */
-const hasFinished = (song: Song) => song.stems !== 'none' || song.parts.length > 0
-
 export function cardStatus(song: Song, uploading: boolean): CardStatus {
   const analysis = song.latest_analysis
   if (!analysis) {
@@ -36,7 +32,7 @@ export function cardStatus(song: Song, uploading: boolean): CardStatus {
   }
   if (analysis.status === 'queued' || analysis.status === 'running') {
     // An older song has no part list yet: this run finds its other parts.
-    if (hasFinished(song)) {
+    if (song.has_finished_analysis) {
       return { kind: 'ready', again: song.parts.length === 0 ? 'parts' : 'analysis' }
     }
     if (song.status === 'importing' && analysis.stages_done === 0) return { kind: 'downloading' }

@@ -118,6 +118,8 @@ function song(
   patch: Partial<Song>,
   analysis?: Partial<NonNullable<Song['latest_analysis']>>,
 ): Song {
+  const finished =
+    analysis !== undefined && (analysis.status === undefined || analysis.status === 'partial')
   return {
     id: id(n),
     title: 'Untitled',
@@ -142,11 +144,9 @@ function song(
             recommended_view: 'tab',
             ...analysis,
           },
-    // The stems of the newest finished analysis: a song still on its first run has none.
-    stems:
-      analysis === undefined || (analysis.status !== undefined && analysis.status !== 'partial')
-        ? 'none'
-        : 'available',
+    // A song still on its first run has no finished analysis, and so no stems.
+    has_finished_analysis: finished,
+    stems: finished ? 'available' : 'none',
     best_clean: null,
     waveform: null,
     parts: [],

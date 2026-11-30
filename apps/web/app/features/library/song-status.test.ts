@@ -25,6 +25,7 @@ const base: Song = {
     stages_total: 7,
     recommended_view: 'tab',
   },
+  has_finished_analysis: true,
   stems: 'available',
   best_clean: null,
   waveform: null,
@@ -39,6 +40,7 @@ const analysis = (patch: Partial<NonNullable<Song['latest_analysis']>>) => ({
 /** A song on its first analysis: nothing has finished, so the list gives it no stems. */
 const first = (patch: Partial<NonNullable<Song['latest_analysis']>>): Song => ({
   ...analysis(patch),
+  has_finished_analysis: false,
   stems: 'none',
 })
 
@@ -82,10 +84,14 @@ describe('a song analysed again', () => {
     expect(older).toEqual({ kind: 'ready', again: 'parts' })
     expect(songNeed(older)).toBe('ready')
     expect(isInProgress(older)).toBe(true)
-    // A Lite song that has finished has no stems; its parts say it finished.
+    // A Lite song that has finished has no stems, and one from before part views no part list.
     expect(cardStatus({ ...rerun, stems: 'none', parts: ['guitar'] }, false)).toEqual({
       kind: 'ready',
       again: 'analysis',
+    })
+    expect(cardStatus({ ...rerun, stems: 'none' }, false)).toEqual({
+      kind: 'ready',
+      again: 'parts',
     })
     expect(cardStatus({ ...rerun, parts: ['guitar', 'bass'] }, false)).toEqual({
       kind: 'ready',
@@ -98,7 +104,7 @@ describe('a song analysed again', () => {
   })
 
   it('waits when nothing has finished yet', () => {
-    const first = cardStatus({ ...rerun, stems: 'none' }, false)
+    const first = cardStatus({ ...rerun, has_finished_analysis: false, stems: 'none' }, false)
     expect(first).toEqual({ kind: 'analysing', done: 3, total: 12 })
     expect(songNeed(first)).toBe('getting_ready')
     expect(isInProgress({ kind: 'ready' })).toBe(false)

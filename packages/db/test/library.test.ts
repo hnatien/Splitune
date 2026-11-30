@@ -239,7 +239,12 @@ describe('library', () => {
 
     const entries = await repo.songs.library(gina, { sort: 'added' })
     const byTitle = (title: string) => entries.find((e) => e.song.title === title)
-    expect(byTitle('plain')).toMatchObject({ latestAnalysis: null, stems: 'none', bestClean: null })
+    expect(byTitle('plain')).toMatchObject({
+      latestAnalysis: null,
+      hasFinishedAnalysis: false,
+      stems: 'none',
+      bestClean: null,
+    })
     expect(byTitle('plain')?.song.id).toBe(plain.id)
     expect(byTitle('upgraded')).toMatchObject({
       latestAnalysis: {
@@ -250,7 +255,8 @@ describe('library', () => {
         stagesDone: 3, // decode + beats reused, tag
         stagesTotal: 6,
       },
-      // The finished Lite run has no stems.
+      // The finished Lite run has no stems, and the song is practisable on it meanwhile.
+      hasFinishedAnalysis: true,
       stems: 'none',
     })
     expect(byTitle('expired')).toMatchObject({

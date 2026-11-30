@@ -66,6 +66,8 @@ export interface LibraryEntry {
     stagesDone: number
     stagesTotal: number
   } | null
+  // An analysis of the song has finished (done or partial), whatever the latest one is doing.
+  hasFinishedAnalysis: boolean
   // Stems of the latest finished (done or partial) analysis: playable, all expired, or none.
   stems: 'available' | 'expired' | 'none'
   // The clip with the best clean tempo (bars are 0-based bar_index).
@@ -338,6 +340,7 @@ export function songsRepo(db: Database) {
             song,
             parts: Instrument.options.filter((instrument) => instrument in partViews),
             latestAnalysis,
+            hasFinishedAnalysis: finishedId !== undefined,
             stems: stemRow === undefined ? 'none' : stemRow.live ? 'available' : 'expired',
             bestClean:
               clip?.tempoPct == null
