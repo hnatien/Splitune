@@ -3521,3 +3521,31 @@ The tab's region never leaves (asserted in story `Switching`), and no frame show
 **Next steps need to know**
 - A story or test that swaps a document under an unchanged artefact id is safe: the Worker's kept answers are matched on the documents too.
 - `usePractice().nextPaper`, `tabViews` and `paperDrawn` are the tab view's side of a part switch; another view that draws asynchronously would join the same way.
+
+## 2026-11-30 — Step s51b (continued): the checks that needed Docker, and what they found
+The owner started Docker Desktop; the compose Postgres and SeaweedFS were up. Same branch (`impl/51-part-switcher`), commits `c9d87aa`, `aab55c3`, `a4e36fb` and this one after `5e03635`.
+
+**Found and fixed by these runs**
+- **`import.stories.tsx > Drop Zone` in WebKit** (it failed 3 of 3 when the file ran in a small set, and on `dev`). Not the opening focus: after "Start practising" with no file, the dialog moved focus to "choose a file" inside `requestAnimationFrame`, and a page WebKit has only just opened runs its frames too late for the story's one second. The focus now happens in an effect after the messages render (`add-song-dialog.tsx`). WebKit 26 of 26 twice, Chromium 26 of 26.
+- **The editor route on touch devices** redirected twice (the touch redirect, then the waiting one), and the second cut the first's view transition short ("Transition was skipped" in the console; `waiting.spec.ts` on mobile-chrome and tablet-chrome). It now decides once, when the song has been read.
+- **`e2e/find-parts.spec.ts`**: my claim in the entry above was wrong. The API makes every Full analysis song-level whatever instrument is named (`requestedInstrument` in `routes/analyses.ts`), so a part-level analysis cannot be made through it. The test seeds one instead, as `account.spec.ts` and `billing.spec.ts` seed theirs: the finished analysis is given `requested_instrument = 'guitar'` and an earlier `pipeline_version` (which is also what makes the re-run free, `23` §2; with the current version the API refused it as a charged re-run). Its artefacts are still the mock workers' (every part), so the test covers the offer, the re-run, staying practisable, never the waiting screen, "The other parts are ready." and the library group, and leaves the one-part list to the stories.
+- **`e2e/helpers.ts` `collectErrors`**: Firefox reports a font download that a navigation cancelled (NS_BINDING_ABORTED) as a console error, and alphaTab then logs that its font did not load. `billing.spec.ts` leaves the practice screen as soon as the transport shows; on this branch the score starts loading a little earlier, and the abort showed 3 of 3 times when the spec ran after `a11y.spec.ts` (0 of 3 on `bea48b2`). That abort and the alphaTab lines after it are left out, as the cancelled same-origin fetches in WebKit already are; any other font failure still counts.
+
+**Verification (PC, 2026-11-30, Docker running)**
+- `pnpm --filter @splitune/api test`: 241 of 241. The two `pipeline.test.ts` tests that timed out for s51 ("queues while the Mac is offline…", "imports a URL…") pass here on `dev` at `567f937` and on the branch, checked out in this worktree, 17.8 s each: s51 did not change them, and the timeouts did not come back.
+- `@splitune/db` 172 of 172, `@splitune/storage` 50 of 50, `@splitune/node-worker` 50 of 51 (the known `pg_dump` test).
+- pytest (worktree venv, `-m "not models"`): 416 pass, 1 skipped, 2 failures (`test_stem_post` x2, known). The two `test_recovery.py` tests on the known list passed.
+- Stories, WebKit, the whole run (`pnpm --filter @splitune/web test:stories --project=storybook-webkit`, Linux image): **939 of 939 in 47 files**, one page crash in `practice.stories.tsx` retried by the script. None of the 80 WebKit failures the shared context lists for `9b5bf01` happens now. The run still exits 1 for one error outside a story: alphaTab's `TypeError: undefined is not an object (evaluating 'bb.beat.notes')` after `fix.stories.tsx > Beat Fix`. It is on `bea48b2` too (2 of 2 runs there, 2 of 3 here): the stale-render hazard in `packages/notation` described above, not this step's.
+- E2E, every project, on the built app with the mock workers:
+  - chromium: 89 passed, 6 skipped (the whole run, before the last three small commits; the three s51 specs again after them).
+  - mobile-chrome and tablet-chrome: all pass after the redirect fix (the first run failed only `waiting.spec.ts`, on the console error above). The phone branch of `parts.spec.ts` ran for the first time and passes, with the new sideways-shift assertion.
+  - firefox, webkit, mobile-safari, tablet-safari (`e2e:linux`): 248 passed, 3 failed, 115 skipped, 14 did not run after a failure in a serial file. The three: the billing console error (fixed above, then 2 of 2 clean); `a11y.spec.ts` "200 % text" in Firefox (the library overflows by 51 px; the same on `bea48b2`, 3 of 3); `a11y.spec.ts` "core pages: Light" on mobile-safari (a 409 in the console; the same on `bea48b2`, 2 of 2). The last two are not this step's and are not fixed.
+  - Not repeated after the last commits: the whole firefox, webkit, mobile-safari and tablet-safari runs (only `a11y` and `billing` in Firefox were).
+- Visual matrix (`e2e:visual --update-snapshots=none`): 164 of 166 fail, components included. The committed baselines predate s47 (`28` §4 says they are regenerated after the owner's review, which has not happened), so the run says nothing about this step. No baseline was written or changed.
+- After the last commits: `pnpm lint` passes, the web typecheck passes, web unit 417 of 417, `budget --enforce` 311.3 KB of 320.0 KB.
+
+**Still open**
+- The `LibrarySong` field (owner, a contract change).
+- `packages/notation`: ignore a render answer that belongs to an earlier score (the Beat Fix error).
+- Firefox at 200 % text on the library, and the 409 on mobile-safari's first a11y page: both on `dev`'s side of this branch.
+- The visual baselines, all of them, are the owner's to look at and regenerate.
