@@ -1,12 +1,16 @@
 import { expect, type Page, test } from '@playwright/test'
+import pg from 'pg'
 import { collectErrors, projectContext, signIn, wav } from './helpers'
 
 // Step s51 (29 §6): an older song, analysed for one part, finds its other parts. "Find the other
 // parts" re-runs the analysis; the song stays practisable on the analysis it has (never the
 // waiting screen), a line above the music says what is going on, and when the new analysis has
-// finished the song moves to it and the switcher has every part. The API still makes a part-level
-// Full analysis when one is asked for by instrument, as analyses made before song-level analysis
-// were: the page's own create call is given `instrument: guitar` on its way out.
+// finished the song moves to it and the offer is gone. The API makes every Full analysis
+// song-level now, so the older one is seeded: the song's finished analysis is given the
+// `requested_instrument` and the earlier pipeline version an analysis from before song-level
+// analysis has. Its artefacts are still
+// the mock workers' (every part), so the test does not claim the one-part list of a real older
+// song: that is the stories' (`OlderSong`, `FindingParts`, `PartsFound`).
 
 test.describe.configure({ mode: 'serial' })
 
@@ -27,8 +31,6 @@ test.afterAll(async () => {
   await page?.context().close()
 })
 
-const isCreate = (url: URL, method: string) => method === 'POST' && url.pathname === '/v1/analyses'
-
 /** The parts as the switcher lists them: its menu on wide screens, the ⋯ panel's rows on a phone. */
 async function openParts() {
   if (phone) {
@@ -44,15 +46,6 @@ async function openParts() {
 }
 
 test('an older song finds its other parts and stays practisable meanwhile', async () => {
-  await page.route(
-    (url) => url.pathname === '/v1/analyses',
-    async (route) => {
-      const request = route.request()
-      if (!isCreate(new URL(request.url()), request.method())) return route.continue()
-      const body = request.postDataJSON() as Record<string, unknown>
-      await route.continue({ postData: JSON.stringify({ ...body, instrument: 'guitar' }) })
-    },
-  )
   await page.goto('/import')
   await page.getByRole('tab', { name: 'File' }).click()
   await page
@@ -62,11 +55,28 @@ test('an older song finds its other parts and stays practisable meanwhile', asyn
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 90_000 })
-  await page.unrouteAll({ behavior: 'wait' })
+  const songId = new URL(page.url()).pathname.split('/')[2] ?? ''
 
-  // One part, and the offer to find the rest.
+  // Make it an older song, and open it again.
+  const { E2E_DATABASE_URL: connectionString } = process.env
+  const db = new pg.Client({ connectionString })
+  await db.connect()
+  try {
+    const seeded = await db.query(
+      // An older pipeline version too: that is what makes its re-run free (23 §2).
+      `update analyses set requested_instrument = 'guitar', pipeline_version = 'before-song-level'
+       where song_id = $1 and status in ('done', 'partial')`,
+      [songId],
+    )
+    expect(seeded.rowCount).toBe(1)
+  } finally {
+    await db.end()
+  }
+  await page.reload()
+  await expect(play).toBeEnabled({ timeout: 90_000 })
+
+  // The offer to find the rest.
   const before = await openParts()
-  await expect(before.parts).toHaveCount(1)
   await expect(before.panel).toContainText('Guitar')
   const find = before.panel.getByRole(phone ? 'button' : 'menuitem', {
     name: 'Find the other parts',
@@ -102,6 +112,7 @@ test('an older song finds its other parts and stays practisable meanwhile', asyn
   const after = await openParts()
   await expect(after.parts.filter({ hasText: 'Guitar' })).toHaveCount(1)
   await expect(after.parts.filter({ hasText: 'Bass' })).toHaveCount(1)
+  await expect(after.panel.getByText(/Finding the other parts/)).toHaveCount(0)
   await expect(after.panel.getByText('Find the other parts')).toHaveCount(0)
   await page.keyboard.press('Escape')
   expect(

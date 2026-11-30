@@ -144,12 +144,20 @@ export default function AddSongDialog({
     target?.focus()
   }
 
+  // A press that found a problem: focus goes to it once the messages have rendered, so it lands
+  // on what they point at. An effect, not a frame callback: a page that is not painting yet (a
+  // tab just opened) runs its frames late, and focus stayed on the button.
+  const [pressed, setPressed] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each press asks once
+  useEffect(() => {
+    if (pressed > 0 && problem) focusProblem(problem)
+  }, [pressed])
+
   const submit = async () => {
     setFailure(undefined)
     if (problem) {
       setAttempted(true)
-      // After the messages render, so focus lands on what they point at.
-      requestAnimationFrame(() => focusProblem(problem))
+      setPressed((count) => count + 1)
       return
     }
     if (!online) {
