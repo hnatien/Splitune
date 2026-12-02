@@ -3555,3 +3555,5 @@ The owner said yes to the field the library was missing. `LibrarySong.has_finish
 
 **Verification:** `pnpm lint` pass; `turbo run typecheck --filter=!@splitune/ml` 13 of 13; `pnpm contracts:check` up to date; db 172 of 172 (`library.test.ts` now pins the upgraded Lite song as finished and a song with no analysis as not); API 241 of 241; contracts 66; web unit 417; Chromium stories for library, import and shell 103 of 103; build and `budget --enforce` 311.3 KB; `e2e/find-parts.spec.ts` and `e2e/journey.spec.ts` on chromium and mobile-chrome 18 of 18. Not repeated: pytest, the WebKit story run, the other e2e projects and specs.
 
+## 2026-12-02 — Steps s51 and s51b (done): merged into `dev`
+`impl/51-part-switcher` (through `c17aedd`) was merged into `dev` with a merge commit and pushed, on the owner's word. Nothing was run again for the merge: `dev` had not moved since the branch was cut at `567f937`. What is still open is in the s51b entries above (the visual baselines, the stale-render guard in `packages/notation`, the two e2e failures that predate the step, and the owner's device and by-ear checks).
