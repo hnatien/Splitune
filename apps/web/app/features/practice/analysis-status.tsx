@@ -3,7 +3,7 @@ import type { PracticeData } from './model/data'
 
 // Failures of the analysis the practice screen shows (banners for fallbacks, the failure card for a
 // failed run): the live stream's, then any the analysis lists that the stream didn't. Kept light,
-// in the route chunk; the Getting ready card itself loads on demand (getting-ready.tsx).
+// in the route chunk; the failure message itself loads on demand (analysis-notice.tsx).
 export function analysisFailures(data: PracticeData): StageFailure[] {
   return [
     ...data.live.failures,

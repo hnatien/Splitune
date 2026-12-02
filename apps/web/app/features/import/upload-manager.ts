@@ -1,4 +1,4 @@
-import type { AnalysisType, Instrument } from '@splitune/contracts'
+import type { AnalysisType } from '@splitune/contracts'
 import type { QueryClient } from '@tanstack/react-query'
 import Uppy from '@uppy/core'
 import type { Body } from '@uppy/core/utils'
@@ -12,9 +12,10 @@ import { SplituneUploader, type UploadMeta } from './splitune-uploader'
 import { createUploadDb, type PendingUpload } from './upload-db'
 import { useUploads } from './upload-store'
 
-// Import a file or recording (13 §2): create the song, start the presigned multipart upload, let
-// the caller open practice right away while the upload continues, then request the analysis when
-// the last part is in. Uploads interrupted by a reload resume from IndexedDB (resumePendingUploads).
+// Import a file or recording (13 §2): create the song on the learner's own instrument (29 §6: no
+// part is asked for; the analysis works out every part), start the presigned multipart upload, let
+// the caller open the song's waiting screen while the upload continues, then request the analysis
+// when the last part is in. Uploads interrupted by a reload resume from IndexedDB (resumePendingUploads).
 
 export type ImportRequest = {
   file: File
@@ -23,7 +24,6 @@ export type ImportRequest = {
   /** "Artist (optional)" in Add song. */
   artist?: string | undefined
   sourceKind: 'upload' | 'recording'
-  instrument: z.infer<typeof Instrument>
   type: z.infer<typeof AnalysisType>
   /** "Add anyway" after the duplicate notice. */
   allowDuplicate?: boolean
@@ -125,7 +125,6 @@ async function startAnalysis(record: PendingUpload) {
   try {
     const accepted = await client.analyses.create({
       song_id: record.songId,
-      instrument: record.instrument,
       type: record.type,
     })
     store.patch(record.songId, { phase: 'done', analysisId: accepted.analysis_id })
@@ -152,7 +151,6 @@ export async function startImport(request: ImportRequest): Promise<string> {
   const { song_id: songId } = await client.songs.create({
     title: request.title,
     ...(request.artist ? { artist: request.artist } : {}),
-    instrument: request.instrument,
     source_kind: request.sourceKind,
   })
   const target = await client.uploads.create({
@@ -172,7 +170,6 @@ export async function startImport(request: ImportRequest): Promise<string> {
     uploadId: target.upload_id,
     songId,
     title: request.title,
-    instrument: request.instrument,
     type: request.type,
     fileSha256: request.fileSha256,
     bytes: file.size,

@@ -380,6 +380,8 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 | **PedalHud** | One quiet line naming the source and the action, on `--raised`, outside the music. |
 | **StageList, WorkerStatus, EmptyState, Skeleton, Progress, Banner, InlineError** | §13. |
 
+The part switcher and the waiting screen (s51, `27` §3.7.7, §3.7.3) add no component: the switcher is a `DropdownMenu` of radio items on a quiet `Button` (on phones `ChoiceRow`s in their list form inside the ⋯ `Popover`), and the waiting screen is a `StageList` with `WorkerStatus`, `Status` and an outline `Button`. They live in `features/practice`.
+
 ### 12.3 State matrix (every interactive component, both themes, both contrast levels)
 
 | State | Treatment |

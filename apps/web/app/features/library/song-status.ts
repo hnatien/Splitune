@@ -4,6 +4,8 @@ import type { z } from 'zod'
 // The one status a library row shows (27 §3.5): Ready · Partial · Analysing n/m · Queued ·
 // Chords only · Stems expired · Failed, plus the two states before any analysis exists. Rows are
 // grouped by what the song needs (s47 direction §6): getting ready, needs you, ready to practise.
+// A song that has a finished analysis stays ready while a newer one runs (29 §6): it is practised
+// on the finished one, and `again` says what the new run is for.
 
 type Song = z.infer<typeof LibrarySong>
 
@@ -17,7 +19,7 @@ export type CardStatus =
   | { kind: 'stems_expired' }
   | { kind: 'chords_only' }
   | { kind: 'partial' }
-  | { kind: 'ready' }
+  | { kind: 'ready'; again?: 'parts' | 'analysis' }
 
 export function cardStatus(song: Song, uploading: boolean): CardStatus {
   const analysis = song.latest_analysis
@@ -29,6 +31,10 @@ export function cardStatus(song: Song, uploading: boolean): CardStatus {
     return { kind: 'failed' }
   }
   if (analysis.status === 'queued' || analysis.status === 'running') {
+    // An older song has no part list yet: this run finds its other parts.
+    if (song.has_finished_analysis) {
+      return { kind: 'ready', again: song.parts.length === 0 ? 'parts' : 'analysis' }
+    }
     if (song.status === 'importing' && analysis.stages_done === 0) return { kind: 'downloading' }
     if (analysis.stages_done === 0 && analysis.status === 'queued') return { kind: 'queued' }
     return { kind: 'analysing', done: analysis.stages_done, total: analysis.stages_total }
@@ -38,8 +44,12 @@ export function cardStatus(song: Song, uploading: boolean): CardStatus {
   return analysis.status === 'partial' ? { kind: 'partial' } : { kind: 'ready' }
 }
 
+/** An analysis of the song is queued or running, a re-run of a practisable song included. */
 export const isInProgress = (status: CardStatus) =>
-  status.kind === 'queued' || status.kind === 'analysing' || status.kind === 'downloading'
+  status.kind === 'queued' ||
+  status.kind === 'analysing' ||
+  status.kind === 'downloading' ||
+  (status.kind === 'ready' && status.again !== undefined)
 
 export type SongNeed = 'getting_ready' | 'needs_you' | 'ready'
 

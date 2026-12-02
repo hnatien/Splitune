@@ -3,7 +3,7 @@ import type { Beats } from '@splitune/music-core'
 import { describe, expect, it } from 'vitest'
 import { practiceGrid } from './grid'
 import { barRange } from './loops'
-import { planResume, type ResumeInput, savedView } from './resume'
+import { partSaved, planResume, type ResumeInput, savedView } from './resume'
 
 const grid = practiceGrid(beats as Beats)
 
@@ -117,5 +117,35 @@ describe('savedView', () => {
     ] as const) {
       expect(plan({ saved: { view: savedView(view, forceTab) } }).view).toBe(opened)
     }
+  })
+})
+
+describe('per-part state (29 §5)', () => {
+  const mix = (gain_db: number) => ({ guitar: { gain_db, muted: false, solo: false } })
+  const saved = {
+    view: 'chords_only' as const,
+    mix: mix(-3),
+    parts: { bass: { view: 'tab' as const, mix: mix(6) } },
+  }
+
+  it("reads a part's own view and mix", () => {
+    expect(partSaved(saved, 'bass', false)).toEqual({ view: 'tab', mix: mix(6) })
+    expect(partSaved(saved, 'bass', true)).toEqual({ view: 'tab', mix: mix(6) })
+  })
+
+  it('falls back to the older top-level state only for the part the song opens on', () => {
+    expect(partSaved(saved, 'guitar', true)).toEqual({ view: 'chords_only', mix: mix(-3) })
+    expect(partSaved(saved, 'vocals', false)).toEqual({})
+  })
+
+  it('resumes the opening part from its own entry', () => {
+    expect(plan({ saved, instrument: 'bass' })).toMatchObject({
+      view: 'tab',
+      mix: { saved: mix(6) },
+    })
+    expect(plan({ saved, instrument: 'guitar' })).toMatchObject({
+      view: 'chords',
+      mix: { saved: mix(-3) },
+    })
   })
 })

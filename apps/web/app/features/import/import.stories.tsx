@@ -92,12 +92,13 @@ export const DropZone: Story = {
   play: async (context) => {
     await playDropZone(context)
     const add = await dialog()
-    // Your part comes from the profile; the Welcome analysis is the default (27 §3.6).
-    const guitar = add.getByRole('radio', { name: 'Guitar' })
-    await expect(guitar).toBeChecked()
+    // The Welcome analysis is the default (27 §3.6).
+    const full = add.getByRole('radio', { name: /^Full/ })
+    await expect(full).toBeChecked()
     // Chosen is the ink edge and a check, not a wash (26 §12.1 ChoiceRow).
-    await expect(getComputedStyle(guitar).boxShadow).toContain('1.5px')
-    await expect(add.getByRole('radio', { name: /^Full/ })).toBeChecked()
+    await expect(getComputedStyle(full).boxShadow).toContain('1.5px')
+    // No part is asked for (29 §6).
+    await expect(add.queryByRole('radio', { name: 'Guitar' })).toBeNull()
     await expect(add.getByText('Welcome · free')).toBeVisible()
     await expect(add.getByText('4 of 5 left')).toBeVisible()
     await userEvent.click(add.getByRole('radio', { name: /^Lite/ }))
@@ -161,23 +162,6 @@ export const PlusCapReached: Story = {
   },
 }
 
-/** Hand is the profile's handedness and only applies to fretted parts (guitar and bass). */
-const playHand: Story['play'] = async () => {
-  const add = await dialog()
-  const hand = add.getByRole('group', { name: 'Hand' })
-  await expect(within(hand).getByRole('button', { name: 'Right' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await userEvent.click(add.getByRole('radio', { name: 'Piano' }))
-  await expect(add.getByRole('radio', { name: 'Piano' })).toBeChecked()
-  await expect(add.queryByRole('group', { name: 'Hand' })).toBeNull()
-  await userEvent.click(add.getByRole('radio', { name: 'Bass' }))
-  await expect(add.getByRole('group', { name: 'Hand' })).toBeVisible()
-}
-export const PartAndHand: Story = { render: page(), play: playHand }
-export const PartAndHandDaylight: Story = { render: page(), play: playHand, globals: DAYLIGHT }
-
 // A bad link says what to enter under the field, on blur and on submit, and submit moves focus to
 // the field (WCAG 3.3.1).
 const playLink: Story['play'] = async () => {
@@ -237,7 +221,7 @@ export const FileSelectedTablet: Story = {
 const canRecord = () =>
   typeof MediaRecorder === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function'
 
-// The Record tab never draws over Your part: the part rows start below the panel at any width.
+// The Record tab never draws over the analysis choice: its rows start below the panel at any width.
 const playRecord: Story['play'] = async () => {
   const add = await dialog()
   await expect(
@@ -246,8 +230,10 @@ const playRecord: Story['play'] = async () => {
       : add.getByText(/Recording isn't available in this browser/),
   ).toBeVisible()
   const panel = document.querySelector('[data-record]') as HTMLElement
-  const part = add.getByText('Your part')
-  await expect(part.getBoundingClientRect().top).toBeGreaterThan(
+  const analysis = add.getByRole('radio', { name: /^Full/ })
+  // Add song asks for no part (29 §6).
+  await expect(add.queryByText('Your part')).toBeNull()
+  await expect(analysis.getBoundingClientRect().top).toBeGreaterThan(
     panel.getBoundingClientRect().bottom,
   )
   await userEvent.click(add.getByRole('button', { name: 'Use this recording' }))

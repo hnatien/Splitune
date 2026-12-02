@@ -17,6 +17,21 @@ import type { Mix, MixPreset } from './mixer'
 type Level = z.infer<typeof PracticeLevel>
 type Clip = z.infer<typeof LoopClip>
 
+type Saved = z.infer<typeof PlayerState>
+
+/** The saved state as one part reads it (29 §5): its own view and mix from `parts`. `opening`:
+ * the part the song opens on also takes the top-level view and mix, which is what state saved
+ * before parts holds. */
+export function partSaved(
+  saved: Saved,
+  instrument: z.infer<typeof Instrument>,
+  opening: boolean,
+): Pick<Saved, 'view' | 'mix'> {
+  const own = saved.parts?.[instrument]
+  if (own) return own
+  return opening ? { view: saved.view, mix: saved.mix } : {}
+}
+
 export interface PracticeSearch {
   view?: 'tab' | 'chords' | undefined
   loop?: string | undefined
@@ -77,9 +92,9 @@ export function planResume({
         ? undefined
         : defaultLevel
   const speed = search.speed ?? saved.speed_pct
+  const own = partSaved(saved, instrument, true)
   const view =
-    search.view ??
-    (saved.view === 'chords_only' ? 'chords' : saved.view === 'tab' ? 'tab' : undefined)
+    search.view ?? (own.view === 'chords_only' ? 'chords' : own.view === 'tab' ? 'tab' : undefined)
   const fromUrl = grid ? parseLoopParam(search.loop, grid) : null
   // URL bars that are a saved clip's bars open that clip (Worth a revisit, s39), so its passes,
   // ladder and history carry on.
@@ -93,7 +108,7 @@ export function planResume({
     mix:
       search.mix && channels
         ? { preset: PRESET_PARAM[search.mix] }
-        : { saved: saved.mix as Mix | undefined },
+        : { saved: own.mix as Mix | undefined },
     ...(view ? { view } : {}),
     loop: fromUrl && !urlClip ? { range: fromUrl } : clip ? { clip } : null,
     ...(saved.position_s === undefined ? {} : { seek: saved.position_s }),

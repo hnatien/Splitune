@@ -11,7 +11,7 @@ describe('practice sync outbox', () => {
   it('sends sessions and attempts, clears accepted ones and keeps the open session', async () => {
     const db = memoryOutbox()
     configurePracticeSync({ db })
-    const session = startSession('0192f6c4-7b10-7f00-8000-000000000001')
+    const session = startSession('0192f6c4-7b10-7f00-8000-000000000001', 'bass')
     noteInput('keyboard')
     noteInput('pedal')
     recordAttempt({
@@ -33,7 +33,11 @@ describe('practice sync outbox', () => {
     // The attempt's own write already flushed it.
     const [body] = sync.mock.calls[0] as [{ sessions: unknown[]; attempts: unknown[] }]
     expect(body.sessions).toEqual([
-      expect.objectContaining({ client_session_id: session, input_mode: 'mixed' }),
+      expect.objectContaining({
+        client_session_id: session,
+        instrument: 'bass',
+        input_mode: 'mixed',
+      }),
     ])
     expect(body.attempts).toEqual([
       expect.objectContaining({ tempo_pct: 70, outcome: 'clean', client_session_id: session }),
@@ -49,7 +53,7 @@ describe('practice sync outbox', () => {
   it('keeps everything when the API is unreachable', async () => {
     const db = memoryOutbox()
     configurePracticeSync({ db })
-    startSession('0192f6c4-7b10-7f00-8000-000000000001')
+    startSession('0192f6c4-7b10-7f00-8000-000000000001', 'guitar')
     recordAttempt({ tempoPct: 85, outcome: 'not_yet' })
     sync.mockRejectedValue(new TypeError('offline'))
     await new Promise((resolve) => setTimeout(resolve, 0))

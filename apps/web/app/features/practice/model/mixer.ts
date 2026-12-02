@@ -2,9 +2,11 @@ import type { Instrument, Stems } from '@splitune/contracts'
 import type { z } from 'zod'
 
 // The mixer model (12 §7). A Full analysis since s40a lists every stem its separation run made
-// (stem_post leaves out the empty ones) plus the mix-minus of the learner's part. When those
-// isolated stems are the whole song, each one is a channel and the mix-minus isn't played (it
-// would double them). Otherwise (an analysis from before s40a, which kept only drums and bass
+// (stem_post leaves out the empty ones) plus, until song-level analysis (29), the mix-minus of the
+// learner's part. When those isolated stems are the whole song, each one is a channel and the
+// mix-minus isn't played (it would double them). A song-level analysis has no mix-minus: its
+// stems are the song, whatever the current part, and a part that isn't in the song leaves every
+// stem a plain channel. Otherwise (an analysis from before s40a, which kept only drums and bass
 // beside the part, or a two-stem head with no extras at all) the isolated stems are a subset of
 // the song, so the channels stay "Your part" and "Band" (the mix-minus).
 
@@ -37,7 +39,7 @@ export type Mix = Record<string, StemMix>
 export type MixPreset = 'part-loud' | 'minus-one' | 'original' | 'rhythm'
 
 /** Mixer order (27 §3.7.4, Practice-Mix): your part first, then the others in this order. */
-const MIXER_ORDER: readonly InstrumentName[] = [
+export const MIXER_ORDER: readonly InstrumentName[] = [
   'guitar',
   'vocals',
   'bass',
@@ -59,13 +61,14 @@ const channelOf = (stem: StemDoc, role: MixRole): MixChannel => ({
   stem,
 })
 
-/** The playable channels, "Your part" first; empty when the part wasn't isolated. */
+/** The playable channels, "Your part" first. With no stem for the part: every stem as a plain
+ * channel when the stems are a song-level run's (no mix-minus), else none (the song's own audio
+ * plays). */
 export function mixChannels(stems: StemsDoc, instrument: string): MixChannel[] {
   const isolated = stems.stems.filter(
     (s) => s.kind === 'isolated' && s.instrument !== undefined && !s.empty,
   )
   const part = isolated.find((s) => s.instrument === instrument)
-  if (!part) return []
   const extras = isolated
     .filter((s) => s !== part)
     .sort(
@@ -73,10 +76,13 @@ export function mixChannels(stems: StemsDoc, instrument: string): MixChannel[] {
         MIXER_ORDER.indexOf(a.instrument as InstrumentName) -
         MIXER_ORDER.indexOf(b.instrument as InstrumentName),
     )
-  const whole = extras.some((s) => !KEPT_BEFORE_S40A.includes(s.instrument as InstrumentName))
-  if (whole) return [channelOf(part, 'part'), ...extras.map((s) => channelOf(s, 'stem'))]
   const backing = stems.stems.find((s) => s.kind === 'mix_minus')
-  return backing ? [channelOf(part, 'part'), channelOf(backing, 'backing')] : []
+  if (!part) return backing ? [] : extras.map((s) => channelOf(s, 'stem'))
+  // A song-level run's stems are the whole song even when only drums and bass came out of it.
+  const whole =
+    !backing || extras.some((s) => !KEPT_BEFORE_S40A.includes(s.instrument as InstrumentName))
+  if (whole) return [channelOf(part, 'part'), ...extras.map((s) => channelOf(s, 'stem'))]
+  return [channelOf(part, 'part'), channelOf(backing, 'backing')]
 }
 
 const RHYTHM: readonly InstrumentName[] = ['bass', 'drums']
@@ -86,9 +92,12 @@ export function hasRhythm(channels: readonly MixChannel[]): boolean {
   return RHYTHM.every((instrument) => channels.some((c) => c.instrument === instrument))
 }
 
-/** The presets these channels offer, in the Mix tab's order. */
+/** The presets these channels offer, in the Mix tab's order. "Your part loud" and "Minus-one"
+ * need a part's channel (29 §6). */
 export function presetsFor(channels: readonly MixChannel[]): MixPreset[] {
-  const presets: MixPreset[] = ['part-loud', 'minus-one', 'original']
+  const presets: MixPreset[] = channels.some((c) => c.role === 'part')
+    ? ['part-loud', 'minus-one', 'original']
+    : ['original']
   return hasRhythm(channels) ? [...presets, 'rhythm'] : presets
 }
 
@@ -124,10 +133,12 @@ const BAND_KEY = 'band'
 const keyOf = (channel: MixChannel) =>
   channel.role === 'backing' ? BAND_KEY : (channel.instrument ?? channel.stemId)
 
-/** First open (12 §7): the saved default, else my part at unity and the rest 6 dB down. */
+/** First open (12 §7): the saved default, else my part at unity and the rest 6 dB down; with no
+ * part among the channels, the song as recorded. */
 export function defaultMix(channels: readonly MixChannel[], saved?: MixDefault): Mix {
+  const part = channels.some((c) => c.role === 'part')
   return Object.fromEntries(
-    channels.map((c) => [c.stemId, saved?.[keyOf(c)] ?? flat(c.role === 'part' ? 0 : -6)]),
+    channels.map((c) => [c.stemId, saved?.[keyOf(c)] ?? flat(c.role === 'part' || !part ? 0 : -6)]),
   )
 }
 

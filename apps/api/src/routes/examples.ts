@@ -67,6 +67,7 @@ export function toPublicExample(example: Example): z.infer<typeof ExampleSchema>
       last_opened_at: null,
       created_at: analysis.created_at,
       latest_analysis: latest,
+      finished_analysis: null,
       artefacts,
       youtube: null,
     },

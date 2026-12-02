@@ -10,10 +10,11 @@ import { FixDock, FixKey, FixMode, FixPill, stepSelection, useFixQueue } from '.
 import { useFix } from './fix-store'
 import { FixTab } from './fix-tab'
 import { useKeys } from './keys-store'
+import { isWaiting, useSongAnalysis } from './model/data'
 import { deleteNote } from './model/edits'
 import { ignoredTarget, resolveKey } from './model/keymap'
 import { NotationPane } from './notation-pane'
-import { type FetchAudio, PracticeProvider, usePractice } from './practice-context'
+import { type FetchAudio, PracticeSession, usePractice } from './practice-context'
 import { PracticeLoading } from './practice-loading'
 import { showHud, usePracticeUi } from './practice-store'
 
@@ -26,28 +27,36 @@ import { showHud, usePracticeUi } from './practice-store'
 // and the pedal step through the unsure spots, Y accepts the suggested fix, ← / → select the
 // previous / next note, Delete removes it, Space plays the selected bars, `,` / `.` change the fix
 // speed, ⌘/Ctrl Z undoes and Shift redoes. Esc first lets go of the selected note, then leaves.
-// Touch devices go to Practice, where the editor sheet does the same.
+// Touch devices go to Practice, where the editor sheet does the same. So does a song whose
+// analysis has not finished (29 §6): its route is the waiting screen, and nothing of practice (the
+// audio engine, an artefact request) is mounted here before then.
 
 export function EditPage({ songId, fetchAudio }: { songId: string; fetchAudio?: FetchAudio }) {
   const coarse = useMediaQuery('(pointer: coarse)', false)
   const navigate = useNavigate()
+  const source = useSongAnalysis(songId)
+  const waiting = isWaiting(source)
+  const read = !source.song.isPending
   useEffect(() => {
-    if (!coarse) return
+    // One move, decided once the song is read: two in a row cut each other's transition short.
+    if (!read || (!coarse && !waiting)) return
     void navigate({
       to: '/songs/$songId/practice',
       params: { songId },
-      search: { tab: 'fix' },
+      search: waiting ? {} : { tab: 'fix' },
       replace: true,
     })
-  }, [coarse, navigate, songId])
+  }, [read, coarse, waiting, navigate, songId])
+  if (source.song.isPending || waiting) return <PracticeLoading />
   return (
-    <PracticeProvider
+    <PracticeSession
       songId={songId}
       search={{ tab: 'fix' }}
+      source={source}
       {...(fetchAudio ? { fetchAudio } : {})}
     >
       <EditScreen />
-    </PracticeProvider>
+    </PracticeSession>
   )
 }
 

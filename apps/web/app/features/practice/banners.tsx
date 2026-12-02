@@ -17,7 +17,7 @@ import { usePracticeUi } from './practice-store'
 // fallback with "Show tab anyway", the rough-part banner ("Your part didn't separate cleanly, so
 // the tab may be rougher." · Show chords instead), stage fallbacks ("Stems are unavailable right
 // now…"; for separation, what's ready in plain words with Try again), stems removed after 180 days unused with "Re-create stems", "Playback paused by another
-// app or a call." with Tap to resume, the audio that couldn't load, and once per device, where the
+// app or a call." with Tap to resume, the other parts being found (29 §6), the audio that couldn't load, and once per device, where the
 // screen can't be kept on, the screen tip from the first play (24 §3). The evening "Try Stage" hint
 // is retired (26 §2): Dark is already the default.
 
@@ -51,7 +51,8 @@ const VIEW_REASON: Record<string, () => string> = {
 }
 
 export function PracticeBanners() {
-  const { data, state, player, togglePlay, audioStatus, channels, layers } = usePractice()
+  const { data, state, player, togglePlay, audioStatus, channels, layers, findingParts } =
+    usePractice()
   // The banner's rules don't depend on the layout.
   const { banner, notationEvent, shown } = useScreen('desktop')
   const screenMayLock = usePracticeUi((s) => s.screenMayLock)
@@ -78,6 +79,8 @@ export function PracticeBanners() {
 
   return (
     <>
+      {/* An older song being analysed again (29 §6): it stays practisable as it is meanwhile. */}
+      {findingParts && <Banner tone="info" title={m['practice.finding_parts_banner']()} />}
       {banner?.kind === 'unsure' && <Banner tone="info" title={m['practice.notes_unsure']()} />}
       {banner?.kind === 'held' && (
         <Banner

@@ -272,7 +272,9 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
     `/songs/${songId(4)}/practice?loop=3-4&tab=progress`,
   )
   // What each state means and what to do, beside it.
-  await expect(canvas.getAllByText('You can loop it already').length).toBeGreaterThan(0)
+  await expect(canvas.getAllByText('Opens when the analysis has finished').length).toBeGreaterThan(
+    0,
+  )
   await expect(canvas.getByText('Add stems + tab with a Full analysis')).toBeVisible()
   await settled(await canvas.findByText(/Isolating your part · about \d+ min left/))
   await settled(await canvas.findByText(/This didn't use an analysis\./))
@@ -441,6 +443,113 @@ export const Filters: Story = {
     await waitFor(() => expect(canvas.getByTestId('search').textContent).toContain('"title"'))
   },
 }
+
+// Parts (29 §5, §6): what an analysis found is on the tile and in the filter. The shared fixture's
+// songs have no part list, so the story adds one here.
+const first = SONGS[0] as (typeof SONGS)[number]
+const fourth = SONGS[3] as (typeof SONGS)[number]
+const BAND_SONGS = [
+  { ...first, parts: ['guitar' as const, 'bass' as const, 'vocals' as const] },
+  ...SONGS.slice(1),
+]
+
+/** A song analysed once says how many parts it has, and the filter lists every part a song has:
+ * no song here is on vocals, and Vocals can still be chosen. */
+export const Parts: Story = {
+  render: () => (
+    <AppStory path="/library" seed={seed(BAND_SONGS)}>
+      <Screen />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = main(canvasElement)
+    const tile = (await canvas.findByRole('link', { name: /^Riff in A minor/ })).closest(
+      '[data-slot=song-tile]',
+    ) as HTMLElement
+    await expect(within(tile).getByText('Guitar · 3 parts')).toBeVisible()
+    // A song with no part list keeps "{part}" alone.
+    const ballad = canvas
+      .getByRole('link', { name: /^Ballad with a capo/ })
+      .closest('[data-slot=song-tile]') as HTMLElement
+    await expect(ballad).not.toHaveTextContent(/parts/)
+    const pills = within(canvas.getByRole('group', { name: 'Instrument' }))
+    await expect(pills.getAllByRole('button').map((pill) => pill.textContent)).toEqual([
+      'All',
+      'Guitar',
+      'Bass',
+      'Vocals',
+    ])
+    await expect(BAND_SONGS.some((song) => song.instrument === 'vocals')).toBe(false)
+  },
+}
+export const PartsDaylight: Story = { ...Parts, globals: DAYLIGHT }
+
+// A song that is practised on its finished analysis while a newer one runs (29 §6): an older song
+// whose other parts are being found, and a song analysed again.
+const RUNNING = { status: 'running' as const, stages_done: 3, stages_total: 12 }
+const AGAIN_SONGS = [
+  {
+    ...first,
+    status: 'analysing' as const,
+    latest_analysis: { ...(first.latest_analysis as Run), ...RUNNING },
+  },
+  ...SONGS.slice(1, 3),
+  {
+    ...fourth,
+    status: 'analysing' as const,
+    parts: ['guitar' as const, 'bass' as const],
+    latest_analysis: { ...(fourth.latest_analysis as Run), ...RUNNING, recommended_view: null },
+  },
+  ...SONGS.slice(4),
+]
+type Run = NonNullable<(typeof SONGS)[number]['latest_analysis']>
+
+/** Being analysed again is not "Getting ready": the tile stays with the songs to practise, with
+ * its picture and "Ready", and one line says what is being worked out. */
+export const AnalysedAgain: Story = {
+  render: () => (
+    <AppStory path="/library" seed={seed(AGAIN_SONGS)}>
+      <Screen />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = main(canvasElement)
+    await canvas.findByRole('heading', { level: 1, name: 'Library' })
+    await expect(groupTitles(canvasElement, 'Ready to practise')).toEqual([
+      'Riff in A minor',
+      'Ballad with a capo',
+      expect.stringMatching(/^Indie Rock/),
+    ])
+    await expect(groupTitles(canvasElement, 'Getting ready')).toEqual([
+      'Walking bass in F',
+      'Campfire strumming',
+    ])
+    const tile = (title: RegExp) =>
+      canvas.getByRole('link', { name: title }).closest('[data-slot=song-tile]') as HTMLElement
+    const riff = tile(/^Riff in A minor/)
+    await expect(
+      within(riff).getByText('Finding the other parts. You can keep practising.'),
+    ).toBeVisible()
+    // The state is a glyph and words under the title, and the picture is the song's own.
+    const state = within(riff).getByText('Ready').closest('[data-slot=status]') as HTMLElement
+    await expect(state.querySelector('svg')).not.toBeNull()
+    const picture = riff.querySelector('[data-slot=song-media]') as HTMLElement
+    await expect(picture).toHaveAttribute('data-shows', 'waveform')
+    await expect(picture.contains(state)).toBe(false)
+    await expect(
+      within(tile(/^Ballad with a capo/)).getByText('Analysing again. You can keep practising.'),
+    ).toBeVisible()
+    // Nothing offers a second analysis while one runs.
+    await userEvent.click(canvas.getByRole('button', { name: 'More for Riff in A minor' }))
+    const menu = within(await within(document.body).findByRole('menu'))
+    // The menu fades in.
+    await waitFor(() => expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible())
+    await expect(menu.queryByRole('menuitem', { name: 'Analyse again' })).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await linesWhole(canvasElement)
+  },
+}
+export const AnalysedAgainDaylight: Story = { ...AnalysedAgain, globals: DAYLIGHT }
 
 export const WorkerOffline: Story = {
   render: () => (

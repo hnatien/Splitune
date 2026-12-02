@@ -1,6 +1,5 @@
-// Progressive practice (27 §3.7.3, 13 §4): what the "Getting ready" card, the top bar's analysing
-// badge and the "What works now" card say while the analysis runs. Pure, so every rule is a table
-// test; the components only render the answer.
+// The waiting screen (27 §3.7.3, 29 §6): what a song's route says while its analysis runs. Pure,
+// so every rule is a table test; the components only render the answer.
 //
 // ETA rules: typical stage times (recent medians) weight every stage, so separation takes its
 // large share; the estimate counts every stage not finished at its full typical time, so it only
@@ -109,13 +108,6 @@ export function overallProgress(analysis: AnalysisLike, timings: readonly Timing
   return Math.min(99, Math.floor((done / total) * 100))
 }
 
-/** "Analysing 5 of 8": the stage being worked on (finished + 1) out of all stages. */
-export function analysingStep(analysis: AnalysisLike): { current: number; total: number } {
-  const stages = orderedStages(analysis)
-  const done = stages.filter(([, state]) => finished(state)).length
-  return { current: Math.min(stages.length, done + 1), total: stages.length }
-}
-
 /** The stage working now (or next up), for the progress bar's `aria-valuetext`. */
 export function currentStage(analysis: AnalysisLike): string | undefined {
   const stages = orderedStages(analysis)
@@ -124,56 +116,69 @@ export function currentStage(analysis: AnalysisLike): string | undefined {
   )
 }
 
-export type UnlockState = 'ready' | 'soon' | 'later'
+export type RowStatus = 'queued' | 'running' | 'done' | 'fallback' | 'failed'
 
-export interface Unlock {
-  id: 'loop' | 'count-in' | 'mixer' | 'chords' | 'notation'
-  state: UnlockState
-  /** Whole minutes (or a range) until it unlocks; undefined when ready or unknown. */
-  minutes?: string | undefined
+export interface WaitingRow {
+  /** The stage; `notes` is every part's transcription as one row. */
+  id: string
+  status: RowStatus
+  /** The stages in the row and how many of them have finished. */
+  done: number
+  total: number
+  /** The row's one stage was skipped. */
+  skipped: boolean
 }
 
-export interface UnlockInput {
-  analysis: AnalysisLike
-  timings: readonly TimingLike[]
-  /** What already works (the practice screen's layers). */
-  layers: { audio: boolean; beats: boolean; stems: boolean; chords: boolean; notation: boolean }
+const ROW_STATUS: Record<string, RowStatus> = {
+  running: 'running',
+  done: 'done',
+  fallback: 'fallback',
+  failed: 'failed',
 }
+
+const TRANSCRIBING = new Set(['notes', 'f0'])
 
 /**
- * "What works now" (27 §3.7.3): loop and slow-down, count-in and metronome, the mixer, chords and
- * the notation, each Ready, Soon (the next to unlock) or Later, with how long until it unlocks.
- * The mixer, chords and notation rows exist only when the analysis has their stages (a Lite
- * analysis has no stems or tab).
+ * The waiting screen's steps in the order a learner meets them. A song-level analysis transcribes
+ * every part: those stages are one row ("Transcribing the parts"), running from the first one
+ * that starts until the last has finished, so the list keeps one length whatever the song has.
  */
-export function unlocks({ analysis, timings, layers }: UnlockInput): Unlock[] {
-  const has = (stage: string) => Object.keys(analysis.stages).some((s) => family(s) === stage)
-  const notationStage = has('finalize') ? 'finalize' : has('notes') ? 'notes' : undefined
-  const rows: { id: Unlock['id']; ready: boolean; until?: string }[] = [
-    { id: 'loop', ready: layers.audio },
-    { id: 'count-in', ready: layers.beats, until: 'beats' },
-    ...(has('stem_post') || has('separate')
-      ? [
-          {
-            id: 'mixer' as const,
-            ready: layers.stems,
-            until: has('stem_post') ? 'stem_post' : 'separate',
-          },
-        ]
-      : []),
-    ...(has('chords') ? [{ id: 'chords' as const, ready: layers.chords, until: 'chords' }] : []),
-    ...(notationStage
-      ? [{ id: 'notation' as const, ready: layers.notation, until: notationStage }]
-      : []),
-  ]
-  let soonGiven = false
-  return rows.map((row) => {
-    if (row.ready) return { id: row.id, state: 'ready' }
-    const state: UnlockState = soonGiven ? 'later' : 'soon'
-    soonGiven = true
-    const minutes = row.until ? etaMinutes(remaining(analysis, timings, row.until)) : undefined
-    return { id: row.id, state, minutes }
-  })
+export function waitingRows(analysis: AnalysisLike): WaitingRow[] {
+  const rows: WaitingRow[] = []
+  let parts: WaitingRow | undefined
+  let partStates: StageState[] = []
+  for (const [stage, state] of orderedStages(analysis)) {
+    if (!TRANSCRIBING.has(family(stage))) {
+      rows.push({
+        id: stage,
+        status: ROW_STATUS[state.status] ?? 'queued',
+        done: finished(state) ? 1 : 0,
+        total: 1,
+        skipped: state.status === 'skipped',
+      })
+      continue
+    }
+    if (!parts) {
+      parts = { id: 'notes', status: 'queued', done: 0, total: 0, skipped: false }
+      rows.push(parts)
+      partStates = []
+    }
+    partStates.push(state)
+    parts.total += 1
+    if (finished(state)) parts.done += 1
+    const started = partStates.some((s) => s.status === 'running') || parts.done > 0
+    parts.status =
+      parts.done < parts.total
+        ? started
+          ? 'running'
+          : 'queued'
+        : partStates.some((s) => s.status === 'failed')
+          ? 'failed'
+          : partStates.some((s) => s.status === 'fallback')
+            ? 'fallback'
+            : 'done'
+  }
+  return rows
 }
 
 /** "about 1 in 3": a probability or share as the nearest of 1 in 2 / 3 / 4 / 5 / 10 / 20. */
