@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { KeyboardIcon, PencilRulerIcon, SearchIcon, SettingsIcon, VideoIcon } from 'lucide-react'
+import type * as React from 'react'
 import { m } from '@/lib/i18n'
 import { Button, buttonVariants } from '@/ui/button'
 import { Kbd } from '@/ui/kbd'
@@ -17,7 +18,10 @@ export function MorePanel({
   editor,
   songId,
   onChosen,
+  children,
 }: {
+  /** Rows of the page's own that come first (a phone's part rows, 27 §3.7.7). */
+  children?: React.ReactNode
   /** A row that opens something over the page was chosen: the popover gets out of its way. */
   onChosen: () => void
   desktop: boolean
@@ -29,6 +33,7 @@ export function MorePanel({
   const videoOpen = usePracticeUi((s) => s.videoOpen)
   return (
     <PopoverContent align="end" aria-label={m['practice.more']()} className="w-64 gap-1 p-2">
+      {children}
       <Button
         variant="quiet"
         className="justify-start"

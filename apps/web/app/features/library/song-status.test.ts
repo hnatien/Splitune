@@ -1,7 +1,7 @@
 import type { LibrarySong } from '@splitune/contracts'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
-import { cardStatus, songNeed } from './song-status'
+import { cardStatus, isInProgress, songNeed } from './song-status'
 
 type Song = z.infer<typeof LibrarySong>
 
@@ -25,6 +25,7 @@ const base: Song = {
     stages_total: 7,
     recommended_view: 'tab',
   },
+  has_finished_analysis: true,
   stems: 'available',
   best_clean: null,
   waveform: null,
@@ -36,6 +37,13 @@ const analysis = (patch: Partial<NonNullable<Song['latest_analysis']>>) => ({
   latest_analysis: { ...(base.latest_analysis as NonNullable<Song['latest_analysis']>), ...patch },
 })
 
+/** A song on its first analysis: nothing has finished, so the list gives it no stems. */
+const first = (patch: Partial<NonNullable<Song['latest_analysis']>>): Song => ({
+  ...analysis(patch),
+  has_finished_analysis: false,
+  stems: 'none',
+})
+
 describe('cardStatus', () => {
   it('maps every library state', () => {
     expect(cardStatus(base, false)).toEqual({ kind: 'ready' })
@@ -45,14 +53,14 @@ describe('cardStatus', () => {
     expect(cardStatus({ ...base, latest_analysis: null, status: 'importing' }, false)).toEqual({
       kind: 'upload_unfinished',
     })
-    expect(cardStatus(analysis({ status: 'queued', stages_done: 0 }), false)).toEqual({
+    expect(cardStatus(first({ status: 'queued', stages_done: 0 }), false)).toEqual({
       kind: 'queued',
     })
     expect(
-      cardStatus({ ...analysis({ status: 'queued', stages_done: 0 }), status: 'importing' }, false),
+      cardStatus({ ...first({ status: 'queued', stages_done: 0 }), status: 'importing' }, false),
     ).toEqual({ kind: 'downloading' })
     expect(
-      cardStatus(analysis({ status: 'running', stages_done: 2, stages_total: 5 }), false),
+      cardStatus(first({ status: 'running', stages_done: 2, stages_total: 5 }), false),
     ).toEqual({
       kind: 'analysing',
       done: 2,
@@ -64,6 +72,42 @@ describe('cardStatus', () => {
       kind: 'chords_only',
     })
     expect(cardStatus(analysis({ status: 'partial' }), false)).toEqual({ kind: 'partial' })
+  })
+})
+
+describe('a song analysed again', () => {
+  const rerun = analysis({ status: 'running', stages_done: 3, stages_total: 12 })
+
+  it('stays ready on its finished analysis while the other parts are found', () => {
+    // An older song: stems of the finished analysis, no part list yet.
+    const older = cardStatus(rerun, false)
+    expect(older).toEqual({ kind: 'ready', again: 'parts' })
+    expect(songNeed(older)).toBe('ready')
+    expect(isInProgress(older)).toBe(true)
+    // A Lite song that has finished has no stems, and one from before part views no part list.
+    expect(cardStatus({ ...rerun, stems: 'none', parts: ['guitar'] }, false)).toEqual({
+      kind: 'ready',
+      again: 'analysis',
+    })
+    expect(cardStatus({ ...rerun, stems: 'none' }, false)).toEqual({
+      kind: 'ready',
+      again: 'parts',
+    })
+    expect(cardStatus({ ...rerun, parts: ['guitar', 'bass'] }, false)).toEqual({
+      kind: 'ready',
+      again: 'analysis',
+    })
+    expect(cardStatus({ ...rerun, stems: 'expired' }, false)).toEqual({
+      kind: 'ready',
+      again: 'parts',
+    })
+  })
+
+  it('waits when nothing has finished yet', () => {
+    const first = cardStatus({ ...rerun, has_finished_analysis: false, stems: 'none' }, false)
+    expect(first).toEqual({ kind: 'analysing', done: 3, total: 12 })
+    expect(songNeed(first)).toBe('getting_ready')
+    expect(isInProgress({ kind: 'ready' })).toBe(false)
   })
 })
 

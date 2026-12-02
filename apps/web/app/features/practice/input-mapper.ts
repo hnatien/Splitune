@@ -237,6 +237,11 @@ export function useInputMapper({
           chooseView(views[(current + 1) % views.length] ?? 'tab')
           return
         }
+        case 'nextPart':
+          // The part's own line confirms it; a song with one part says so.
+          if (practice.parts.parts.length < 2) showHud(m['practice.hud_one_part']())
+          else practice.nextPart()
+          return
         case 'marks': {
           const defaults = usePracticeDefaults.getState()
           defaults.update({ showUncertainty: !defaults.showUncertainty })
@@ -377,6 +382,8 @@ export function actionLabel(action: Action): string {
       return m['shortcuts.tools']()
     case 'view':
       return m['shortcuts.view']()
+    case 'nextPart':
+      return m['practice.next_part']()
     case 'marks':
       return m['shortcuts.marks']()
     case 'restart':

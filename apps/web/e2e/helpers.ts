@@ -89,13 +89,26 @@ const CANCELLED_SAME_ORIGIN = new RegExp(
   `/${escapeRegExp(new URL(APP_URL).host)}/\\S* due to access control checks`,
 )
 
+// Firefox reports a font whose download a navigation cancelled (NS_BINDING_ABORTED, 0x804b0002 =
+// 2152398850) as an error, and alphaTab then says its music font did not load: a test that leaves
+// the practice screen while the score is still loading sees both. Only that abort and the
+// alphaTab lines that follow it are dropped; a font that fails to load any other way still counts.
+const FONT_DOWNLOAD_ABORTED = /downloadable font: download failed .* status=2152398850 /
+const ALPHATAB_FONT_FAILED = /^\[AlphaTab\]\[Font\] .*Loading Failed/
+
 /** Console errors and uncaught exceptions on the page (CORS failures show up here). */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = []
+  let fontAborted = false
   page.on('console', (message) => {
-    if (message.type() === 'error' && !CANCELLED_SAME_ORIGIN.test(message.text())) {
-      errors.push(message.text())
+    if (message.type() !== 'error') return
+    const text = message.text()
+    if (FONT_DOWNLOAD_ABORTED.test(text)) {
+      fontAborted = true
+      return
     }
+    if (fontAborted && ALPHATAB_FONT_FAILED.test(text)) return
+    if (!CANCELLED_SAME_ORIGIN.test(text)) errors.push(text)
   })
   // An unhandled rejection of such a fetch arrives as a page error with the same text.
   page.on('pageerror', (error) => {

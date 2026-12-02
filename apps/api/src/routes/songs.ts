@@ -62,6 +62,7 @@ const toLibrarySong = (entry: LibraryEntry): LibrarySongOut => ({
       entry.latestAnalysis.partViews?.[entry.song.instrument] ??
       entry.latestAnalysis.recommendedView,
   },
+  has_finished_analysis: entry.hasFinishedAnalysis,
   stems: entry.stems,
   best_clean: entry.bestClean && {
     tempo_pct: entry.bestClean.tempoPct,
@@ -164,13 +165,17 @@ export const songs = {
     const { repos } = context.deps
     const opened = await repos.songs.open(context.userId, input.id)
     if (!opened) throw apiError('not_found')
-    const { song, latestAnalysis, youtube } = opened
+    const { song, latestAnalysis, finishedAnalysis, youtube } = opened
     const latest = latestAnalysis
       ? await repos.analyses.detail(context.userId, latestAnalysis.id)
+      : undefined
+    const finished = finishedAnalysis
+      ? await repos.analyses.detail(context.userId, finishedAnalysis.id)
       : undefined
     const detail: z.infer<typeof SongDetailSchema> = {
       ...toSong(song),
       latest_analysis: latest ? toAnalysis(latest) : null,
+      finished_analysis: finished ? toAnalysis(finished) : null,
       artefacts: latest ? artefactIndex(latest) : [],
       youtube: youtube
         ? {

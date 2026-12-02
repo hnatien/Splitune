@@ -1,71 +1,48 @@
-import { useQuery } from '@tanstack/react-query'
 import { PIANO_HANDS, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
 import { Kbd } from '@/ui/kbd'
-import { Status } from '@/ui/status'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
-import { statsQuery, workerStatusQuery } from '../library/queries'
 import { handsLabel } from './display-options'
 import { keyLabel } from './input-mapper'
 import { isPhone, type PracticeLayout } from './layout'
-import { analysingStep, etaMinutes, oneInBand, remaining, running } from './model/getting-ready'
+import { oneInBand } from './model/getting-ready'
 import type { Screen, ViewLabel } from './model/screen'
 import { unsureSpots } from './model/view-model'
 import { useScreen } from './notation-pane'
+import { PartSwitcher } from './part-switcher'
 import { usePractice } from './practice-context'
 import { chooseView } from './practice-store'
 
-// The top bar's own controls, loaded on demand (12 §10 route budget): in the centre the view
-// switch (27 §3.7.5; piano adds Hands on desktop), or while the analysis runs the analysing badge
-// "Analysing 5 of 8 · about 4 min left" (27 §3.7.3); and the legend chip (26 §5).
+// The top bar's own controls, loaded on demand (12 §10 route budget): in the centre the part
+// switcher (27 §3.7.7; phones have it in the ⋯ panel) and the view switch (27 §3.7.5; piano adds
+// Hands on desktop); and the legend chip (26 §5).
 
 export function StatusControls({ layout }: { layout: PracticeLayout }) {
   const screen = useScreen(layout)
-  const { data, layers } = usePractice()
-  const analysing = running(data.analysis.data) && !layers.tab && !layers.roll && !layers.drums
+  const { data, layers, parts, setPart, findParts, findingParts } = usePractice()
   return (
     <>
-      {analysing ? (
-        <AnalysingBadge />
-      ) : (
-        screen.viewSwitch && (
-          <ViewSwitch
-            viewSwitch={screen.viewSwitch}
-            notationEvent={screen.notationEvent}
-            layout={layout}
-          />
-        )
+      {!isPhone(layout) && (
+        <PartSwitcher
+          list={parts}
+          current={data.instrument}
+          shortcut={keyLabel('b')}
+          finding={findingParts}
+          onChoose={setPart}
+          onFindParts={findParts}
+        />
+      )}
+      {screen.viewSwitch && (
+        <ViewSwitch
+          viewSwitch={screen.viewSwitch}
+          notationEvent={screen.notationEvent}
+          layout={layout}
+        />
       )}
       {layout === 'desktop' && data.instrument === 'piano' && layers.roll && <PianoHands />}
     </>
-  )
-}
-
-// The analysis as a status (27 §3.7.3): a ring that fills with the stages done, the stage being
-// worked on of all, and the ETA when every remaining stage has a typical time.
-function AnalysingBadge() {
-  const { data } = usePractice()
-  const stats = useQuery(statsQuery)
-  const worker = useQuery(workerStatusQuery)
-  const analysis = data.analysis.data
-  if (!analysis) return null
-  const step = analysingStep(analysis)
-  // Queued behind an offline machine: no time is promised (26 §13).
-  const queued = data.live.waitingFor !== undefined || worker.data?.online === false
-  const minutes = queued ? undefined : etaMinutes(remaining(analysis, stats.data?.stages ?? []))
-  return (
-    <Status
-      kind="working"
-      progress={step.total > 0 ? (step.current - 1) / step.total : 0}
-      data-slot="analysing"
-      // It truncates in its own column, so on a phone it never reaches the back link.
-      className="max-w-full"
-    >
-      {m['practice.analysing_badge']({ done: String(step.current), total: String(step.total) })}
-      {minutes && <span className="max-sm:hidden"> · {m['analysis.eta_inline']({ minutes })}</span>}
-    </Status>
   )
 }
 
@@ -120,7 +97,8 @@ function ViewSwitch({
   layout: PracticeLayout
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    // Centred while there is room; from the start of the row once a phone's bar scrolls it.
+    <div className="flex items-center gap-1.5 max-sm:mx-auto">
       <ToggleGroup
         aria-label={m['practice.view']()}
         size={isPhone(layout) ? 'sm' : 'md'}

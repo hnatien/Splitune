@@ -28,7 +28,10 @@ const GROUPS: { title: () => string; actions: Action[] }[] = [
   },
   { title: () => m['shortcuts.group_speed'](), actions: ['slower', 'faster', 'speed'] },
   { title: () => m['shortcuts.group_pass'](), actions: ['clean', 'notYet'] },
-  { title: () => m['shortcuts.group_view'](), actions: ['tools', 'view', 'marks', 'mutePart'] },
+  {
+    title: () => m['shortcuts.group_view'](),
+    actions: ['tools', 'view', 'nextPart', 'marks', 'mutePart'],
+  },
   {
     title: () => m['shortcuts.group_fix'](),
     actions: ['nextUnsure', 'previousUnsure', 'fixBar', 'acceptFix'],

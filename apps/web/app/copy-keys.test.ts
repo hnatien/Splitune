@@ -34,7 +34,6 @@ const CATALOGUE: Record<string, string> = {
   'analysis.stems_unavailable':
     "Stems are unavailable right now; chords and beat are ready. This didn't use an analysis.",
   'analysis.failed': "We couldn't analyse this song. This didn't use an analysis.",
-  'analysis.wrong_instrument': 'Is {instrument} the part you play?',
   'practice.chords_only':
     "We're not confident in the note-level tab for this song — showing chords.",
   'practice.rough_stem': 'This stem may contain bits of other instruments.',
@@ -67,7 +66,6 @@ const CATALOGUE: Record<string, string> = {
   'delete.song_confirm_body':
     "Its stems, loops, passes and edits will be removed. This can't be undone.",
   'delete.account_confirm': "Delete your account and everything in it? This can't be undone.",
-  'analysis.heard': 'We hear {instruments}.',
   'practice.pedal_detected': 'Pedal detected? Set it up',
   'mixer.preset_rhythm': 'Rhythm only',
   'practice.preset_gloss_rhythm': 'Bass and drums, nothing else',

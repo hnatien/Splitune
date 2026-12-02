@@ -3397,3 +3397,163 @@ The owner asked for everything to be pushed to `dev`. `impl/50-song-identity-and
 
 **Next steps need to know**
 - s51 can start (design first). It writes `player_state.parts`, sends `instrument` with each practice session and `part_switched` on a switch.
+
+## 2026-11-29 — Step s51: switch parts on the practice screen, and open it only when the analysis has finished (done, not merged)
+Branch `impl/51-part-switcher` from `dev` at `567f937`, in the worktree `.claude/worktrees/51-part-switcher`. Third step of `docs/specs/29-song-level-analysis.md`.
+
+**The design (Stop point 1) and the owner's answers**
+- The switcher and the waiting screen were mocked from the real components in Storybook, in both themes at 1440, 1180 and 375 px, and posted with two options each. The owner chose **A + A**: the switcher as a menu on the part's name beside the view tabs (not pills), the waiting screen with its steps listed (not one line), and `B` for "Next part".
+- **Stop point 2, a missing field:** `songs.get` returned only the newest analysis, so a reload during "Find the other parts" could not find the finished one. The owner chose the API fix over a device-only memory: `SongDetail.finished_analysis` (`packages/contracts/src/api/songs.ts`, `packages/db/src/repo/songs.ts` `open`, `apps/api/src/routes/{songs,examples}.ts`). These files are outside the step's owned list; they were changed on that answer only.
+- No new `app/ui` component or token (Stop point 3): the switcher is a `DropdownMenu` on a quiet `Button`, `ChoiceRow`s in the ⋯ panel on phones; the waiting screen is `StageList`, `WorkerStatus`, `Status` and a `Button`.
+
+**What was built**
+- **The route's gate** (`practice-page.tsx`, `model/data.ts` `useSongAnalysis` / `isWaiting`): the song is read first. While its only analysis is queued or running, or its upload is on its way to one, the route renders `waiting-route.tsx` (lazy) and mounts no practice provider: no audio engine, session, wake lock, transport, notation or artefact request. Otherwise `PracticeSession` mounts once, complete.
+- **The waiting screen** (`waiting-screen.tsx`, `model/getting-ready.ts` `waitingRows`): title, artist, one sentence, the upload's state, the worker-offline line, the overall bar with the ETA and the steps, the parts' transcriptions as one row, and the way back.
+- **Parts** (`model/parts.ts`): present parts from the summary in one order, absent ones from the notes stages' `part_absent`, the older-song case, the first present part when the saved one is absent.
+- **Switching** (`practice-context.tsx` `setPart`, `nextPart`): the part is local state over `songs.instrument`; the notation source, the profile's tools, the view, the mix and "Your part" follow; the machine (position, play state, speed, loop, clip) is untouched and the audio is not loaded again. The lanes take their roles from the new channels and the engine's mixer is addressed by lane. Each part's view and mix go into `player_state.parts`, the part into `songs.update { instrument }` with the same debounced PATCH; the session records its starting part; `part_switched` is sent.
+- **The switcher** (`part-switcher.tsx`, `status-controls.tsx`, `status-bar.tsx`, `more-panel.tsx`): menu, "Chords only", the absent line, one part (none), the older song with "Find the other parts", phones in ⋯.
+- **Keys, pedal, palette:** action `nextPart` (`B`; learnable for a pedal like every action; listed in the shortcuts overlay and Settings → Keyboard & pedal), and "Part: {part}" rows in ⌘K.
+- **Mixer** (`model/mixer.ts`): a song-level run's stems are the whole song whatever the part; with no stem for the part every stem is a plain channel at unity and "Your part loud" and "Minus-one" are not offered.
+- **Older songs:** `findParts` calls `analyses.rerun`; the song is practised on `finished_analysis` meanwhile (a line above the music says so) and moves to the new analysis when it has finished.
+- **Add song and library:** no part rows and no Hand toggle in Add song (`part-picker.tsx` deleted; no `instrument` sent with `songs.create`, `songs.importUrl` or `analyses.create`); the tile's meta line adds "· {n} parts"; the filter's choices are the parts the songs have.
+- **Removed:** the part question and "Pick another", "What works now", the analysing badge, the arrivals toast, the holding of piano and drums for their notes with `holdsForNotes` (contracts), 14 progressive stories, 41 message keys (22 added) (`27` §5.7 lists them), and the e2e test "layers appear one by one".
+- **Docs:** `27` (§3.7.3 rewritten as the waiting screen, new §3.7.7 Parts, §1–§5 where they named the old states, the catalogue), `12` and `13` (text and step notes), `26` (no new component), `29` (the API field and the as-built notes).
+
+**Deviations and decisions**
+- `failed` and `cancelled` keep the practice screen with the failure message, as before ("as today", `29` §6); only queued and running analyses wait.
+- The waiting screen fetches no artefact at all, so the old result lines ("84 BPM in 4/4") are gone from its steps.
+- Phones have the parts in the ⋯ panel: a fifth control overflowed the 375 px bar by about 32 px.
+- After a part is picked with a pointer, focus goes to the page's focus sink, so Space stays Play (found by the e2e: with focus back on the menu's control, Space opened the menu). From the keyboard it returns to the control.
+- The top-level `player_state.view` and `mix` are the fallback only for the part a song opens on.
+- An example song never offers "Find the other parts": it has no audio of its own to analyse again.
+- Add song's primary button still says "Start practising" (a dozen e2e specs press it; `27` open questions).
+- `app/features/story-fixtures.ts` (one line: the new field in `detail()`), outside the owned folders, because the contract type requires it.
+
+**Verification (PC, 2026-11-29; local compose Postgres and SeaweedFS, mock ML worker on the shared venv)**
+- `pnpm lint`: pass (Biome, check-db-access, check-ui-tokens, ruff).
+- `pnpm exec turbo run typecheck --filter=!@splitune/ml`: pass (13 tasks). Pyright not run: the worktree has no ML venv and no Python changed.
+- `pnpm contracts:check` (shared ML venv): "Generated contracts are up to date."
+- Unit and integration tests: contracts 66, web 415 (50 files), db 172 pass. API: 239 of 241; the two failures are `test/pipeline.test.ts` "queues while the Mac is offline…" and "imports a URL…" (120 s timeouts), which the shared context lists as known failures on this PC; they were not run on `dev` here to compare.
+- New tests: `model/parts.test.ts` (8), `model/mixer.test.ts` (+4: the same stems for every part, a song-level run with only drums and bass, the absent part), `model/resume.test.ts` (+3: per-part state), `model/getting-ready.test.ts` (the waiting rows in place of the unlocks), `apps/api/test/song-finished-analysis.test.ts` (1).
+- Stories, Chromium: `pnpm --filter @splitune/web test:stories --project=storybook`: 931 pass in 47 files (axe included). `parts.stories.tsx` is 19 stories: the menu in both themes and at 1180 px, the switch while playing (the stems are requested 4 times and never again), the mixer following the part, phones in both themes, one part, the older song in both themes, finding the parts, the absent part, the waiting screen in both themes on desktop and phone, offline in both themes, and waiting-then-practice.
+- Stories, WebKit (Linux image): `parts.stories.tsx` 19 pass, `library.stories.tsx` 28 pass; `import.stories.tsx` 25 of 26, "Drop Zone" failing on its opening-focus check, as it does on `dev` at `567f937` (27 of 28 there). The whole WebKit story run was not done.
+- E2E: `pnpm --filter @splitune/web build`, then `pnpm exec playwright test --project=chromium` in `apps/web` (its own throwaway database, mock ML worker on the shared venv): 87 pass, 5 skipped, 13.2 min. After the last two small changes (an example song never offers to find parts; a finished step shows no detail line) the app was rebuilt and `parts`, `waiting`, `practice`, `onboarding`, `journey` and `mixer` were run again: 26 pass, 1 skipped. New: `e2e/waiting.spec.ts` (2) and `e2e/parts.spec.ts` (3). Firefox, WebKit and the phone and tablet projects were not run.
+- Not run: pytest and pyright, `pnpm eval:regression` (no ML change), the visual-regression matrix, the perf gate beyond the e2e run's own perf specs.
+
+**Acceptance criteria**
+- *A band song switches guitar → bass → vocals → guitar during playback, loop and speed kept, views and levels restored:* shown on the fixture song in the stories (`parts.stories.tsx` `Switching`, `MixerFollows`) and on the local stack with the mock workers (`e2e/parts.spec.ts`), with screenshots per part in both themes. **Not done here:** a real band song through the real ML worker, and the "no audible gap" by ear (owner).
+- *No `analyses.create` or `rerun` on a switch:* asserted on the network in `e2e/parts.spec.ts`.
+- *One present part shows no switcher; a Lite song shows none:* story `OnePart`, unit tests in `model/parts.test.ts`.
+- *Before `analysis.done` no stem, source audio or notes artefact is requested and no practice region is rendered; then practice opens once, without a reload:* `e2e/waiting.spec.ts`, story `WaitingThenPractice`.
+- *Every switcher action by keyboard; axe; never colour alone:* the menu is a `DropdownMenu` (arrow keys, Enter), `B`, ⌘K; the stories run axe; the current part is a check.
+- *Route budget:* `pnpm --filter @splitune/web budget --enforce`, both built in this worktree: **309.7 KB before** (`dev` at `567f937`) and **311.3 KB after**, of 320.0 KB. The waiting screen, the switcher and the phone rows load on demand.
+
+**Known gaps**
+- Real-device behaviour is not checked (Stop point 5): the switcher and the ⋯ rows on an iPad and a phone, both themes, the pedal with a learned "Next part", and the waiting screen with the Mac offline.
+- At 375 px under Playwright the practice page shifted about 36 px sideways when ⋯ opened, with or without the part rows (seen while mocking; not looked into, not checked on a device).
+- A practisable song that is being analysed again is still listed under "Getting ready" in the library.
+- The moment between a switch and the Worker's answer for the new part shows the chords instead of the notation (the other parts' notes are fetched ahead, so it is short); not measured.
+- The library tile's part count has no story of its own (the fixture songs have no `parts`).
+- The visual-regression baselines still hold the Getting ready screens.
+
+**Owner actions**
+- The design choice was made (A + A, `B`). Still open: Add song's button label, the phone placement, "Find the parts" on a Lite song (`27` open questions).
+- Device checks: iPad and phone, both themes, the pedal.
+- A real band song on the local stack with the real workers: switch through its parts while it plays, by ear.
+- Regenerate the visual-regression baselines (`pnpm --filter @splitune/web e2e:visual:update`) after looking at the new screens.
+- Deploy: the API change is additive (`finished_analysis`); no migration, no worker update.
+
+**Next steps need to know**
+- `PracticeProvider` reads the song itself (the editor, stories); the practice route uses `PracticeSession` with the song its gate already read.
+- A story or test that needs the practice screen must give it a finished (or failed) analysis: a running one renders the waiting screen.
+- Rebuilding the examples song-level (`pnpm examples:build`) would give them a switcher.
+
+## 2026-11-30 — Step s51b: the gaps s51 left (done on the s51 branch, not merged; Docker-dependent checks not run)
+Same branch and worktree as s51 (`impl/51-part-switcher`, not merged into `dev`, which is still at `567f937`). No contract, DB, API or worker change, and no new `app/ui` component or token.
+
+**Fixed**
+- **The editor route waits** (`edit-page.tsx`): it reads the song with `useSongAnalysis` and sends a song whose analysis has not finished to the practice route (the waiting screen) before anything of practice is mounted. Tests: story `EditorWaits` (no audio request, nothing of practice, the path is the practice route) and a step in `e2e/waiting.spec.ts`.
+- **Library** (`song-status.ts`, `song-tile.tsx`): a song with a finished analysis whose newer analysis is queued or running is `ready` with `again: 'parts' | 'analysis'`: Ready to practise, its own picture, "Ready", and the line "Finding the other parts. You can keep practising." (no part list yet: an older song) or "Analysing again. You can keep practising."; the list still polls and the menu offers no second analysis. The web tells it from `LibrarySong.stems` (read from the newest finished analysis) and `parts`. Two message keys, unit tests, stories `AnalysedAgain` and `AnalysedAgainDaylight`.
+- **Chords flash on a switch** (`practice-context.tsx`, `model/data.ts`, `model/use-music.ts`, `notation-pane.tsx`): a switch is prepared before it is shown. The next part's notes, edits and music are worked out while the part before it stays whole; a tab view draws the next part's tab first and the screen moves when the score has drawn it (`12`, step s51 notes).
+- **Sideways shift on phones** (`status-bar.tsx`, `status-controls.tsx`): the cause is the phone top bar, not the popover. Back, three view tabs, Aa and ⋯ need 363 px; on anything narrower the bar outgrew the `overflow-hidden` shell, ⋯ was cut off, and a tap on it scrolled the shell sideways (41 px at 320 px wide; s51 saw 36 px because its mock story sat in a 327 px container). At exactly 375 px it never happened. The view tabs now scroll in their own place under 640 px, so the bar is the screen's width from 320 px. Story `Phone320`, and a phone-only assertion in `e2e/parts.spec.ts`.
+- **Visual-regression spec:** no spec in `e2e/visual/` named a deleted story (`screens.spec.ts` uses `loop-active`, `chords`, `stems-expired`, which exist; `components.spec.ts` and `focus.spec.ts` name no practice story). The comment on `practice-tab-pending` was corrected, and rows were added for the waiting screen (3 viewports), the part menu (tablet, desktop) and the phone's part rows, both themes: 12 new images per engine, none generated. `28` §4 matrix updated.
+- **Stories:** library `Parts` and `PartsDaylight` (the tile's "· 3 parts", and Vocals in the filter though no song is on vocals; the data is in the library's own story file), `PartsFound` and `PartsFoundLight` ("The other parts are ready."), and the ones above.
+- **E2E `e2e/find-parts.spec.ts`** (written, not run): a part-level analysis can be made on the mock stack without an API change, because `analyses.create` still plans one when an instrument is named; the test adds `instrument: guitar` to the page's own create call, then finds the other parts and checks the waiting screen never shows.
+- **Biome:** the `useLiteralKeys` info in `e2e/waiting.spec.ts` is gone (4 others of the same kind remain elsewhere, as before; TypeScript's index-signature rule needs the brackets there).
+
+**Measured: the switch guitar to bass with `B`, fixture band song, story `AbsentPart`, Chromium, per-frame record, 4 or 5 runs each**
+| | CPU 4x | No throttle |
+|---|---|---|
+| Before (s51) | name changes and the tab leaves the screen at 105 ms; the tab's region is back, empty, at about 325 ms; drawn at about 485 ms. No notation for about 380 ms | not measured |
+| After | guitar tab under "Guitar" until about 265 ms; then the name changes with the tab's region kept and the paper empty; bass tab drawn at about 455 ms (empty paper about 185 ms) | name at 58 to 75 ms, drawn at 88 to 97 ms |
+The tab's region never leaves (asserted in story `Switching`), and no frame showed one part's tab under another part's name. Two simpler variants were measured and dropped: moving the screen as soon as the music is ready left the old tab under the new name for 175 to 235 ms at 4x, and a score instance per part blanked the paper for about 350 ms at 4x (160 ms unthrottled).
+
+**Deviations and decisions**
+- `app/features/story-fixtures.ts` (outside the owned folders): the fixture songs now have `stems: 'none'` unless their analysis finished. They said "available" for songs on their first run, which the new library rule reads as "has a finished analysis"; the API never returns that.
+- `useOps` returns one list until the edits change. It was a new array on every data render, which rebuilt the notation's marks and made alphaTab draw the tab again (three draws while a song opened; now one).
+- The alphaTab hazard found on the way: a score handed a new tab while it is still drawing reads the old answer into the new score and throws (seen once as an unhandled error in a story run). The tab view therefore takes the next part's tab only when its score is idle. The proper fix is in `packages/notation` (ignore a stale render), which is not this step's to change.
+
+**Verification (PC, 2026-11-30; Docker Desktop was not running and the session may not start it)**
+- `pnpm lint`: pass (5 Biome infos, none in `waiting.spec.ts`).
+- `pnpm typecheck`: 13 of 14; `@splitune/ml` fails on pyright's 5 known errors in `stage_notes/tests/test_guitab.py` (worktree venv from `uv sync --extra cpu`).
+- `pnpm contracts:check` (shared ML venv): up to date. `pnpm db:check`: "Migrations match the schema." (exit 0; drizzle-kit prints an ENOENT stack for a temp path on Windows first).
+- `pnpm exec turbo run test --continue`: 13 of 16 tasks pass, web unit 417 of 417 among them. `@splitune/api`, `@splitune/node-worker` and `@splitune/ml` fail on `ECONNREFUSED 127.0.0.1:5432` (no Postgres). pytest: 394 pass, 5 skipped, 40 errors (all database setup), 2 failures (`test_stem_post` x2, on the known list).
+- Stories, Chromium: `pnpm --filter @splitune/web test:stories --project=storybook`: 939 of 939 in 47 files (931 before, 8 new).
+- `pnpm --filter @splitune/web build`, `budget --enforce`: **311.2 KB before, 311.3 KB after**, of 320.0 KB, both built in this worktree; `css-floor` passes.
+- Screenshots retaken after s51's last change: `.claude/s51-design/s51b/` (waiting screen at 1440 and 375 in both themes, offline, the library's new states, parts found, the 320 px phone).
+
+**Not run, because they need Docker (Postgres, SeaweedFS, the Playwright Linux image)**
+- The two `apps/api` `pipeline.test.ts` timeouts on this branch and on `dev` at `567f937`, so whether s51 changed them is still unknown.
+- The whole WebKit story run, and so the comparison with the known WebKit list.
+- Every e2e project (chromium, firefox, webkit, mobile-chrome, mobile-safari, tablet-safari, tablet-chrome), including the new `find-parts.spec.ts`, the new step in `waiting.spec.ts` and the phone branch of `parts.spec.ts`.
+- The visual matrix (`e2e:visual`); the 12 new images do not exist yet.
+
+**Not done**
+- `import.stories.tsx > Drop Zone` in WebKit. It fails only in the Linux image, and only the first story of the file fails while `Drop Zone Daylight`, with the same play function, passes. Unconfirmed guess: the first page WebKit opens does not have focus until something is clicked, and the opening-focus check is the first thing that story does.
+- The library case the web cannot tell: a Lite song that finished before s50 (no stems, no part views) while its Full analysis runs is still under Getting ready. It needs a field on `LibrarySong` (`29` open questions).
+
+**Owner actions**
+- Start Docker Desktop so the checks above can run.
+- Decide the `LibrarySong` field (contracts, `repo.songs.list`, the route).
+- Look at the new visual images and the stale ones, then `pnpm --filter @splitune/web e2e:visual:update`.
+- Still open from s51: Add song's "Start practising" label; the phone placement of the parts; "Find the parts" on a Lite song; rebuilding the examples song-level (`pnpm examples:build`); a real band song through the real ML worker, switched while playing, by ear; iPad and phone in both themes; the pedal with "Next part" learned.
+
+**Next steps need to know**
+- A story or test that swaps a document under an unchanged artefact id is safe: the Worker's kept answers are matched on the documents too.
+- `usePractice().nextPaper`, `tabViews` and `paperDrawn` are the tab view's side of a part switch; another view that draws asynchronously would join the same way.
+
+## 2026-11-30 — Step s51b (continued): the checks that needed Docker, and what they found
+The owner started Docker Desktop; the compose Postgres and SeaweedFS were up. Same branch (`impl/51-part-switcher`), commits `c9d87aa`, `aab55c3`, `a4e36fb` and this one after `5e03635`.
+
+**Found and fixed by these runs**
+- **`import.stories.tsx > Drop Zone` in WebKit** (it failed 3 of 3 when the file ran in a small set, and on `dev`). Not the opening focus: after "Start practising" with no file, the dialog moved focus to "choose a file" inside `requestAnimationFrame`, and a page WebKit has only just opened runs its frames too late for the story's one second. The focus now happens in an effect after the messages render (`add-song-dialog.tsx`). WebKit 26 of 26 twice, Chromium 26 of 26.
+- **The editor route on touch devices** redirected twice (the touch redirect, then the waiting one), and the second cut the first's view transition short ("Transition was skipped" in the console; `waiting.spec.ts` on mobile-chrome and tablet-chrome). It now decides once, when the song has been read.
+- **`e2e/find-parts.spec.ts`**: my claim in the entry above was wrong. The API makes every Full analysis song-level whatever instrument is named (`requestedInstrument` in `routes/analyses.ts`), so a part-level analysis cannot be made through it. The test seeds one instead, as `account.spec.ts` and `billing.spec.ts` seed theirs: the finished analysis is given `requested_instrument = 'guitar'` and an earlier `pipeline_version` (which is also what makes the re-run free, `23` §2; with the current version the API refused it as a charged re-run). Its artefacts are still the mock workers' (every part), so the test covers the offer, the re-run, staying practisable, never the waiting screen, "The other parts are ready." and the library group, and leaves the one-part list to the stories.
+- **`e2e/helpers.ts` `collectErrors`**: Firefox reports a font download that a navigation cancelled (NS_BINDING_ABORTED) as a console error, and alphaTab then logs that its font did not load. `billing.spec.ts` leaves the practice screen as soon as the transport shows; on this branch the score starts loading a little earlier, and the abort showed 3 of 3 times when the spec ran after `a11y.spec.ts` (0 of 3 on `bea48b2`). That abort and the alphaTab lines after it are left out, as the cancelled same-origin fetches in WebKit already are; any other font failure still counts.
+
+**Verification (PC, 2026-11-30, Docker running)**
+- `pnpm --filter @splitune/api test`: 241 of 241. The two `pipeline.test.ts` tests that timed out for s51 ("queues while the Mac is offline…", "imports a URL…") pass here on `dev` at `567f937` and on the branch, checked out in this worktree, 17.8 s each: s51 did not change them, and the timeouts did not come back.
+- `@splitune/db` 172 of 172, `@splitune/storage` 50 of 50, `@splitune/node-worker` 50 of 51 (the known `pg_dump` test).
+- pytest (worktree venv, `-m "not models"`): 416 pass, 1 skipped, 2 failures (`test_stem_post` x2, known). The two `test_recovery.py` tests on the known list passed.
+- Stories, WebKit, the whole run (`pnpm --filter @splitune/web test:stories --project=storybook-webkit`, Linux image): **939 of 939 in 47 files**, one page crash in `practice.stories.tsx` retried by the script. None of the 80 WebKit failures the shared context lists for `9b5bf01` happens now. The run still exits 1 for one error outside a story: alphaTab's `TypeError: undefined is not an object (evaluating 'bb.beat.notes')` after `fix.stories.tsx > Beat Fix`. It is on `bea48b2` too (2 of 2 runs there, 2 of 3 here): the stale-render hazard in `packages/notation` described above, not this step's.
+- E2E, every project, on the built app with the mock workers:
+  - chromium: 89 passed, 6 skipped (the whole run, before the last three small commits; the three s51 specs again after them).
+  - mobile-chrome and tablet-chrome: all pass after the redirect fix (the first run failed only `waiting.spec.ts`, on the console error above). The phone branch of `parts.spec.ts` ran for the first time and passes, with the new sideways-shift assertion.
+  - firefox, webkit, mobile-safari, tablet-safari (`e2e:linux`): 248 passed, 3 failed, 115 skipped, 14 did not run after a failure in a serial file. The three: the billing console error (fixed above, then 2 of 2 clean); `a11y.spec.ts` "200 % text" in Firefox (the library overflows by 51 px; the same on `bea48b2`, 3 of 3); `a11y.spec.ts` "core pages: Light" on mobile-safari (a 409 in the console; the same on `bea48b2`, 2 of 2). The last two are not this step's and are not fixed.
+  - Not repeated after the last commits: the whole firefox, webkit, mobile-safari and tablet-safari runs (only `a11y` and `billing` in Firefox were).
+- Visual matrix (`e2e:visual --update-snapshots=none`): 164 of 166 fail, components included. The committed baselines predate s47 (`28` §4 says they are regenerated after the owner's review, which has not happened), so the run says nothing about this step. No baseline was written or changed.
+- After the last commits: `pnpm lint` passes, the web typecheck passes, web unit 417 of 417, `budget --enforce` 311.3 KB of 320.0 KB.
+
+**Still open**
+- The `LibrarySong` field (owner, a contract change).
+- `packages/notation`: ignore a render answer that belongs to an earlier score (the Beat Fix error).
+- Firefox at 200 % text on the library, and the 409 on mobile-safari's first a11y page: both on `dev`'s side of this branch.
+- The visual baselines, all of them, are the owner's to look at and regenerate.
+
+## 2026-11-30 — Step s51b (continued): `LibrarySong.has_finished_analysis`
+The owner said yes to the field the library was missing. `LibrarySong.has_finished_analysis` (boolean: an analysis of the song is done or partial) is in the contract, `repo.songs.library` (it already looked up the newest finished analysis for the stems) and `routes/songs.ts`. `song-status.ts` reads it instead of inferring it from `stems` and `parts`, which closes the last case: a Lite song from before part views whose Full analysis is running is now under Ready to practise. Additive: no migration, no worker change, nothing regenerated (`pnpm contracts:gen` wrote no file; the generated schemas cover the analysis documents, not this API type). Deploy: the web and the API ship together in the one `app` service.
+
+**Verification:** `pnpm lint` pass; `turbo run typecheck --filter=!@splitune/ml` 13 of 13; `pnpm contracts:check` up to date; db 172 of 172 (`library.test.ts` now pins the upgraded Lite song as finished and a song with no analysis as not); API 241 of 241; contracts 66; web unit 417; Chromium stories for library, import and shell 103 of 103; build and `budget --enforce` 311.3 KB; `e2e/find-parts.spec.ts` and `e2e/journey.spec.ts` on chromium and mobile-chrome 18 of 18. Not repeated: pytest, the WebKit story run, the other e2e projects and specs.
+
+## 2026-12-02 — Steps s51 and s51b (done): merged into `dev`
+`impl/51-part-switcher` (through `c17aedd`) was merged into `dev` with a merge commit and pushed, on the owner's word. Nothing was run again for the merge: `dev` had not moved since the branch was cut at `567f937`. What is still open is in the s51b entries above (the visual baselines, the stale-render guard in `packages/notation`, the two e2e failures that predate the step, and the owner's device and by-ear checks).

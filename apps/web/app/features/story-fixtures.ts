@@ -118,6 +118,8 @@ function song(
   patch: Partial<Song>,
   analysis?: Partial<NonNullable<Song['latest_analysis']>>,
 ): Song {
+  const finished =
+    analysis !== undefined && (analysis.status === undefined || analysis.status === 'partial')
   return {
     id: id(n),
     title: 'Untitled',
@@ -142,7 +144,9 @@ function song(
             recommended_view: 'tab',
             ...analysis,
           },
-    stems: 'available',
+    // A song still on its first run has no finished analysis, and so no stems.
+    has_finished_analysis: finished,
+    stems: finished ? 'available' : 'none',
     best_clean: null,
     waveform: null,
     parts: [],
@@ -278,7 +282,7 @@ export function detail(
     waveform: _waveform,
     ...base
   } = entry
-  return { ...base, latest_analysis: run, artefacts: [], youtube: null }
+  return { ...base, latest_analysis: run, finished_analysis: null, artefacts: [], youtube: null }
 }
 
 export const STATS: z.infer<typeof SystemStats> = {

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  analysingStep,
   currentStage,
   etaMinutes,
   oneInBand,
   overallProgress,
   remaining,
-  unlocks,
+  waitingRows,
 } from './getting-ready'
 
 const timings = [
@@ -27,7 +26,7 @@ const analysis = (statuses: Record<string, string>) => ({
   ),
 })
 
-// Practice-Ready.dc.html: four stages done, separation running, three waiting.
+// Four stages done, separation running, three waiting.
 const midway = analysis({
   finalize: 'pending',
   'notes.guitar': 'pending',
@@ -39,7 +38,7 @@ const midway = analysis({
   decode: 'done',
 })
 
-describe('Getting ready (27 §3.7.3)', () => {
+describe('The waiting screen (27 §3.7.3)', () => {
   it('counts every unfinished stage at its typical time, so the ETA moves only when one finishes', () => {
     expect(remaining(midway, timings)).toBe(120 + 15 + 30 + 60 + 10)
     // Up to a stage: what unlocks the mixer.
@@ -89,36 +88,49 @@ describe('Getting ready (27 §3.7.3)', () => {
     ).toBeLessThan(100)
   })
 
-  it('names the stage being worked on as "n of total"', () => {
-    expect(analysingStep(midway)).toEqual({ current: 4, total: 8 })
+  it('names the stage being worked on', () => {
     expect(currentStage(midway)).toBe('separate')
   })
 
-  it('lists what works now: Ready, then the next as Soon, the rest Later, with times', () => {
-    expect(
-      unlocks({
-        analysis: midway,
-        timings,
-        layers: { audio: true, beats: true, stems: false, chords: false, notation: false },
-      }),
-    ).toEqual([
-      { id: 'loop', state: 'ready' },
-      { id: 'count-in', state: 'ready' },
-      { id: 'mixer', state: 'soon', minutes: '3' },
-      { id: 'chords', state: 'later', minutes: '2–4' },
-      { id: 'notation', state: 'later', minutes: '3–5' },
+  it('lists the steps in order, a part-level run stage by stage', () => {
+    expect(waitingRows(midway).map((row) => [row.id, row.status])).toEqual([
+      ['decode', 'done'],
+      ['beats', 'done'],
+      ['tag', 'done'],
+      ['separate', 'running'],
+      ['stem_post', 'queued'],
+      ['chords', 'queued'],
+      ['notes', 'queued'],
+      ['finalize', 'queued'],
     ])
   })
 
-  it('leaves out what a Lite analysis never makes', () => {
-    const lite = analysis({ decode: 'done', beats: 'running', chords: 'pending' })
-    expect(
-      unlocks({
-        analysis: lite,
-        timings,
-        layers: { audio: true, beats: false, stems: false, chords: false, notation: false },
-      }).map((u) => u.id),
-    ).toEqual(['loop', 'count-in', 'chords'])
+  it("shows every part's transcription as one row, running until the last has finished", () => {
+    const song = (notes: Record<string, string>) =>
+      analysis({ decode: 'done', separate: 'done', chords: 'done', ...notes, finalize: 'pending' })
+    const row = (notes: Record<string, string>) =>
+      waitingRows(song(notes)).find((r) => r.id === 'notes')
+    expect(waitingRows(song({ 'notes.guitar': 'pending', 'notes.bass': 'pending' }))).toHaveLength(
+      5,
+    )
+    expect(row({ 'notes.guitar': 'pending', 'notes.bass': 'pending' })).toMatchObject({
+      status: 'queued',
+      done: 0,
+      total: 2,
+    })
+    expect(row({ 'notes.guitar': 'running', 'notes.bass': 'pending' })?.status).toBe('running')
+    // Between two parts nothing is running, but the row is not waiting any more.
+    expect(row({ 'notes.guitar': 'done', 'notes.bass': 'pending' })).toMatchObject({
+      status: 'running',
+      done: 1,
+    })
+    // A part that isn't in the song is skipped: it counts as finished, never as a failure.
+    expect(row({ 'notes.guitar': 'done', 'notes.piano': 'skipped' })).toMatchObject({
+      status: 'done',
+      done: 2,
+      total: 2,
+    })
+    expect(row({ 'notes.guitar': 'done', 'notes.bass': 'failed' })?.status).toBe('failed')
   })
 
   it('rounds frequencies to 1 in 2 / 3 / 4 / 5 / 10 / 20 (27 §5.3)', () => {

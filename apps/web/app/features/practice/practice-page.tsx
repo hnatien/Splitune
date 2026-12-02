@@ -2,10 +2,10 @@ import type * as React from 'react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { errorCode } from '@/lib/api'
 import { m } from '@/lib/i18n'
+import { instrumentLabel } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
 import { cn } from '@/lib/utils'
 
-import { toast } from '@/ui/toast'
 import { FocusShell } from '../shell/focus-shell'
 import { type PaletteAction, parseLoopQuery, usePaletteActions } from '../shell/palette-store'
 import { ChordStrip } from './chord-strip'
@@ -17,13 +17,15 @@ import {
   usePanelDocked,
   usePracticeLayout,
 } from './layout'
+import { isWaiting, useSongAnalysis } from './model/data'
 import { barRange } from './model/loops'
-import { hasNotation, type ViewLabel } from './model/screen'
+import { hasSwitcher } from './model/parts'
+import type { ViewLabel } from './model/screen'
 import { NotationPane, useScreen } from './notation-pane'
 import {
   type FetchAudio,
-  PracticeProvider,
   type PracticeSearch,
+  PracticeSession,
   usePractice,
 } from './practice-context'
 import { PracticeError, PracticeLoading } from './practice-loading'
@@ -35,6 +37,9 @@ import { useVideoUrl } from './video-url'
 
 // Overlays and regions that aren't needed at first paint load on demand, outside the route's JS
 // budget (12 §10, D6).
+const WaitingRoute = lazy(() =>
+  import('./waiting-route').then((module) => ({ default: module.WaitingRoute })),
+)
 const HearChords = lazy(() =>
   import('./hear-chords').then((module) => ({ default: module.HearChords })),
 )
@@ -68,7 +73,12 @@ function useOpened(open: boolean): boolean {
   return opened
 }
 
-// PracticeRoute (12 §2, 27 §3.7): one structure for every layout around one provider. The page
+// PracticeRoute (12 §2, 27 §3.7, 29 §6): the song is read first. While its analysis is queued or
+// running the route is the waiting screen and nothing of practice is mounted: no provider, so no
+// audio engine and no stem, source audio or notes request. Once the analysis has finished (or the
+// song already had a finished one) it is the practice screen, mounted once and complete.
+//
+// The practice screen is one structure for every layout around one provider. The page
 // is exactly the viewport. From the top: the quiet top bar, the song map, the music from edge to
 // edge, and the transport at the bottom edge, which nothing arriving ever moves (27 §3.7.3). The
 // one panel (Loop · Mix · Progress · Fix) is closed until asked for; it docks beside the music
@@ -91,15 +101,41 @@ export function PracticePage({
    * sheet). */
   children?: React.ReactNode
 }) {
+  const source = useSongAnalysis(songId)
+  const { song } = source
+  if (song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
+  if (song.isError) {
+    // A song that is gone can't be fetched again; anything else is usually the connection.
+    const gone = errorCode(song.error) === 'not_found'
+    return (
+      <PracticeError
+        guest={guest}
+        title={gone ? apiErrorMessage('not_found') : m['practice.load_failed']()}
+        description={gone ? undefined : m['practice.load_failed_hint']()}
+        onRetry={gone ? undefined : () => void song.refetch()}
+        retrying={song.isFetching}
+        retryLabel={m['common.try_again']()}
+        backLabel={guest ? m['nav.exit']() : m['practice.back_to_library']()}
+      />
+    )
+  }
+  if (isWaiting(source)) {
+    return (
+      <Suspense fallback={<PracticeLoading />}>
+        <WaitingRoute songId={songId} source={source} guest={guest} />
+      </Suspense>
+    )
+  }
   return (
-    <PracticeProvider
+    <PracticeSession
       songId={songId}
       search={search}
       guest={guest}
+      source={source}
       {...(fetchAudio ? { fetchAudio } : {})}
     >
       <PracticeScreen>{children}</PracticeScreen>
-    </PracticeProvider>
+    </PracticeSession>
   )
 }
 
@@ -107,7 +143,6 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
   const practice = usePractice()
   const layout = usePracticeLayout()
   const wide = usePanelDocked()
-  const { song } = practice.data
   const desktop = layout === 'desktop'
   const screen = useScreen(layout)
   const views = useMemo(
@@ -118,7 +153,6 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
   const fixing = usePracticeUi((s) => s.fixing) && desktop
   useInputMapper({ desktop, views })
   usePracticePalette(layout)
-  useArrivals()
   useSheetFix(!desktop)
   const transport = useTransportHeight()
 
@@ -127,24 +161,7 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
     document.getElementById('main')?.focus({ preventScroll: true })
   }, [])
 
-  if (song.isPending || (!song.isError && !practice.settled)) {
-    return <PracticeLoading slowText={m['practice.loading']()} />
-  }
-  if (song.isError) {
-    // A song that is gone can't be fetched again; anything else is usually the connection.
-    const gone = errorCode(song.error) === 'not_found'
-    return (
-      <PracticeError
-        guest={practice.guest}
-        title={gone ? apiErrorMessage('not_found') : m['practice.load_failed']()}
-        description={gone ? undefined : m['practice.load_failed_hint']()}
-        onRetry={gone ? undefined : () => void song.refetch()}
-        retrying={song.isFetching}
-        retryLabel={m['common.try_again']()}
-        backLabel={practice.guest ? m['nav.exit']() : m['practice.back_to_library']()}
-      />
-    )
-  }
+  if (!practice.settled) return <PracticeLoading slowText={m['practice.loading']()} />
   return (
     <FocusShell fill exit={practice.guest} status={<PracticeStatus layout={layout} />}>
       {/* The caller's own line (onboarding's guide) comes first, in view and in Tab order. */}
@@ -334,7 +351,8 @@ function CountInCounter() {
 function usePracticePalette(layout: PracticeLayout) {
   const practice = usePractice()
   const screen = useScreen(layout)
-  const { grid, clips, setLoop, selectClip } = practice
+  const { grid, clips, setLoop, selectClip, parts, setPart } = practice
+  const part = practice.data.instrument
   const actions = useMemo<PaletteAction[]>(
     () => [
       {
@@ -361,13 +379,23 @@ function usePracticePalette(layout: PracticeLayout) {
               : { view: item.value, forceTab: true },
           ),
       })),
+      // The song's other parts (29 §6), each by name.
+      ...(hasSwitcher(parts)
+        ? parts.parts
+            .filter((entry) => entry.instrument !== part)
+            .map((entry) => ({
+              id: `part-${entry.instrument}`,
+              label: m['practice.part_named']({ part: instrumentLabel(entry.instrument) }),
+              run: () => setPart(entry.instrument),
+            }))
+        : []),
       {
         id: 'display',
         label: m['nav.display_reading'](),
         run: () => usePracticeUi.setState({ displayOpen: true }),
       },
     ],
-    [grid, setLoop, screen.viewSwitch],
+    [grid, setLoop, screen.viewSwitch, parts, part, setPart],
   )
   usePaletteActions('actions', actions)
   const clipActions = useMemo<PaletteAction[]>(
@@ -394,30 +422,4 @@ const VIEW_NAMES: Record<ViewLabel, () => string> = {
   chart: () => m['practice.view_chart'](),
   grid: () => m['practice.view_grid'](),
   melody: () => m['practice.view_melody'](),
-}
-
-// Arrivals (27 §3.7.3): when the notation lands while the learner is playing the chords, it's
-// announced once ("Tab is ready" · Show) instead of re-laying out the page under the playhead.
-function useArrivals() {
-  const { layers, state, data } = usePractice()
-  const notation = hasNotation(layers)
-  const [had, setHad] = useState(notation)
-  useEffect(() => {
-    if (notation === had) return
-    setHad(notation)
-    if (!notation) return
-    const busy = state !== 'ready' && state !== 'loading'
-    if (!busy) return
-    if (layers.chords && usePracticeUi.getState().view === null) {
-      usePracticeUi.setState({ view: 'chords' })
-    }
-    const tab = data.instrument === 'guitar' || data.instrument === 'bass'
-    toast.add({
-      title: tab ? m['practice.arrived_tab']() : m['practice.arrived_notes'](),
-      actionProps: {
-        children: m['practice.show'](),
-        onClick: () => usePracticeUi.setState({ view: 'tab', forceTab: true }),
-      },
-    })
-  }, [notation, had, state, data.instrument, layers.chords])
 }

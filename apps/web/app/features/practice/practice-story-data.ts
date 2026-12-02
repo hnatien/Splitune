@@ -28,20 +28,11 @@ export type Kind =
   | 'tab.bass'
   | 'notes.vocals'
   | 'notes.drums'
-  | 'tags'
 /** Every artefact of the guitar song. */
 export const ALL: Kind[] = ['beats', 'stems', 'chords', 'notes.guitar', 'tab.guitar', 'summary']
 /** Every artefact of the song as a bass part. */
 export const ALL_BASS: Kind[] = ['beats', 'stems', 'chords', 'notes.bass', 'tab.bass', 'summary']
-const IDS: Kind[] = [
-  ...ALL,
-  'notes.piano',
-  'notes.bass',
-  'tab.bass',
-  'notes.vocals',
-  'notes.drums',
-  'tags',
-]
+const IDS: Kind[] = [...ALL, 'notes.piano', 'notes.bass', 'tab.bass', 'notes.vocals', 'notes.drums']
 export const artefactId = (kind: Kind) =>
   `00000000-0000-4000-9000-${String(IDS.indexOf(kind) + 1).padStart(12, '0')}`
 
@@ -65,8 +56,15 @@ export type Patch = {
   leftHanded?: boolean
   /** The view saved on the last visit (resume, 13 §5). */
   savedView?: 'tab' | 'chords_only'
-  /** What the tagger heard (27 §3.7.3 part question): seeds the `tags` artefact. */
-  heard?: string[]
+  /** A newer analysis is running while this finished one is practised (29 §6). */
+  finding?: boolean
+  /** Documents by kind over the fixtures' (a song with several parts' notes). */
+  docs?: Partial<Record<Kind, unknown>>
+  /** A song-level analysis (29): no requested instrument, and these stages over the fixture's. */
+  songLevel?: Record<
+    string,
+    { status: 'done' | 'skipped' | 'running' | 'pending'; error_code?: string }
+  >
   /** The whole analysis failed (27 §3.11 failure card). */
   analysisFailed?: boolean
   /** The processing machine is offline while the analysis waits (27 §3.7.3). */
@@ -541,6 +539,51 @@ export const DRUM_STEMS = {
     .filter((stem) => !(stem.kind === 'isolated' && stem.instrument === 'guitar'))
     .map((stem) => (stem.kind === 'mix_minus' ? { ...stem, stem_id: 'mix_minus_drums' } : stem)),
 }
+// A band song analysed once (29): every stem of one run with no mix-minus, and notes for guitar,
+// bass and vocals; the analysis looked for piano and drums and did not find them.
+export const BAND_STEMS = {
+  ...stems,
+  stems: ['guitar', 'bass', 'vocals', 'other'].map((instrument) => ({
+    ...GUITAR_STEM,
+    stem_id: instrument,
+    instrument,
+  })),
+}
+export const BAND_KINDS: Kind[] = [
+  'beats',
+  'stems',
+  'chords',
+  'notes.guitar',
+  'tab.guitar',
+  'notes.bass',
+  'tab.bass',
+  'notes.vocals',
+  'summary',
+]
+const bandPart = (instrument: string, view: string) => ({
+  instrument,
+  note_confidence_mean: 0.82,
+  fraction_low_conf: 0.1,
+  recommended_view: view,
+  reasons: view === 'chords_only' ? ['low_confidence'] : [],
+})
+const PART_ABSENT = { status: 'skipped' as const, error_code: 'part_absent' }
+/** The band song; `bass`: what the bass part opens on. */
+export const band = (bass: 'tab' | 'chords_only' = 'tab'): Patch => ({
+  summary: {
+    ...summary,
+    per_instrument: [bandPart('guitar', 'tab'), bandPart('bass', bass), bandPart('vocals', 'f0')],
+  },
+  stems: BAND_STEMS,
+  docs: { 'notes.bass': BASS_LINE, 'notes.vocals': VOCAL_LINE },
+  songLevel: {
+    'notes.bass': { status: 'done' },
+    'notes.vocals': { status: 'done' },
+    'notes.piano': PART_ABSENT,
+    'notes.drums': PART_ABSENT,
+  },
+})
+
 const drumSummary = (view: 'drum_grid' | 'chords_only') => ({
   ...summary,
   per_instrument: [
@@ -619,11 +662,13 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
     const failed = patch.failedStage
       ? { ...done, stages: { ...done.stages, [patch.failedStage]: { status: 'failed' as const } } }
       : done
-    const run = patch.video
-      ? { ...failed, stages: { ...failed.stages, url_import: { status: 'done' as const } } }
+    const whole = patch.songLevel
+      ? { ...failed, requested_instrument: null, stages: { ...failed.stages, ...patch.songLevel } }
       : failed
-    const seeded: Kind[] = patch.heard ? [...kinds, 'tags'] : kinds
-    const entries = seeded.map((kind) => ({
+    const run = patch.video
+      ? { ...whole, stages: { ...whole.stages, url_import: { status: 'done' as const } } }
+      : whole
+    const entries = kinds.map((kind) => ({
       id: artefactId(kind),
       kind,
       version: 1,
@@ -641,6 +686,15 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       ...(patch.clips?.[0] ? { player_state: { selected_loop_id: patch.clips[0].id } } : {}),
       duration_s: 20.5,
       artefacts: entries,
+      ...(patch.finding
+        ? { latest_analysis: analysis(2, 'running'), finished_analysis: withArtefacts }
+        : {}),
+    }
+    if (patch.finding) {
+      client.setQueryData(
+        orpc.analyses.get.queryKey({ input: { id: analysis(2, 'running').id } }),
+        analysis(2, 'running'),
+      )
     }
     if (patch.video) {
       client.setQueryData(orpc.songs.mediaUrl.queryKey({ input: { id: song.id, kind: 'video' } }), {
@@ -658,11 +712,6 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       workerStatusQuery.queryKey,
       patch.workerOffline ? { ...WORKER_ONLINE, online: false } : WORKER_ONLINE,
     )
-    if (patch.heard) {
-      client.setQueryData(['artefact-doc', artefactId('tags')], {
-        instruments: patch.heard.map((instrument) => ({ instrument, present_prob: 0.9 })),
-      })
-    }
     client.setQueryData(meQuery.queryKey, {
       ...ME,
       ...(patch.leftHanded ? { handedness: 'left' as const } : {}),
@@ -686,8 +735,9 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
           })),
         },
       )
-      const doc =
-        kind === 'summary' && patch.summary
+      const doc = patch.docs?.[kind]
+        ? patch.docs[kind]
+        : kind === 'summary' && patch.summary
           ? patch.summary
           : kind === 'stems' && patch.stems
             ? patch.stems
