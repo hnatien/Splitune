@@ -12,8 +12,9 @@ import hashlib
 import json
 import logging
 import shutil
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -24,7 +25,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import ValidationError
 
-from . import artefacts, contracts
+from . import artefacts, cache, contracts
 from . import queue as q
 from .backends import Backend, FixtureBackend
 from .db import Connection
@@ -47,6 +48,8 @@ class Services:
     settings: Settings
     pool: ConnectionPool[Connection]
     storage: Storage
+    # Held while a job checks and touches local cache entries and while the cache is evicted.
+    cache_lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 @dataclass(frozen=True)
@@ -185,12 +188,18 @@ def prepare(
         inputs[name] = str(dest)
         if name == "source":
             audio_id = digest
+    if "separation" in inputs:
+        touch_separated(services, Path(inputs["separation"]).read_bytes())
     if not spec.needs_audio:
         return Prepared(audio_id=audio_id, inputs=inputs)
 
     probe = read_probe(services.storage, request.inputs["probe"])
     flac = decoded_path(services.settings.resolved_cache_dir, probe.audio_hash)
-    if not flac.is_file():
+    with services.cache_lock:
+        present = flac.is_file()
+        if present:
+            cache.touch(flac)
+    if not present:
         rematerialize(services, backend, request, analysis, probe, workdir)
     return Prepared(
         audio_id=probe.audio_hash,
@@ -358,12 +367,31 @@ def separated_path(cache_dir: Path, file: str) -> Path:
 
 
 def local_files_present(services: Services, kind: str, document: dict[str, Any]) -> bool:
-    """A cached `separation` is only usable while its raw stems are still on this Mac's disk."""
+    """A cached `separation` is only usable while its raw stems are still on this Mac's disk;
+    reusing them marks them used for the cache's eviction."""
     if kind != "separation":
         return True
     separation = contracts.Separation.model_validate(document)
     cache_dir = services.settings.resolved_cache_dir
-    return all(separated_path(cache_dir, s.file).is_file() for s in separation.stems)
+    paths = [separated_path(cache_dir, s.file) for s in separation.stems]
+    with services.cache_lock:
+        present = all(p.is_file() for p in paths)
+        if present:
+            cache.touch(*paths)
+    return present
+
+
+def touch_separated(services: Services, data: bytes) -> None:
+    """A stage reading a `separation` input reads its raw stems from the local cache: mark the
+    ones still there as used, so eviction keeps them (the stage reports any that are gone)."""
+    separation = contracts.Separation.model_validate(
+        artefacts.validate_artefact("separation", data)
+    )
+    cache_dir = services.settings.resolved_cache_dir
+    with services.cache_lock:
+        cache.touch(
+            *(p for s in separation.stems if (p := separated_path(cache_dir, s.file)).is_file())
+        )
 
 
 def reuse_blobs(
