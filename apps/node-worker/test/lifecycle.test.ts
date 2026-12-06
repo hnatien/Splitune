@@ -296,6 +296,7 @@ describe('prune-retention', () => {
       'sweep-superseded-stems',
       'prune-retention',
       'refresh-youtube-data',
+      'daily-digest',
     ])
   })
 })
