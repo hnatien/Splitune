@@ -1,3 +1,4 @@
+import { PIPELINE_PROTOCOL } from '@splitune/contracts'
 import { getTableColumns, inArray, sql } from 'drizzle-orm'
 import type { Executor } from '../client.ts'
 import { type JobRunner, jobs } from '../schema/index.ts'
@@ -16,11 +17,17 @@ export interface EnqueueOptions {
   priority?: number
   maxAttempts?: number
   runAfter?: Date
+  // Defaults to this build's PIPELINE_PROTOCOL; tests stand in for a newer enqueuer with it.
+  protocol?: number
 }
 
 export interface ClaimOptions {
   // Restrict to these kinds, e.g. so a worker can keep one MPS slot and two CPU slots.
   kinds?: string[]
+  // The worker's ML host: jobs pinned to another host are passed over. Omitted = unpinned only.
+  host?: string
+  // The highest job protocol this worker understands (default: this build's PIPELINE_PROTOCOL).
+  protocol?: number
 }
 
 export interface FailOptions {
@@ -69,6 +76,7 @@ export async function enqueue(
     priority,
     maxAttempts,
     runAfter,
+    protocol = PIPELINE_PROTOCOL,
   }: EnqueueOptions = {},
 ): Promise<Job> {
   return db.transaction(async (tx) => {
@@ -87,6 +95,7 @@ export async function enqueue(
         payload,
         dependsOn,
         softDependsOn,
+        protocol,
         ...(analysisId === undefined ? {} : { analysisId }),
         ...(priority === undefined ? {} : { priority }),
         ...(maxAttempts === undefined ? {} : { maxAttempts }),
@@ -100,13 +109,15 @@ export async function enqueue(
 }
 
 // Locks the next runnable job for `runner`: queued, due, every dependency done, every soft
-// dependency finished (done, failed or cancelled); lowest priority number first, then oldest. SKIP LOCKED lets concurrent claimers pass over each other's rows, so
-// each job is handed to exactly one worker. Returns undefined when nothing is runnable.
+// dependency finished (done, failed or cancelled), unpinned or pinned to `host`, and of a protocol
+// the worker understands; lowest priority number first, then oldest. SKIP LOCKED lets concurrent
+// claimers pass over each other's rows, so each job is handed to exactly one worker. Returns
+// undefined when nothing is runnable.
 export async function claim(
   db: Executor,
   runner: JobRunner,
   workerId: string,
-  { kinds }: ClaimOptions = {},
+  { kinds, host, protocol = PIPELINE_PROTOCOL }: ClaimOptions = {},
 ): Promise<Job | undefined> {
   const kindFilter =
     kinds === undefined
@@ -125,6 +136,8 @@ export async function claim(
         and j.status = 'queued'
         and j.run_after <= now()
         and ${kindFilter}
+        and (j.pinned_host is null or j.pinned_host = ${host ?? null})
+        and j.protocol <= ${protocol}
         and not exists (
           select 1 from jobs d where d.id = any(j.depends_on) and d.status <> 'done'
         )

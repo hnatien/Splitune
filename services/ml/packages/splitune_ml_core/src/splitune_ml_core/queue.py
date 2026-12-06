@@ -14,6 +14,7 @@ from typing import Any, Literal, cast
 
 from psycopg.types.json import Jsonb
 
+from .contracts import PIPELINE_PROTOCOL
 from .db import Connection
 
 BACKOFF_BASE_S = 15
@@ -76,6 +77,7 @@ def enqueue(
     soft_depends_on: Sequence[int] = (),
     priority: int = 100,
     max_attempts: int = 3,
+    protocol: int = PIPELINE_PROTOCOL,
 ) -> Job:
     """Inserts a queued job and NOTIFYs `jobs_<runner>` (delivered on commit). Production jobs are
     enqueued by the TypeScript side; this is for scripts and tests."""
@@ -91,11 +93,21 @@ def enqueue(
             """
             insert into jobs
               (kind, runner, analysis_id, payload, depends_on, soft_depends_on, priority,
-               max_attempts)
-            values (%s, %s, %s, %s, %s, %s, %s, %s)
+               max_attempts, protocol)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             returning *
             """,
-            [kind, runner, analysis_id, Jsonb(payload), deps, soft, priority, max_attempts],
+            [
+                kind,
+                runner,
+                analysis_id,
+                Jsonb(payload),
+                deps,
+                soft,
+                priority,
+                max_attempts,
+                protocol,
+            ],
         ).fetchone()
         assert created is not None
         job = Job.from_row(created)
@@ -104,11 +116,17 @@ def enqueue(
 
 
 def claim(
-    conn: Connection, runner: Runner, worker_id: str, kinds: Sequence[str] | None = None
+    conn: Connection,
+    runner: Runner,
+    worker_id: str,
+    kinds: Sequence[str] | None = None,
+    *,
+    host: str | None = None,
+    protocol: int = PIPELINE_PROTOCOL,
 ) -> Job | None:
     """Locks the next runnable job (queued, due, all dependencies done, all soft dependencies
-    finished; lowest priority number, then oldest). SKIP LOCKED hands each job to exactly one
-    worker."""
+    finished, unpinned or pinned to `host`, protocol at most `protocol`; lowest priority number,
+    then oldest). SKIP LOCKED hands each job to exactly one worker."""
     if kinds is not None and not kinds:
         return None
     row = conn.execute(
@@ -120,6 +138,8 @@ def claim(
             and j.status = 'queued'
             and j.run_after <= now()
             and (%(kinds)s::text[] is null or j.kind = any(%(kinds)s::text[]))
+            and (j.pinned_host is null or j.pinned_host = %(host)s::text)
+            and j.protocol <= %(protocol)s::integer
             and not exists (
               select 1 from jobs d where d.id = any(j.depends_on) and d.status <> 'done'
             )
@@ -142,9 +162,28 @@ def claim(
         where jobs.id = next.id
         returning jobs.*
         """,
-        {"runner": runner, "kinds": None if kinds is None else list(kinds), "worker_id": worker_id},
+        {
+            "runner": runner,
+            "kinds": None if kinds is None else list(kinds),
+            "host": host,
+            "protocol": protocol,
+            "worker_id": worker_id,
+        },
     ).fetchone()
     return None if row is None else Job.from_row(row)
+
+
+def pin_host(conn: Connection, analysis_id: str, host: str) -> None:
+    """Pins the analysis' python jobs to `host`, whose disk now holds its decoded audio (and will
+    hold its raw stems): only workers on that host claim them. The first pin wins. Called by
+    decode in the transaction that completes it, so no dependant is claimable unpinned."""
+    conn.execute(
+        """
+        update jobs set pinned_host = %s
+        where analysis_id = %s and runner = 'python' and pinned_host is null
+        """,
+        [host, analysis_id],
+    )
 
 
 def heartbeat(conn: Connection, job_id: int, worker_id: str) -> bool:
