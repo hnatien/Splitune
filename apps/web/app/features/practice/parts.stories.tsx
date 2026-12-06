@@ -86,11 +86,17 @@ const screen = (kinds: Kind[], patch: Patch, search: { loop?: string; speed?: nu
     )
   }
 
+// Ready to practise, with the bar's centre controls (the part switcher and the view tabs) loaded:
+// they arrive in their own chunk, on a slow machine seconds after Play is enabled.
 const playable = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
-  await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-    timeout: 20_000,
-  })
+  await waitFor(
+    () => {
+      expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled()
+      expect(canvas.getByRole('group', { name: 'View' })).toBeVisible()
+    },
+    { timeout: 20_000 },
+  )
   return canvas
 }
 const page = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body)
@@ -102,7 +108,10 @@ const LIGHT = { appearance: 'light' }
 const openMenu = async (canvasElement: HTMLElement, part: string) => {
   const canvas = await playable(canvasElement)
   await userEvent.click(await canvas.findByRole('button', { name: `Part: ${part}` }))
-  return page(canvasElement).findByRole('menu')
+  const menu = await page(canvasElement).findByRole('menu')
+  // The menu fades in (26 §10), and a busy machine may not draw a frame for a second or more.
+  await waitFor(() => expect(menu).toBeVisible(), { timeout: 20_000 })
+  return menu
 }
 
 /** The switcher's menu: the present parts with a check on the current one, "Chords only" in words
