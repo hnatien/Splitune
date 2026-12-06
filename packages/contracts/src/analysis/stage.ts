@@ -25,6 +25,11 @@ export const StageName = z
   ])
   .register(contracts, { id: 'StageName' })
 
+// Version of the job plans the API enqueues (`jobs.protocol`, 06 "Implementation notes (step 52)").
+// Raise it when a plan changes shape so that an older worker could misread it: workers claim only
+// jobs whose protocol is at most their own, so jobs wait for updated workers instead of failing.
+export const PIPELINE_PROTOCOL = 1
+
 // Bucket object key, e.g. "u/{user_id}/a/{analysis_id}/v1/beats.json".
 export const ObjectKey = z.string().min(1).max(1024).register(contracts, { id: 'ObjectKey' })
 

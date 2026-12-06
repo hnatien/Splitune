@@ -236,6 +236,26 @@ describe('analyses', () => {
     await db.delete(workerHeartbeats)
   })
 
+  it('waits for the host its jobs are pinned to', async () => {
+    const erin = await createUser(db)
+    const { song } = await seedUserGraph(db, erin)
+    await db.delete(workerHeartbeats)
+    await queue.writeWorkerHeartbeat(
+      db,
+      { workerId: `ml-${erin}`, runner: 'python', hostname: 'mac', version: 't' },
+      { first: true },
+    )
+    const run = await repo.analyses.create(erin, song.id, request(), plan)
+    const id = run?.analysis.id as string
+    const pin = (host: string) =>
+      db.update(jobs).set({ pinnedHost: host }).where(eq(jobs.analysisId, id))
+    await pin('mac')
+    expect(await repo.analyses.noteWaiting(erin, id)).toBeUndefined()
+    await pin('pc')
+    expect(await repo.analyses.noteWaiting(erin, id)).toBe('python')
+    await db.delete(workerHeartbeats)
+  })
+
   it('replays events after an id, for the owner only', async () => {
     const run = await repo.analyses.create(alice, graph.song.id, request(), () => ({
       jobs: [],
