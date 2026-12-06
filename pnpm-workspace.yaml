@@ -20,3 +20,5 @@ minimumReleaseAgeExclude:
   - '@aws-sdk/nested-clients@3.997.49'
   - '@aws-sdk/s3-request-presigner@3.1153.0'
   - '@aws-sdk/token-providers@3.1153.0'
+overrides:
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
