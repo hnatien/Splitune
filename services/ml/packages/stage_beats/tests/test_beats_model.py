@@ -54,7 +54,7 @@ def test_click_track_tempo_and_bars(
 
 
 def test_cpu_fallback_uses_the_small_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(model, "mps_available", lambda: False)
+    monkeypatch.setattr(model, "torch_device", lambda: "cpu")
     monkeypatch.setenv("ML_TORCH_DEVICE", "auto")
     assert model.choose("final0") == model.Choice("small0", "cpu", "beats_cpu_small")
     monkeypatch.setenv("ML_TORCH_DEVICE", "cpu")
