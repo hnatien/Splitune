@@ -22,7 +22,13 @@ import { z } from 'zod'
 import { backupDatabase, pgDumpTarget } from '../src/backup.ts'
 import type { LifecycleConfig } from '../src/config.ts'
 import { renderDigest, runDigest } from '../src/digest.ts'
-import { expireExports, lifecycleJobs, sweepStems } from '../src/lifecycle.ts'
+import {
+  expireExports,
+  lifecycleJobs,
+  pruneRetention,
+  sweepStems,
+  sweepSupersededStems,
+} from '../src/lifecycle.ts'
 import { createLogger } from '../src/log.ts'
 import { LifecycleError, lastDueAt, Scheduler } from '../src/scheduler.ts'
 import { loadViews } from '../src/views.ts'
@@ -56,6 +62,10 @@ const hashUser = (id: string) => `lc-hash-${id}`
 const config: LifecycleConfig = {
   maintenanceUrl,
   stemsInactiveDays: 180,
+  stemsSupersededDays: 14,
+  jobEventsDays: 30,
+  accountJobsDays: 90,
+  analyticsEventsDays: 365,
   expireRawUploads: false,
   nightlyAt: { hour: 3, minute: 30 },
   exportTtlS: 86_400,
@@ -85,9 +95,14 @@ async function songWithStems(userId: string, lastOpened: Date | null) {
     `update songs set last_opened_at = $2, created_at = now() - interval '400 days' where id = $1`,
     [song.id, lastOpened],
   )
+  return { songId: song.id, ...(await analysisWithStems(userId, song.id)) }
+}
+
+// An analysis of the song whose stems artefact (stems.json + two stem files) is stored.
+async function analysisWithStems(userId: string, songId: string) {
   const created = await repos.analyses.create(
     userId,
-    song.id,
+    songId,
     {
       pipelineVersion: 'test',
       configProfile: 'personal',
@@ -111,7 +126,7 @@ async function songWithStems(userId: string, lastOpened: Date | null) {
      values ($1, $2, 'stems', 1, $3, 2, $4, '[]', now() - interval '300 days')`,
     [userId, analysisId, json, 'e'.repeat(64)],
   )
-  return { songId: song.id, analysisId, json, files }
+  return { analysisId, json, files }
 }
 
 beforeAll(async () => {
@@ -195,6 +210,93 @@ describe('sweep-stems', () => {
       [stale.analysisId],
     )
     expect(audit[0]).toEqual({ n: 1 })
+  })
+})
+
+describe('sweep-superseded-stems', () => {
+  it('deletes the stem files of analyses a newer finished one replaced, keeps the served ones', async () => {
+    const userId = await newUser()
+    // Opened today and analysed again: the first analysis was replaced 20 days ago.
+    const { songId, ...replaced } = await songWithStems(userId, new Date())
+    const served = await analysisWithStems(userId, songId)
+    // Analysed again 2 days ago: still within the window.
+    const recent = await songWithStems(userId, new Date())
+    const recentServed = await analysisWithStems(userId, recent.songId)
+    const finish = (analysisId: string, made: number, ended: number) =>
+      owner.query(
+        `update analyses set status = 'done', created_at = now() - make_interval(days => $2),
+           finished_at = now() - make_interval(days => $3) where id = $1`,
+        [analysisId, made, ended],
+      )
+    await finish(replaced.analysisId, 60, 59)
+    await finish(served.analysisId, 21, 20)
+    await finish(recent.analysisId, 60, 59)
+    await finish(recentServed.analysisId, 3, 2)
+
+    const first = await sweepSupersededStems(services)
+    expect(first).toMatchObject({ stems_swept: 1, objects_deleted: 2, bytes_freed: 8192 })
+    expect(await storage.exists(replaced.json)).toBe(true)
+    for (const file of replaced.files) expect(await storage.exists(file)).toBe(false)
+    for (const kept of [served, recent, recentServed]) {
+      for (const file of [kept.json, ...kept.files]) expect(await storage.exists(file)).toBe(true)
+    }
+    expect(await sweepSupersededStems(services)).toEqual({
+      stems_swept: 0,
+      objects_deleted: 0,
+      bytes_freed: 0,
+    })
+  })
+})
+
+describe('prune-retention', () => {
+  it('deletes rows past their windows once and audits the counts', async () => {
+    const hash = hashUser(randomUUID())
+    await owner.query(
+      `insert into analytics_events (user_hash, name, at) values
+         ($1, 'speed_changed', now() - interval '400 days'), ($1, 'speed_changed', now())`,
+      [hash],
+    )
+    const key = `test:retention:${randomUUID()}`
+    await owner.query(
+      `insert into rate_limits (key, window_start, count) values ($1, now() - interval '2 days', 3)`,
+      [key],
+    )
+    const first = await pruneRetention(services)
+    expect(first.analytics_events_deleted).toBeGreaterThanOrEqual(1)
+    expect(first.rate_limits_deleted).toBeGreaterThanOrEqual(1)
+    const { rows: events } = await owner.query(
+      'select count(*)::int as n from analytics_events where user_hash = $1',
+      [hash],
+    )
+    expect(events[0]).toEqual({ n: 1 })
+    const { rows: limits } = await owner.query('select key from rate_limits where key = $1', [key])
+    expect(limits).toEqual([])
+    const { rows: audits } = await owner.query(
+      `select subject from audit_log where action = 'retention.pruned' order by id desc limit 1`,
+    )
+    expect(audits[0]?.subject).toEqual(first)
+
+    const second = await pruneRetention(services)
+    expect(second).toEqual({
+      job_events_deleted: 0,
+      jobs_deleted: 0,
+      rate_limits_deleted: 0,
+      analytics_events_deleted: 0,
+    })
+    const { rows: after } = await owner.query(
+      `select count(*)::int as n from audit_log where action = 'retention.pruned'`,
+    )
+    expect(after[0]).toEqual({ n: 1 })
+  })
+
+  it('runs nightly with the other lifecycle jobs', () => {
+    const nightly = lifecycleJobs(services).filter((job) => job.cadence.every === 'day')
+    expect(nightly.map((job) => job.name)).toEqual([
+      'sweep-stems',
+      'sweep-superseded-stems',
+      'prune-retention',
+      'refresh-youtube-data',
+    ])
   })
 })
 

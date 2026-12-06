@@ -22,7 +22,7 @@ from types import FrameType
 import psycopg
 from psycopg import sql
 
-from . import __version__, register
+from . import __version__, cache, register
 from . import queue as q
 from .backends import Backend, FixtureBackend, IslandBackend
 from .db import connect, create_pool
@@ -171,8 +171,36 @@ class Worker:
                 if status == "done":
                     # Jobs that depended on this one may be runnable now; nothing NOTIFYs for that.
                     self.wakeup.notify()
+                self.evict_cache()
         finally:
             backend.close()
+
+    def evict_cache(self) -> None:
+        """Between jobs: bounds the local cache to ML_CACHE_MAX_GB (0 = off), keeping what queued
+        and running jobs use (cache.in_use). A failure only delays eviction to the next job."""
+        limit = self.settings.cache_max_bytes
+        if limit == 0:
+            return
+        cache_dir = self.settings.resolved_cache_dir
+        try:
+            with self.services.cache_lock:
+                if sum(e.bytes for e in cache.entries(cache_dir)) <= limit:
+                    return
+                with self.pool.connection() as conn:
+                    keep = cache.in_use(conn, cache_dir)
+                evicted = cache.evict(cache_dir, limit, keep)
+        except (OSError, psycopg.Error):
+            log.warning("cache eviction failed", exc_info=True)
+            return
+        log.info(
+            "cache evicted",
+            extra={
+                "entries": evicted.entries,
+                "bytes_freed": evicted.bytes,
+                "bytes_left": evicted.remaining_bytes,
+                "over_limit": evicted.remaining_bytes > limit,
+            },
+        )
 
     # --- background loops -------------------------------------------------------------------
 
