@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from splitune_ml_core import island as island_server
 from splitune_ml_core.errors import StageError
-from splitune_ml_core.island import serve
+from splitune_ml_core.island import handle, serve
 from splitune_ml_core.islands import IslandProcess, island_env
+from splitune_ml_core.stage_api import StageDescription
 
 
 def test_server_dispatch_and_error_mapping() -> None:
@@ -30,6 +32,41 @@ def test_server_dispatch_and_error_mapping() -> None:
     assert out[1]["error"] == {"code": "unsupported_stage", "retry": False}
     assert out[2]["error"] == {"code": "unknown_method", "retry": False}
     assert out[3]["result"]["params"]["sample_rate"] == 44100
+
+
+class _Described:
+    """A stage module that reports `device` (or leaves it to the island)."""
+
+    def __init__(self, device: str | None) -> None:
+        self.device = device
+
+    def describe(
+        self, params: dict[str, Any], inputs: dict[str, str] | None = None
+    ) -> StageDescription:
+        return StageDescription(model_refs=[], params=params, device=self.device)
+
+
+@pytest.mark.parametrize(
+    ("stage", "reported", "expected"),
+    [
+        ("beats", None, "cuda-fp32"),  # torch island: the worker's device enters the key
+        ("sections", None, "cuda-fp32"),  # legacy island too
+        ("separate", "cuda-fp16", "cuda-fp16"),  # a stage's own precision stands
+        ("tag", None, None),  # onnx-cpu: the same on every worker, so its key is unchanged
+        ("decode", None, None),
+    ],
+)
+def test_describe_adds_the_device_class_outside_the_cpu_island(
+    monkeypatch: pytest.MonkeyPatch, stage: str, reported: str | None, expected: str | None
+) -> None:
+    def stage_module(_name: str) -> _Described:
+        return _Described(reported)
+
+    monkeypatch.setattr(island_server, "_stage", stage_module)
+    monkeypatch.setattr(island_server, "torch_device", lambda: "cuda")
+    result = handle("describe", {"stage": stage, "params": {"x": 1}})
+    assert result["device"] == expected
+    assert result["params"] == {"x": 1}
 
 
 def test_real_island_stays_warm_and_keeps_secrets_out(monkeypatch: pytest.MonkeyPatch) -> None:
