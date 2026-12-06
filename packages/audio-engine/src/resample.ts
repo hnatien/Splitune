@@ -24,13 +24,21 @@ export function resampledLength(frames: number, from: number, to: number): numbe
   return Math.round((frames * to) / from)
 }
 
-// Resamples one channel. Output frame n sits at input position n·from/to, so frame 0 stays
-// aligned and the length scales exactly (rounded).
-export function resample(input: Float32Array, from: number, to: number): Float32Array {
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to <= 0) {
-    throw new RangeError(`unsupported rates ${from} → ${to}`)
-  }
-  if (from === to) return input.slice()
+interface Filter {
+  up: number
+  down: number
+  width: number
+  taps: number
+  table: Float32Array
+}
+
+// One filter per rate pair: decoding a stream chunk by chunk resamples hundreds of times.
+const filters = new Map<string, Filter>()
+
+function filterFor(from: number, to: number): Filter {
+  const key = `${from}:${to}`
+  const cached = filters.get(key)
+  if (cached) return cached
   const divisor = gcd(from, to)
   const up = to / divisor
   const down = from / divisor
@@ -56,9 +64,27 @@ export function resample(input: Float32Array, from: number, to: number): Float32
     // Unity gain at DC for every phase.
     for (let k = 0; k < taps; k++) table[phase * taps + k] = (table[phase * taps + k] ?? 0) / sum
   }
+  const filter = { up, down, width, taps, table }
+  filters.set(key, filter)
+  return filter
+}
 
+// Resamples one channel. Output frame n sits at input position n·from/to, so frame 0 stays
+// aligned and the length scales exactly (rounded). `allocate` provides the output array (a
+// reused buffer).
+export function resample(
+  input: Float32Array,
+  from: number,
+  to: number,
+  allocate: (length: number) => Float32Array = (length) => new Float32Array(length),
+): Float32Array {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to <= 0) {
+    throw new RangeError(`unsupported rates ${from} → ${to}`)
+  }
+  if (from === to) return input.slice()
+  const { up, down, width, taps, table } = filterFor(from, to)
   const length = resampledLength(input.length, from, to)
-  const output = new Float32Array(length)
+  const output = allocate(length)
   const last = input.length - 1
   for (let n = 0; n < length; n++) {
     const position = n * down

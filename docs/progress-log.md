@@ -3557,3 +3557,41 @@ The owner said yes to the field the library was missing. `LibrarySong.has_finish
 
 ## 2026-12-02 — Steps s51 and s51b (done): merged into `dev`
 `impl/51-part-switcher` (through `c17aedd`) was merged into `dev` with a merge commit and pushed, on the owner's word. Nothing was run again for the merge: `dev` had not moved since the branch was cut at `567f937`. What is still open is in the s51b entries above (the visual baselines, the stale-render guard in `packages/notation`, the two e2e failures that predate the step, and the owner's device and by-ear checks).
+
+## 2026-12-07 — Step s53: stream the stems in chunks instead of holding every one decoded (done, not merged)
+Branch `impl/53-stem-streaming` from `dev` at `cbeb829`. Started from another session after the s52 audit (branch `impl/52-bottlenecks`, not merged) named whole-stem decoding the main client-side bottleneck: doc 11 §4 promised a streaming ring for multi-stem songs, but s40b and doc 29 shipped every stem (up to six) decoded whole, ≈ 280 MB of PCM for a 4-minute song and ≈ 1.4 GB for a 20-minute upload.
+
+**What was built** (details in doc 11, "Implementation notes (step 53)")
+- **`packages/audio-dsp`:** stems are tables of separately allocated 2 s chunks (`dsp_stem_init`, `dsp_chunk_alloc`, `dsp_chunk_free` replace `dsp_stem_alloc`). New transport state `DSP_WAITING`: a start waits until every frame it is about to read is resident (`covered`, following loop wraps and the seam crossfade), then starts on the same frame; playback that reaches a missing chunk fades out and waits at the heard position. `dsp.wasm.sha256` recorded again (`aa4a1cf3…`).
+- **`packages/audio-engine`:** `openStem` (`decode.ts`) opens a stem in a pool of `min(4, cores − 1)` stream Workers (`stream.worker.ts`, `track.ts`) that decode a chunk at a time with WebCodecs, bit-identical to a whole decode for AAC-LC (other codecs are decoded whole in the Worker and sliced; `decodeAudioData` keeps the PCM on the main thread). `Engine.loadStream` and the `Streamer` (`streaming.ts`) keep 8 s ahead of the playhead and of a seek target (following loop wraps), 1 s past the loop end, the last loop up to 30 s and 2 s behind, at most 80 s per stem, and evict the rest; one decode per stem at a time; a chunk that fails three times becomes silence with an `error`. Transport `'waiting'` in the protocol. Peaks and RMS are computed a chunk at a time (`LevelMeter`); the resampler's filter is cached per rate pair and Worker buffers are reused.
+- **`apps/web`:** `PracticeAudio` opens every lane with `openStem` and plays it with `loadStream` (closing the streams it replaces and on dispose); `e2e/fallbacks.spec.ts` looks for the stream Worker; the lanes' waveforms and levels come from the open pass. No UI change, so no stories.
+
+**Memory** (Chromium headless on macOS, Vite development build of a bench page, six 4-minute AudioToolbox AAC stems at 160 kbps; load, an 8 s loop at 30 s for 10 s, then the loop cleared and a seek to 150 s for 10 s; `dev`'s sources against this branch's, several runs each)
+
+| | Before (`dev`) | After |
+|---|---|---|
+| PCM held by the engine | 276.5 MB (6 × 46.1 MB) | ≈ 25 MB (66 chunks at most) |
+| Peak footprint of the page's renderer (vmmap) | 1.54–1.64 GB | ≈ 0.45 GB |
+| Peak of all Chromium processes (sampled) | 1.39–1.58 GB | ≈ 0.53 GB |
+| Time to playable after the fetch | ≈ 4.6 s | 5.5–7 s |
+
+The rest of the peak is mostly the stream Workers' WebCodecs and Mediabunny heap (a pool of 3 peaks ≈ 60 MB lower and opens ≈ 1 s slower; 6 is ≈ 90 MB higher and as fast as before). After a forced GC both settle near 200–225 MB, because macOS compresses memory. The PCM window doesn't grow with the song's length; a 20-minute song was not measured. The bench (outside the repo) is in the session notes folder.
+
+**Deviations and decisions**
+- Chunks are 2 s, not the 10 s of the old §4 table: a seek or a loop only waits for one small chunk per stem.
+- Opus and other codecs aren't decoded mid-stream: Chromium's Opus decode from the middle lands 48 frames late, so only `mp4a.40.2` is `seekable`.
+- FFmpeg's AAC encoder uses perceptual noise substitution, so a chunk of an FFmpeg encode differs from the whole decode by noise in a few samples (never at a boundary); the browser test allows under 1 % differing samples for that file only. The stems are AudioToolbox encodes, which join exactly.
+- Without WebCodecs the memory isn't reduced (the whole decode stays on the main thread); the worklet's behaviour is the same.
+- Opening reads every stem once for its levels, so a song becomes playable ≈ 1–2 s later than before.
+- **Found by the e2e:** the first Chromium run of `practice.spec.ts` froze the page after a count-in into a loop at 70 % (the count-in never cleared). The planner walked the loop from the heard position, which is fractional when slowed down, and a floating-point remainder too small to move the position kept the walk going forever. It now walks whole frames; a unit test sweeps fractional positions through a loop (it hangs without the fix).
+
+**Verification (Mac, 2026-12-07)**
+- `pnpm lint`: pass (Biome, check-db-access, check-ui-tokens, ruff).
+- `pnpm --filter @splitune/audio-engine typecheck`, `pnpm --filter @splitune/web typecheck`: pass.
+- `pnpm --filter @splitune/audio-dsp build`: the hash matches the recorded one. `test/smoke.cpp` was updated for the new ABI but not compiled natively (no CMake on this Mac).
+- `pnpm --filter @splitune/audio-engine test`: 89 pass (10 files), with `test/streaming.test.ts` (chunk boundaries at 1000 and 4801 frames and 0.5/0.75/1×, start and seek waiting, loop wrap with and without the crossfade's chunk, starving and resuming, eviction, the planner from fractional heard positions, the streamer).
+- `pnpm --filter @splitune/audio-engine test:browser`: Chromium and WebKit 62 pass, the existing alignment checks included; Firefox (Linux image) the decode and streaming specs 12 pass, 1 skipped (`streaming.spec.ts` needs `OfflineAudioContext.suspend`), the whole suite earlier in the step 30 pass, 1 skipped. New: `decode.spec.ts` "streams chunks that join into the whole decode" for every file and path; `streaming.spec.ts` (whole, streamed and starved renders identical; starts at 10 s and 17 s; at most 8 chunks resident).
+- `pnpm --filter @splitune/web test`: 417 pass (50 files).
+- Route budget, `pnpm --filter @splitune/web build` then `pnpm --filter @splitune/web budget --enforce`: **311.3 KB** of 320.0 KB, as at s51 (the stream Worker is its own chunk, outside the route).
+- E2E, Chromium (`pnpm --filter @splitune/web build`, then `pnpm exec playwright test --project=chromium` in `apps/web`; mock ML worker on the main checkout's venv): 88 pass, 6 skipped, 1 failed, 11.9 min. The failure was `fallbacks.spec.ts` looking for the old `decode.worker` (the stems now decode in `stream.worker`); with that fixed the file passes (7). The count-in freeze above was found and fixed before this run (`practice`, `journey`, `mixer`, `parts`, `onboarding`, `find-parts`: 26 pass, 2 phone-only skips).
+- Not done: real devices (iPhone, iPad), a 20-minute song, the Firefox, WebKit, phone and tablet e2e projects, the visual matrix, the story runs (no UI change).

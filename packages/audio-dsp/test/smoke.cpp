@@ -9,10 +9,15 @@ int main() {
   const double rate = 48000;
   const int frames = 4 * 48000;
   SplituneDsp *dsp = dsp_create(rate, 1);
-  int16_t *pcm = dsp_stem_alloc(dsp, 0, frames);
-  for (int i = 0; i < frames; ++i) {
-    const auto sample = static_cast<int16_t>(8000 * std::sin(2 * 3.14159265358979 * 440 * i / rate));
-    pcm[2 * i] = pcm[2 * i + 1] = sample;
+  const int chunkFrames = 96000;
+  dsp_stem_init(dsp, 0, frames, chunkFrames);
+  for (int chunk = 0; chunk * chunkFrames < frames; ++chunk) {
+    int16_t *pcm = dsp_chunk_alloc(dsp, 0, chunk);
+    for (int i = 0; i < chunkFrames && chunk * chunkFrames + i < frames; ++i) {
+      const int at = chunk * chunkFrames + i;
+      const auto sample = static_cast<int16_t>(8000 * std::sin(2 * 3.14159265358979 * 440 * at / rate));
+      pcm[2 * i] = pcm[2 * i + 1] = sample;
+    }
   }
   double beats[8];
   uint8_t downbeats[8];

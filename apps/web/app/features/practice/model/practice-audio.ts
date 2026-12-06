@@ -1,11 +1,13 @@
-import type { BeatMarker, Engine, EngineEvents } from '@splitune/audio-engine'
+import type { BeatMarker, Engine, EngineEvents, StemStream } from '@splitune/audio-engine'
 import type { PlayerEngine } from './player-machine'
 
-// The practice screen's side of the audio engine (11, 12 §6). Audio is decoded as soon as it's
-// known (stems, or the song's own audio before stems exist), but the AudioContext only exists from
-// the first gesture (iOS unlocks audio there): play() creates the engine inside that gesture and
-// every command sent before is mirrored and applied once it's up. The engine module itself loads
-// after the page renders, outside the route's JS budget (12 §10).
+// The practice screen's side of the audio engine (11, 12 §6). Audio is opened as soon as it's
+// known (stems, or the song's own audio before stems exist): each file goes to a decode Worker,
+// which reads its waveform once and then decodes it a chunk at a time while it plays, so the
+// screen holds a window of every stem instead of all of them whole (11 §4). The AudioContext
+// only exists from the first gesture (iOS unlocks audio there): play() creates the engine inside
+// that gesture and every command sent before is mirrored and applied once it's up. The engine
+// module itself loads after the page renders, outside the route's JS budget (12 §10).
 
 type EngineModule = typeof import('@splitune/audio-engine')
 
@@ -57,26 +59,12 @@ export type AudioEvent =
   | { type: 'countIn'; index: number; accent: boolean; at: number }
   | { type: 'underrun'; event: EngineEvents['audio_underrun'] }
 
-function rmsOf(pcm: Int16Array, frames: number, block: number): Float32Array {
-  const blocks = Math.ceil(frames / block)
-  const out = new Float32Array(blocks)
-  for (let b = 0; b < blocks; b++) {
-    let sum = 0
-    const end = Math.min(frames, (b + 1) * block)
-    for (let i = b * block; i < end; i++) {
-      const mono = ((pcm[2 * i] ?? 0) + (pcm[2 * i + 1] ?? 0)) / 65536
-      sum += mono * mono
-    }
-    out[b] = Math.sqrt(sum / Math.max(1, end - b * block))
-  }
-  return out
-}
-
 export class PracticeAudio implements PlayerEngine {
   #engine: Engine | null = null
   #creating: Promise<Engine> | null = null
-  #pending: Int16Array[] = []
-  #loadedCount = 0
+  // Opened stems waiting for the engine, and the ones it plays.
+  #pending: StemStream[] = []
+  #loaded: StemStream[] = []
   #rate = 1
   #loop: { start: number; end: number } | null = null
   #stopAt: number | null = null
@@ -124,37 +112,47 @@ export class PracticeAudio implements PlayerEngine {
     return this.#wakeLock.acquire()
   }
 
-  /** Decodes new audio at the engine's rate; it replaces what's loaded on the next play. */
+  /** Opens new audio at the engine's rate; it replaces what's loaded on the next play. */
   async prepare(inputs: AudioInput[], durationSeconds?: number): Promise<Lane[]> {
-    const { CONTEXT_SAMPLE_RATE, PEAK_BLOCK, decodeStem } = await loadEngine()
-    const decoded = await Promise.all(
+    const { CONTEXT_SAMPLE_RATE, PEAK_BLOCK, openStem } = await loadEngine()
+    const opened = await Promise.allSettled(
       inputs.map((input) =>
-        decodeStem(input.bytes, {
+        openStem(input.bytes, {
           sampleRate: CONTEXT_SAMPLE_RATE,
           ...(durationSeconds === undefined ? {} : { durationSeconds }),
         }),
       ),
     )
-    this.#duration = (decoded[0]?.frames ?? 0) / CONTEXT_SAMPLE_RATE
-    this.lanes = decoded.map((stem, i) => ({
+    const streams = opened.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    )
+    const failed = opened.find((result) => result.status === 'rejected')
+    if (failed) {
+      for (const stream of streams) stream.close()
+      throw failed.reason
+    }
+    this.#duration = (streams[0]?.frames ?? 0) / CONTEXT_SAMPLE_RATE
+    this.lanes = streams.map((stem, i) => ({
       id: inputs[i]?.id ?? String(i),
       role: inputs[i]?.role ?? 'mix',
       peaks: stem.peaks,
-      rms: rmsOf(stem.pcm, stem.frames, PEAK_BLOCK),
+      rms: stem.rms,
       blockSeconds: PEAK_BLOCK / CONTEXT_SAMPLE_RATE,
     }))
-    this.#pending = decoded.map((stem) => stem.pcm)
+    for (const stream of this.#pending) stream.close()
+    this.#pending = streams
     if (this.#engine) await this.#load(this.#engine)
     return this.lanes
   }
 
   async #load(engine: Engine) {
-    const pcm = this.#pending
+    const streams = this.#pending
     this.#pending = []
-    if (pcm.length === 0) return
-    for (let i = pcm.length; i < this.#loadedCount; i++) engine.unloadStem(i)
-    await Promise.all(pcm.map((data, i) => engine.loadStem(i, data)))
-    this.#loadedCount = pcm.length
+    if (streams.length === 0) return
+    for (let i = streams.length; i < this.#loaded.length; i++) engine.unloadStem(i)
+    await Promise.all(streams.map((stream, i) => engine.loadStream(i, stream)))
+    for (const stream of this.#loaded) stream.close()
+    this.#loaded = streams
     await this.#applyMixer(engine)
     engine.seek(this.#position)
   }
@@ -314,6 +312,9 @@ export class PracticeAudio implements PlayerEngine {
 
   async dispose(): Promise<void> {
     for (const off of this.#offs) off()
+    for (const stream of [...this.#pending, ...this.#loaded]) stream.close()
+    this.#pending = []
+    this.#loaded = []
     void this.#wakeLock?.release()
     void this.#cueContext?.close()
     const engine = this.#engine ?? (this.#creating ? await this.#creating.catch(() => null) : null)
