@@ -14,7 +14,7 @@ How code reaches staging and production, how the system is run day to day, and w
 ## TL;DR
 - **Infrastructure as code:** OpenTofu for Cloudflare (R2 buckets + lifecycle rules, DNS, Workers routes); Railway config-as-code per service; Modal apps deployed with `modal deploy` from CI; Inngest functions are served by the API (deploy = API deploy + sync).
 - **Deploy flow:** PR → preview env; merge to `dev` → staging (migrations first); tagged release → manual approval → production. ML `pipeline_version` promotions are separate and gated on the regression suite.
-- **SLOs (proposal):** API availability 99.9%; analysis success ≥98%; beat grid p50 ≤10 s; full analysis p50 ≤90 s (warm); practice route load p75 ≤2.5 s.
+- **SLOs (proposal):** API availability 99.9%; analysis success ≥98%; beat grid p50 ≤10 s; full analysis p50 ≤90 s (warm); practice route load p75 ≤2.5 s. Since doc 29 the full analysis is the first playable point: 88.5 s on the PC for a 4-minute band song, unmeasured (estimated 4–4.5 min) on the Mac.
 - **Runbooks** for vendor outage, GPU backlog/cold starts, Inngest outage, R2 errors, DB failover, cost spike, DMCA takedown, account deletion, security incident.
 - **Backups:** Railway Postgres PITR + daily logical dumps to a separate R2 bucket (encrypted); R2 user content is not backed up (re-derivable or user-owned; deletion must be real).
 

@@ -100,7 +100,7 @@ Each spec lists **mockup (history) · purpose · layout · content · primary ac
 - **Purpose:** the promise in one screen and the way to the example song.
 - **Hero (s47): the product is the picture.** The headline **"Bring any song. Practise just your part."**, the lead, **Try an example song** (the page's one filled control) and Sign in (outline), then the practice screen drawn from the kit itself (`practice-still.tsx`): the song map, a tab with chord names over it, the loop on the score, the playhead, the unsure marks, the transport with its key caps, and the Mix panel from 1280 px. It is one image with a text alternative. The tab shows two, four or five bars by width, so its digits never fall under 11 px. Signed-in visitors get "Open your library" in place of the guest pitch.
 - **Below the hero:** what it does, made for the music stand, and how a session goes, each as hairline lists (no tiles, no boxes), then a closing section ("Free is a real practice app") with Try an example song and See pricing.
-- The s46 gear photos (`apps/web/public/art/home-*.webp`, `docs/home-art.md`) are no longer on the page (open question for the owner, progress log s47).
+- The s46 gear photos (`apps/web/public/art/home-*.webp`; their provenance file `docs/home-art.md` was never committed) are no longer on the page (open question for the owner, progress log s47).
 - **Honesty gates** (the home page never promises what isn't built): unchanged; the gated claims keep their current wording in §5.7.
 - **States:** static; LCP is the headline (≤ 2.5 s, `10` §9).
 

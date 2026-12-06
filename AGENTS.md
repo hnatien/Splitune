@@ -6,7 +6,7 @@ Web-first practice app for instrument learners: bring a song (upload, recording 
 `docs/specs/25-personal-mode.md` is binding and overrides docs 00–24: Railway Hobby (`app` + Postgres), Cloudflare R2 free tier (bucket `splitune-media`), ML and Node workers on the owner's Mac, mock billing, no copyright gating. Never create, scale or enable billable Railway or Cloudflare resources without asking first.
 
 ## Where things live
-- `docs/` is tracked in git; start at `docs/README.md`. `docs/research/` (evidence), `docs/specs/` (specs `00`–`28`; "doc 06 §4" in code means `docs/specs/06-…` §4), `docs/steps/` (one prompt per step, `sNN-…`), `docs/status.md` (what's built), `docs/progress-log.md` (log of every step).
+- `docs/` is tracked in git; start at `docs/README.md`. `docs/research/` (evidence), `docs/specs/` (specs `00`–`29`; "doc 06 §4" in code means `docs/specs/06-…` §4), `docs/steps/` (one prompt per step, `sNN-…`), `docs/status.md` (what's built), `docs/progress-log.md` (log of every step).
 - Precedence when docs disagree: `docs/specs/25-personal-mode.md` → `docs/specs/README.md` → the step's spec → research docs.
 - `apps/` (web, api, node-worker, listening), `packages/` (contracts, db, storage, music-core, audio-dsp, audio-engine, notation, ui-tokens, analytics, config), `services/ml` (uv workspace), `compliance/register`, `infra/` (docker-compose, railway, r2), `scripts/` (root tooling behind the `pnpm` scripts).
 
@@ -27,6 +27,7 @@ pnpm eval:regression  # separation regression suite (services/ml/eval/regression
 ```
 - One package: `pnpm --filter @splitune/<pkg> test` (or `typecheck`). One file / test: `pnpm --filter @splitune/music-core test test/build-tab.test.ts -t "<name>"`.
 - Web: `pnpm --filter @splitune/web test` (unit), `test:stories` (Storybook stories with axe in Chromium/WebKit), `e2e` (Playwright). Its typecheck/test first run `generate` (Paraglide messages + `routeTree.gen.ts`).
+- Story subsets go through the same script: `pnpm --filter @splitune/web test:stories --project=storybook-webkit <story files> [-t <name>]` (`--project=storybook` is Chromium). On Windows the local WebKit has no Web Audio, so the script runs WebKit in the Playwright Linux image (Docker running); a direct `vitest run --project=storybook-webkit` stops with that message.
 - music-core golden files (`packages/music-core/golden/`): `pnpm --filter @splitune/music-core golden:update` when an output change is intended.
 - Python: `cd services/ml && uv run --no-sync ruff check && uv run --no-sync pyright && uv run --no-sync pytest` (one test: `uv run --no-sync pytest packages/stage_notes -k <name>`). Always `--no-sync`: the workers run from `services/ml/.venv`. Tests marked `models` load real model weights.
 - Separation experiments (step 29, `services/ml`): `uv run --no-sync python scripts/fetch_models.py --eval` fetches the eval-only candidates of `eval/separation.eval.yaml`; `eval/sep_matrix.py run` scores a model per condition (`combine` builds ensembles and routed virtual models from `--keep-outputs` stems) and `eval/sep_improve.py <phase>` writes the step 29 reports.
