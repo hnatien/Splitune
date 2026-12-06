@@ -42,6 +42,11 @@ export const jobs = pgTable(
       .notNull()
       .default(sql`'{}'::bigint[]`),
     errorCode: text('error_code'),
+    // ML host (ML_HOST) holding the analysis' worker-local files: decode pins every python job of
+    // its analysis to the host it ran on, and only workers on that host claim them. Null = any.
+    pinnedHost: text('pinned_host'),
+    // PIPELINE_PROTOCOL of the enqueuer; a worker claims only jobs at most its own.
+    protocol: integer('protocol').notNull().default(1),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [

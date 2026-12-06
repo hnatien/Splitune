@@ -144,7 +144,7 @@ def test_a_stage_finishing_while_another_starts_does_not_deadlock(
         analysis_id,
         [
             lambda conn: finished.append(
-                finish(conn, claimed, "w", analysis, STAGES["beats"], "key", outcome)
+                finish(conn, claimed, "w", analysis, STAGES["beats"], "key", outcome, "host")
             ),
             lambda conn: mark_started(conn, tag_job, analysis, tag_request),
         ],

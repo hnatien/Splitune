@@ -463,8 +463,10 @@ def finish(
     spec: StageSpec,
     key: str,
     outcome: Outcome,
+    host: str,
 ) -> bool:
-    """Records the result and completes the job atomically. False = lock lost (rolled back)."""
+    """Records the result and completes the job atomically. False = lock lost (rolled back).
+    `host` is this worker's ML_HOST, which decode pins the analysis' python jobs to."""
     try:
         with conn.transaction():
             lock_analysis(conn, analysis)
@@ -499,6 +501,7 @@ def finish(
             )
             if spec.name == "decode":
                 update_song(conn, analysis, outcome.facts)
+                q.pin_host(conn, analysis.id, host)
             if spec.name == "url_import":
                 update_imported_song(conn, analysis, outcome.facts)
             # A skipped stage neither completed nor failed: its stage run says so, and the
@@ -813,7 +816,9 @@ def execute(services: Services, backend: Backend, job: q.Job, lock_id: str) -> s
         workdir.mkdir(parents=True, exist_ok=True)
         key, outcome = run_stage(services, backend, request, spec, analysis, workdir)
         with services.pool.connection() as conn:
-            done = finish(conn, job, lock_id, analysis, spec, key, outcome)
+            done = finish(
+                conn, job, lock_id, analysis, spec, key, outcome, services.settings.ml_host
+            )
         if not done:
             log.warning("lock lost; result discarded", extra=context)
             return "lost"

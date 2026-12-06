@@ -45,25 +45,27 @@ Raw Drizzle queries are only allowed in `src/repo/`, `src/jobs/`, `src/client.ts
 
 Two adapters implement it: `src/jobs/queue.ts` (TypeScript) and `services/ml/packages/splitune_ml_core/src/splitune_ml_core/queue.py` (Python). Their executable spec is the shared corpus `test/conformance/queue.json` (constants and scenarios over symbolic job labels), run against each by `test/queue-conformance.test.ts` and `services/ml/packages/splitune_ml_core/tests/test_queue_conformance.py`: a protocol change starts there, and both suites must pass. All times are database time (`now()`), never the worker's clock.
 
-**Columns that matter:** `runner` (`python` | `node`), `status` (`queued` → `running` → `done` | `failed` | `cancelled`), `priority` (lower first), `attempts` (incremented on claim), `max_attempts`, `run_after`, `locked_by` (worker id), `heartbeat_at`, `depends_on bigint[]` (must be `done`), `soft_depends_on bigint[]` (must have finished — `done`, `failed` or `cancelled` — but need not have succeeded: a dependant with a fallback for a missing input; a failure there cancels nothing), `error_code` (machine code, e.g. `model_oom`).
+**Columns that matter:** `runner` (`python` | `node`), `status` (`queued` → `running` → `done` | `failed` | `cancelled`), `priority` (lower first), `attempts` (incremented on claim), `max_attempts`, `run_after`, `locked_by` (worker id), `heartbeat_at`, `depends_on bigint[]` (must be `done`), `soft_depends_on bigint[]` (must have finished — `done`, `failed` or `cancelled` — but need not have succeeded: a dependant with a fallback for a missing input; a failure there cancels nothing), `error_code` (machine code, e.g. `model_oom`), `pinned_host` (null, or the ML host whose disk holds the analysis' decoded audio and raw stems; see **Pin**), `protocol` (`PIPELINE_PROTOCOL` of `packages/contracts` when enqueued; a worker claims only jobs at most its own, so a plan an old worker cannot read waits for an updated one).
 
 **Enqueue** (one transaction; NOTIFY is delivered on commit):
 ```sql
 -- every id in depends_on and soft_depends_on must exist (checked first)
-INSERT INTO jobs (kind, runner, analysis_id, payload, depends_on, soft_depends_on, priority, max_attempts, run_after)
-VALUES ($kind, $runner, $analysis_id, $payload, $depends_on, $soft_depends_on, $priority, $max_attempts, $run_after)
+INSERT INTO jobs (kind, runner, analysis_id, payload, depends_on, soft_depends_on, priority, max_attempts, run_after, protocol)
+VALUES ($kind, $runner, $analysis_id, $payload, $depends_on, $soft_depends_on, $priority, $max_attempts, $run_after, $PIPELINE_PROTOCOL)
 RETURNING *;
 SELECT pg_notify('jobs_' || $runner, $id::text);
 ```
 
 **Wake-up:** `LISTEN jobs_python` (or `jobs_node`); on a notification, or every 5 s as a fallback (the TCP proxy may drop idle connections), claim until nothing is returned.
 
-**Claim** (autocommit; `$kinds` filter optional, used for MPS/CPU slots):
+**Claim** (autocommit; `$kinds` filter optional, used for MPS/CPU slots; `$host` is the ML worker's `ML_HOST`, null for the node worker; `$protocol` is the worker's own `PIPELINE_PROTOCOL`):
 ```sql
 WITH next AS (
   SELECT j.id FROM jobs j
   WHERE j.runner = $runner AND j.status = 'queued' AND j.run_after <= now()
     AND j.kind IN ($kinds...)                       -- omit for "any kind"
+    AND (j.pinned_host IS NULL OR j.pinned_host = $host)
+    AND j.protocol <= $protocol
     AND NOT EXISTS (SELECT 1 FROM jobs d WHERE d.id = any(j.depends_on) AND d.status <> 'done')
     AND NOT EXISTS (SELECT 1 FROM jobs d WHERE d.id = any(j.soft_depends_on)
                     AND d.status IN ('queued', 'running'))
@@ -127,6 +129,12 @@ RETURNING jobs.id, jobs.status;
 ```
 
 A `done` job keeps `locked_by` as a record of the worker that ran it.
+
+**Pin** (Python only: the ML executor runs it for `decode`, in the transaction that completes the job, so no dependant is ever claimable unpinned). Pins every python job of the analysis to the host that now holds its decoded audio; the first pin wins, node jobs stay unpinned:
+```sql
+UPDATE jobs SET pinned_host = $host
+WHERE analysis_id = $analysis_id AND runner = 'python' AND pinned_host IS NULL;
+```
 
 **Dependants' wake-up:** after completing (or permanently failing) a job, the Python executor sends `NOTIFY jobs_<runner>` for every runner that has a queued job depending on it (hard or soft), so the node worker claims finalize at once instead of on its next poll.
 
