@@ -1072,6 +1072,59 @@ def test_a_stem_within_full_scale_is_cached_as_flac_and_a_louder_one_as_float_wa
     )
 
 
+@pytest.mark.parametrize(
+    ("accelerator", "autocast", "expected"),
+    [
+        ("cuda", True, "cuda-fp16"),
+        ("cuda", False, "cuda-fp32"),
+        ("mps", True, "mps-fp32"),
+        ("cpu", True, "cpu-fp32"),
+    ],
+)
+def test_the_device_class_follows_the_device_and_autocast(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    accelerator: str,
+    autocast: bool,
+    expected: str,
+) -> None:
+    """Step 52: a CUDA worker running the map under autocast (fp16) and the Mac (fp32) write
+    different stems, so they must not share a cache key."""
+    document = default_document()
+    for model in document["models"].values():
+        model.setdefault("inference", {})["autocast"] = autocast
+    path = tmp_path / "separation.yaml"
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    monkeypatch.setenv("ML_SEPARATION_CONFIG", str(path))
+    monkeypatch.setattr(models, "device", lambda: accelerator)
+    config.load.cache_clear()
+    try:
+        assert separate.describe({"instrument": "guitar"}).device == expected
+        assert separate.describe({"scope": "song"}).device == expected
+    finally:
+        config.load.cache_clear()
+
+
+def test_a_solo_check_or_fallback_model_under_autocast_makes_the_run_fp16() -> None:
+    sw = {"autocast": True}
+    part: dict[str, Any] = {"inference": {"htdemucs_ft": {}}, "solo_check": {"inference": sw}}
+    song: dict[str, Any] = {
+        "inference": {"htdemucs_ft": {}},
+        "rules": {"piano": {"fallback_when_silent": {"inference": sw}}},
+    }
+    plain: dict[str, Any] = {"inference": {"htdemucs_ft": {}}, "solo_check": None}
+    assert separate.uses_autocast(part)
+    assert separate.uses_autocast(song)
+    assert not separate.uses_autocast(plain)
+
+
+def test_the_shipped_map_runs_in_fp16_on_cuda_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(models, "device", lambda: "cuda")
+    assert separate.describe({"instrument": "guitar"}).device == "cuda-fp16"
+    monkeypatch.setattr(models, "device", lambda: "mps")
+    assert separate.describe({"instrument": "guitar"}).device == "mps-fp32"
+
+
 def test_the_stem_store_is_part_of_the_cache_key() -> None:
     params = separate.plan(config.load(), {"instrument": "guitar"}, None)
     assert params["stem_store"] == separate.STEM_STORE
