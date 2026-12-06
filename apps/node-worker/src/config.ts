@@ -25,6 +25,12 @@ export interface TimeOfDay {
 export interface LifecycleConfig {
   maintenanceUrl: string // role maintenance (BYPASSRLS)
   stemsInactiveDays: number
+  // Stems of an analysis that a newer finished analysis of its song replaced this long ago.
+  stemsSupersededDays: number
+  // Retention of operational rows (15 §3, 16 §6).
+  jobEventsDays: number
+  accountJobsDays: number
+  analyticsEventsDays: number
   expireRawUploads: boolean
   nightlyAt: TimeOfDay // local time of the Mac
   exportTtlS: number
@@ -102,6 +108,10 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): WorkerConfi
 function lifecycleFromEnv(env: NodeJS.ProcessEnv, maintenanceUrl: string): LifecycleConfig {
   const {
     LIFECYCLE_STEMS_INACTIVE_DAYS,
+    LIFECYCLE_STEMS_SUPERSEDED_DAYS,
+    LIFECYCLE_JOB_EVENTS_DAYS,
+    LIFECYCLE_ACCOUNT_JOBS_DAYS,
+    LIFECYCLE_ANALYTICS_EVENTS_DAYS,
     LIFECYCLE_EXPIRE_RAW_UPLOADS,
     LIFECYCLE_NIGHTLY_AT,
     PG_DUMP_DIR,
@@ -124,6 +134,18 @@ function lifecycleFromEnv(env: NodeJS.ProcessEnv, maintenanceUrl: string): Lifec
       LIFECYCLE_STEMS_INACTIVE_DAYS,
       180,
       'LIFECYCLE_STEMS_INACTIVE_DAYS',
+    ),
+    stemsSupersededDays: positive(
+      LIFECYCLE_STEMS_SUPERSEDED_DAYS,
+      14,
+      'LIFECYCLE_STEMS_SUPERSEDED_DAYS',
+    ),
+    jobEventsDays: positive(LIFECYCLE_JOB_EVENTS_DAYS, 30, 'LIFECYCLE_JOB_EVENTS_DAYS'),
+    accountJobsDays: positive(LIFECYCLE_ACCOUNT_JOBS_DAYS, 90, 'LIFECYCLE_ACCOUNT_JOBS_DAYS'),
+    analyticsEventsDays: positive(
+      LIFECYCLE_ANALYTICS_EVENTS_DAYS,
+      365,
+      'LIFECYCLE_ANALYTICS_EVENTS_DAYS',
     ),
     expireRawUploads: flag(LIFECYCLE_EXPIRE_RAW_UPLOADS, 'LIFECYCLE_EXPIRE_RAW_UPLOADS'),
     nightlyAt: timeOfDay(LIFECYCLE_NIGHTLY_AT, '03:30', 'LIFECYCLE_NIGHTLY_AT'),
