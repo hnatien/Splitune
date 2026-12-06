@@ -72,6 +72,9 @@ class Settings(BaseSettings):
 
     # Decoded FLAC intermediates and per-job scratch space stay on the Mac's disk.
     cache_dir: Path = Field(default=Path("~/.cache/splitune/ml"), validation_alias="ML_CACHE_DIR")
+    # Size bound of its decoded and separated entries, least recently used first (cache.py);
+    # 0 = never evict.
+    cache_max_gb: float = Field(default=20.0, ge=0, validation_alias="ML_CACHE_MAX_GB")
     # Model weights fetched outside the torch hub cache (separation models, the tagger's ONNX),
     # verified against compliance/register before loading.
     models_dir: Path = Field(
@@ -96,6 +99,10 @@ class Settings(BaseSettings):
     @property
     def resolved_cache_dir(self) -> Path:
         return self.cache_dir.expanduser()
+
+    @property
+    def cache_max_bytes(self) -> int:
+        return int(self.cache_max_gb * 1024**3)
 
 
 def load_settings() -> Settings:
