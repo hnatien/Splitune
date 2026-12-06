@@ -21,7 +21,9 @@ public:
   Engine(const Engine &) = delete;
   Engine &operator=(const Engine &) = delete;
 
-  int16_t *allocStem(int stem, int32_t frames);
+  bool initStem(int stem, int32_t frames, int32_t chunkFrames);
+  int16_t *allocChunk(int stem, int32_t index);
+  void freeChunk(int stem, int32_t index);
   void clearStem(int stem);
   int32_t duration() const { return static_cast<int32_t>(duration_); }
 
@@ -50,9 +52,13 @@ public:
   int outputLatency() const { return stretch_.outputLatency(); }
 
 private:
-  // PCM is malloc'd so that running out of memory returns null instead of aborting.
+  // Interleaved stereo Int16 PCM in chunks of chunkFrames frames (docs/specs/11-audio-engine.md
+  // §4); a null chunk isn't resident. The table and the chunks are malloc'd so that running out
+  // of memory returns null instead of aborting.
   struct Stem {
-    int16_t *pcm = nullptr;
+    int16_t **chunks = nullptr;
+    int32_t chunkCount = 0;
+    int32_t chunkFrames = 0;
     int64_t frames = 0;
     float gain = 1;
     float target = 1;
@@ -73,10 +79,13 @@ private:
     bool accent;
     int countIn; // click index for count-in clicks, -1 for metronome clicks
   };
-  enum class Action { None, Pause, Seek, Reconfigure };
+  enum class Action { None, Pause, Seek, Reconfigure, Starve };
 
   void configure();
   void alignedStart(int64_t position, int64_t frame);
+  bool startOrWait(int64_t frame);
+  bool resident(int64_t from, int64_t to) const;
+  bool covered(int64_t position, int64_t frames) const;
   void read(int frames);
   void mixAt(int64_t position, float gainScale, float &left, float &right) const;
   void renderPlaying(int offset, int frames);

@@ -19,8 +19,14 @@ type Scheduled = {
 }
 
 export type Command = Scheduled &
+  // A whole stem, every chunk resident.
   (
     | { type: 'load'; stem: number; pcm: Int16Array }
+    // A streamed stem (docs/specs/11-audio-engine.md §4): its length, no PCM yet; chunks arrive
+    // and leave while it plays.
+    | { type: 'stream'; stem: number; frames: number; chunkFrames: number }
+    | { type: 'chunk'; stem: number; index: number; pcm: Int16Array }
+    | { type: 'evict'; stem: number; index: number }
     | { type: 'unload'; stem: number }
     | { type: 'gain'; stem: number; gain: number }
     | { type: 'rate'; rate: number }
@@ -38,12 +44,14 @@ export type Command = Scheduled &
     | { type: 'flush'; id: number }
   )
 
-export type Transport = 'stopped' | 'countIn' | 'playing'
+// 'waiting': playing, but held at the start position until its chunks are resident.
+export type Transport = 'stopped' | 'countIn' | 'playing' | 'waiting'
 
 export type ProcessorEvent =
   | { type: 'ready' }
   | { type: 'loaded'; stem: number; frames: number; duration: number }
   | { type: 'loadFailed'; stem: number }
+  | { type: 'chunkFailed'; stem: number; index: number }
   | {
       type: 'position'
       frame: number

@@ -55,8 +55,10 @@ function frame() {
 |---|---|
 | `loadDspModule(url?)` | Fetches and compiles `dsp.wasm` once per page. |
 | `createEngine(options?)` | `context` (default: new 48 kHz `AudioContext`, interactive latency; tests pass an `OfflineAudioContext`), `module`, `destination`, `tier` (`high`/`mid`/`low`, default from the device), `adaptive` (step down on underruns, default true), `keepScreenOn` (Screen Wake Lock while playing, default true). Sets `navigator.audioSession.type = 'playback'` where it exists. |
-| `decodeStem(bytes, { sampleRate, durationSeconds?, path? })` | WebCodecs (Mediabunny, in a Worker, resampled) where `AudioDecoder` exists, else `decodeAudioData`. Returns `{ pcm, frames, peaks, path }`: interleaved stereo Int16, exactly `durationSeconds × sampleRate` frames. Throws `DecodeError`. |
+| `decodeStem(bytes, { sampleRate, durationSeconds?, path? })` | WebCodecs (Mediabunny, in a Worker, resampled) where `AudioDecoder` exists, else `decodeAudioData`. Returns `{ pcm, frames, peaks, rms, path }`: interleaved stereo Int16, exactly `durationSeconds × sampleRate` frames. Throws `DecodeError`. |
 | `engine.loadStem(i, pcm)` / `unloadStem(i)` | Up to 8 stems. Rejects when the stem doesn't fit in memory. |
+| `openStem(bytes, { sampleRate, durationSeconds?, path? })` | A stem decoded a chunk at a time (`CHUNK_SECONDS` = 2 s) in a pool of stream Workers (WebCodecs), or decoded whole and served in chunks (`decodeAudioData`). Returns `{ frames, chunkFrames, chunk(index), peaks, rms, path, close() }`; `close()` when the stem is no longer needed. Throws `DecodeError`. |
+| `engine.loadStream(i, stream)`, `residentChunks(i)` | Plays a stem from an `openStem` stream: the engine keeps only the chunks around the playhead, a seek target and the last loop in the worklet (docs/specs/11-audio-engine.md, step 53 notes). While a chunk it needs is decoding the transport is `'waiting'`: playback starts, or resumes, on the exact frame once it arrives. |
 | `setGain(i, gain)`, `setMixer(channels)` | Linear gains (10 ms ramp, before the stretch); `setMixer` resolves mute/solo (`resolveGains`). |
 | `setRate(rate)`, `setTranspose(semitones)` | Rate is clamped to 0.5–1.5; transpose uses an 8 kHz tonality limit. |
 | `setLoop({ start, end } \| null)` | The loop wraps when the read position reaches `end`; seek into it to start there. |
@@ -86,7 +88,7 @@ pnpm --filter @splitune/audio-engine test           # Node: scenarios through ds
 pnpm --filter @splitune/audio-engine test:browser   # Playwright: real AudioWorklet in an OfflineAudioContext, Chromium/Firefox/WebKit
 ```
 
-Both run the same scenarios (`test/scenarios.ts`): duration at 0.5/0.75/1× (±1 quantum), pitch at 0.5× and +2 semitones (±5 cents), a 4-bar loop played five times (seam curvature and level), clock accuracy at three rates (≤ 5 ms), count-in at 0.7× (downbeat on the scheduled frame, first click ≤ 1 ms) and the mute ramp. The browser suite also decodes AAC (FFmpeg and AudioToolbox encodes) and Opus through both decode paths and checks length and offset; it needs `ffmpeg` (with libopus) on the PATH.
+Both run the same scenarios (`test/scenarios.ts`): duration at 0.5/0.75/1× (±1 quantum), pitch at 0.5× and +2 semitones (±5 cents), a 4-bar loop played five times (seam curvature and level), clock accuracy at three rates (≤ 5 ms), count-in at 0.7× (downbeat on the scheduled frame, first click ≤ 1 ms) and the mute ramp. The browser suite also decodes AAC (FFmpeg and AudioToolbox encodes) and Opus through both decode paths and checks length and offset, and that the same files streamed in chunks join into the whole decode; it needs `ffmpeg` (with libopus) on the PATH. Streaming (`test/streaming.test.ts`, `test/browser/streaming.spec.ts`): a streamed stem plays the same samples as a whole one across chunk boundaries, seeks and loop wraps, also when its chunks arrive late (the browser render needs `OfflineAudioContext.suspend`, so it is skipped in Firefox).
 
 Playwright's Firefox doesn't start on macOS 27; run it from the Linux image instead:
 

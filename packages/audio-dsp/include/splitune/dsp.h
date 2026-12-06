@@ -7,6 +7,11 @@
  * stretch. Positions are frames on the decoded-PCM timeline at the engine's sample rate ("source
  * frames"); output offsets are frames within the block passed to dsp_process.
  *
+ * A stem's PCM is held in fixed-size chunks that the host loads and frees while playing, so a
+ * long multi-stem song keeps only a window around the playhead in memory (§4). Playback never
+ * reads a chunk that isn't resident: a start waits for its chunks (DSP_WAITING), and running into
+ * a missing chunk fades out and waits there.
+ *
  * Single-threaded: every call must come from the thread that renders audio.
  */
 #ifndef SPLITUNE_DSP_H
@@ -33,8 +38,9 @@ enum {
   DSP_EVENT_STOPPED = 6        /* pause finished its fade; value = resume position */
 };
 
-/* Transport states (dsp_transport). */
-enum { DSP_STOPPED = 0, DSP_COUNT_IN = 1, DSP_PLAYING = 2 };
+/* Transport states (dsp_transport). DSP_WAITING: playing, but held at the start position until
+ * the chunks it needs are resident. */
+enum { DSP_STOPPED = 0, DSP_COUNT_IN = 1, DSP_PLAYING = 2, DSP_WAITING = 3 };
 
 /* Stretch presets (dsp_set_quality); docs/specs/11-audio-engine.md §6. */
 enum { DSP_QUALITY_DEFAULT = 0, DSP_QUALITY_CHEAPER = 1 };
@@ -53,8 +59,14 @@ void dsp_destroy(SplituneDsp *dsp);
 void *dsp_alloc(int32_t bytes);
 void dsp_free(void *ptr);
 
-/* Interleaved stereo Int16 storage for a stem, to be filled by the caller. Null on failure. */
-int16_t *dsp_stem_alloc(SplituneDsp *dsp, int32_t stem, int32_t frames);
+/* Declares a stem of `frames` frames held in chunks of `chunk_frames` frames, none resident yet.
+ * Replaces what the slot held. 0 on failure (bad arguments, out of memory). */
+int32_t dsp_stem_init(SplituneDsp *dsp, int32_t stem, int32_t frames, int32_t chunk_frames);
+/* Interleaved stereo Int16 storage for chunk `index` (frames index × chunk_frames onwards), to be
+ * filled by the caller; the last chunk is shorter. Allocated on the first call, the same storage
+ * after. Null on failure. */
+int16_t *dsp_chunk_alloc(SplituneDsp *dsp, int32_t stem, int32_t index);
+void dsp_chunk_free(SplituneDsp *dsp, int32_t stem, int32_t index);
 void dsp_stem_clear(SplituneDsp *dsp, int32_t stem);
 /* Longest loaded stem, in source frames. */
 int32_t dsp_duration(const SplituneDsp *dsp);

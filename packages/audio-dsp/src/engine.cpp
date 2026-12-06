@@ -19,6 +19,8 @@ constexpr double kBeatTolerance = 0.010;    // a loop start this close after a b
 constexpr double kFallbackBeatPeriod = 0.5; // 120 BPM in 4/4 when there is no beat grid
 constexpr int kFallbackBeatsPerBar = 4;
 constexpr int kEndFade = 64;
+// A start waits until the aligned start's pre-roll and this many frames after it are resident.
+constexpr int64_t kStartAhead = static_cast<int64_t>(2 * kMaxRate * SPLITUNE_DSP_MAX_BLOCK);
 constexpr size_t kMaxVoices = 256;
 
 // A 20 ms sine click: 0.5 ms raised-cosine attack, 5 ms exponential decay, 2 ms tail fade.
@@ -65,25 +67,52 @@ void Engine::configure() {
 }
 
 Engine::~Engine() {
-  for (auto &stem : stems_) std::free(stem.pcm);
+  for (int stem = 0; stem < SPLITUNE_DSP_MAX_STEMS; ++stem) clearStem(stem);
 }
 
-int16_t *Engine::allocStem(int stem, int32_t frames) {
-  if (stem < 0 || stem >= SPLITUNE_DSP_MAX_STEMS || frames <= 0) return nullptr;
+bool Engine::initStem(int stem, int32_t frames, int32_t chunkFrames) {
+  if (stem < 0 || stem >= SPLITUNE_DSP_MAX_STEMS || frames <= 0 || chunkFrames <= 0) return false;
   clearStem(stem);
   auto &slot = stems_[static_cast<size_t>(stem)];
-  slot.pcm = static_cast<int16_t *>(std::calloc(static_cast<size_t>(frames) * 2, sizeof(int16_t)));
-  if (slot.pcm == nullptr) return nullptr;
+  const int32_t count = static_cast<int32_t>((static_cast<int64_t>(frames) + chunkFrames - 1) / chunkFrames);
+  slot.chunks = static_cast<int16_t **>(std::calloc(static_cast<size_t>(count), sizeof(int16_t *)));
+  if (slot.chunks == nullptr) return false;
+  slot.chunkCount = count;
+  slot.chunkFrames = chunkFrames;
   slot.frames = frames;
   duration_ = std::max<int64_t>(duration_, frames);
-  return slot.pcm;
+  return true;
+}
+
+int16_t *Engine::allocChunk(int stem, int32_t index) {
+  if (stem < 0 || stem >= SPLITUNE_DSP_MAX_STEMS) return nullptr;
+  auto &slot = stems_[static_cast<size_t>(stem)];
+  if (index < 0 || index >= slot.chunkCount) return nullptr;
+  int16_t *&chunk = slot.chunks[index];
+  if (chunk == nullptr) {
+    // Every chunk has the full size, so freed chunks are reused as they are.
+    chunk = static_cast<int16_t *>(
+        std::calloc(static_cast<size_t>(slot.chunkFrames) * 2, sizeof(int16_t)));
+  }
+  return chunk;
+}
+
+void Engine::freeChunk(int stem, int32_t index) {
+  if (stem < 0 || stem >= SPLITUNE_DSP_MAX_STEMS) return;
+  auto &slot = stems_[static_cast<size_t>(stem)];
+  if (index < 0 || index >= slot.chunkCount) return;
+  std::free(slot.chunks[index]);
+  slot.chunks[index] = nullptr;
 }
 
 void Engine::clearStem(int stem) {
   if (stem < 0 || stem >= SPLITUNE_DSP_MAX_STEMS) return;
   auto &slot = stems_[static_cast<size_t>(stem)];
-  std::free(slot.pcm);
-  slot.pcm = nullptr;
+  for (int32_t i = 0; i < slot.chunkCount; ++i) std::free(slot.chunks[i]);
+  std::free(slot.chunks);
+  slot.chunks = nullptr;
+  slot.chunkCount = 0;
+  slot.chunkFrames = 0;
   slot.frames = 0;
   duration_ = 0;
   for (const auto &s : stems_) duration_ = std::max(duration_, s.frames);
@@ -147,9 +176,9 @@ void Engine::setQuality(int quality) {
 void Engine::play(int countInBars) {
   if (transport_ != DSP_STOPPED || duration_ == 0) return;
   if (countInBars <= 0) {
-    alignedStart(startPosition_, outputFrame_);
-    transport_ = DSP_PLAYING;
-    pending_.push_back({DSP_EVENT_STARTED, 0, 0, 0, static_cast<double>(startPosition_)});
+    if (startOrWait(outputFrame_)) {
+      pending_.push_back({DSP_EVENT_STARTED, 0, 0, 0, static_cast<double>(startPosition_)});
+    }
     return;
   }
   double period;
@@ -165,7 +194,7 @@ void Engine::play(int countInBars) {
 }
 
 void Engine::pause() {
-  if (transport_ == DSP_COUNT_IN) {
+  if (transport_ == DSP_COUNT_IN || transport_ == DSP_WAITING) {
     clearCountIn();
     transport_ = DSP_STOPPED;
     pending_.push_back({DSP_EVENT_STOPPED, 0, 0, 0, static_cast<double>(startPosition_)});
@@ -214,14 +243,62 @@ void Engine::alignedStart(int64_t position, int64_t frame) {
   playingFrom_ = frame;
 }
 
+// Starts playing startPosition_ at output frame `frame` when the PCM it needs is resident;
+// otherwise waits (DSP_WAITING) and process() starts it at the first block where it is.
+bool Engine::startOrWait(int64_t frame) {
+  if (!covered(startPosition_, stretch_.outputSeekLength(static_cast<float>(rate_)) + kStartAhead)) {
+    transport_ = DSP_WAITING;
+    return false;
+  }
+  alignedStart(startPosition_, frame);
+  transport_ = DSP_PLAYING;
+  return true;
+}
+
+// Whether every stem's chunks over [from, to) are resident (frames past a stem's end are silence).
+bool Engine::resident(int64_t from, int64_t to) const {
+  for (const auto &stem : stems_) {
+    const int64_t lo = std::max<int64_t>(from, 0);
+    const int64_t hi = std::min(to, stem.frames);
+    if (lo >= hi) continue;
+    for (int64_t chunk = lo / stem.chunkFrames; chunk <= (hi - 1) / stem.chunkFrames; ++chunk) {
+      if (stem.chunks[chunk] == nullptr) return false;
+    }
+  }
+  return true;
+}
+
+// Whether read() can take `frames` frames from `position` without a missing chunk: the frames
+// themselves across loop wraps, and the frames before the loop start that the seam fades in.
+bool Engine::covered(int64_t position, int64_t frames) const {
+  while (frames > 0) {
+    if (loop_ && position == loopEnd_) position = loopStart_;
+    const int64_t end = loop_ && position < loopEnd_ ? std::min(loopEnd_, position + frames)
+                                                     : position + frames;
+    if (!resident(position, end)) return false;
+    if (loop_) {
+      const int64_t length = loopEnd_ - loopStart_;
+      const int64_t fadeFrom = std::max({position, loopEnd_ - crossfade_, loopStart_});
+      const int64_t fadeTo = std::min(end, loopEnd_);
+      if (fadeFrom < fadeTo && !resident(fadeFrom - length, fadeTo - length)) return false;
+    }
+    frames -= end - position;
+    position = end;
+  }
+  return true;
+}
+
 void Engine::mixAt(int64_t position, float gainScale, float &left, float &right) const {
   if (position < 0) return;
   for (const auto &stem : stems_) {
     if (position >= stem.frames) continue;
+    const int64_t chunk = position / stem.chunkFrames;
+    const int16_t *pcm = stem.chunks[chunk];
+    if (pcm == nullptr) continue; // only while fading out into a missing chunk (Action::Starve)
     const float gain = stem.gain * gainScale * (1.0f / 32768.0f);
-    const size_t index = static_cast<size_t>(position) * 2;
-    left += stem.pcm[index] * gain;
-    right += stem.pcm[index + 1] * gain;
+    const size_t index = static_cast<size_t>(position - chunk * stem.chunkFrames) * 2;
+    left += pcm[index] * gain;
+    right += pcm[index + 1] * gain;
   }
 }
 
@@ -264,12 +341,14 @@ void Engine::process(int frames) {
     const int64_t untilDownbeat = downbeatFrame_ - outputFrame_;
     if (untilDownbeat < frames) {
       done = static_cast<int>(std::max<int64_t>(0, untilDownbeat));
-      alignedStart(startPosition_, outputFrame_ + done);
-      transport_ = DSP_PLAYING;
-      emit(DSP_EVENT_STARTED, done, true, static_cast<double>(startPosition_));
+      if (startOrWait(outputFrame_ + done)) {
+        emit(DSP_EVENT_STARTED, done, true, static_cast<double>(startPosition_));
+      }
     } else {
       done = frames;
     }
+  } else if (transport_ == DSP_WAITING && startOrWait(outputFrame_)) {
+    emit(DSP_EVENT_STARTED, 0, false, static_cast<double>(startPosition_));
   }
   if (transport_ == DSP_PLAYING && done < frames) renderPlaying(done, frames - done);
   renderClicks(frames);
@@ -278,12 +357,15 @@ void Engine::process(int frames) {
 
 void Engine::renderPlaying(int offset, int frames) {
   const int64_t from = blockStart_ + offset;
-  const Action action = action_;
+  Action action = action_;
   action_ = Action::None;
 
   const double wanted = rate_ * frames + carry_;
   const int inputFrames = static_cast<int>(wanted);
   carry_ = wanted - inputFrames;
+  // Running into a chunk that isn't resident: this block (already in the stretcher, so still
+  // real audio) fades out and playback waits at the heard position for the chunk.
+  if (action == Action::None && !covered(readPosition_, inputFrames)) action = Action::Starve;
   read(inputFrames);
 
   struct Channels {
@@ -312,11 +394,15 @@ void Engine::renderPlaying(int offset, int frames) {
     startPosition_ = heardEnd;
     transport_ = DSP_STOPPED;
     emit(DSP_EVENT_STOPPED, offset + frames - 1, false, static_cast<double>(heardEnd));
+  } else if (action == Action::Starve) {
+    startPosition_ = heardEnd;
+    transport_ = DSP_WAITING;
   } else {
     if (action == Action::Reconfigure) configure();
     startPosition_ = action == Action::Seek ? actionTarget_ : heardEnd;
-    alignedStart(startPosition_, from + frames);
-    pending_.push_back({DSP_EVENT_STARTED, 0, 0, 0, static_cast<double>(startPosition_)});
+    if (startOrWait(from + frames)) {
+      pending_.push_back({DSP_EVENT_STARTED, 0, 0, 0, static_cast<double>(startPosition_)});
+    }
   }
 }
 
