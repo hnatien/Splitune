@@ -29,12 +29,15 @@ export interface LifecycleConfig {
   nightlyAt: TimeOfDay // local time of the Mac
   exportTtlS: number
   dump?: { dir: string; keep: number; databaseUrl: string; bin: string }
-  digest?: {
-    to: string
+  // The daily digest runs wherever the lifecycle jobs do; it is emailed only with `email`.
+  digest: {
     at: TimeOfDay
-    from: string
-    smtp: { host: string; port: number; secure: boolean; user?: string; password?: string }
     cacheDir: string
+    email?: {
+      to: string
+      from: string
+      smtp: { host: string; port: number; secure: boolean; user?: string; password?: string }
+    }
   }
 }
 
@@ -125,6 +128,10 @@ function lifecycleFromEnv(env: NodeJS.ProcessEnv, maintenanceUrl: string): Lifec
     expireRawUploads: flag(LIFECYCLE_EXPIRE_RAW_UPLOADS, 'LIFECYCLE_EXPIRE_RAW_UPLOADS'),
     nightlyAt: timeOfDay(LIFECYCLE_NIGHTLY_AT, '03:30', 'LIFECYCLE_NIGHTLY_AT'),
     exportTtlS: DAY_S,
+    digest: {
+      at: timeOfDay(DIGEST_AT, '08:00', 'DIGEST_AT'),
+      cacheDir: expandHome(ML_CACHE_DIR || '~/.cache/splitune/ml'),
+    },
   }
   if (PG_DUMP_DIR) {
     config.dump = {
@@ -136,9 +143,8 @@ function lifecycleFromEnv(env: NodeJS.ProcessEnv, maintenanceUrl: string): Lifec
   }
   if (DIGEST_EMAIL_TO) {
     if (!SMTP_HOST || !EMAIL_FROM) throw new Error('DIGEST_EMAIL_TO needs SMTP_HOST and EMAIL_FROM')
-    config.digest = {
+    config.digest.email = {
       to: DIGEST_EMAIL_TO,
-      at: timeOfDay(DIGEST_AT, '08:00', 'DIGEST_AT'),
       from: EMAIL_FROM,
       smtp: {
         host: SMTP_HOST,
@@ -147,7 +153,6 @@ function lifecycleFromEnv(env: NodeJS.ProcessEnv, maintenanceUrl: string): Lifec
         ...(SMTP_USER ? { user: SMTP_USER } : {}),
         ...(SMTP_PASSWORD ? { password: SMTP_PASSWORD } : {}),
       },
-      cacheDir: expandHome(ML_CACHE_DIR || '~/.cache/splitune/ml'),
     }
   }
   return config

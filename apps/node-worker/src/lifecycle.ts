@@ -2,7 +2,7 @@ import { type Database, queue } from '@splitune/db'
 import { type Storage, stemFilesPrefix } from '@splitune/storage'
 import { backupDatabase } from './backup.ts'
 import type { LifecycleConfig } from './config.ts'
-import { sendDigest } from './digest.ts'
+import { runDigest } from './digest.ts'
 import type { Logger } from './log.ts'
 import type { ScheduledJob } from './scheduler.ts'
 
@@ -105,12 +105,10 @@ export function lifecycleJobs(s: LifecycleServices): ScheduledJob[] {
   if (dump) {
     jobs.push({ name: 'pg-dump', cadence: nightly, run: () => backupDatabase(dump) })
   }
-  if (digest) {
-    jobs.push({
-      name: 'daily-digest',
-      cadence: { every: 'day', at: digest.at },
-      run: () => sendDigest(s, digest),
-    })
-  }
+  jobs.push({
+    name: 'daily-digest',
+    cadence: { every: 'day', at: digest.at },
+    run: () => runDigest(s, digest),
+  })
   return jobs
 }

@@ -16,6 +16,7 @@ import sys
 from types import ModuleType
 from typing import Any, Protocol, TextIO, cast
 
+from .device import device_class, torch_device
 from .errors import StageError
 from .logs import configure_logging
 from .stage_api import StageDescription, StageJob, StageOutput
@@ -52,11 +53,15 @@ def handle(method: str, params: dict[str, Any]) -> dict[str, Any]:
     if method == "ping":
         return {"pid": os.getpid()}
     if method == "describe":
-        stage = _stage(str(params["stage"]))
+        name = str(params["stage"])
         inputs = cast(dict[str, str], params.get("inputs") or {})
-        return stage.describe(cast(dict[str, Any], params["params"]), inputs).model_dump(
-            mode="json"
-        )
+        description = _stage(name).describe(cast(dict[str, Any], params["params"]), inputs)
+        # A torch model's output differs between CUDA, MPS and CPU: the device enters the cache
+        # key. Stages that run part of a model in fp16 report their own (`separate`); the
+        # onnx-cpu island runs on the CPU everywhere and keeps its keys.
+        if description.device is None and STAGES[name].island != "onnx-cpu":
+            description.device = device_class(torch_device())
+        return description.model_dump(mode="json")
     if method == "run":
         job = StageJob.model_validate(params["job"])
         return _stage(job.stage).run(job).model_dump(mode="json")

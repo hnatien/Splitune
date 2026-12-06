@@ -5,16 +5,20 @@ import nodemailer from 'nodemailer'
 import type { LifecycleConfig } from './config.ts'
 import type { LifecycleServices } from './lifecycle.ts'
 
-// Daily digest email (16 §4 at personal scale): yesterday's failures, the queue backlog, disk
-// growth (database, bucket, the Mac's ML cache and dumps), the R2 bucket against its 10 GB-month
-// free tier (25 §1) and workers that are offline or kept analyses waiting. Counts, sizes and
-// machine codes only — no titles, emails or keys.
+// Daily digest (16 §4 at personal scale): yesterday's failures, the queue backlog, disk growth
+// (database, bucket, the Mac's ML cache and dumps), the R2 bucket against its 10 GB-month free tier
+// (25 §1), the age of the last database dump and workers that are offline or kept analyses
+// waiting. Counts, sizes and machine codes only — no titles, emails or keys. It runs whether or not
+// email is configured: its findings go to schedule_runs and, when there is something to look at,
+// to a structured warning in the log; email is one more way to read them.
 
-type Digest = NonNullable<LifecycleConfig['digest']>
+type Digest = LifecycleConfig['digest']
 type Facts = Awaited<ReturnType<typeof queue.lifecycle.digestFacts>>
 
 export const R2_FREE_BYTES = 10 * 1000 ** 3
 const OFFLINE_AFTER_S = 120
+const BACKLOG_STALE_S = 30 * 60
+const DUMP_STALE_S = 48 * 3600
 const DAY_MS = 86_400_000
 
 export interface Sizes {
@@ -61,14 +65,36 @@ export function renderDigest(
   sizes: Sizes,
   previous: Record<string, unknown> | null,
   day: string,
-): { subject: string; text: string; problems: number } {
+): { subject: string; text: string; problems: number; warnings: string[] } {
   const before = (key: keyof Sizes) => previous?.[key]
   const lines: string[] = []
   const offline = facts.workers.filter((w) => w.heartbeat_age_s > OFFLINE_AFTER_S)
+  const stalled = facts.backlog.filter((row) => row.oldestS > BACKLOG_STALE_S)
   const failed = facts.failedJobs.reduce((sum, row) => sum + row.count, 0)
   const bucketPct = (100 * sizes.bucket_bytes) / R2_FREE_BYTES
+  const dumpStale = facts.lastDump === null || facts.lastDump.ageS > DUMP_STALE_S
+  // One short line per problem: the log's warning, for a reader without the email.
+  const warnings = [
+    ...(failed > 0 ? [`${failed} failed jobs`] : []),
+    ...facts.failedSchedules.map((row) => `${row.name} failed: ${row.errorCode ?? 'no code'}`),
+    ...offline.map((w) => `${w.worker_id} offline ${hoursOrMinutes(w.heartbeat_age_s)}`),
+    ...stalled.map((row) => `${row.runner} backlog waiting ${hoursOrMinutes(row.oldestS)}`),
+    ...(dumpStale
+      ? [
+          facts.lastDump === null
+            ? 'no database dump has ever finished'
+            : `last database dump ${hoursOrMinutes(facts.lastDump.ageS)} ago`,
+        ]
+      : []),
+    ...(bucketPct >= 80 ? [`R2 bucket at ${bucketPct.toFixed(1)} % of the free tier`] : []),
+  ]
   const problems =
-    failed + facts.failedSchedules.length + offline.length + (bucketPct >= 80 ? 1 : 0)
+    failed +
+    facts.failedSchedules.length +
+    offline.length +
+    stalled.length +
+    (dumpStale ? 1 : 0) +
+    (bucketPct >= 80 ? 1 : 0)
 
   lines.push(`Splitune daily digest for ${day} (last 24 hours).`, '')
   lines.push('Analyses finished')
@@ -86,7 +112,10 @@ export function renderDigest(
   lines.push('', 'Queue backlog (runnable now)')
   if (facts.backlog.length === 0) lines.push('  empty')
   for (const row of facts.backlog) {
-    lines.push(`  ${row.runner}: ${row.queued} queued, oldest ${Math.round(row.oldestS / 60)} min`)
+    const flag = row.oldestS > BACKLOG_STALE_S ? ' — WAITING OVER 30 MIN' : ''
+    lines.push(
+      `  ${row.runner}: ${row.queued} queued, oldest ${Math.round(row.oldestS / 60)} min${flag}`,
+    )
   }
   lines.push('', 'Workers')
   if (facts.workers.length === 0) lines.push('  none has ever reported')
@@ -97,6 +126,18 @@ export function renderDigest(
     )
   }
   lines.push(`  Analyses that waited for an offline worker: ${facts.waitingEvents}`)
+  lines.push('', 'Database backup (nightly pg-dump on the worker with PG_DUMP_DIR)')
+  if (facts.lastDump === null) {
+    lines.push('  WARNING: no dump has ever finished')
+  } else {
+    const outcome = facts.lastDump.status === 'done' ? 'succeeded' : 'failed'
+    const age = hoursOrMinutes(facts.lastDump.ageS)
+    lines.push(
+      dumpStale
+        ? `  WARNING: the last run (${outcome}) finished ${age} ago, over 48 h`
+        : `  Last run ${outcome}, ${age} ago`,
+    )
+  }
   lines.push('', 'Storage')
   lines.push(`  Database: ${growth(sizes.database_bytes, before('database_bytes'))}`)
   lines.push(
@@ -107,10 +148,13 @@ export function renderDigest(
     lines.push(`  Database dumps: ${growth(sizes.dumps_bytes, before('dumps_bytes'))}`)
   }
   const subject = `Splitune digest ${day}: ${problems === 0 ? 'all quiet' : `${problems} to look at`}`
-  return { subject, text: `${lines.join('\n')}\n`, problems }
+  return { subject, text: `${lines.join('\n')}\n`, problems, warnings }
 }
 
-export async function sendDigest(s: LifecycleServices, digest: Digest, now = new Date()) {
+const hoursOrMinutes = (seconds: number) =>
+  seconds >= 7200 ? `${Math.round(seconds / 3600)} h` : `${Math.round(seconds / 60)} min`
+
+export async function runDigest(s: LifecycleServices, digest: Digest, now = new Date()) {
   const { lifecycle } = queue
   const facts = await lifecycle.digestFacts(s.maintenance, new Date(now.getTime() - DAY_MS))
   const bucket = await s.storage.usage()
@@ -125,24 +169,28 @@ export async function sendDigest(s: LifecycleServices, digest: Digest, now = new
   const previous =
     (await lifecycle.scheduledRuns(s.maintenance)).find((r) => r.name === 'daily-digest')
       ?.lastResult ?? null
-  const { subject, text, problems } = renderDigest(
+  const { subject, text, problems, warnings } = renderDigest(
     facts,
     sizes,
     previous,
     now.toISOString().slice(0, 10),
   )
-  const transport = nodemailer.createTransport({
-    host: digest.smtp.host,
-    port: digest.smtp.port,
-    secure: digest.smtp.secure,
-    ...(digest.smtp.user && digest.smtp.password
-      ? { auth: { user: digest.smtp.user, pass: digest.smtp.password } }
-      : {}),
-  })
-  try {
-    await transport.sendMail({ from: digest.from, to: digest.to, subject, text })
-  } finally {
-    transport.close()
+  if (problems > 0) s.log.warn('daily digest has problems', { problems, warnings })
+  const { email } = digest
+  if (email) {
+    const transport = nodemailer.createTransport({
+      host: email.smtp.host,
+      port: email.smtp.port,
+      secure: email.smtp.secure,
+      ...(email.smtp.user && email.smtp.password
+        ? { auth: { user: email.smtp.user, pass: email.smtp.password } }
+        : {}),
+    })
+    try {
+      await transport.sendMail({ from: email.from, to: email.to, subject, text })
+    } finally {
+      transport.close()
+    }
   }
-  return { ...sizes, problems }
+  return { ...sizes, problems, warnings, emailed: email !== undefined }
 }
