@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { Database, Executor } from '../client.ts'
 import {
   analyses,
@@ -115,6 +115,44 @@ export async function stemsToSweep(
     .limit(limit)
 }
 
+// Stems artefacts of analyses that a newer finished (done or partial) analysis of the same song has
+// replaced since before `supersededBefore`. The app only ever serves a song's latest analysis, or
+// its newest finished one while the latest has not finished (songs.open), so nothing reaches these
+// stems any more; a newer analysis that reuses their stage run copies the files (or recomputes
+// them when they are gone). Only analyses that have ended are swept, and never shared examples.
+export async function supersededStemsToSweep(
+  db: Executor,
+  { supersededBefore, limit }: { supersededBefore: Date; limit: number },
+): Promise<StemsCandidate[]> {
+  return db
+    .select({
+      artefactId: artefacts.id,
+      userId: artefacts.userId,
+      songId: analyses.songId,
+      analysisId: artefacts.analysisId,
+      objectKey: artefacts.objectKey,
+    })
+    .from(artefacts)
+    .innerJoin(analyses, eq(analyses.id, artefacts.analysisId))
+    .where(
+      and(
+        eq(artefacts.kind, 'stems'),
+        isNull(artefacts.purgedAt),
+        sql`${artefacts.objectKey} like 'u/%'`,
+        inArray(analyses.status, ['done', 'partial', 'failed', 'cancelled']),
+        sql`exists (
+          select 1 from analyses newer
+          where newer.song_id = ${analyses.songId}
+            and newer.created_at > ${analyses.createdAt}
+            and newer.status in ('done', 'partial')
+            and newer.finished_at < ${supersededBefore}
+        )`,
+      ),
+    )
+    .orderBy(asc(artefacts.createdAt))
+    .limit(limit)
+}
+
 // Records that the sweeper deleted a stems artefact's audio (the row and stems.json stay).
 export async function markStemsPurged(
   db: Database,
@@ -195,6 +233,98 @@ export async function nullStaleYoutubeTitles(db: Database, olderThan: Date): Pro
     if (touched.length > 0) await audit(tx, 'youtube_titles.nulled', null, { rows: touched.length })
     return touched.length
   })
+}
+
+// --- Retention of operational rows (15 §3, 16 §6) ---------------------------------------------
+
+// Rows per delete statement. Each batch commits on its own, so no statement holds many row locks
+// or one long snapshot; the loop ends with the first short batch.
+export const RETENTION_BATCH = 5000
+
+async function deleteInBatches(db: Database, batch: number, statement: SQL): Promise<number> {
+  let deleted = 0
+  for (;;) {
+    const rows = (await db.execute(statement)).rowCount ?? 0
+    deleted += rows
+    if (rows < batch) return deleted
+  }
+}
+
+// Progress events of analyses that have ended, older than `before`. `stage.failed` events stay:
+// the practice screen replays them for the fallback a stage took, which stage_runs does not keep.
+// The SSE stream of an ended analysis then replays those and closes (its status is terminal).
+export async function pruneJobEvents(
+  db: Database,
+  { before, batch = RETENTION_BATCH }: { before: Date; batch?: number },
+): Promise<number> {
+  return deleteInBatches(
+    db,
+    batch,
+    sql`delete from job_events where id in (
+      select e.id from job_events e join analyses a on a.id = e.analysis_id
+      where e.at < ${before}
+        and a.status in ('done', 'partial', 'failed', 'cancelled')
+        and e.event ->> 'type' <> 'stage.failed'
+      order by e.id
+      limit ${batch})`,
+  )
+}
+
+// Ended account jobs (delete_prefix, data_export, delete_account) created before `before` that no
+// job lists as a dependency. Analysis jobs are kept while their analysis exists: the API builds an
+// analysis' stage list from them and finds a URL song's download in its url_import job, so they go
+// with the analysis (song or account deletion).
+export async function pruneAccountJobs(
+  db: Database,
+  { before, batch = RETENTION_BATCH }: { before: Date; batch?: number },
+): Promise<number> {
+  return deleteInBatches(
+    db,
+    batch,
+    sql`delete from jobs where id in (
+      select j.id from jobs j
+      where j.analysis_id is null
+        and j.status in ('done', 'failed', 'cancelled')
+        and j.created_at < ${before}
+        and not exists (
+          select 1 from jobs d
+          where d.depends_on @> array[j.id] or d.soft_depends_on @> array[j.id]
+        )
+      order by j.id
+      limit ${batch})`,
+  )
+}
+
+// Rate-limit counters whose window started before `before` (older than the longest window, so the
+// next request starts a new window either way). The outer condition is checked again on a row a
+// request has just reset, so a live window is never deleted.
+export async function pruneRateLimits(
+  db: Database,
+  { before, batch = RETENTION_BATCH }: { before: Date; batch?: number },
+): Promise<number> {
+  return deleteInBatches(
+    db,
+    batch,
+    sql`delete from rate_limits where window_start < ${before} and key in (
+      select key from rate_limits where window_start < ${before}
+      order by window_start
+      limit ${batch})`,
+  )
+}
+
+// Product events older than `before` (16 §6: kept 12 months).
+export async function pruneAnalyticsEvents(
+  db: Database,
+  { before, batch = RETENTION_BATCH }: { before: Date; batch?: number },
+): Promise<number> {
+  return deleteInBatches(
+    db,
+    batch,
+    sql`delete from analytics_events where id in (
+      select id from analytics_events where at < ${before}
+      order by id
+      limit ${batch})`,
+  )
 }
 
 // --- Data export (15 §4) ----------------------------------------------------------------------
