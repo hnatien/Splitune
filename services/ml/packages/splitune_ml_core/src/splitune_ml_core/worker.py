@@ -11,10 +11,12 @@ from __future__ import annotations
 import logging
 import os
 import signal
+import subprocess
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import FrameType
 
 import psycopg
@@ -31,6 +33,26 @@ from .stages import Slot, kinds_for
 from .storage import Storage
 
 log = logging.getLogger("splitune.worker")
+
+
+def code_version() -> str:
+    """worker_heartbeats.version: the checkout's commit, so a worker's code can be compared with
+    the app's deploy (status.md "Production"); the package version where git can't tell."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return __version__
+    return done.stdout.strip() or __version__
+
+
+CODE_VERSION = code_version()
 
 
 class Wakeup:
@@ -185,7 +207,7 @@ class Worker:
                       heartbeat_at = now(),
                       started_at = case when %s then now() else worker_heartbeats.started_at end
                 """,
-                [self.settings.worker_id, self.settings.ml_host, __version__, first],
+                [self.settings.worker_id, self.settings.ml_host, CODE_VERSION, first],
             )
 
     def housekeeping(self) -> None:
