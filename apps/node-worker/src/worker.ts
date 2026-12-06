@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { inSpan } from '@splitune/analytics/tracing'
 import { queue } from '@splitune/db'
 import type { WorkerConfig } from './config.ts'
@@ -13,7 +14,24 @@ import type { Scheduler } from './scheduler.ts'
 
 export const KINDS = ['finalize', 'delete_prefix']
 export const PRIVACY_KINDS = [EXPORT_KIND, DELETE_ACCOUNT_KIND]
-export const WORKER_VERSION = '0.0.0'
+
+/** worker_heartbeats.version: the checkout's commit, so a worker's code can be compared with the
+ * app's deploy (status.md "Production"); the package version where git can't tell. */
+export function codeVersion(): string {
+  try {
+    const commit = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 5000,
+    }).trim()
+    return commit || '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
+
+export const WORKER_VERSION = codeVersion()
 
 export class NodeWorker {
   private stopping = false
