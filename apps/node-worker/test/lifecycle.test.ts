@@ -21,8 +21,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import { z } from 'zod'
 import { backupDatabase, pgDumpTarget } from '../src/backup.ts'
 import type { LifecycleConfig } from '../src/config.ts'
-import { renderDigest, sendDigest } from '../src/digest.ts'
-import { expireExports, sweepStems } from '../src/lifecycle.ts'
+import { renderDigest, runDigest } from '../src/digest.ts'
+import { expireExports, lifecycleJobs, sweepStems } from '../src/lifecycle.ts'
 import { createLogger } from '../src/log.ts'
 import { LifecycleError, lastDueAt, Scheduler } from '../src/scheduler.ts'
 import { loadViews } from '../src/views.ts'
@@ -59,6 +59,7 @@ const config: LifecycleConfig = {
   expireRawUploads: false,
   nightlyAt: { hour: 3, minute: 30 },
   exportTtlS: 86_400,
+  digest: { at: { hour: 8, minute: 0 }, cacheDir: join(tmpdir(), 'splitune-no-such-cache') },
 }
 const services = { maintenance, storage, log, config }
 const users: string[] = []
@@ -471,16 +472,17 @@ describe('daily digest', () => {
     waitingEvents: 4,
     databaseBytes: 50_000_000,
     failedSchedules: [{ name: 'pg-dump', errorCode: 'pg_dump_failed' }],
+    lastDump: { status: 'failed', ageS: 3600 },
+  }
+  const sizes = {
+    database_bytes: 50_000_000,
+    bucket_bytes: 8_500_000_000,
+    bucket_objects: 1200,
+    cache_bytes: 2_000_000_000,
+    dumps_bytes: null,
   }
 
   it('reports failures, backlog, offline workers and growth against yesterday', () => {
-    const sizes = {
-      database_bytes: 50_000_000,
-      bucket_bytes: 8_500_000_000,
-      bucket_objects: 1200,
-      cache_bytes: 2_000_000_000,
-      dumps_bytes: null,
-    }
     const { subject, text, problems } = renderDigest(
       facts,
       sizes,
@@ -497,21 +499,87 @@ describe('daily digest', () => {
     expect(text).toContain('Analyses that waited for an offline worker: 4')
     expect(text).toContain('Database: 50.0 MB (+5.0 MB in a day)')
     expect(text).toContain('85.0 % of the 10 GB-month free tier')
+    expect(text).toContain('Last run failed, 60 min ago')
+  })
+
+  it('flags a backlog older than 30 minutes and a missing or stale database dump', () => {
+    const quiet = {
+      ...facts,
+      failedJobs: [],
+      failedSchedules: [],
+      workers: [{ worker_id: 'node-pc', runner: 'node', heartbeat_age_s: 30 }],
+      backlog: [{ runner: 'python' as const, queued: 1, oldestS: 1801 }],
+    }
+    const small = { ...sizes, bucket_bytes: 0 }
+    const day = '2026-12-07'
+    const fresh = renderDigest(
+      { ...quiet, lastDump: { status: 'done', ageS: 47 * 3600 } },
+      small,
+      null,
+      day,
+    )
+    expect(fresh.text).toContain('python: 1 queued, oldest 30 min — WAITING OVER 30 MIN')
+    expect(fresh.text).toContain('Last run succeeded, 47 h ago')
+    expect(fresh.warnings).toEqual(['python backlog waiting 30 min'])
+    expect(fresh.problems).toBe(1)
+
+    const stale = renderDigest(
+      { ...quiet, backlog: [], lastDump: { status: 'done', ageS: 40 * 86_400 } },
+      small,
+      null,
+      day,
+    )
+    expect(stale.text).toContain('WARNING: the last run (succeeded) finished 960 h ago, over 48 h')
+    expect(stale.warnings).toEqual(['last database dump 960 h ago'])
+    expect(stale.subject).toBe('Splitune digest 2026-12-07: 1 to look at')
+
+    const never = renderDigest({ ...quiet, backlog: [], lastDump: null }, small, null, day)
+    expect(never.text).toContain('WARNING: no dump has ever finished')
+    expect(never.warnings).toEqual(['no database dump has ever finished'])
+  })
+
+  it('runs without email: records its findings and logs a structured warning', async () => {
+    expect(lifecycleJobs(services).map((j) => j.name)).toContain('daily-digest')
+    const before = logs.length
+    const result = await runDigest(services, config.digest)
+    expect(result.emailed).toBe(false)
+    expect(result.warnings).toContain('no database dump has ever finished')
+    const warned = logs
+      .slice(before)
+      .map((line) => JSON.parse(line) as { msg: string; warnings?: string[] })
+      .find((line) => line.msg === 'daily digest has problems')
+    expect(warned).toMatchObject({ level: 'warn', problems: result.problems })
+    expect(warned?.warnings).toEqual(result.warnings)
+  })
+
+  it('reads the last pg-dump run from its schedule row', async () => {
+    await queue.lifecycle.claimScheduledRun(maintenance, 'pg-dump', new Date())
+    await queue.lifecycle.finishScheduledRun(maintenance, 'pg-dump', {
+      status: 'done',
+      result: { dump_bytes: 1 },
+    })
+    const facts = await queue.lifecycle.digestFacts(maintenance, new Date(Date.now() - DAY))
+    expect(facts.lastDump?.status).toBe('done')
+    expect(facts.lastDump?.ageS).toBeLessThan(60)
+    const result = await runDigest(services, config.digest)
+    expect(result.warnings).not.toContain('no database dump has ever finished')
   })
 
   it('sends the digest by SMTP', async () => {
     const smtp = await smtpCatcher()
     try {
       const to = `digest-${randomUUID().slice(0, 8)}@test.splitune.localhost`
-      const result = await sendDigest(services, {
-        to,
-        at: { hour: 8, minute: 0 },
-        from: 'Splitune <no-reply@splitune.localhost>',
-        smtp: { host: '127.0.0.1', port: smtp.port, secure: false },
-        cacheDir: join(tmpdir(), 'splitune-no-such-cache'),
+      const result = await runDigest(services, {
+        ...config.digest,
+        email: {
+          to,
+          from: 'Splitune <no-reply@splitune.localhost>',
+          smtp: { host: '127.0.0.1', port: smtp.port, secure: false },
+        },
       })
       expect(result.bucket_objects).toBeGreaterThanOrEqual(0)
       expect(result.cache_bytes).toBeNull()
+      expect(result.emailed).toBe(true)
       expect(smtp.messages).toHaveLength(1)
       expect(smtp.messages[0]?.to).toBe(`<${to}>`)
       expect(smtp.messages[0]?.data).toMatch(/^Subject: Splitune digest \d{4}-\d{2}-\d{2}: /m)

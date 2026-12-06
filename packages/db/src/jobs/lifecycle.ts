@@ -437,6 +437,15 @@ export async function digestFacts(db: Database, since: Date) {
     .select({ name: scheduleRuns.name, errorCode: scheduleRuns.lastErrorCode })
     .from(scheduleRuns)
     .where(eq(scheduleRuns.lastStatus, 'failed'))
+  // The nightly pg-dump runs only on a worker with PG_DUMP_DIR; its schedule row says, from any
+  // worker, how long ago it last finished and whether that run succeeded (null: it never ran).
+  const [lastDump] = await db
+    .select({
+      status: scheduleRuns.lastStatus,
+      ageS: sql<number>`extract(epoch from now() - ${scheduleRuns.lastFinishedAt})::int`,
+    })
+    .from(scheduleRuns)
+    .where(and(eq(scheduleRuns.name, 'pg-dump'), sql`${scheduleRuns.lastFinishedAt} is not null`))
   return {
     failedJobs,
     analysesByStatus,
@@ -445,5 +454,6 @@ export async function digestFacts(db: Database, since: Date) {
     waitingEvents: waiting.rows[0]?.count ?? 0,
     databaseBytes: Number(size?.bytes ?? 0),
     failedSchedules,
+    lastDump: lastDump ?? null,
   }
 }
