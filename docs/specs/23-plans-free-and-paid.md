@@ -15,7 +15,7 @@ The packaging decision that `14-auth-billing-and-entitlements.md` enforces. It r
 - **Two plans at launch: Free and Plus** ($9.99/month or $79.99/year as the starting point; test $8–12/month). Teacher and Family plans come later.
 - **Free is a real practice app, not a demo.** Every practice tool works for free on example songs and on every song the user has already analysed: loop, slow-down, count-in, metronome, mixer, chord strip, tab view, edits, level toggle, pedal control. Users punish competitors for gating exactly these (Chordify slow/loop, Moises "paywall at the door").
 - **What Free limits is new *full* analyses,** because each one costs us ~$0.25–0.45 in vendor separation. Free gets **one Welcome analysis** (full: isolated part + minus-one + tab) and **5 Lite analyses per month** (beat grid + chords + key on the full mix; ~$0.01 each, self-hosted).
-- **Plus pays for volume and depth:** 15 full analyses/month, unlimited Lite (fair use), extra instruments per song, priority processing, and — as they ship in v1 — mic scoring, offline, export, advanced progress insights.
+- **Plus pays for volume and depth:** 15 full analyses/month, unlimited Lite (fair use), extra instruments per song (moot since doc 29: one analysis gives every part), priority processing, and — as they ship in v1 — mic scoring, offline, export, advanced progress insights.
 - **Never gated, ever:** watching the YouTube embed (Developer Policy III.F.3.a, pending QL1), the user's own data (library, edits, loops, export of personal data), and anything already given to Free (no take-backs).
 
 ## 1. Decision principles
