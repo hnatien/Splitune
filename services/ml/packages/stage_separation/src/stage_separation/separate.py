@@ -41,6 +41,7 @@ import numpy as np
 import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 from numpy.typing import NDArray
 from splitune_ml_core import contracts
+from splitune_ml_core.device import device_class
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.keys import canonical_json
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
@@ -168,12 +169,26 @@ def song_rule(params: dict[str, Any], rule: str) -> tuple[str, dict[str, Any]] |
     )
 
 
+def uses_autocast(params: dict[str, Any]) -> bool:
+    """Whether a model the plan may run sets `autocast` (fp16 on CUDA, `models.py`)."""
+    inferences: list[dict[str, Any]] = list(params["inference"].values())
+    for entry in [params, *params.get("rules", {}).values()]:
+        for check in ("solo_check", "fallback_when_silent"):
+            planned = entry.get(check)
+            if planned is not None and "inference" in planned:
+                inferences.append(planned["inference"])
+    return any(inference.get("autocast") for inference in inferences)
+
+
 def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
-    """`model_refs` name the chain's first model: the cache key follows the configured map."""
+    """`model_refs` name the chain's first model: the cache key follows the configured map. The
+    device class says whether this worker runs the plan in fp16 (CUDA autocast) or fp32."""
     cfg = config.load()
     effective = plan(cfg, params, read_tags(inputs))
     return StageDescription(
-        model_refs=[models.model_ref(cfg.models[effective["chain"][0]])], params=effective
+        model_refs=[models.model_ref(cfg.models[effective["chain"][0]])],
+        params=effective,
+        device=device_class(models.device(), half=uses_autocast(effective)),
     )
 
 

@@ -22,6 +22,9 @@ class StageDescription(BaseModel):
 
     model_refs: list[ModelRef]
     params: dict[str, Any]
+    # Device class and precision (`device.device_class`) for stages whose output depends on them;
+    # part of the cache key only, not of the artefact. None for CPU-only stages.
+    device: str | None = None
 
 
 class StageJob(BaseModel):

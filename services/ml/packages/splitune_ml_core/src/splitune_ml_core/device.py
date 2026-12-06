@@ -50,6 +50,12 @@ def torch_device() -> DeviceName:
     raise StageError("device_invalid", retry=False)
 
 
+def device_class(device: str, *, half: bool = False) -> str:
+    """The device and precision a stage's output depends on, for its cache key: "cuda-fp16" when
+    the stage runs (part of) its model under fp16 autocast on CUDA, else "<device>-fp32"."""
+    return f"{device}-fp16" if half and device == "cuda" else f"{device}-fp32"
+
+
 def synchronize() -> None:
     """Blocks until all queued kernels on the active accelerator complete."""
     dev = torch_device()

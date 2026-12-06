@@ -3,8 +3,29 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-from splitune_ml_core.device import empty_cache, peak_memory, synchronize, torch_device
+from splitune_ml_core.device import (
+    device_class,
+    empty_cache,
+    peak_memory,
+    synchronize,
+    torch_device,
+)
 from splitune_ml_core.errors import StageError
+
+
+@pytest.mark.parametrize(
+    ("device", "half", "expected"),
+    [
+        ("cuda", True, "cuda-fp16"),
+        ("cuda", False, "cuda-fp32"),
+        ("mps", True, "mps-fp32"),  # autocast applies on CUDA only
+        ("cpu", False, "cpu-fp32"),
+    ],
+)
+def test_device_class_names_the_device_and_precision(
+    device: str, half: bool, expected: str
+) -> None:
+    assert device_class(device, half=half) == expected
 
 
 def test_torch_device_auto_picks_cuda(monkeypatch: pytest.MonkeyPatch) -> None:

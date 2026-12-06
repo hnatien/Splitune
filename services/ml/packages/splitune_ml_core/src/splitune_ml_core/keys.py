@@ -39,13 +39,19 @@ def cache_key(
     stage: str,
     model_refs: Sequence[ModelRef],
     params: dict[str, Any],
+    device: str | None = None,
 ) -> str:
-    """sha256(scope ‖ audio ‖ stage ‖ model_id@version ‖ weights_sha256 ‖ canonical_json(params)).
+    """sha256(scope ‖ audio ‖ stage ‖ model_id@version ‖ weights_sha256 ‖ canonical_json(params)
+    [‖ device]).
 
     `scope` is "global" (personal mode) or the user id. `audio_id` is the audio_hash, or for
-    decode (which produces it) the sha256 of the source file. Parts are newline-separated so
-    adjacent fields can't run into each other.
+    decode (which produces it) the sha256 of the source file. `device` is the device class and
+    precision of a stage whose output depends on them (e.g. "cuda-fp16"); stages that don't
+    (CPU-only ones) pass None and keep the key they had before it existed. Parts are
+    newline-separated so adjacent fields can't run into each other.
     """
     models = sorted(f"{m.model_id}@{m.version}:{m.weights_sha256}" for m in model_refs)
     parts = [scope, audio_id, stage, ",".join(models), canonical_json(params)]
+    if device is not None:
+        parts.append(device)
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()

@@ -640,6 +640,7 @@ def compute_key(
         stage=request.stage,
         model_refs=description.model_refs,
         params=description.params,
+        device=description.device,
     )
 
 
