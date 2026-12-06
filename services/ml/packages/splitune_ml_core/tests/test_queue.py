@@ -8,6 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from psycopg_pool import ConnectionPool
+from splitune_ml_core import devtools
 from splitune_ml_core import queue as q
 from splitune_ml_core.db import Connection, connect
 
@@ -55,6 +56,33 @@ def test_soft_dependencies_wait_for_any_outcome(owner: Connection, worker_conn: 
     after = q.claim(worker_conn, "python", "w")
     assert after is not None
     assert after.id == notes.id
+
+
+def test_pin_host_pins_only_the_analysis_python_jobs(
+    owner: Connection, worker_conn: Connection, user_id: str
+) -> None:
+    _, analysis_id = devtools.seed_analysis(owner, user_id)
+    _, other_id = devtools.seed_analysis(owner, user_id)
+    beats = q.enqueue(owner, "beats", "python", {}, analysis_id=analysis_id)
+    finalize = q.enqueue(owner, "finalize", "node", {}, analysis_id=analysis_id)
+    other = q.enqueue(owner, "beats", "python", {}, analysis_id=other_id, priority=200)
+
+    with worker_conn.transaction():
+        q.pin_host(worker_conn, analysis_id, "mac")
+        q.pin_host(worker_conn, analysis_id, "pc")  # the first pin wins
+    rows = owner.execute("select id, pinned_host from jobs").fetchall()
+    assert {int(r["id"]): r["pinned_host"] for r in rows} == {
+        beats.id: "mac",
+        finalize.id: None,
+        other.id: None,
+    }
+    claimed = q.claim(worker_conn, "python", "pc:cpu0", host="pc")
+    assert claimed is not None
+    assert claimed.id == other.id
+    assert q.claim(worker_conn, "python", "pc:cpu0", host="pc") is None
+    claimed = q.claim(worker_conn, "python", "mac:cpu0", host="mac")
+    assert claimed is not None
+    assert claimed.id == beats.id
 
 
 def test_heartbeat_and_complete_need_the_lock(owner: Connection, worker_conn: Connection) -> None:

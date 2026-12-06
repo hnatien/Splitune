@@ -142,9 +142,14 @@ def test_mock_chain_writes_fixtures_and_bookkeeping(
 ) -> None:
     _, analysis_id = devtools.seed_analysis(owner, user_id)
     decode_id, beats_id, _ = enqueue_chain(owner, storage, user_id, analysis_id, click_track())
-    start(running, Worker(make_settings(ML_MODE="mock")))
+    start(running, Worker(make_settings(ML_MODE="mock", ML_HOST="test-host")))
     jobs = wait_for(owner, [decode_id, beats_id])
     assert [jobs[decode_id]["status"], jobs[beats_id]["status"]] == ["done", "done"]
+    # decode pinned its analysis to this host: beats ran where the decoded audio is.
+    pins = owner.execute(
+        "select pinned_host, protocol from jobs where analysis_id = %s", [analysis_id]
+    ).fetchall()
+    assert pins == [{"pinned_host": "test-host", "protocol": 1}] * 2
 
     rows = artefact_rows(owner, analysis_id)
     assert [r["kind"] for r in rows] == ["beats", "probe"]
@@ -180,8 +185,8 @@ def test_mock_chain_writes_fixtures_and_bookkeeping(
     ).fetchone()
     assert song is not None
     assert song["audio_hash"] == beats["audio_hash"]
-    heartbeat = owner.execute("select runner from worker_heartbeats").fetchall()
-    assert {"runner": "python"} in heartbeat
+    heartbeat = owner.execute("select runner, hostname from worker_heartbeats").fetchall()
+    assert {"runner": "python", "hostname": "test-host"} in heartbeat
 
 
 def test_invalid_requests_fail_permanently(

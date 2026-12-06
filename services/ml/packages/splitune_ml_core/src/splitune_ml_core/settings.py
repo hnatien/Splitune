@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     log_level: str = Field(default="info", validation_alias="LOG_LEVEL")
 
     worker_id: str = Field(default_factory=_default_worker_id, validation_alias="ML_WORKER_ID")
+    # The machine whose disk holds this worker's ML_CACHE_DIR. Decode pins an analysis' python
+    # jobs to it (decoded audio and raw stems stay local), so it must be stable and shared by
+    # every worker process on the machine, and differ between machines.
+    ml_host: str = Field(
+        default_factory=socket.gethostname, min_length=1, validation_alias="ML_HOST"
+    )
     # 25-personal-mode.md §5: one GPU job at a time, at most two CPU jobs.
     gpu_slots: int = Field(
         default=1, ge=0, le=4, validation_alias=AliasChoices("ML_GPU_SLOTS", "ML_MPS_SLOTS")

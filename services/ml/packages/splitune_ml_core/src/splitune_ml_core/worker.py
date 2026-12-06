@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import os
 import signal
-import socket
 import threading
 import time
 from collections.abc import Callable
@@ -119,7 +118,9 @@ class Worker:
                 seen = self.wakeup.generation
                 try:
                     with self.pool.connection() as conn:
-                        job = q.claim(conn, "python", lock_id, slot.kinds)
+                        job = q.claim(
+                            conn, "python", lock_id, slot.kinds, host=self.settings.ml_host
+                        )
                 except psycopg.Error:
                     log.warning("claim failed; retrying", extra={"slot": slot.name})
                     self.stop.wait(self.settings.poll_interval_s)
@@ -184,7 +185,7 @@ class Worker:
                       heartbeat_at = now(),
                       started_at = case when %s then now() else worker_heartbeats.started_at end
                 """,
-                [self.settings.worker_id, socket.gethostname(), __version__, first],
+                [self.settings.worker_id, self.settings.ml_host, __version__, first],
             )
 
     def housekeeping(self) -> None:

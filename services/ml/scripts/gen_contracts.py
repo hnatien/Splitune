@@ -62,7 +62,8 @@ def run(*args: str | Path, stdin: str | None = None) -> str:
 
 
 def generate(schema: Path, output: Path) -> None:
-    version = json.loads(schema.read_text())["x-schema-version"]
+    bundle = json.loads(schema.read_text())
+    version, protocol = bundle["x-schema-version"], bundle["x-pipeline-protocol"]
     with tempfile.TemporaryDirectory() as tmp:
         generated = Path(tmp) / "_generated.py"
         run(
@@ -72,7 +73,10 @@ def generate(schema: Path, output: Path) -> None:
             f"--custom-file-header={HEADER}",
             *CODEGEN_ARGS,
         )
-        code = f'{generated.read_text()}\n\nSCHEMA_VERSION = "{version}"\n'
+        code = (
+            f'{generated.read_text()}\n\nSCHEMA_VERSION = "{version}"\n'
+            f"PIPELINE_PROTOCOL = {int(protocol)}\n"
+        )
     # Lint and format as if the code sat at its committed path, so the project's ruff settings
     # (including per-file ignores) apply wherever the output goes.
     as_path = f"--stdin-filename={DEFAULT_OUTPUT}"

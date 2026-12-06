@@ -172,7 +172,8 @@ async function insertRun(
 }
 
 // Runnable queued jobs (due, dependencies satisfied) whose runner has no fresh worker heartbeat
-// get one `analysis.waiting` event per stall: none is added while the newest event already says so.
+// (on the job's pinned host, if it has one) get one `analysis.waiting` event per stall: none is
+// added while the newest event already says so.
 async function noteWaitingInTx(
   tx: Transaction,
   userId: string,
@@ -191,6 +192,7 @@ async function noteWaitingInTx(
       and not exists (
         select 1 from worker_heartbeats w
         where w.runner = j.runner
+          and (j.pinned_host is null or w.hostname = j.pinned_host)
           and w.heartbeat_at > now() - make_interval(secs => ${WORKER_ONLINE_WITHIN_S})
       )
     order by j.id

@@ -72,6 +72,11 @@ def test_schema_version_matches_typescript() -> None:
     assert contracts.SCHEMA_VERSION == bundle["x-schema-version"] == "1.10.0"
 
 
+def test_pipeline_protocol_matches_typescript() -> None:
+    bundle = json.loads((FIXTURES.parent / "schema/contracts.json").read_text())
+    assert contracts.PIPELINE_PROTOCOL == bundle["x-pipeline-protocol"] == 1
+
+
 @pytest.mark.parametrize("version", ["1.0.0", "1.4.2", "1.10.0"])
 def test_assert_compatible_accepts_same_major(version: str) -> None:
     contracts.assert_compatible(version)
