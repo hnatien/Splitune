@@ -37,6 +37,9 @@ const Demo = () => (
             title: "Couldn't save the edit",
             description: 'The change is undone. Try again.',
             type: 'error',
+            // Kept open: the default 5 s timeout closed it before slow runs (the visual matrix
+            // under emulation) captured the state.
+            timeout: 0,
           })
         }
       >
