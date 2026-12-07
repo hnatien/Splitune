@@ -188,6 +188,11 @@ jobs:
           ffmpeg: "true"
           wasm: "true"
 
+      # The built server reads only ../../.env (`start`, Lighthouse's server), and without it every
+      # page answers 500; `pnpm run setup` makes it the same way on a new machine.
+      - name: .env from .env.example
+        run: cp .env.example .env
+
       # The combined server (web + API under /v1) Railway starts with `pnpm --filter @splitune/web start`.
       - name: Build the app server
         id: build
