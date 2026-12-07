@@ -1,5 +1,5 @@
 {
-  "$comment": "Executable spec of the job queue protocol (packages/db/README.md, 'Job queue protocol'), run by packages/db/test/queue-conformance.test.ts and services/ml/packages/splitune_ml_core/tests/test_queue_conformance.py. Jobs are named by label ('as'); clock steps and expect_rows are plain SQL as the table owner.",
+  "$comment": "Executable spec of the job queue protocol (packages/db/README.md, 'Job queue protocol'), run by packages/db/test/queue-conformance.test.ts and services/ml/packages/splitune_ml_core/tests/test_queue_conformance.py. Jobs are named by label ('as'); clock steps, pin and expect_rows are plain SQL as the table owner (production pins in decode's completion, services/ml executor).",
   "constants": {
     "backoff_base_s": 15,
     "backoff_max_s": 900,
@@ -501,6 +501,47 @@
           "unknown_in": "soft_depends_on"
         },
         { "op": "claim", "runner": "node", "worker": "n", "expect": null }
+      ]
+    },
+    {
+      "id": "claim_respects_pinned_host",
+      "description": "A job pinned to an ML host is claimed only by a worker on that host, whatever its priority; unpinned jobs go to any worker, with or without a host.",
+      "steps": [
+        { "op": "enqueue", "as": "free", "kind": "beats", "runner": "python" },
+        { "op": "enqueue", "as": "on_a", "kind": "beats", "runner": "python", "priority": 10 },
+        { "op": "enqueue", "as": "on_b", "kind": "beats", "runner": "python", "priority": 20 },
+        { "op": "enqueue", "as": "finalize", "kind": "finalize", "runner": "node" },
+        { "op": "pin", "job": "on_a", "host": "a" },
+        { "op": "pin", "job": "on_b", "host": "b" },
+        { "op": "claim", "runner": "python", "worker": "c", "host": "c", "expect": "free" },
+        { "op": "claim", "runner": "python", "worker": "c", "host": "c", "expect": null },
+        { "op": "claim", "runner": "python", "worker": "w", "expect": null },
+        { "op": "claim", "runner": "python", "worker": "b", "host": "b", "expect": "on_b" },
+        { "op": "claim", "runner": "python", "worker": "b", "host": "b", "expect": null },
+        { "op": "claim", "runner": "python", "worker": "a", "host": "a", "expect": "on_a" },
+        { "op": "claim", "runner": "node", "worker": "n", "expect": "finalize" }
+      ]
+    },
+    {
+      "id": "claim_skips_newer_protocol",
+      "description": "Jobs are enqueued with the current pipeline protocol (1); a worker claims only jobs whose protocol is at most its own, so a newer plan waits for an updated worker.",
+      "steps": [
+        { "op": "enqueue", "as": "current", "kind": "beats", "runner": "python" },
+        {
+          "op": "enqueue",
+          "as": "newer",
+          "kind": "beats",
+          "runner": "python",
+          "priority": 10,
+          "protocol": 2
+        },
+        {
+          "op": "expect_rows",
+          "rows": { "current": { "protocol": 1 }, "newer": { "protocol": 2 } }
+        },
+        { "op": "claim", "runner": "python", "worker": "old", "expect": "current" },
+        { "op": "claim", "runner": "python", "worker": "old", "expect": null },
+        { "op": "claim", "runner": "python", "worker": "new", "protocol": 2, "expect": "newer" }
       ]
     }
   ]

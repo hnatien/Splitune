@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -21,6 +21,10 @@ export function AppStory({
   seed?: (client: QueryClient) => void
 }) {
   const [client] = useState(() => {
+    // Stories have no API: a polling query (the library every 10 s while a song is analysed, a
+    // tile every 5 s) would fail and swap the seeded screen for its error state partway through a
+    // slow run. TanStack Query polls only while the window counts as focused.
+    focusManager.setFocused(false)
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     })

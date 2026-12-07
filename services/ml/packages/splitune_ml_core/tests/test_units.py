@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import signal
@@ -56,6 +57,28 @@ def test_cache_key_is_canonical_and_scoped() -> None:
     assert a != key({"model": "small0", "dbn": False})
     other = REF.model_copy(update={"weights_sha256": "b" * 64})
     assert a != key({"model": "final0", "dbn": False}, refs=[other])
+
+
+def test_the_device_class_enters_the_cache_key_only_when_given() -> None:
+    """Step 52: a CUDA worker's fp16 output never answers for the Mac's fp32 one, and a stage
+    without a device (CPU-only) keeps the key it had before the device was part of it."""
+    params = {"model": "final0", "dbn": False}
+
+    def key(device: str | None) -> str:
+        return cache_key(
+            scope="global",
+            audio_id="f" * 64,
+            stage="beats",
+            model_refs=[REF],
+            params=params,
+            device=device,
+        )
+
+    models = f"{REF.model_id}@{REF.version}:{REF.weights_sha256}"
+    before = "\n".join(["global", "f" * 64, "beats", models, '{"dbn":false,"model":"final0"}'])
+    assert key(None) == hashlib.sha256(before.encode()).hexdigest()
+    devices = [None, "cuda-fp16", "cuda-fp32", "mps-fp32", "cpu-fp32"]
+    assert len({key(d) for d in devices}) == len(devices)
 
 
 def test_logs_redact_urls_and_keep_fields() -> None:

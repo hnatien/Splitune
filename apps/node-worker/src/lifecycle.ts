@@ -2,7 +2,7 @@ import { type Database, queue } from '@splitune/db'
 import { type Storage, stemFilesPrefix } from '@splitune/storage'
 import { backupDatabase } from './backup.ts'
 import type { LifecycleConfig } from './config.ts'
-import { sendDigest } from './digest.ts'
+import { runDigest } from './digest.ts'
 import type { Logger } from './log.ts'
 import type { ScheduledJob } from './scheduler.ts'
 
@@ -19,17 +19,38 @@ export interface LifecycleServices {
 const DAY_MS = 86_400_000
 const BATCH = 200
 const YOUTUBE_DATA_DAYS = 30
+// Longer than every rate-limit window of the API (apps/api/src/procedures.ts RATE_LIMITS: 1 h at
+// most), so a counter this old has expired whatever its policy.
+const RATE_LIMIT_WINDOWS_DAYS = 1
 
 // Stems of songs not opened for `stemsInactiveDays`: delete the audio files, keep stems.json, mark
 // the artefact purged (the library and practice screen then offer "Re-create stems").
 export async function sweepStems(s: LifecycleServices, now = new Date()) {
-  const { lifecycle } = queue
   const inactiveBefore = new Date(now.getTime() - s.config.stemsInactiveDays * DAY_MS)
+  return purgeStems(s, () =>
+    queue.lifecycle.stemsToSweep(s.maintenance, { inactiveBefore, limit: BATCH }),
+  )
+}
+
+// Stems of analyses that a newer finished analysis of the same song replaced more than
+// `stemsSupersededDays` ago (after "Analyse again" or "Find the other parts"): the app no longer
+// serves them, however often the song is opened. The same purge as sweepStems.
+export async function sweepSupersededStems(s: LifecycleServices, now = new Date()) {
+  const supersededBefore = new Date(now.getTime() - s.config.stemsSupersededDays * DAY_MS)
+  return purgeStems(s, () =>
+    queue.lifecycle.supersededStemsToSweep(s.maintenance, { supersededBefore, limit: BATCH }),
+  )
+}
+
+async function purgeStems(
+  s: LifecycleServices,
+  next: () => Promise<queue.lifecycle.StemsCandidate[]>,
+) {
   let swept = 0
   let objects = 0
   let bytes = 0
   for (;;) {
-    const batch = await lifecycle.stemsToSweep(s.maintenance, { inactiveBefore, limit: BATCH })
+    const batch = await next()
     if (batch.length === 0) break
     for (const candidate of batch) {
       const prefix = stemFilesPrefix(candidate.objectKey)
@@ -37,7 +58,7 @@ export async function sweepStems(s: LifecycleServices, now = new Date()) {
       const deleted = await s.storage.deletePrefix(prefix)
       if ((await s.storage.usage(prefix)).objects > 0) throw new Error('stem files remain')
       if (
-        await lifecycle.markStemsPurged(s.maintenance, candidate, {
+        await queue.lifecycle.markStemsPurged(s.maintenance, candidate, {
           objects: deleted,
           bytes: usage.bytes,
         })
@@ -87,10 +108,38 @@ export async function refreshYoutubeData(s: LifecycleServices, now = new Date())
   }
 }
 
+// Operational rows past their retention (15 §3, 16 §6): progress events of ended analyses, ended
+// account jobs, expired rate-limit windows and product events. Deleted in batches; one audit entry
+// with the counts.
+export async function pruneRetention(s: LifecycleServices, now = new Date()) {
+  const { lifecycle } = queue
+  const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)
+  const result = {
+    job_events_deleted: await lifecycle.pruneJobEvents(s.maintenance, {
+      before: daysAgo(s.config.jobEventsDays),
+    }),
+    jobs_deleted: await lifecycle.pruneAccountJobs(s.maintenance, {
+      before: daysAgo(s.config.accountJobsDays),
+    }),
+    rate_limits_deleted: await lifecycle.pruneRateLimits(s.maintenance, {
+      before: daysAgo(RATE_LIMIT_WINDOWS_DAYS),
+    }),
+    analytics_events_deleted: await lifecycle.pruneAnalyticsEvents(s.maintenance, {
+      before: daysAgo(s.config.analyticsEventsDays),
+    }),
+  }
+  if (Object.values(result).some((n) => n > 0)) {
+    await lifecycle.audit(s.maintenance, 'retention.pruned', null, result)
+  }
+  return result
+}
+
 export function lifecycleJobs(s: LifecycleServices): ScheduledJob[] {
   const nightly = { every: 'day' as const, at: s.config.nightlyAt }
   const jobs: ScheduledJob[] = [
     { name: 'sweep-stems', cadence: nightly, run: () => sweepStems(s) },
+    { name: 'sweep-superseded-stems', cadence: nightly, run: () => sweepSupersededStems(s) },
+    { name: 'prune-retention', cadence: nightly, run: () => pruneRetention(s) },
     { name: 'expire-exports', cadence: { every: 'hour' }, run: () => expireExports(s) },
     { name: 'refresh-youtube-data', cadence: nightly, run: () => refreshYoutubeData(s) },
   ]
@@ -105,12 +154,10 @@ export function lifecycleJobs(s: LifecycleServices): ScheduledJob[] {
   if (dump) {
     jobs.push({ name: 'pg-dump', cadence: nightly, run: () => backupDatabase(dump) })
   }
-  if (digest) {
-    jobs.push({
-      name: 'daily-digest',
-      cadence: { every: 'day', at: digest.at },
-      run: () => sendDigest(s, digest),
-    })
-  }
+  jobs.push({
+    name: 'daily-digest',
+    cadence: { every: 'day', at: digest.at },
+    run: () => runDigest(s, digest),
+  })
   return jobs
 }

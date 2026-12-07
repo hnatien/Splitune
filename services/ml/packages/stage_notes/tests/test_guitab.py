@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from stage_notes import guitab
 from stage_notes.guitab import GUITAB_DEFAULTS, OPEN_PITCH, extract, string_probs
-from stage_notes.transcribers import NoteEvent
+from stage_notes.transcribers import RATE, NoteEvent
 
 FRAMES = 80
 
@@ -129,12 +129,12 @@ def test_open_shift_needs_clear_open_string_evidence_at_one_shift() -> None:
 
 
 def test_excerpt_keeps_a_short_recording_and_bounds_a_long_one() -> None:
-    short = np.zeros(guitab.RATE * 30, dtype=np.float32)
+    short = np.zeros(RATE * 30, dtype=np.float32)
     assert guitab.excerpt(short, 60.0) is short
-    long = np.arange(guitab.RATE * 300, dtype=np.float32)
+    long = np.arange(RATE * 300, dtype=np.float32)
     cut = guitab.excerpt(long, 60.0)
-    assert len(cut) == guitab.RATE * 60
-    piece = guitab.RATE * 20
+    assert len(cut) == RATE * 60
+    piece = RATE * 20
     assert cut[0] == 0
     assert cut[piece] == (len(long) - piece) // 2
     assert cut[-1] == long[-1]
@@ -162,7 +162,7 @@ def test_the_down_tuning_check_and_the_transcription_share_their_passes(
     monkeypatch.setattr(model, "session", lambda: None)
     params = {**GUITAB_DEFAULTS, "downtune": True, "bends": False}
     monkeypatch.setattr(model, "bend_pass", no_bends)
-    mono = np.zeros(guitab.RATE * 10, dtype=np.float32)
+    mono = np.zeros(RATE * 10, dtype=np.float32)
     assert model.tuning_shift(mono, params) == (0, 0.0)
     assert len(calls) == 3  # standard, a semitone up, two semitones up
     notes = model.transcribe(mono, params)

@@ -41,7 +41,7 @@ def test_scenario(scenario: dict[str, Any], owner: Connection, worker_conn: Conn
         op = step["op"]
         if op == "enqueue":
             options: dict[str, Any] = {
-                k: step[k] for k in ("priority", "max_attempts") if k in step
+                k: step[k] for k in ("priority", "max_attempts", "protocol") if k in step
             }
             job = q.enqueue(
                 owner,
@@ -69,7 +69,10 @@ def test_scenario(scenario: dict[str, Any], owner: Connection, worker_conn: Conn
                     soft_depends_on=soft_depends_on,
                 )
         elif op == "claim":
-            claimed = q.claim(worker_conn, step["runner"], step["worker"], kinds=step.get("kinds"))
+            filters: dict[str, Any] = {k: step[k] for k in ("host", "protocol") if k in step}
+            claimed = q.claim(
+                worker_conn, step["runner"], step["worker"], kinds=step.get("kinds"), **filters
+            )
             assert (None if claimed is None else label_of(claimed.id)) == step["expect"], step
         elif op == "heartbeat":
             assert q.heartbeat(worker_conn, ids[step["job"]], step["worker"]) == step["expect"], (
@@ -107,11 +110,15 @@ def test_scenario(scenario: dict[str, Any], owner: Connection, worker_conn: Conn
             )
         elif op == "make_due":
             owner.execute("update jobs set run_after = now() where id = %s", [ids[step["job"]]])
+        elif op == "pin":
+            owner.execute(
+                "update jobs set pinned_host = %s where id = %s", [step["host"], ids[step["job"]]]
+            )
         elif op == "expect_rows":
             for label, want in step["rows"].items():
                 row = owner.execute(
                     """
-                    select status, attempts, error_code, locked_by,
+                    select status, attempts, error_code, locked_by, protocol,
                            extract(epoch from run_after - now())::float8 as run_after_in_s
                     from jobs where id = %s
                     """,

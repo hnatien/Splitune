@@ -14,7 +14,7 @@ Source: `docs/specs/25-personal-mode.md`. It **overrides** any conflicting guida
 - **Free vs Plus features are real** (`docs/specs/23-plans-free-and-paid.md`); only the purchase is simulated.
 
 ## Current state
-Before you start, read `docs/status.md` and the **latest entries of `docs/progress-log.md`**: several pieces of work were done without a step prompt, and their progress-log headings use their own numbers (log "Step 18" is piano work for s19, not s18; `docs/README.md` "Numbers and names" explains).
+Before you start, read `docs/status.md` (its "Production" and "Waiting on the owner" sections too) and, in `docs/progress-log.md`, the entries your prompt names plus the newest one: search for their headings rather than reading the log whole (it is over 500 KB). Several pieces of work were done without a step prompt, and their progress-log headings use their own numbers (log "Step 18" is piano work for s19, not s18; `docs/README.md` "Numbers and names" explains).
 
 ## The owner
 The owner doesn't play an instrument. Never plan work that needs the owner to play, record a performance or transcribe by ear; use datasets, published tabs/scores, virtual MIDI, recorded reference audio through a speaker, and scripted tests instead. The owner can choose songs, look at screens and run things on their devices.
@@ -42,8 +42,8 @@ If a pinned line has moved (new major, or a package is broken), choose the lates
 - Every user-scoped query goes through repository helpers that require `userId`; Postgres RLS is defence in depth.
 - Times are seconds on the decoded-PCM timeline; quantization is a separate, re-runnable stage; corrections are overlays (`docs/specs/05-analysis-schema.md`).
 - Confidence is never shown by colour alone; every practice action must be keyboard/pedal operable; WCAG 2.2 AA.
-- The practice route JS budget (`pnpm --filter @splitune/web budget --enforce`, 320 KB gzip: `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`) measured 304.2 KB after s36 (its progress-log entry): new practice UI loads lazily outside it and reports before/after bytes built the same way. Raising it needs the owner.
-- UI follows the "Night Rehearsal" design system (`docs/specs/26-design-system.md`), in both of its themes, Night Rehearsal and Daylight: semantic tokens and `apps/web/app/ui` components only (no raw colours, ad-hoc sizes or one-off components); screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change gets stories for its states in both themes and passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5.
+- The practice route JS budget (`pnpm --filter @splitune/web budget --enforce`, 320 KB gzip: `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`) measured 311.3 KB after s51 (its progress-log entry): new practice UI loads lazily outside it and reports before/after bytes built the same way. Raising it needs the owner.
+- UI follows the black-and-white design system of docs 26–28 (no accent colour; pills, hairlines, Figtree at 400/500; s46 and s47 replaced the Night Rehearsal look), in both of its themes, Dark and Light: semantic tokens from `@splitune/ui-tokens` and and `apps/web/app/ui` components only (no raw colours, ad-hoc sizes or one-off components); screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change gets stories for its states in both themes and passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5.
 - Must work in all Tier 1 browsers (`docs/specs/24-browser-compatibility.md`): feature-detect, never UA-sniff (except the in-app-browser banner).
 - No secrets in git. Use `.env` files listed in `.gitignore` and `.env.example` templates with fake values.
 - No debug prints, dead code, commented-out blocks or stray TODOs in delivered work.
@@ -63,6 +63,8 @@ If a pinned line has moved (new major, or a package is broken), choose the lates
 Ask the user only for decisions that are genuinely theirs: spending money, creating Railway or Cloudflare resources, choosing between product options the docs leave open. Otherwise pick the most reasonable default, record it in `docs/progress-log.md`, and continue.
 
 ## Redesign steps (s32–s45, "Night Rehearsal")
+> **Partly historical.** s46 (black-and-white system) and s47 ("Calm workspace") replaced the Night Rehearsal look: frozen decisions 1–2 and the amber/appearance details in D2 and D5 no longer describe the code (docs 26–28 do), and doc 29 (s49–s51) replaced "Practice opens at once and fills in by stage" with a waiting screen. The process rules (one step at a time, D6, D8–D14) still apply to the remaining s41b–s45.
+
 The redesign (`redesign/report.md`, specs 26–28) runs like every other step: one step at a time, each on a new `impl/<id>-<name>` from the latest `dev`, merged into `dev` when the owner asks. The order is in `docs/steps/README.md` ("Redesign steps"). s32, s40a and s41a were started earlier: their prompts begin with a "Resume here" section and their progress-log entries (2026-11-08) say what's done.
 
 **Frozen decisions (change only with the owner's OK):**

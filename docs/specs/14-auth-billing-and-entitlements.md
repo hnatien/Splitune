@@ -9,7 +9,7 @@ confidence: medium
 
 Implements D10 (freemium subscription, published analysis cap, no tickets) and M16 (transparent billing). Billing complaints are the most frequent and severe pain in the category (`research/users/voice-of-customer-pain-points.md`), so billing hygiene is a feature, not plumbing.
 
-> **Personal mode is current (`25-personal-mode.md`): payments are mocked.** `BILLING_PROVIDER=mock` — checkout and portal are local pages with *simulate success / decline / cancel / renewal / failure / refund* buttons that emit normalised `BillingEvent`s through the real webhook handler, so entitlements, allowances, reminders and cancel flows behave exactly as in production. No card inputs are rendered. Stripe/Paddle/RevenueCat sections are the dormant path. Auth email goes to Mailpit locally (or any free SMTP).
+> **Personal mode is current (`25-personal-mode.md`): payments are mocked.** `BILLING_PROVIDER=mock` — checkout and portal are local pages with *simulate success / decline / cancel / renewal / failure / refund* buttons that emit normalised `BillingEvent`s through the real webhook handler, so entitlements, allowances, reminders and cancel flows behave exactly as in production. No card inputs are rendered. Stripe/Paddle/RevenueCat sections are the dormant path. Sign-in is username and password since 2026-11-07 (below); outgoing email (billing notices, the digest) only when `SMTP_HOST` is set. Doc 29 analyses every part of a song at once, so "extra instruments per song" is no longer a Plus difference in practice (`23`).
 
 ## TL;DR
 - **Auth: Better Auth 1.7.x** (self-hosted library, tables in our Postgres): email magic link, Google, Sign in with Apple; passkeys later; account linking by verified email. No passwords at launch.
