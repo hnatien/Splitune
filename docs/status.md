@@ -15,7 +15,7 @@ Update this section whenever `dev` is pushed or a worker machine is updated (`ra
 | Backups | Nightly `pg-dump` last ran **2026-10-28** (only the Mac has `PG_DUMP_DIR`), and those dumps are gone. A manual custom-format dump was taken on 2026-12-07 to `~/Splitune-backups/pg_dump/` on the Mac |
 | Daily digest | Never ran in production: no `DIGEST_EMAIL_TO`/SMTP on the workers |
 | Size | Postgres 11 MB; R2 not re-measured since 2026-10-23 (45 MB) |
-| CI | Dependency audit green since s52; lint, typecheck, Vitest and pytest green since s54. CI leaves out `models` pytest tests (no weights there: `pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (Linux WebKit decodes through GStreamer: run `test:browser --project=webkit` on the Mac). The steps after the audio-engine render (stories, visual matrix, e2e, Lighthouse) have never run in CI |
+| CI | Dependency audit green since s52; lint, typecheck, Vitest and pytest green since s54. CI leaves out `models` pytest tests (no weights there: `pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (Linux WebKit decodes through GStreamer: run `test:browser --project=webkit` on the Mac). The workflow is split into parallel jobs (static, wasm, test, stories, visual, app, audit), so a red job no longer skips the others; the app job (build, budgets, e2e, Lighthouse) has not yet passed in CI. Merges into `dev` run lint and typecheck first (`.githooks/pre-merge-commit`) |
 
 ## Waiting on the owner
 One list instead of the "Still open" cells below; tick items off here.

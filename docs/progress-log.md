@@ -3645,3 +3645,14 @@ With the dependency audit in its own job (s52) the tests ran in CI for the first
 
 **Seventh CI run (`520d3a1`):** the test step passed with the migration lock, and the audio-engine step passed. The story step failed only on the same redraw check (`fix.stories.tsx` › Offline Queued, 12 §10's 150 ms): 183 ms in Chromium, 212 ms in WebKit. On the Mac (story runs, three each): `cbeb829` Chromium 130/135/129 ms, WebKit 34/158/232; `7726106` 135/126/130, 239/159/162; current `dev` 134/131/137, 153/166/165. Not a regression: the check was always at its limit and had never run in CI. On the owner's choice the story now guards 300 ms; the 150 ms target is checked on a device ("Waiting on the owner"). Fix stories: 32 of 32 in Chromium and WebKit.
 
+
+## 2026-12-07 — CI split into parallel jobs
+
+No run of `ci.yml` had passed since 2026-10-21 (142 runs): each failed at a different step of one sequential job, so the build, budgets, E2E and Lighthouse never ran, and a failed job never saved its caches (every run downloaded the Playwright browsers again, 92 s). On `de58c71` the push run failed in the visual matrix (WebKit `import-file @ phone / light` shot an empty Add song dialog after `playFileSelected` had finished with the file shown) and the nightly run in the story tests (WebKit's page crashed after 373 of 382 stories, no assertion failed).
+
+- `.github/workflows/ci.yml`: jobs `static` (island lockfiles, contracts and migrations drift, lint, typecheck), `wasm` (dsp.wasm once, an artifact for the others), `test` (Vitest, pytest, audio-engine offline render), `stories`, `visual`, `app` (build, JS budget, CSS floor, E2E smoke or full matrix, Lighthouse) and `audit`, in parallel; within a job, independent checks run after a failed one. The shared setup is `.github/actions/setup`; the Playwright cache is saved right after a download.
+- `apps/web/scripts/stories.mjs`: on Linux the local WebKit runs one story file per run with a crashed run started again (three attempts), as it already did in the Linux image.
+- `apps/web/e2e/visual/story.ts`: `openStory` waits for the story's render to be finished again right before the shot. The empty dialog was not reproduced (48 local runs of the `import-file` rows in WebKit, all passed), so whether this was the cause is open.
+- `.githooks/pre-merge-commit`: a merge commit into `dev` runs `pnpm lint && pnpm typecheck` first (7 of the 25 runs before this failed on typecheck).
+
+**Verification:** see the commit; CI on the push is the check of the workflow.
