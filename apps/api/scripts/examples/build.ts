@@ -116,7 +116,9 @@ const buildStamp = (date: Date) =>
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 const { out, files } = requests(process.argv.slice(2))
-const { DATABASE_URL: databaseUrl, PIPELINE_VERSION: pipelineVersion = 'examples' } = process.env
+const { DATABASE_URL: databaseUrl, PIPELINE_VERSION: pipelineVersionEnv } = process.env
+// Empty counts as unset, as in the API's config: .env.example ships `PIPELINE_VERSION=`.
+const pipelineVersion = pipelineVersionEnv?.trim() || 'examples'
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 const db = createDb({ url: databaseUrl, max: 2, applicationName: 'splitune-examples' })
 const repos = createRepositories(db)
