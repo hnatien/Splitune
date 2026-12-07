@@ -625,9 +625,11 @@ const loopActive: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await expect((await canvas.findAllByText(/Loop · bars 5–6/))[0]).toBeVisible()
   await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
   // One bracket over the looped bars of their system, its badge on the first — not a rule round
-  // each bar; the washes sit beneath the score.
-  await waitFor(() =>
-    expect(canvasElement.querySelectorAll('[data-slot=loop-bracket]')).toHaveLength(1),
+  // each bar; the washes sit beneath the score. The bracket comes after alphaTab's layout, which
+  // once took longer than waitFor's 1 s default on CI (Chromium, 2026-12-07).
+  await waitFor(
+    () => expect(canvasElement.querySelectorAll('[data-slot=loop-bracket]')).toHaveLength(1),
+    { timeout: 10_000 },
   )
   await expect(canvasElement.querySelector('[data-slot=loop-badge]')).toHaveTextContent(
     'Loop · bars 5–6',
