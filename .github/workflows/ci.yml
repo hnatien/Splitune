@@ -80,6 +80,14 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
+      # The node-worker backup test runs pg_dump against the compose Postgres 18; the runner's own
+      # client is Ubuntu's PostgreSQL 16, which refuses to dump a newer server.
+      - name: Install the PostgreSQL 18 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+
       # Regenerates JSON Schema and Pydantic models into a temp dir; fails if the committed ones differ.
       - name: Contracts drift
         run: pnpm contracts:check
