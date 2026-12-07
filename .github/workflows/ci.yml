@@ -75,10 +75,16 @@ jobs:
           uv lock --check --project islands/legacy
 
       # The decode stage, codec simulator and their tests shell out to ffmpeg/ffprobe. The Mac
-      # pins FFmpeg 8.1 (Homebrew ffmpeg@8); Ubuntu's build is older, which only changes
-      # audio_hash values, and no test pins those.
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # pins FFmpeg 8.1 (Homebrew ffmpeg@8). Ubuntu's 6.1 encodes AAC differently enough to fail
+      # the stem_post mix-minus residual tests, so CI takes static 8.1 binaries from a pinned image.
+      - name: Install FFmpeg 8.1
+        run: |
+          id=$(docker create mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a36481753439ffa761045167585)
+          docker cp "$id:/ffmpeg" "$RUNNER_TEMP/ffmpeg"
+          docker cp "$id:/ffprobe" "$RUNNER_TEMP/ffprobe"
+          docker rm "$id"
+          sudo install -m 0755 "$RUNNER_TEMP/ffmpeg" "$RUNNER_TEMP/ffprobe" /usr/local/bin/
+          ffmpeg -version | head -n 1
 
       # The node-worker backup test runs pg_dump against the compose Postgres 18; the runner's own
       # client is Ubuntu's PostgreSQL 16, which refuses to dump a newer server.
@@ -112,8 +118,12 @@ jobs:
         run: pnpm typecheck
 
       # Includes the @splitune/ui-tokens contrast, gamut, CVD and naming tests (28 §3).
+      # Tests marked `models` need the real weights (several GB, some under licence terms), which
+      # only the worker machines hold: run them there with `uv run --no-sync pytest -m models`.
       - name: Test (Vitest, pytest)
         run: pnpm test
+        env:
+          PYTEST_ADDOPTS: -m "not models"
 
       # `pnpm test` builds dsp.wasm first (turbo ^build): the pinned Emscripten image, failing if
       # its sha256 differs from packages/audio-dsp/dsp.wasm.sha256. This suite renders the engine

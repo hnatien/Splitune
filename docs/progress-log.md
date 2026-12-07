@@ -3633,3 +3633,5 @@ With the dependency audit in its own job (s52) the tests ran in CI for the first
 
 **Verification (Mac, compose stack):** node-worker tests 58 of 58, three runs; node-worker typecheck; Biome. CI on the merge is the check of the workflow step.
 
+**Second CI run (`b45fb89`):** the node-worker suite passed (58 of 58) with every other Vitest suite; pytest failed 11 of 470. Nine are `models` tests with no weights on the runner (chords, separation, tagger, the worker chain and recovery tests). Two `stem_post` mix-minus tests fail on Ubuntu's FFmpeg 6.1 (residual −13.1 and −13.2 dB against the −15 dB bound; FFmpeg 8.1.3 on the Mac passes), so the workflow comment that the older build only changed `audio_hash` values was wrong. On the owner's choice: CI runs pytest with `PYTEST_ADDOPTS=-m "not models"` (declared in `turbo.json` so Turborepo passes it; checked through `turbo run test --filter=@splitune/ml`: 22 deselected), and installs static FFmpeg 8.1.2 binaries from `mwader/static-ffmpeg`, pinned by digest, instead of Ubuntu's package. The `models` tests now run only by hand on a worker machine. The bound was not loosened.
+
