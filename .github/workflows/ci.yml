@@ -75,8 +75,8 @@ jobs:
           uv lock --check --project islands/legacy
 
       # The decode stage, codec simulator and their tests shell out to ffmpeg/ffprobe. The Mac
-      # pins FFmpeg 8.1 (Homebrew ffmpeg@8). Ubuntu's 6.1 encodes AAC differently enough to fail
-      # the stem_post mix-minus residual tests, so CI takes static 8.1 binaries from a pinned image.
+      # pins FFmpeg 8.1 (Homebrew ffmpeg@8); CI takes static 8.1 binaries from a pinned image to
+      # match it. AAC stems here come from ffmpeg's encoder, on the Mac from AudioToolbox.
       - name: Install FFmpeg 8.1
         run: |
           id=$(docker create mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a36481753439ffa761045167585)
