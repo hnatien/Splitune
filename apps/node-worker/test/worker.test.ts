@@ -156,6 +156,27 @@ async function waitForJob(id: number, timeoutMs = 10_000) {
   }
 }
 
+// The worker records an analysis' product events (16 §2) after it has completed the finalize job,
+// best effort and outside the job's transaction, so a test waits for the next analysis_done.
+async function analysisDoneEvents() {
+  const { rows } = await owner.query(
+    `select props from analytics_events where user_hash = $1 and name = 'analysis_done' order by id`,
+    [`test-hash-${userId}`],
+  )
+  return rows.map((row) => row.props as Record<string, unknown>)
+}
+
+async function waitForAnalysisDone(seen: number, timeoutMs = 10_000) {
+  const until = Date.now() + timeoutMs
+  for (;;) {
+    const events = await analysisDoneEvents()
+    const last = events.at(-1)
+    if (events.length > seen && last) return last
+    if (Date.now() > until) throw new Error(`no analysis_done after ${seen}`)
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
+
 const text = async (key: string) =>
   new TextDecoder().decode(await storage.getBytes(key, { maxBytes: 1 << 24 }))
 
@@ -207,6 +228,7 @@ describe('node worker finalize', () => {
       'notes.guitar': await upload(analysisId, 'notes.guitar.json', guitarNotes()),
     }
     const payload = request(analysisId, inputs)
+    const seen = (await analysisDoneEvents()).length
     const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
     const started = Date.now()
     expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
@@ -258,16 +280,14 @@ describe('node worker finalize', () => {
     )
     expect(presence).toEqual([{ runner: 'node' }])
     // Product events (16 §2) under the user's hash, with declared props only.
-    const { rows: telemetry } = await owner.query(
-      `select name, props from analytics_events where user_hash = $1 and props->>'type' = 'full'
-       order by id desc limit 1`,
-      [`test-hash-${userId}`],
-    )
-    expect(telemetry[0]).toMatchObject({
-      name: 'analysis_done',
-      props: { status: 'done', type: 'full', instrument: 'guitar', recommended_view: 'tab' },
+    const done = await waitForAnalysisDone(seen)
+    expect(done).toMatchObject({
+      status: 'done',
+      type: 'full',
+      instrument: 'guitar',
+      recommended_view: 'tab',
     })
-    expect(Object.keys(telemetry[0].props).sort()).toEqual([
+    expect(Object.keys(done).sort()).toEqual([
       'compute_ms',
       'fallback_stages',
       'instrument',
@@ -311,6 +331,7 @@ describe('node worker finalize', () => {
         scope: 'song',
       },
     )
+    const seen = (await analysisDoneEvents()).length
     const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
     expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
     const summary = Summary.parse(JSON.parse(await text(summaryKey(payload))))
@@ -336,12 +357,7 @@ describe('node worker finalize', () => {
     )
     expect(arts.map((r) => r.kind)).toEqual(['render.guitar', 'tab.guitar']) // no bass, no bass tab
     // Telemetry has no instrument for an analysis of every part.
-    const { rows: telemetry } = await owner.query(
-      `select props from analytics_events
-       where user_hash = $1 and name = 'analysis_done' order by id desc limit 1`,
-      [`test-hash-${userId}`],
-    )
-    expect(telemetry[0].props).toMatchObject({
+    expect(await waitForAnalysisDone(seen)).toMatchObject({
       status: 'done',
       instrument: null,
       recommended_view: 'chords_only',
