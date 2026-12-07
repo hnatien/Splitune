@@ -32,8 +32,17 @@ DSP_API void *dsp_alloc(int32_t bytes) {
 
 DSP_API void dsp_free(void *ptr) { std::free(ptr); }
 
-DSP_API int16_t *dsp_stem_alloc(SplituneDsp *dsp, int32_t stem, int32_t frames) {
-  return dsp->engine.allocStem(stem, frames);
+DSP_API int32_t dsp_stem_init(SplituneDsp *dsp, int32_t stem, int32_t frames,
+                              int32_t chunk_frames) {
+  return dsp->engine.initStem(stem, frames, chunk_frames) ? 1 : 0;
+}
+
+DSP_API int16_t *dsp_chunk_alloc(SplituneDsp *dsp, int32_t stem, int32_t index) {
+  return dsp->engine.allocChunk(stem, index);
+}
+
+DSP_API void dsp_chunk_free(SplituneDsp *dsp, int32_t stem, int32_t index) {
+  dsp->engine.freeChunk(stem, index);
 }
 
 DSP_API void dsp_stem_clear(SplituneDsp *dsp, int32_t stem) { dsp->engine.clearStem(stem); }

@@ -109,5 +109,24 @@ for (const file of files) {
         peaks: Math.ceil((SECONDS * 48000) / 512) * 2,
       })
     })
+
+    test(`${file} via ${path} streams chunks that join into the whole decode`, async ({ page }) => {
+      const result = await page.evaluate((check) => window.harness.streamDecode(check), {
+        file: `/fixtures/${file}`,
+        durationSeconds: SECONDS,
+        path,
+      })
+      test.skip('skipped' in result, 'skipped' in result ? result.skipped : '')
+      if ('skipped' in result) return
+      expect(result).toMatchObject({ frames: SECONDS * 48000, path, chunks: 2, atBoundaries: 0 })
+      if (file === 'ffmpeg.m4a' && path === 'webcodecs') {
+        // FFmpeg's AAC encoder uses perceptual noise substitution, whose decoded noise depends on
+        // where decoding started: a few frames of noise differ (here near the end), never the
+        // join. AudioToolbox, which encodes the stems, joins exactly.
+        expect(result.differing, 'differing samples').toBeLessThan(0.01 * SECONDS * 48000)
+      } else {
+        expect(result.differing, 'differing samples').toBe(0)
+      }
+    })
   }
 }
