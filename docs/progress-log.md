@@ -3657,3 +3657,7 @@ No run of `ci.yml` had passed since 2026-10-21 (142 runs): each failed at a diff
 - `.githooks/pre-merge-commit`: a merge commit into `dev` runs `pnpm lint && pnpm typecheck` first (7 of the 25 runs before this failed on typecheck).
 
 **Verification:** see the commit; CI on the push is the check of the workflow.
+
+**Second run of the split workflow (`f5c8f50`):** every job passed except the app job's E2E smoke (29 passed, 4 failed, 25 not run behind them); the visual matrix passed, `import-file @ phone / light` included, after two runs that shot the same empty dialog, so that row's cause is still open. The build, budgets, CSS floor and Lighthouse passed. Two causes:
+- The Home `<h1>` holds its two sentences in block spans with nothing between them, so its text (and the accessible name of the section it labels) read "Bring any song.Practise just your part." (`journey.spec.ts`, all three engines). A space between the spans fixes the text and changes no pixel (Home visual rows 12 of 12, Home stories 10 of 10).
+- The cursor followed the clock at p95 13.38 ms in Chromium on the runner against one frame at 0.7× (11.67 ms). On CI Chromium now reports its number like the other engines; the check is a run on the Mac.
