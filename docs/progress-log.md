@@ -3625,3 +3625,11 @@ The rest of the peak is mostly the stream Workers' WebCodecs and Mediabunny heap
 
 ## 2026-12-07 — Steps s52 and s53: merged into `dev`
 `impl/52-bottlenecks` (with the part-menu fix of `impl/52-part-menu-stable`) and `impl/53-stem-streaming` were merged into `dev` with merge commits and pushed, on the owner's word; their commit messages were cut to the subject line first, as on `dev`. `impl/52-visual-play-errors` stays out (it fails 22 visual rows). The three doc conflicts (doc 11 memory line, status rows, this log) kept both steps. The push deploys migration `0019`: update both worker machines.
+
+## 2026-12-07 — Step s54: the two node-worker tests that failed in CI
+With the dependency audit in its own job (s52) the tests ran in CI for the first time since 2026-11-19, and two node-worker tests failed there while passing on the Mac.
+- **pg-dump test (`pg_dump_failed`):** the runner's `pg_dump` is Ubuntu 24.04's PostgreSQL 16, which aborts on the compose Postgres 18 ("server version mismatch"; reproduced with the `postgres:16` image against the local stack). CI now installs `postgresql-client-18` from the PostgreSQL apt repository and puts it first on `PATH`.
+- **Finalize telemetry (`instrument` `guitar`/`tab` instead of `null`/`chords_only`):** the worker records an analysis' product events after it has completed the finalize job (best effort, outside the job's transaction), and the tests read `analytics_events` as soon as the job was done, so on a slow runner they read the previous test's event. The tests now wait for the next `analysis_done` of the user. Checked by delaying the worker's telemetry by 700 ms: the old tests fail as in CI, the new ones pass.
+
+**Verification (Mac, compose stack):** node-worker tests 58 of 58, three runs; node-worker typecheck; Biome. CI on the merge is the check of the workflow step.
+
