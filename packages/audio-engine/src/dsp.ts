@@ -8,7 +8,9 @@ interface DspExports {
   dsp_destroy(dsp: number): void
   dsp_alloc(bytes: number): number
   dsp_free(ptr: number): void
-  dsp_stem_alloc(dsp: number, stem: number, frames: number): number
+  dsp_stem_init(dsp: number, stem: number, frames: number, chunkFrames: number): number
+  dsp_chunk_alloc(dsp: number, stem: number, index: number): number
+  dsp_chunk_free(dsp: number, stem: number, index: number): void
   dsp_stem_clear(dsp: number, stem: number): void
   dsp_duration(dsp: number): number
   dsp_set_gain(dsp: number, stem: number, gain: number): void
@@ -47,7 +49,7 @@ export const DspEventType = {
 } as const
 export type DspEventType = (typeof DspEventType)[keyof typeof DspEventType]
 
-export const Transport = { stopped: 0, countIn: 1, playing: 2 } as const
+export const Transport = { stopped: 0, countIn: 1, playing: 2, waiting: 3 } as const
 export type Transport = (typeof Transport)[keyof typeof Transport]
 
 export const Quality = { default: 0, cheaper: 1 } as const
@@ -87,12 +89,35 @@ export class Dsp {
     this.#wasm.dsp_destroy(this.#handle)
   }
 
-  // Copies interleaved stereo Int16 PCM into the module's memory. False when memory runs out.
-  loadStem(stem: number, pcm: Int16Array): boolean {
-    const frames = pcm.length >> 1
-    const ptr = this.#wasm.dsp_stem_alloc(this.#handle, stem, frames)
+  // Declares a stem of `frames` frames held in chunks of `chunkFrames`, none resident yet.
+  initStem(stem: number, frames: number, chunkFrames: number): boolean {
+    return this.#wasm.dsp_stem_init(this.#handle, stem, frames, chunkFrames) !== 0
+  }
+
+  // Copies chunk `index` (interleaved stereo Int16, at most chunkFrames frames) into the module's
+  // memory. False when memory runs out or the stem has no such chunk.
+  loadChunk(stem: number, index: number, pcm: Int16Array): boolean {
+    const ptr = this.#wasm.dsp_chunk_alloc(this.#handle, stem, index)
     if (ptr === 0) return false
-    new Int16Array(this.#wasm.memory.buffer, ptr, frames * 2).set(pcm.subarray(0, frames * 2))
+    new Int16Array(this.#wasm.memory.buffer, ptr, pcm.length).set(pcm)
+    return true
+  }
+
+  freeChunk(stem: number, index: number): void {
+    this.#wasm.dsp_chunk_free(this.#handle, stem, index)
+  }
+
+  // A whole stem: every chunk resident. False when memory runs out.
+  loadStem(stem: number, pcm: Int16Array, chunkFrames: number): boolean {
+    const frames = pcm.length >> 1
+    if (!this.initStem(stem, frames, chunkFrames)) return false
+    for (let index = 0; index * chunkFrames < frames; index++) {
+      const from = index * chunkFrames * 2
+      if (!this.loadChunk(stem, index, pcm.subarray(from, from + chunkFrames * 2))) {
+        this.clearStem(stem)
+        return false
+      }
+    }
     return true
   }
 

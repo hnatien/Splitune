@@ -5,6 +5,7 @@
 // AudioContext frames.
 import { Dsp, DspEventType, instantiateDsp, Transport as TransportCode } from './dsp.ts'
 import { PeakLimiter } from './limiter.ts'
+import { chunkFrames } from './pcm.ts'
 import type { Command, ProcessorEvent, Transport } from './protocol.ts'
 
 const LOAD_WINDOW_SECONDS = 1
@@ -13,6 +14,7 @@ const TRANSPORT: Record<TransportCode, Transport> = {
   [TransportCode.stopped]: 'stopped',
   [TransportCode.countIn]: 'countIn',
   [TransportCode.playing]: 'playing',
+  [TransportCode.waiting]: 'waiting',
 }
 
 export type Post = (event: ProcessorEvent) => void
@@ -25,6 +27,7 @@ export class ProcessorCore {
   readonly #reportInterval: number
   readonly #loadWindow: number
   readonly #limiter: PeakLimiter
+  readonly #chunkFrames: number
   #queue: Command[] = []
   #nextFrame = 0
   #sinceReport = Number.POSITIVE_INFINITY
@@ -46,6 +49,7 @@ export class ProcessorCore {
     this.#reportInterval = reportInterval
     this.#loadWindow = Math.round(LOAD_WINDOW_SECONDS * sampleRate)
     this.#limiter = new PeakLimiter(sampleRate)
+    this.#chunkFrames = chunkFrames(sampleRate)
     post({ type: 'ready' })
   }
 
@@ -159,7 +163,7 @@ export class ProcessorCore {
     const dsp = this.#dsp
     switch (command.type) {
       case 'load':
-        if (dsp.loadStem(command.stem, command.pcm)) {
+        if (dsp.loadStem(command.stem, command.pcm, this.#chunkFrames)) {
           this.#post({
             type: 'loaded',
             stem: command.stem,
@@ -169,6 +173,26 @@ export class ProcessorCore {
         } else {
           this.#post({ type: 'loadFailed', stem: command.stem })
         }
+        return
+      case 'stream':
+        if (dsp.initStem(command.stem, command.frames, command.chunkFrames)) {
+          this.#post({
+            type: 'loaded',
+            stem: command.stem,
+            frames: command.frames,
+            duration: dsp.duration,
+          })
+        } else {
+          this.#post({ type: 'loadFailed', stem: command.stem })
+        }
+        return
+      case 'chunk':
+        if (!dsp.loadChunk(command.stem, command.index, command.pcm)) {
+          this.#post({ type: 'chunkFailed', stem: command.stem, index: command.index })
+        }
+        return
+      case 'evict':
+        dsp.freeChunk(command.stem, command.index)
         return
       case 'unload':
         dsp.clearStem(command.stem)

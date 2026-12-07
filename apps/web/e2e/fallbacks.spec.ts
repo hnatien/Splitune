@@ -76,8 +76,9 @@ function removeMediaRecorder() {
   Reflect.deleteProperty(window, 'MediaRecorder')
 }
 
+// The stems are decoded a chunk at a time in the audio engine's stream Workers (11, step 53).
 const decodeWorkers = (page: Page) =>
-  page.evaluate(() => window.__workers.filter((url) => /decode\.worker/.test(url)))
+  page.evaluate(() => window.__workers.filter((url) => /stream\.worker/.test(url)))
 
 /** A short AAC file in MP4 (what phones record and most downloads are), encoded by FFmpeg. */
 function aac(seconds: number): Buffer {

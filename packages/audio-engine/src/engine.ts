@@ -19,6 +19,7 @@ import {
   type ProcessorOptions,
   type Transport,
 } from './protocol.ts'
+import { type StemSource, Streamer } from './streaming.ts'
 import { initialTier, type Tier, type UnderrunEvent, UnderrunMonitor } from './tiers.ts'
 
 export const CONTEXT_SAMPLE_RATE = 48000
@@ -148,6 +149,7 @@ export class Engine {
   readonly #pending = new Map<string, (event: ProcessorEvent) => void>()
   readonly #monitor: UnderrunMonitor
   readonly #wakeLock: ScreenWakeLock | null
+  readonly #streamer: Streamer
   #ready: Promise<void>
   #duration = 0
   #transpose = 0
@@ -171,6 +173,11 @@ export class Engine {
     this.#ownsContext = options.ownsContext
     this.#wakeLock =
       options.keepScreenOn && context instanceof AudioContext ? new ScreenWakeLock() : null
+    this.#streamer = new Streamer(
+      this.sampleRate,
+      (command, transfer) => this.send(command, transfer),
+      (message) => this.#emit('error', { message }),
+    )
     this.#monitor = new UnderrunMonitor(
       options.tier,
       (event) => this.#applyTier(event),
@@ -239,6 +246,27 @@ export class Engine {
   // Loads interleaved stereo Int16 PCM at the context rate (decodeStem output). The PCM's buffer
   // is transferred to the worklet, so the caller's array is detached afterwards.
   loadStem(stem: number, pcm: Int16Array): Promise<void> {
+    this.#streamer.remove(stem)
+    return this.#awaitLoaded(stem, () => this.send({ type: 'load', stem, pcm }, [pcm.buffer]))
+  }
+
+  // Streams a stem (openStem output): the worklet holds only the chunks around the playhead, the
+  // loop and a seek's target, fetched from `source` as playback moves (docs/specs/11 §4). Playback
+  // waits (transport 'waiting') where a chunk hasn't arrived yet.
+  loadStream(stem: number, source: StemSource): Promise<void> {
+    this.#streamer.remove(stem)
+    const { frames, chunkFrames } = source
+    return this.#awaitLoaded(stem, () =>
+      this.send({ type: 'stream', stem, frames, chunkFrames }),
+    ).then(() => this.#streamer.add(stem, source))
+  }
+
+  // Chunks of a streamed stem the worklet holds now (diagnostics and tests).
+  residentChunks(stem: number): number[] {
+    return this.#streamer.resident(stem)
+  }
+
+  #awaitLoaded(stem: number, load: () => void): Promise<void> {
     return new Promise((resolve, reject) => {
       this.#pending.set(`loaded:${stem}`, (event) => {
         if (event.type === 'loaded') {
@@ -249,11 +277,12 @@ export class Engine {
           reject(new Error(`stem ${stem} did not fit in memory`))
         }
       })
-      this.send({ type: 'load', stem, pcm }, [pcm.buffer])
+      load()
     })
   }
 
   unloadStem(stem: number): void {
+    this.#streamer.remove(stem)
     this.send({ type: 'unload', stem })
   }
 
@@ -286,6 +315,7 @@ export class Engine {
       : null
     this.#clock.setLoop(frames)
     this.send({ type: 'loop', loop: frames })
+    this.#streamer.setLoop(frames)
   }
 
   setBeatGrid(beats: readonly BeatMarker[]): void {
@@ -331,7 +361,9 @@ export class Engine {
   }
 
   seek(seconds: number): void {
-    this.send({ type: 'seek', position: Math.round(seconds * this.sampleRate) })
+    const position = Math.round(seconds * this.sampleRate)
+    this.send({ type: 'seek', position })
+    this.#streamer.seek(position)
   }
 
   // Pauses when the heard position reaches `seconds` (a loop end with a rest after it, where the
@@ -370,6 +402,7 @@ export class Engine {
     this.#stopGlitchChecks()
     this.#mediaSession?.dispose()
     this.#wakeLock?.dispose()
+    this.#streamer.dispose()
     this.#node.port.onmessage = null
     this.input.disconnect()
     this.#node.disconnect()
@@ -413,6 +446,10 @@ export class Engine {
         return
       case 'position':
         this.#clock.push(event)
+        this.#streamer.report(event.heard)
+        return
+      case 'chunkFailed':
+        this.#streamer.failed(event.stem, event.index)
         return
       case 'load':
         this.#monitor.load(event.load)
