@@ -7,8 +7,8 @@ html body [data-slot="count-in"] {
 }
 
 /* The public pages' demo clock (27 §3.1): the playheads, the live part and the position readout
-   move with it. */
-html body [data-slot="sweep"],
+   move with it. `Sweep` sets its own visibility inline on every frame, so its line is hidden. */
+html body [data-slot="sweep"] > span,
 html body [data-slot="live-part"],
 html body [data-slot="demo-position"] {
   visibility: hidden;
