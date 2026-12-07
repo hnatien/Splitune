@@ -98,7 +98,7 @@ function Hero({ signedIn }: { signedIn: boolean }) {
     <section aria-labelledby="home-title">
       <div className={cn(GRID, 'flex flex-col items-start gap-6 pt-14 sm:pt-24')}>
         <h1 id="home-title" className="text-headline">
-          <span className="block text-balance">{claim}</span>
+          <span className="block text-balance">{claim}</span>{' '}
           <span className="block text-balance text-muted-foreground">{rest.join(' ')}</span>
         </h1>
         <p className="max-w-[56ch] text-lead text-pretty text-muted-foreground">
