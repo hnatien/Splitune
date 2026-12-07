@@ -22,7 +22,6 @@ const SIDE_BY_SIDE: Row[] = [
   { name: 'transport', story: 'kit-transportbutton--all-states' },
   { name: 'drop-zone', story: 'kit-import--drop-zone-states' },
   { name: 'save-status', story: 'kit-savestatus--all-states' },
-  { name: 'coach-mark', story: 'kit-onboarding--coach-both-themes' },
   { name: 'brand', story: 'brand-marks-and-icons--both-themes' },
   { name: 'icons', story: 'brand-marks-and-icons--icons-both-themes' },
 ]

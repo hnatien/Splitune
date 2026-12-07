@@ -9,6 +9,7 @@ import re
 from pydantic import BaseModel
 
 from ._generated import *  # noqa: F403
+from ._generated import PIPELINE_PROTOCOL as PIPELINE_PROTOCOL
 from ._generated import SCHEMA_VERSION as SCHEMA_VERSION
 
 _SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")

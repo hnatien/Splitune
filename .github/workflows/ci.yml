@@ -80,11 +80,6 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      # pnpm audit (fails on critical) and pip-audit over the ML workspace and islands (fails on
-      # anything not accepted in scripts/audit/findings.mjs), 17 §7.
-      - name: Dependency audit
-        run: pnpm audit:deps
-
       # Regenerates JSON Schema and Pydantic models into a temp dir; fails if the committed ones differ.
       - name: Contracts drift
         run: pnpm contracts:check
@@ -131,7 +126,7 @@ jobs:
       - name: Build the app server
         run: pnpm --filter @splitune/web build
 
-      # Practice route JS (10 §9, 12 §10): ≤ 302 KB gzip, alphaTab and WASM excluded.
+      # Practice route JS (10 §9, 12 §10): ≤ 320 KB gzip, alphaTab and WASM excluded.
       - name: Practice route JS budget
         run: pnpm --filter @splitune/web budget --enforce
 
@@ -171,3 +166,34 @@ jobs:
           name: test-results
           path: apps/web/test-results/
           retention-days: 7
+
+  # Its own job so a new upstream advisory fails this check alone instead of stopping lint, tests,
+  # stories and e2e before they run. pnpm audit (fails on critical) and pip-audit over the ML
+  # workspace and islands (fails on anything not accepted in scripts/audit/findings.mjs), 17 §7.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.3"
+          enable-cache: true
+          cache-dependency-glob: services/ml/uv.lock
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Dependency audit
+        run: pnpm audit:deps

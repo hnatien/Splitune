@@ -134,6 +134,13 @@
       "when": 1795930727739,
       "tag": "0018_song_identity_and_part_state",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796577935954,
+      "tag": "0019_pinned_host_and_protocol",
+      "breakpoints": true
     }
   ]
 }

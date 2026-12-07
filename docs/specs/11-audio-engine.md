@@ -14,7 +14,7 @@ The client audio engine plays stems sample-locked, mixes them, time-stretches an
 - **Input-domain playhead.** The worklet keeps a read position in source samples, advances it by `rate × 128` per render quantum, mixes the stems at that position, and feeds the stretcher. Loops jump the read position with the library's `seek()` plus a short crossfade.
 - **Master clock = heard source time,** computed from the worklet's read position minus stretcher latency (scaled by rate) minus output latency, extrapolated on the main thread with `getOutputTimestamp()`.
 - **No cross-origin isolation** (it breaks the YouTube embed on Safari/Firefox), so no `SharedArrayBuffer`: PCM is transferred to the worklet with `postMessage(…, [buffer])`, control messages go over `port`.
-- **Memory:** MVP needs only two stems (isolated part + mix-minus; full mix = their sum), held as Int16 PCM ≈ 85 MB for a 4-min song. v1 multi-stem songs stream decoded chunks into a ring buffer.
+- **Memory:** MVP needs only two stems (isolated part + mix-minus; full mix = their sum), held as Int16 PCM ≈ 85 MB for a 4-min song. v1 multi-stem songs stream decoded chunks into a ring buffer. **As built (s40b, doc 29):** the ring buffer does not exist; every stem is decoded whole, ≈ 280 MB of PCM for six stems of a 4-minute song, which is the main memory risk on phones and iPads.
 
 ## 1. Graph
 ```mermaid

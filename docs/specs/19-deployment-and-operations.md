@@ -14,7 +14,7 @@ How code reaches staging and production, how the system is run day to day, and w
 ## TL;DR
 - **Infrastructure as code:** OpenTofu for Cloudflare (R2 buckets + lifecycle rules, DNS, Workers routes); Railway config-as-code per service; Modal apps deployed with `modal deploy` from CI; Inngest functions are served by the API (deploy = API deploy + sync).
 - **Deploy flow:** PR → preview env; merge to `dev` → staging (migrations first); tagged release → manual approval → production. ML `pipeline_version` promotions are separate and gated on the regression suite.
-- **SLOs (proposal):** API availability 99.9%; analysis success ≥98%; beat grid p50 ≤10 s; full analysis p50 ≤90 s (warm); practice route load p75 ≤2.5 s.
+- **SLOs (proposal):** API availability 99.9%; analysis success ≥98%; beat grid p50 ≤10 s; full analysis p50 ≤90 s (warm); practice route load p75 ≤2.5 s. Since doc 29 the full analysis is the first playable point: 88.5 s on the PC for a 4-minute band song, unmeasured (estimated 4–4.5 min) on the Mac.
 - **Runbooks** for vendor outage, GPU backlog/cold starts, Inngest outage, R2 errors, DB failover, cost spike, DMCA takedown, account deletion, security incident.
 - **Backups:** Railway Postgres PITR + daily logical dumps to a separate R2 bucket (encrypted); R2 user content is not backed up (re-derivable or user-owned; deletion must be real).
 
@@ -105,3 +105,9 @@ How code reaches staging and production, how the system is run day to day, and w
 
 ## Sources
 Platform specifics and prices: `00-tech-stack.md`. Cross-linked: `01-system-architecture.md`, `02-repo-tooling-and-ci.md`, `15-privacy-dmca-and-data-lifecycle.md`, `16-observability-analytics-experiments.md`, `17-security.md`.
+
+## Implementation notes (step 52, 2026-12-07)
+- **The daily digest always runs** on a node worker with lifecycle jobs (`NODE_WORKER_MAINTENANCE_DATABASE_URL`), at `DIGEST_AT`; email is optional. Before, the job was registered only with `DIGEST_EMAIL_TO` + SMTP, which production never had, so it had never run (no `daily-digest` row in `schedule_runs`). Its findings go to `schedule_runs.last_result` (sizes, `problems`, `warnings`, `emailed`) and, when `problems > 0`, to a structured log warning `daily digest has problems` with one short line per problem; the email is sent only with `DIGEST_EMAIL_TO`.
+- **Database backup age:** from the `pg-dump` row of `schedule_runs` (last finish and status), so the digest reports it from any worker, including one without `PG_DUMP_DIR`. Flagged when no dump ever finished or the last run finished over 48 h ago; a failed last run is still counted as a failed lifecycle job. Context: the last dump in production was 2026-10-28; since the Mac's workers stopped (2026-10-29) only the PC, without `PG_DUMP_DIR`, has served, so no backup was taken and nothing said so.
+- **Queue and workers:** the runnable backlog per runner is flagged when its oldest job has waited over 30 min; workers were already flagged offline after 2 min without a heartbeat (both count as problems and appear in the warnings).
+- The R2 bucket is now listed once a day wherever the digest runs (Class A operations, 25 §1), not only where email was set.

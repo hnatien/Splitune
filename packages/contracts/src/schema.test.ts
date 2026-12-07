@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contract } from './api/router.ts'
-import { SCHEMA_VERSION } from './index.ts'
+import { PIPELINE_PROTOCOL, SCHEMA_VERSION } from './index.ts'
 
 interface JsonSchema {
   type?: string | string[]
@@ -16,7 +16,11 @@ interface JsonSchema {
 
 const bundle = JSON.parse(
   readFileSync(new URL('../schema/contracts.json', import.meta.url), 'utf8'),
-) as { 'x-schema-version': string; $defs: Record<string, JsonSchema> }
+) as {
+  'x-schema-version': string
+  'x-pipeline-protocol': number
+  $defs: Record<string, JsonSchema>
+}
 
 function allowsNull(schema: JsonSchema): boolean {
   const types = Array.isArray(schema.type) ? schema.type : [schema.type]
@@ -38,6 +42,10 @@ function* objects(schema: JsonSchema): Generator<JsonSchema> {
 describe('JSON Schema bundle', () => {
   it('carries the schema version', () => {
     expect(bundle['x-schema-version']).toBe(SCHEMA_VERSION)
+  })
+
+  it('carries the pipeline protocol', () => {
+    expect(bundle['x-pipeline-protocol']).toBe(PIPELINE_PROTOCOL)
   })
 
   it('never forbids unknown fields (S8)', () => {

@@ -11,7 +11,7 @@ Relational schema (PostgreSQL), object-storage layout, cache/idempotency keys, r
 
 ## TL;DR
 - **Postgres holds metadata, practice data, corrections, billing state and compliance records; object storage holds audio and analysis JSON.** Large JSON artefacts are never stored in Postgres.
-- **Everything user-derived is keyed by `user_id`**, including the cache key `hash(user_id, audio_hash, stage, model_id@version, params)`. There is no table or bucket path that two users share for derived content.
+- **Everything user-derived is keyed by `user_id`**, including the cache key `hash(user_id, audio_hash, stage, model_id@version, params)`. There is no table or bucket path that two users share for derived content. (Personal mode: `scope` is the constant `global`, so stage caches are shared; see the cache-key row below.)
 - **`audio_hash` = SHA-256 of the canonical decoded PCM** (44.1 kHz, stereo, float32 little-endian, after ffmpeg decode), so re-encodes of the same file collide *for the same user*.
 - **Deletion cascades** from user → songs → uploads, analyses, artefacts, stems, corrections, loops, practice logs, local caches. DMCA takedown uses the same cascade plus a strike record.
 - **Row-level authorization in the API layer plus Postgres RLS as defence in depth** (`17-security.md`).

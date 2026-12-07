@@ -11,17 +11,18 @@ from __future__ import annotations
 import logging
 import os
 import signal
-import socket
+import subprocess
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import FrameType
 
 import psycopg
 from psycopg import sql
 
-from . import __version__, register
+from . import __version__, cache, register
 from . import queue as q
 from .backends import Backend, FixtureBackend, IslandBackend
 from .db import connect, create_pool
@@ -32,6 +33,26 @@ from .stages import Slot, kinds_for
 from .storage import Storage
 
 log = logging.getLogger("splitune.worker")
+
+
+def code_version() -> str:
+    """worker_heartbeats.version: the checkout's commit, so a worker's code can be compared with
+    the app's deploy (status.md "Production"); the package version where git can't tell."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return __version__
+    return done.stdout.strip() or __version__
+
+
+CODE_VERSION = code_version()
 
 
 class Wakeup:
@@ -119,7 +140,9 @@ class Worker:
                 seen = self.wakeup.generation
                 try:
                     with self.pool.connection() as conn:
-                        job = q.claim(conn, "python", lock_id, slot.kinds)
+                        job = q.claim(
+                            conn, "python", lock_id, slot.kinds, host=self.settings.ml_host
+                        )
                 except psycopg.Error:
                     log.warning("claim failed; retrying", extra={"slot": slot.name})
                     self.stop.wait(self.settings.poll_interval_s)
@@ -148,8 +171,36 @@ class Worker:
                 if status == "done":
                     # Jobs that depended on this one may be runnable now; nothing NOTIFYs for that.
                     self.wakeup.notify()
+                self.evict_cache()
         finally:
             backend.close()
+
+    def evict_cache(self) -> None:
+        """Between jobs: bounds the local cache to ML_CACHE_MAX_GB (0 = off), keeping what queued
+        and running jobs use (cache.in_use). A failure only delays eviction to the next job."""
+        limit = self.settings.cache_max_bytes
+        if limit == 0:
+            return
+        cache_dir = self.settings.resolved_cache_dir
+        try:
+            with self.services.cache_lock:
+                if sum(e.bytes for e in cache.entries(cache_dir)) <= limit:
+                    return
+                with self.pool.connection() as conn:
+                    keep = cache.in_use(conn, cache_dir)
+                evicted = cache.evict(cache_dir, limit, keep)
+        except (OSError, psycopg.Error):
+            log.warning("cache eviction failed", exc_info=True)
+            return
+        log.info(
+            "cache evicted",
+            extra={
+                "entries": evicted.entries,
+                "bytes_freed": evicted.bytes,
+                "bytes_left": evicted.remaining_bytes,
+                "over_limit": evicted.remaining_bytes > limit,
+            },
+        )
 
     # --- background loops -------------------------------------------------------------------
 
@@ -184,7 +235,7 @@ class Worker:
                       heartbeat_at = now(),
                       started_at = case when %s then now() else worker_heartbeats.started_at end
                 """,
-                [self.settings.worker_id, socket.gethostname(), __version__, first],
+                [self.settings.worker_id, self.settings.ml_host, CODE_VERSION, first],
             )
 
     def housekeeping(self) -> None:

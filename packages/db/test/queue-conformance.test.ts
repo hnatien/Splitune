@@ -13,6 +13,7 @@ type RowExpectation = {
   attempts?: number
   error_code?: string | null
   locked_by?: string | null
+  protocol?: number
   run_after_in_s?: [number, number]
 }
 type Step =
@@ -25,6 +26,7 @@ type Step =
       soft_depends_on?: Label[]
       priority?: number
       max_attempts?: number
+      protocol?: number
     }
   | {
       op: 'enqueue_error'
@@ -34,7 +36,15 @@ type Step =
       soft_depends_on?: Label[]
       unknown_in: 'depends_on' | 'soft_depends_on'
     }
-  | { op: 'claim'; runner: JobRunner; worker: string; kinds?: string[]; expect: Label | null }
+  | {
+      op: 'claim'
+      runner: JobRunner
+      worker: string
+      kinds?: string[]
+      host?: string
+      protocol?: number
+      expect: Label | null
+    }
   | { op: 'heartbeat' | 'complete'; job: Label; worker: string; expect: boolean }
   | {
       op: 'fail'
@@ -51,6 +61,7 @@ type Step =
     }
   | { op: 'age'; job: Label; column: 'heartbeat_at' | 'run_after'; seconds_ago: number }
   | { op: 'make_due'; job: Label }
+  | { op: 'pin'; job: Label; host: string }
   | { op: 'expect_rows'; rows: Record<Label, RowExpectation> }
 type Corpus = {
   constants: { backoff_base_s: number; backoff_max_s: number; stale_after_s: number }
@@ -95,6 +106,7 @@ async function run(steps: Step[]) {
             softDependsOn: (step.soft_depends_on ?? []).map(idOf),
             ...(step.priority === undefined ? {} : { priority: step.priority }),
             ...(step.max_attempts === undefined ? {} : { maxAttempts: step.max_attempts }),
+            ...(step.protocol === undefined ? {} : { protocol: step.protocol }),
           },
         )
         ids.set(step.as, job.id)
@@ -110,12 +122,11 @@ async function run(steps: Step[]) {
         break
       }
       case 'claim': {
-        const job = await queue.claim(
-          db,
-          step.runner,
-          step.worker,
-          step.kinds === undefined ? {} : { kinds: step.kinds },
-        )
+        const job = await queue.claim(db, step.runner, step.worker, {
+          ...(step.kinds === undefined ? {} : { kinds: step.kinds }),
+          ...(step.host === undefined ? {} : { host: step.host }),
+          ...(step.protocol === undefined ? {} : { protocol: step.protocol }),
+        })
         expect(job === undefined ? null : labelOf(job.id), JSON.stringify(step)).toBe(step.expect)
         break
       }
@@ -157,10 +168,15 @@ async function run(steps: Step[]) {
       case 'make_due':
         await db.execute(sql`update jobs set run_after = now() where id = ${idOf(step.job)}`)
         break
+      case 'pin':
+        await db.execute(
+          sql`update jobs set pinned_host = ${step.host} where id = ${idOf(step.job)}`,
+        )
+        break
       case 'expect_rows':
         for (const [label, want] of Object.entries(step.rows)) {
           const result = await db.execute(sql`
-            select status, attempts, error_code, locked_by,
+            select status, attempts, error_code, locked_by, protocol,
                    extract(epoch from run_after - now())::float8 as run_after_in_s
             from jobs where id = ${idOf(label)}
           `)
@@ -169,6 +185,7 @@ async function run(steps: Step[]) {
             attempts: number
             error_code: string | null
             locked_by: string | null
+            protocol: number
             run_after_in_s: number
           }[]
           expect(row, label).toBeDefined()

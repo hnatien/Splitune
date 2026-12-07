@@ -1020,3 +1020,4 @@ class Notes(BaseModel):
 
 
 SCHEMA_VERSION = "1.10.0"
+PIPELINE_PROTOCOL = 1

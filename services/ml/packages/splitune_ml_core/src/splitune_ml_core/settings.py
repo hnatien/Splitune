@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     log_level: str = Field(default="info", validation_alias="LOG_LEVEL")
 
     worker_id: str = Field(default_factory=_default_worker_id, validation_alias="ML_WORKER_ID")
+    # The machine whose disk holds this worker's ML_CACHE_DIR. Decode pins an analysis' python
+    # jobs to it (decoded audio and raw stems stay local), so it must be stable and shared by
+    # every worker process on the machine, and differ between machines.
+    ml_host: str = Field(
+        default_factory=socket.gethostname, min_length=1, validation_alias="ML_HOST"
+    )
     # 25-personal-mode.md §5: one GPU job at a time, at most two CPU jobs.
     gpu_slots: int = Field(
         default=1, ge=0, le=4, validation_alias=AliasChoices("ML_GPU_SLOTS", "ML_MPS_SLOTS")
@@ -72,6 +78,9 @@ class Settings(BaseSettings):
 
     # Decoded FLAC intermediates and per-job scratch space stay on the Mac's disk.
     cache_dir: Path = Field(default=Path("~/.cache/splitune/ml"), validation_alias="ML_CACHE_DIR")
+    # Size bound of its decoded and separated entries, least recently used first (cache.py);
+    # 0 = never evict.
+    cache_max_gb: float = Field(default=20.0, ge=0, validation_alias="ML_CACHE_MAX_GB")
     # Model weights fetched outside the torch hub cache (separation models, the tagger's ONNX),
     # verified against compliance/register before loading.
     models_dir: Path = Field(
@@ -96,6 +105,10 @@ class Settings(BaseSettings):
     @property
     def resolved_cache_dir(self) -> Path:
         return self.cache_dir.expanduser()
+
+    @property
+    def cache_max_bytes(self) -> int:
+        return int(self.cache_max_gb * 1024**3)
 
 
 def load_settings() -> Settings:

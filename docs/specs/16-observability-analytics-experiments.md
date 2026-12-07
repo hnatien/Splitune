@@ -33,7 +33,7 @@ Instrumentation for three audiences: engineers (errors, traces, SLOs), the busin
 |---|---|---|
 | `onboarding_step_viewed` | step, instrument, level | Onboarding funnel |
 | `example_song_opened` | example_id | M13 |
-| `first_isolated_playback` | ms_since_song_selected, source (example \| upload) | Time-to-first-isolated-playback (target p50 ≤60 s for uploads) |
+| `first_isolated_playback` | ms_since_song_selected, source (example \| upload) | Time-to-first-isolated-playback (target p50 ≤60 s for uploads; since doc 29 practice opens only after the whole analysis, measured 88.5 s on the PC and estimated 4–4.5 min on the Mac, so this target is not met) |
 | `loop_created` | method (tap \| numeric \| drag), bars | M6 |
 | `loop_pass_completed` | tempo_pct, outcome (clean \| not_yet \| unrated), input_mode | Loop completions, clean passes |
 | `first_loop_reduced_speed` | ms_since_landing | Time-to-first-loop (target p50 ≤5 min) |

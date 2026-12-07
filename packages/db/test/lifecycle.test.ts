@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import {
   analyses,
@@ -12,6 +12,7 @@ import {
   DELETE_ACCOUNT_JOB,
   dataExports,
   EXPORT_JOB,
+  jobEvents,
   jobs,
   queue,
   rateLimits,
@@ -177,6 +178,241 @@ describe('stems sweeper', () => {
     // The library now reports the song's stems as expired.
     const page = await repos.songs.library(user, { limit: 50 })
     expect(page.find((e) => e.song.id === stale.song.id)?.stems).toBe('expired')
+  })
+})
+
+describe('superseded stems sweeper', () => {
+  type Status = (typeof analyses.$inferSelect)['status']
+
+  // An analysis of the song made `made` days ago that ended `ended` days ago (null: not yet),
+  // with a stems artefact.
+  async function analysisWithStems(
+    userId: string,
+    songId: string,
+    {
+      status,
+      made,
+      ended,
+      key,
+    }: { status: Status; made: number; ended: number | null; key?: string },
+  ) {
+    const [analysis] = await db
+      .insert(analyses)
+      .values({
+        userId,
+        songId,
+        version: 1,
+        pipelineVersion: 'test',
+        configProfile: 'production',
+        requestedInstrument: null,
+        analysisType: 'full',
+        status,
+        idempotencyKey: randomUUID(),
+        createdAt: daysAgo(made),
+        finishedAt: ended === null ? null : daysAgo(ended),
+      })
+      .returning()
+    if (!analysis) throw new Error('seed failed')
+    const [stems] = await db
+      .insert(artefacts)
+      .values({
+        userId,
+        analysisId: analysis.id,
+        kind: 'stems',
+        version: 1,
+        objectKey: key ?? `u/${userId}/a/${analysis.id}/v1/stems.json`,
+        bytes: 10,
+        sha256: 'e'.repeat(64),
+        modelRefs: [],
+        createdAt: daysAgo(made),
+      })
+      .returning()
+    if (!stems) throw new Error('seed failed')
+    return stems.id
+  }
+
+  async function song(userId: string) {
+    const [row] = await db
+      .insert(songs)
+      .values({
+        userId,
+        title: 'Song',
+        sourceKind: 'upload',
+        instrument: 'guitar',
+        lastOpenedAt: new Date(),
+        status: 'ready',
+      })
+      .returning()
+    if (!row) throw new Error('seed failed')
+    return row.id
+  }
+
+  const candidates = async (user: string) =>
+    (
+      await lifecycle.supersededStemsToSweep(maintenance, {
+        supersededBefore: daysAgo(14),
+        limit: 1000,
+      })
+    )
+      .filter((c) => c.userId === user)
+      .map((c) => c.artefactId)
+      .sort()
+
+  it('selects stems of ended analyses a newer finished one replaced before the window', async () => {
+    const user = await createUser(db)
+    // Analysed again: done, then a newer done run 20 days ago, then a newer partial one 2 days ago.
+    const a = await song(user)
+    const first = await analysisWithStems(user, a, { status: 'done', made: 60, ended: 59 })
+    await analysisWithStems(user, a, { status: 'done', made: 21, ended: 20 })
+    await analysisWithStems(user, a, { status: 'partial', made: 3, ended: 2 })
+    // A failed run replaced by a finished one is swept as well.
+    const b = await song(user)
+    const failed = await analysisWithStems(user, b, { status: 'failed', made: 60, ended: 59 })
+    await analysisWithStems(user, b, { status: 'done', made: 40, ended: 39 })
+    // The second run was replaced only 2 days ago; the partial one is what the song shows.
+    expect(await candidates(user)).toEqual([first, failed].sort())
+  })
+
+  it('keeps the stems the song still serves', async () => {
+    const user = await createUser(db)
+    // The newer run failed or is still running: the older finished one is still served.
+    const a = await song(user)
+    await analysisWithStems(user, a, { status: 'done', made: 60, ended: 59 })
+    await analysisWithStems(user, a, { status: 'failed', made: 40, ended: 39 })
+    await analysisWithStems(user, a, { status: 'running', made: 30, ended: null })
+    // An analysis that has not ended is never swept, even with a newer finished one.
+    const b = await song(user)
+    await analysisWithStems(user, b, { status: 'running', made: 60, ended: null })
+    await analysisWithStems(user, b, { status: 'done', made: 40, ended: 39 })
+    // Shared example files, and another song's newer analysis, don't count.
+    const c = await song(user)
+    await analysisWithStems(user, c, {
+      status: 'done',
+      made: 60,
+      ended: 59,
+      key: 'assets/examples/riff/20261022T090536Z/stems.json',
+    })
+    await analysisWithStems(user, c, { status: 'done', made: 40, ended: 39 })
+    const d = await song(user)
+    await analysisWithStems(user, d, { status: 'done', made: 60, ended: 59 })
+    expect(await candidates(user)).toEqual([])
+  })
+})
+
+describe('retention', () => {
+  it('prunes old events of ended analyses only, keeping stage.failed for the replay', async () => {
+    const user = await createUser(db)
+    const { analysis: ended } = await songWithStems(user, {
+      lastOpened: null,
+      stemsMade: new Date(),
+    })
+    const { analysis: running } = await songWithStems(user, {
+      lastOpened: null,
+      stemsMade: new Date(),
+    })
+    await db.update(analyses).set({ status: 'running' }).where(eq(analyses.id, running.id))
+    const at = daysAgo(40)
+    const event = (type: 'progress' | 'stage.failed') =>
+      type === 'progress'
+        ? ({ type, value: 0.5 } as const)
+        : ({
+            type,
+            stage: 'chords',
+            error_code: 'internal_error',
+            fallback: 'chords_unavailable',
+            at: at.toISOString(),
+          } as const)
+    await db.insert(jobEvents).values([
+      { analysisId: ended.id, userId: user, event: event('progress'), at },
+      { analysisId: ended.id, userId: user, event: event('progress'), at },
+      { analysisId: ended.id, userId: user, event: event('stage.failed'), at },
+      { analysisId: ended.id, userId: user, event: event('progress'), at: daysAgo(1) },
+      { analysisId: running.id, userId: user, event: event('progress'), at },
+    ])
+    expect(await lifecycle.pruneJobEvents(maintenance, { before: daysAgo(30), batch: 1 })).toBe(2)
+    const left = await db
+      .select({
+        analysisId: jobEvents.analysisId,
+        type: sql<string>`${jobEvents.event} ->> 'type'`,
+      })
+      .from(jobEvents)
+      .where(eq(jobEvents.userId, user))
+    expect(left.filter((e) => e.analysisId === ended.id).map((e) => e.type)).toEqual([
+      'stage.failed',
+      'progress',
+    ])
+    expect(left.filter((e) => e.analysisId === running.id)).toHaveLength(1)
+    // The SSE replay of the ended analysis still has its failure.
+    const replay = await repos.analyses.events(user, ended.id, 0, 100)
+    expect(replay?.rows.map((r) => r.event.type)).toEqual(['stage.failed', 'progress'])
+    expect(await lifecycle.pruneJobEvents(maintenance, { before: daysAgo(30) })).toBe(0)
+  })
+
+  it('prunes old ended account jobs nothing depends on, never analysis jobs', async () => {
+    const user = await createUser(db)
+    const { analysis } = await songWithStems(user, { lastOpened: null, stemsMade: new Date() })
+    const job = (values: Partial<typeof jobs.$inferInsert>) => ({
+      kind: 'delete_prefix',
+      runner: 'node' as const,
+      payload: { user_id: user },
+      createdAt: daysAgo(100),
+      ...values,
+    })
+    const inserted = await db
+      .insert(jobs)
+      .values([
+        job({ status: 'done' }),
+        job({ status: 'failed' }),
+        job({ status: 'cancelled' }),
+        job({ status: 'done', createdAt: daysAgo(10) }),
+        job({ status: 'queued', runAfter: daysAgo(-1) }),
+        job({ kind: 'url_import', runner: 'python', analysisId: analysis.id, status: 'done' }),
+        job({ status: 'done' }),
+      ])
+      .returning({ id: jobs.id })
+    const ids = inserted.map((r) => r.id)
+    const referenced = ids[6] as number
+    // A (recent) job that lists the last old one as a dependency keeps it.
+    const [dependant] = await db
+      .insert(jobs)
+      .values(job({ status: 'done', createdAt: new Date(), softDependsOn: [referenced] }))
+      .returning({ id: jobs.id })
+    if (!dependant) throw new Error('seed failed')
+    expect(await lifecycle.pruneAccountJobs(maintenance, { before: daysAgo(90), batch: 1 })).toBe(3)
+    const left = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(inArray(jobs.id, [...ids, dependant.id]))
+      .orderBy(jobs.id)
+    expect(left.map((r) => r.id)).toEqual([ids[3], ids[4], ids[5], referenced, dependant.id])
+    expect(await lifecycle.pruneAccountJobs(maintenance, { before: daysAgo(90) })).toBe(0)
+  })
+
+  it('prunes expired rate-limit windows and product events past the window', async () => {
+    const key = (name: string) => `test:${name}:${randomUUID()}`
+    const [expired, live] = [key('expired'), key('live')]
+    await db.insert(rateLimits).values([
+      { key: expired, windowStart: daysAgo(2), count: 9 },
+      { key: live, windowStart: new Date(), count: 1 },
+    ])
+    expect(await lifecycle.pruneRateLimits(maintenance, { before: daysAgo(1) })).toBe(1)
+    const keys = (await db.select({ key: rateLimits.key }).from(rateLimits)).map((r) => r.key)
+    expect(keys).toContain(live)
+    expect(keys).not.toContain(expired)
+
+    const hash = `retention-${randomUUID()}`
+    await db.insert(analyticsEvents).values([
+      { userHash: hash, name: 'speed_changed', at: daysAgo(400) },
+      { userHash: hash, name: 'speed_changed', at: daysAgo(370) },
+      { userHash: hash, name: 'speed_changed', at: daysAgo(10) },
+    ])
+    expect(
+      await lifecycle.pruneAnalyticsEvents(maintenance, { before: daysAgo(365), batch: 1 }),
+    ).toBe(2)
+    const events = await db.select().from(analyticsEvents).where(eq(analyticsEvents.userHash, hash))
+    expect(events).toHaveLength(1)
+    expect(await lifecycle.pruneRateLimits(maintenance, { before: daysAgo(1) })).toBe(0)
+    expect(await lifecycle.pruneAnalyticsEvents(maintenance, { before: daysAgo(365) })).toBe(0)
   })
 })
 

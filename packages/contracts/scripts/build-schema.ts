@@ -1,5 +1,6 @@
 // Emits JSON Schema for every registered contract (run with `pnpm --filter contracts build`):
 // - schema/contracts.json: all named types under $defs; services/ml generates Pydantic models from it
+//   (and its SCHEMA_VERSION and PIPELINE_PROTOCOL constants from the x- fields)
 // - schema/<Type>.json: one self-contained schema per top-level document
 // - schema/notes-stages.json: the notes stages services/ml registers (src/instruments.ts)
 // Pass `--out <dir>` to write somewhere else (used by `pnpm contracts:check`).
@@ -19,6 +20,7 @@ import {
   Manifest,
   Notes,
   notesStages,
+  PIPELINE_PROTOCOL,
   Presence,
   Probe,
   SCHEMA_VERSION,
@@ -90,6 +92,7 @@ write(join(outDir, 'contracts.json'), {
   $schema: JSON_SCHEMA_DIALECT,
   title: 'Splitune contracts',
   'x-schema-version': SCHEMA_VERSION,
+  'x-pipeline-protocol': PIPELINE_PROTOCOL,
   $defs: defs,
 })
 
