@@ -31,6 +31,22 @@ def tone(seconds: float, hz: float, level: float, *, seed: int = 0) -> NDArray[n
     return np.stack([wave, 0.8 * wave], axis=1).astype(np.float32)
 
 
+def encoder_inputs(monkeypatch: pytest.MonkeyPatch) -> dict[str, NDArray[np.float32]]:
+    """The PCM `stem_post` hands the AAC encoder, by stem id. A derived stem is checked there: the
+    AAC's error depends on the encoder (AudioToolbox on the Mac, ffmpeg elsewhere), and
+    `verify_aac` already holds each encode to its PCM's length and start."""
+    seen: dict[str, NDArray[np.float32]] = {}
+    real = encode.encode_aac
+
+    def spy(wav: Path, out: Path) -> encode.Encoder:
+        data, _ = sf.read(str(wav), dtype="float32", always_2d=True)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        seen[out.stem] = np.asarray(data, dtype=np.float32)
+        return real(wav, out)
+
+    monkeypatch.setattr(encode, "encode_aac", spy)
+    return seen
+
+
 def test_alignment_recovers_a_shift() -> None:
     mixture = tone(8, 330, 0.2)
     late = dsp.shift(mixture, 137)  # the stem arrives 137 samples late
@@ -222,7 +238,10 @@ def load(out_path: str) -> dict[str, Any]:
     return json.loads(Path(out_path).read_text())
 
 
-def test_stem_post_aligns_derives_mix_minus_and_writes_presence(tmp_path: Path) -> None:
+def test_stem_post_aligns_derives_mix_minus_and_writes_presence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pcm = encoder_inputs(monkeypatch)
     job, mixture, drums = scenario(tmp_path, mix_minus="subtract", guitar_lag=64)
     out = stem_post.run(job)
     stems = contracts.Stems.model_validate(load(out.files["stems"]))
@@ -240,10 +259,10 @@ def test_stem_post_aligns_derives_mix_minus_and_writes_presence(tmp_path: Path) 
     assert set(out.blobs) == {f.path for s in stems.stems for f in s.files}
     assert all(f.codec == "aac" for s in stems.stems for f in s.files)  # opus is off by default
 
-    # mixture - aligned guitar is the drums (exactly, up to the 24-bit raw stems and the AAC)
-    decoded = encode.decode(Path(out.blobs["stems/mix_minus_guitar.m4a"]))[: len(drums)]
-    residual = 10 * np.log10(((decoded - drums) ** 2).sum() / (drums**2).sum())
-    assert residual < -15
+    # mixture - aligned guitar is the drums, exactly up to the 24-bit raw stems
+    derived = pcm["mix_minus_guitar"][: len(drums)]
+    residual = 10 * np.log10(((derived - drums) ** 2).sum() / (drums**2).sum())
+    assert residual < -100
 
     p = {i.instrument: i for i in presence.instruments}
     assert p["guitar"].subtype == "electric_guitar"
@@ -256,12 +275,16 @@ def test_stem_post_aligns_derives_mix_minus_and_writes_presence(tmp_path: Path) 
     assert p["vocals"].present_prob == pytest.approx(0.02)
 
 
-def test_complement_mix_minus_sums_the_other_outputs(tmp_path: Path) -> None:
+def test_complement_mix_minus_sums_the_other_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pcm = encoder_inputs(monkeypatch)
     job, _, drums = scenario(tmp_path, mix_minus="complement")
     out = stem_post.run(job)
-    decoded = encode.decode(Path(out.blobs["stems/mix_minus_guitar.m4a"]))[: len(drums)]
-    residual = 10 * np.log10(((decoded - drums) ** 2).sum() / (drums**2).sum())
-    assert residual < -15
+    assert "stems/mix_minus_guitar.m4a" in out.blobs
+    derived = pcm["mix_minus_guitar"][: len(drums)]
+    residual = 10 * np.log10(((derived - drums) ** 2).sum() / (drums**2).sum())
+    assert residual < -100
 
 
 def test_energy_the_tagger_cannot_hear_is_bleed_under_a_threshold(tmp_path: Path) -> None:
