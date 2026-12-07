@@ -21,6 +21,7 @@ Update this section whenever `dev` is pushed or a worker machine is updated (`ra
 One list instead of the "Still open" cells below; tick items off here.
 - **Worker machines:** update and restart the Mac workers (`git pull`, `uv sync`, `pnpm workers restart`) or leave them off; set `PG_DUMP_DIR` on the machine that serves production (the PC today) and point it at a disk other than the source; optionally set SMTP + `DIGEST_EMAIL_TO`.
 - **Redraw after an edit:** 12 §10 asks ≤ 150 ms; measured on the Mac (story run) Chromium 126–137 ms, WebKit 34–239 ms, the same before s52/s53. CI's story only guards 300 ms; check it on a device.
+- **Cursor against the audio clock:** prompt 12 asks p95 ≤ one frame (11.67 ms at 0.7×) in desktop Chrome; CI's runner measured 13.38 ms, so on CI `practice.spec.ts` only reports Chromium's number. Run the spec on the Mac for the check.
 - **Devices and themes (G4):** s34, s35, s36, s37, s38, s39, s40b, s47, s51; real-device checks for s15a, s16, s17, s21 (iPad, phone, both themes, the pedal).
 - **Visual baselines:** regenerated in s52 from the current screens; look through the changed PNGs once.
 - **s52 deploy:** pushed to `dev` 2026-12-07, which ships migration `0019`; update both worker machines now (old workers ignore host pinning). Decide whether raw uploads and URL videos should expire (R2's 10 GB), and whether an always-on alert for "every worker down" is worth a paid monitor.
