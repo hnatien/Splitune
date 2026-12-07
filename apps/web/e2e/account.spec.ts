@@ -36,20 +36,25 @@ test('a learner deletes their account and everything in it goes', async ({ brows
     )
     .toBe(1)
 
-  await page.goto('/settings/privacy')
-  await expect(page.getByRole('heading', { name: 'Delete my account' })).toBeVisible()
-  await expectAccessible(page)
-  await page.getByRole('button', { name: 'Delete account' }).click()
-  const dialog = page.getByRole('alertdialog', { name: 'Delete my account' })
+  // Settings in a new tab of the same session: on WebKit, page.goto away from the practice page was
+  // once interrupted by that page navigating to its own URL (CI, 2026-12-07).
+  await page.close()
+  const settings = await context.newPage()
+  const settingsErrors = collectErrors(settings)
+  await settings.goto('/settings/privacy')
+  await expect(settings.getByRole('heading', { name: 'Delete my account' })).toBeVisible()
+  await expectAccessible(settings)
+  await settings.getByRole('button', { name: 'Delete account' }).click()
+  const dialog = settings.getByRole('alertdialog', { name: 'Delete my account' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Delete account' }).click()
 
-  await expect(page).toHaveURL(/\/account-deleted$/)
-  await expect(page.getByRole('heading', { name: 'Your account was deleted' })).toBeVisible()
-  await expectAccessible(page)
-  expect((await page.request.get('/v1/me')).status()).toBe(401)
-  await page.goto('/library')
-  await expect(page).toHaveURL(/\/auth\/sign-in/)
+  await expect(settings).toHaveURL(/\/account-deleted$/)
+  await expect(settings.getByRole('heading', { name: 'Your account was deleted' })).toBeVisible()
+  await expectAccessible(settings)
+  expect((await settings.request.get('/v1/me')).status()).toBe(401)
+  await settings.goto('/library')
+  await expect(settings).toHaveURL(/\/auth\/sign-in/)
 
   const { E2E_DATABASE_URL: connectionString } = process.env
   const db = new pg.Client({ connectionString })
@@ -72,6 +77,6 @@ test('a learner deletes their account and everything in it goes', async ({ brows
   } finally {
     await db.end()
   }
-  expect(errors).toEqual([])
+  expect([...errors, ...settingsErrors]).toEqual([])
   await context.close()
 })
