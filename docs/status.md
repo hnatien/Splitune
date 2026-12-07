@@ -9,13 +9,13 @@ Update this section whenever `dev` is pushed or a worker machine is updated (`ra
 
 | What | State |
 |---|---|
-| `app` on Railway | `cbeb829` (s51 merge), deployed 2026-12-02, healthy (sleeping when idle) |
-| Migrations | 0000–0018 applied (19 rows in `drizzle.__drizzle_migrations`); 0018 merged duplicate songs without a backup first |
-| Workers | Windows PC (`ml-windows`, `node-windows`) last seen 2026-12-02. Mac (`ml-mac`, `node-mac`) last seen **2026-10-29**: it runs old code and must be updated before it serves again. Heartbeats report version `0.0.0` |
+| `app` on Railway | `9bd84ef` (s52 + s53 merge), deployed 2026-12-07, migrations applied on start, `/internal/ready` 200 (sleeping when idle) |
+| Migrations | 0000–0019 applied (20 rows in `drizzle.__drizzle_migrations`; `jobs.pinned_host` and `jobs.protocol` present); 0018 merged duplicate songs without a backup first |
+| Workers | Windows PC (`ml-windows`, `node-windows`) last seen 2026-12-02. Mac (`ml-mac`, `node-mac`) last seen **2026-10-29**: it runs old code and must be updated before it serves again. Heartbeats report version `0.0.0`. Neither has run the s52 code: update both before starting them, since old workers ignore `pinned_host` |
 | Backups | Nightly `pg-dump` last ran **2026-10-28** (only the Mac has `PG_DUMP_DIR`), and those dumps are gone. A manual custom-format dump was taken on 2026-12-07 to `~/Splitune-backups/pg_dump/` on the Mac |
 | Daily digest | Never ran in production: no `DIGEST_EMAIL_TO`/SMTP on the workers |
 | Size | Postgres 11 MB; R2 not re-measured since 2026-10-23 (45 MB) |
-| CI | Red on every `dev` run since 2026-11-19 at the dependency audit; fixed by s52, pushed to `dev` 2026-12-07 |
+| CI | Dependency audit green since s52 (`9bd84ef`). Tests still red: with the audit in its own job the tests ran in CI for the first time since 2026-11-19, and two node-worker tests fail there (they pass on the Mac): `lifecycle.test.ts` pg-dump (`pg_dump_failed`) and `worker.test.ts` song-level finalize (telemetry `instrument` `guitar`/`tab` instead of `null`/`chords_only`) |
 
 ## Waiting on the owner
 One list instead of the "Still open" cells below; tick items off here.
