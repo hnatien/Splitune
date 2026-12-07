@@ -25,11 +25,18 @@ export default async function setup(project: TestProject) {
 
   const url = new URL(adminUrl)
   url.pathname = `/${name}`
-  await runMigrations(url.toString())
-  execFileSync(process.execPath, ['../../packages/db/scripts/roles.ts'], {
-    env: { ...process.env, DATABASE_URL: url.toString() },
-    stdio: 'ignore',
-  })
+  // Roles are cluster-wide and 0002 creates them if missing: the suites that run in parallel
+  // migrate one at a time (a lock on the shared admin database), or two would both create one.
+  await admin.query("select pg_advisory_lock(hashtext('splitune test migrations'))")
+  try {
+    await runMigrations(url.toString())
+    execFileSync(process.execPath, ['../../packages/db/scripts/roles.ts'], {
+      env: { ...process.env, DATABASE_URL: url.toString() },
+      stdio: 'ignore',
+    })
+  } finally {
+    await admin.query("select pg_advisory_unlock(hashtext('splitune test migrations'))")
+  }
   project.provide('databaseUrl', url.toString())
 
   return async () => {
