@@ -16,7 +16,7 @@ import { AuthScreen } from './sign-in'
 // Auth screens (27 §3.4) in the auth shell, in Dark and Light at 1440, 768 and 375: sign in and
 // create an account with a username and a password, the field errors (focus moves to the first),
 // Google when configured, and the way to the example song for whoever arrived by mistake. One
-// column on every screen size.
+// narrow column on the bare page at every screen size, the other mode a full-width pill below it.
 const meta = {
   title: 'Screens/Auth',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -35,8 +35,15 @@ const screen =
     </AppStory>
   )
 
+/** The column rises in once; what it holds can be seen when it has. */
+async function entered(canvasElement: HTMLElement) {
+  const title = await within(canvasElement).findByRole('heading', { level: 1 })
+  await waitFor(() => expect(title).toBeVisible())
+}
+
 const playSignIn: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
+  await entered(canvasElement)
   await expect(await canvas.findByLabelText('Username')).toHaveAttribute('autocomplete', 'username')
   await expect(canvas.getByLabelText('Password')).toHaveAttribute(
     'autocomplete',
@@ -46,7 +53,21 @@ const playSignIn: Play = async ({ canvasElement }) => {
   const other = canvas.getByRole('link', { name: 'Create an account' })
   await expect(other).toHaveAttribute('href', '/auth/sign-up?next=%2Flibrary')
   await expect(other.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
-  await expect(canvas.getByText('No email needed.')).toBeVisible()
+  // Over the way to the other mode, what an account never asks for.
+  const note = canvas.getByText('No email needed.')
+  await expect(note).toBeVisible()
+  const submit = canvas.getByRole('button', { name: 'Sign in' })
+  await expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    submit.getBoundingClientRect().bottom,
+  )
+  await expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    other.getBoundingClientRect().top,
+  )
+  // Nothing is framed: the column has no panel surface, border or shadow of its own.
+  const column = canvas.getByRole('heading', { level: 1 }).parentElement?.parentElement
+  const drawn = getComputedStyle(column as HTMLElement)
+  await expect(drawn.boxShadow).toBe('none')
+  await expect(drawn.borderTopWidth).toBe('0px')
   // One heading, the form alone and one filled control: no panel beside it, even on a wide screen.
   await expect(canvas.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
   await expect(canvas.queryByRole('complementary', { hidden: true })).toBeNull()
@@ -72,6 +93,7 @@ export const SignInWithGoogle: Story = {
   render: screen('sign-in', true),
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
+    await entered(canvasElement)
     const google = await within(canvasElement).findByRole('button', {
       name: 'Continue with Google',
     })
@@ -83,6 +105,7 @@ export const SignInWithGoogle: Story = {
 /** Submitting empty fields names both and puts focus on the first. */
 const playMissing: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
+  await entered(canvasElement)
   await userEvent.click(await canvas.findByRole('button', { name: 'Sign in' }))
   await expect(canvas.getByText('Enter your username.')).toBeVisible()
   await expect(canvas.getByText('Enter your password.')).toBeVisible()
@@ -122,12 +145,13 @@ export const SignInPasswordMissing: Story = {
 
 const playSignUp: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
+  await entered(canvasElement)
   await expect(await canvas.findByText(/3–30 letters, numbers/)).toBeVisible()
   await expect(canvas.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password')
-  await expect(canvas.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-    'href',
-    '/auth/sign-in?next=%2Flibrary',
-  )
+  const other = canvas.getByRole('link', { name: 'Sign in' })
+  await expect(other).toHaveAttribute('href', '/auth/sign-in?next=%2Flibrary')
+  await expect(other.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+  await expect(canvas.getByText('No email needed.')).toBeVisible()
   await noSidewaysScroll(canvasElement)
 }
 export const SignUp: Story = { render: screen('sign-up'), globals: DESKTOP, play: playSignUp }

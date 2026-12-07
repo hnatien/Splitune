@@ -48,6 +48,28 @@ export function filledControls(root: ParentNode): Element[] {
 }
 
 /**
+ * The public pages' one action (26 §1.2 principle 2, public pages): the bar holds the site's
+ * way in as its one filled control, and the page's own filled controls all offer one action, which
+ * the page may repeat (the hero and the close). Returns the page's filled controls.
+ */
+export async function expectOneAction(canvasElement: HTMLElement, name: string, href?: string) {
+  const banner = canvasElement.querySelector('header') as HTMLElement
+  await expect(filledControls(banner)).toHaveLength(1)
+  const main = canvasElement.querySelector('main') as HTMLElement
+  const page = filledControls(main)
+  await expect(page.length).toBeGreaterThan(0)
+  for (const control of page) {
+    await expect(control).toHaveAccessibleName(name)
+    if (href) await expect(control).toHaveAttribute('href', href)
+  }
+  const outside = filledControls(canvasElement).filter(
+    (control) => !banner.contains(control) && !main.contains(control),
+  )
+  await expect(outside).toHaveLength(0)
+  return page
+}
+
+/**
  * Every word drawn in a visible picture of the tab renders at 11 px or more (26 §6.2): the SVG's
  * text is scaled by the width it is drawn at, so a picture that narrows must show fewer bars.
  */

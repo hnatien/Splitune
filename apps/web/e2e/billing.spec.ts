@@ -100,11 +100,16 @@ test.afterAll(async () => {
 test('billing: pricing shows Free and Plus without card fields or dark patterns', async () => {
   await page.goto('/pricing')
   await expect(page.getByText('Demo mode — no real charges. Payments are simulated.')).toBeVisible()
-  // The billing period is two equal choice rows, monthly chosen (23 §5).
-  await expect(page.getByRole('radio', { name: /Monthly/ })).toBeChecked()
-  await expect(page.getByRole('radio', { name: /Yearly/ })).not.toBeChecked()
-  await expect(page.getByText('$9.99 a month')).toBeVisible()
-  await expect(page.getByText('$79.99 a year')).toBeVisible()
+  // The billing period is a two-way switch on Plus, monthly chosen (23 §5); the price follows it.
+  const plus = page.getByRole('region', { name: 'Plus' })
+  await expect(plus.getByRole('radio', { name: 'Monthly' })).toBeChecked()
+  await expect(plus.getByRole('radio', { name: 'Yearly' })).not.toBeChecked()
+  await expect(plus.getByText('$9.99', { exact: true })).toBeVisible()
+  await expect(plus.getByText('a month', { exact: true })).toBeVisible()
+  await plus.getByText('Yearly', { exact: true }).click()
+  await expect(plus.getByRole('radio', { name: 'Yearly' })).toBeChecked()
+  await expect(plus.getByText('$79.99', { exact: true })).toBeVisible()
+  await expect(plus.getByText('a year', { exact: true })).toBeVisible()
   await expect(page.getByText(/most popular/i)).toHaveCount(0)
   await checkBillingPage()
 })

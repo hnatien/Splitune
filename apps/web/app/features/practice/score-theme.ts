@@ -1,4 +1,4 @@
-import type { ScoreTheme } from '@splitune/notation'
+import type { GuitarRollTheme, RollTheme, ScoreTheme } from '@splitune/notation'
 import { readColor, type TokenName } from '@splitune/ui-tokens'
 import { useEffect, useState } from 'react'
 
@@ -28,6 +28,47 @@ export function readScoreTheme(element: HTMLElement): ScoreTheme {
   }
   probe.remove()
   return theme
+}
+
+/** The falling-notes roll's colours and bar-number size where it is drawn. */
+export function readPianoRollTheme(element: HTMLElement): RollTheme {
+  const token = (name: TokenName) => readColor(name, element)
+  const style = getComputedStyle(element)
+  return {
+    family: style.fontFamily,
+    barNumberPx: Number.parseFloat(style.fontSize) || 14,
+    ink: token('--ink'),
+    staff: token('--staff'),
+    playhead: token('--score-playhead'),
+    loopFill: token('--score-loop-fill'),
+    loopEdge: token('--score-loop-edge'),
+    barLabel: token('--faint-foreground'),
+    medium: token('--conf-medium-edge'),
+    low: token('--conf-low'),
+    left: token('--key-left'),
+    leftFg: token('--key-left-fg'),
+    right: token('--key-right'),
+    rightFg: token('--key-right-fg'),
+  }
+}
+
+/** The guitar or bass lanes' colours and sizes where they are drawn. */
+export function readGuitarRollTheme(element: HTMLElement, bass: boolean): GuitarRollTheme {
+  const score = readScoreTheme(element)
+  return {
+    family: score.family,
+    tabPx: score.tabPx,
+    barNumberPx: score.barNumberPx,
+    paper: readColor('--paper', element),
+    ink: score.ink.high,
+    staff: score.staff,
+    playhead: readColor('--score-playhead', element),
+    loopFill: readColor('--score-loop-fill', element),
+    loopEdge: readColor('--score-loop-edge', element),
+    medium: score.ink.medium,
+    low: score.ink.low,
+    accent: readColor(bass ? '--fret-bass' : '--fret-guitar', element),
+  }
 }
 
 export function useScoreTheme(element: HTMLElement | null): ScoreTheme | undefined {

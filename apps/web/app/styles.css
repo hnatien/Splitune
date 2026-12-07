@@ -110,3 +110,15 @@ html:active-view-transition-type(library-reorder) [data-vt-view-toggle] {
 ::view-transition-new(library-view-toggle) {
   animation: none;
 }
+
+/* The public pages' one entrance (Home): the live player arrives once, rising as it fades in. The
+   durations are 0 ms under reduced motion, so it is simply there. */
+.demo-enter {
+  animation: demo-enter calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
+}
+@keyframes demo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}

@@ -6,9 +6,9 @@ import { buttonVariants } from '@/ui/button'
 import { SkipLink } from '../shell/skip-link'
 import { SystemBanners } from '../system/system-banners'
 
-// Auth shell (27 §1, §3.4): a nearly empty page on the marketing grid. The wordmark top left and a
-// quiet way to the example song top right, for whoever arrived here by mistake; then one centred
-// form column of at most 400 px, with no card around it and no panel beside it.
+// Auth shell (27 §1, §3.4): a nearly empty page on the marketing grid. The wordmark top left and
+// a quiet way to the example song top right, for whoever arrived here by mistake; then one
+// centred column of at most 400 px holding the form, and nothing else.
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div data-density="browse" className="flex min-h-dvh flex-col bg-background">

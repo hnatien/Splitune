@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { contrastRatio, sameColour, tokenColour } from '@/ui/fixtures'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { GRID } from '../marketing/page-kit'
 import {
   DAYLIGHT,
   DESKTOP,
@@ -14,9 +15,10 @@ import {
 import { BareShell } from './bare-shell'
 import { MarketingShell } from './marketing-shell'
 
-// The public shells (27 §1, s47 direction §1): the marketing shell (the bar with the page you are
-// on marked by an ink line, no filled control of its own, the phone menu, the footer, signed in
-// and out) and the bare shell of checkout and the system pages. Dark and Light at 1440, 768, 375.
+// The public shells (27 §1): the marketing shell (the flat bar on the page's grid with the page
+// you are on marked by an ink line and the way in as its one filled control, the phone menu,
+// the footer's columns, signed in and out) and the bare shell of checkout and the system pages.
+// Dark and Light at 1440, 768, 375.
 const meta = {
   title: 'Shell/Public',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -30,7 +32,7 @@ const marketing =
   () => (
     <AppStory path={path}>
       <MarketingShell signedIn={signedIn}>
-        <p className="mx-auto max-w-page px-4 py-8">Page content</p>
+        <p className={`${GRID} py-8`}>Page content</p>
       </MarketingShell>
     </AppStory>
   )
@@ -51,13 +53,38 @@ const playDesktop: Play = async ({ canvasElement }) => {
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
   await expectCurrent(nav.getByRole('link', { name: 'Pricing' }))
   await expect(nav.getByRole('link', { name: 'How it works' })).not.toHaveAttribute('aria-current')
-  await expect(nav.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in')
-  await expect(bar.getByRole('link', { name: 'Try an example song' })).toHaveAttribute(
-    'href',
-    '/start',
-  )
-  // The bar leaves the page its one filled control.
-  await expect(filledControls(canvasElement)).toHaveLength(0)
+  await expect(bar.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in')
+  // The bar's one filled control is the way in, the example song.
+  const banner = canvas.getByRole('banner')
+  const [wayIn, ...others] = filledControls(banner)
+  await expect(others).toHaveLength(0)
+  await expect(wayIn).toHaveAccessibleName('Try an example song')
+  await expect(wayIn).toHaveAttribute('href', '/start')
+  // The bar is flat and stays at the top of the window: one row on the page's grid, so the
+  // wordmark shares the content's left edge, with the page links centred in it. Over the top of
+  // the page it draws no line of its own.
+  await expect(getComputedStyle(banner).position).toBe('sticky')
+  const shell = banner.parentElement as HTMLElement
+  await expect(
+    banner.getBoundingClientRect().top - shell.getBoundingClientRect().top,
+  ).toBeLessThanOrEqual(1)
+  await expect(banner).not.toHaveAttribute('data-scrolled')
+  await expect(
+    sameColour(getComputedStyle(banner).borderBottomColor, tokenColour('--border', banner)),
+  ).toBe(false)
+  const row = (wayIn as HTMLElement).parentElement as HTMLElement
+  const home = bar.getByRole('link', { name: 'Splitune home' })
+  const content = canvas.getByText('Page content')
+  await expect(
+    Math.abs(
+      home.getBoundingClientRect().left -
+        (content.getBoundingClientRect().left +
+          Number.parseFloat(getComputedStyle(content).paddingLeft)),
+    ),
+  ).toBeLessThanOrEqual(1)
+  const middle = row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2
+  const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
+  await expect(Math.abs(links.left + links.width / 2 - middle)).toBeLessThanOrEqual(1)
   await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()
   await expectCurrent(
     within(canvas.getByRole('navigation', { name: 'Footer' })).getByRole('link', {
@@ -88,6 +115,9 @@ export const MarketingSignedIn: Story = {
   play: async ({ canvasElement }) => {
     const bar = within(await within(canvasElement).findByRole('banner'))
     await expect(bar.getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library')
+    await expect(filledControls(canvasElement.querySelector('header') as HTMLElement)).toHaveLength(
+      1,
+    )
     await expect(bar.queryByRole('link', { name: 'Sign in' })).toBeNull()
     await expectCurrent(bar.getByRole('link', { name: 'How it works' }))
   },

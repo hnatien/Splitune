@@ -60,7 +60,7 @@ export function LegalPage({ page }: { page: string }) {
           <section
             key={section.id}
             id={section.id}
-            className="flex scroll-mt-24 flex-col gap-2 pt-10 lg:pt-12"
+            className="flex scroll-mt-12 flex-col gap-2 pt-10 lg:pt-12"
           >
             <h2 className="text-heading">{section.title}</h2>
             <p className="text-lead text-pretty">{section.body}</p>

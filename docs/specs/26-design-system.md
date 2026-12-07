@@ -57,7 +57,9 @@ lengths and speeds, and the 44 / 48 px targets.
    1440×900 viewport and at least 55 % of a 375×812 one. Anything that would take that room is
    summoned, not docked.
 2. **One primary per view.** A page, a dialog, a sheet or a panel tab has one filled ink control.
-   The practice screen's is Play.
+   The practice screen's is Play. On the public pages the bar keeps the site's way in (the
+   example song, or the library) as its one filled control, and the page's own filled controls
+   all offer one action, which the page may repeat at its top and its close.
 3. **State is shape.** Selection, confidence, status and focus are each readable with every hue
    removed.
 4. **One key, one press.** Every practice action is one key or one pedal press, the key is
@@ -340,6 +342,11 @@ Three curves: `ease-standard`, `ease-enter` (decelerate) and `ease-exit` (accele
 `transform`. Under reduced motion every duration is 0, pages turn and the playhead steps by beat.
 Nothing flashes more than three times a second. Every key, tap and pedal press is confirmed
 within 100 ms.
+
+The public pages (`27` §3.1–§3.2) stay still themselves: no scroll reveals, and one entrance (the
+live player on Home, the auth column) of at most two `--duration-slower`. What moves is inside
+the pictures of the app, on one clock for the page; each picture has a pause, plays only while it
+is on screen, and steps by bar under reduced motion.
 
 ## 11. Iconography and brand marks
 

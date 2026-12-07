@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { NotFoundMessage } from '../system/error-page'
@@ -8,8 +8,8 @@ import { LegalPage } from './legal-page'
 import {
   DAYLIGHT,
   DESKTOP,
+  expectOneAction,
   expectReadablePictures,
-  filledControls,
   noSidewaysScroll,
   PHONE,
   TABLET,
@@ -36,8 +36,11 @@ const howItWorks = () => (
 
 const playHowItWorks: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByRole('heading', { level: 1, name: 'How it works' })).toBeVisible()
-  await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(5)
+  await expect(
+    await canvas.findByRole('heading', { level: 1, name: /^How it works\. Four steps/ }),
+  ).toBeVisible()
+  const main = within(canvas.getByRole('main'))
+  await expect(main.getAllByRole('heading', { level: 2 })).toHaveLength(5)
   const steps = within(canvas.getByRole('navigation', { name: 'Steps' })).getAllByRole('link')
   await expect(steps).toHaveLength(4)
   await expect(steps[1]).toHaveAccessibleName('Isolate')
@@ -48,9 +51,16 @@ const playHowItWorks: Play = async ({ canvasElement }) => {
   // Every picture is one image with a text alternative.
   await expect(canvas.getAllByRole('img')).toHaveLength(4)
   await expect(canvas.getByRole('img', { name: /guitar marked as your part/ })).toBeInTheDocument()
+  // A playhead crosses the pictures on one clock; each has the pause beside it, and pausing one
+  // pauses them all (WCAG 2.2.2).
+  const pauses = main.getAllByRole('button', { name: 'Pause the preview' })
+  await expect(pauses).toHaveLength(4)
+  await userEvent.click(pauses[2] as HTMLElement)
+  await expect(main.queryByRole('button', { name: 'Pause the preview' })).toBeNull()
+  await expect(main.getAllByRole('button', { name: 'Play the preview' })).toHaveLength(4)
   // Uncertainty in frequencies, never a percentage (27 §5.3).
   await expect(canvas.getByText(/about 1 in 8 is marked unsure/)).toBeVisible()
-  await expect(filledControls(canvasElement)).toHaveLength(1)
+  await expectOneAction(canvasElement, 'Try an example song', '/start')
   // The page you are on is marked in the footer (and the bar, from `sm`).
   const here = within(canvas.getByRole('navigation', { name: 'Footer' })).getByRole('link', {
     name: 'How it works',
@@ -60,8 +70,9 @@ const playHowItWorks: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 
-/** Reading a step marks it in the step links with the ink edge; the links stay under the bar, so
- * the mark is in view, and a step reached by its link starts below them, its heading uncovered. */
+/** Reading a step draws the ink edge round its name in the step links (and marks it current). The
+ * links stay under the bar, uncovered and in view, and a step reached by its link starts below
+ * the bar (and, where the links are a row above the steps, below them too). */
 const playCurrentStep: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const steps = await canvas.findByRole('navigation', { name: 'Steps' })
@@ -72,16 +83,30 @@ const playCurrentStep: Play = async ({ canvasElement }) => {
     expect(nav.getByRole('link', { name: 'Transcribe' })).toHaveAttribute('aria-current', 'step'),
   )
   const transcribe = nav.getByRole('link', { name: 'Transcribe' })
-  await expect(nav.getByRole('link', { name: 'Isolate' })).not.toHaveAttribute('aria-current')
+  const isolate = nav.getByRole('link', { name: 'Isolate' })
+  await expect(isolate).not.toHaveAttribute('aria-current')
+  await expect(steps.querySelectorAll('[aria-current=step]')).toHaveLength(1)
+  // The mark is a shape, not a colour: the current step has the 1.5 px ink edge, the others none.
+  await waitFor(() =>
+    expect(getComputedStyle(transcribe).boxShadow).not.toBe(getComputedStyle(isolate).boxShadow),
+  )
   const bar = (canvasElement.querySelector('header') as HTMLElement).getBoundingClientRect()
   const held = steps.getBoundingClientRect()
   await expect(held.top).toBeGreaterThanOrEqual(bar.bottom - 1)
-  await expect(held.top).toBeLessThanOrEqual(bar.bottom + 1)
-  const mark = transcribe.getBoundingClientRect()
-  await expect(mark.left).toBeGreaterThanOrEqual(0)
-  await expect(mark.right).toBeLessThanOrEqual(window.innerWidth)
+  await expect(held.top).toBeLessThanOrEqual(bar.bottom + 48)
+  // Where the links are one row scrolling sideways, the row brings the marked step into view.
+  await waitFor(() => {
+    const mark = transcribe.getBoundingClientRect()
+    expect(mark.left).toBeGreaterThanOrEqual(0)
+    expect(mark.right).toBeLessThanOrEqual(window.innerWidth)
+    expect(mark.bottom).toBeLessThanOrEqual(window.innerHeight)
+  })
   const heading = (step.querySelector('h2') as HTMLElement).getBoundingClientRect()
-  await expect(heading.top).toBeGreaterThanOrEqual(held.bottom)
+  await expect(heading.top).toBeGreaterThanOrEqual(bar.bottom)
+  if (held.right > heading.left) await expect(heading.top).toBeGreaterThanOrEqual(held.bottom)
+  // A jump back above the first step leaves no step marked.
+  window.scrollTo(0, 0)
+  await waitFor(() => expect(steps.querySelectorAll('[aria-current=step]')).toHaveLength(0))
 }
 
 export const HowItWorksPage: Story = { render: howItWorks, globals: DESKTOP, play: playHowItWorks }

@@ -1,5 +1,5 @@
-import { ChevronLeftIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from 'lucide-react'
-import { lazy, Suspense, useMemo } from 'react'
+import { PlayIcon, SkipBackIcon, SkipForwardIcon } from 'lucide-react'
+import { useRef } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { CountInIcon } from '@/ui/icons'
@@ -7,89 +7,29 @@ import { LoopBadge } from '@/ui/loop-badge'
 import { PassControl } from '@/ui/pass-control'
 import { SpeedControl } from '@/ui/speed-control'
 import { StemRow } from '@/ui/stem-row'
-import { Tabs, TabsList, TabsTrigger } from '@/ui/tabs'
 import { TransportButton } from '@/ui/transport-button'
-import type { TimelineBar, TimelineLane } from '@/ui/waveform-timeline'
+import { useClockValue } from './demo-clock'
 import { Still, TabStill } from './product-still'
+import { barAt } from './riff'
 
-// The practice screen as Home's hero and How it works' last picture (27 §3.1, s47 direction §1:
-// "the product is the hero"), drawn with the real kit and fixture data: the top bar, the song map,
-// the tab with its chords, loop band, playhead and unsure marks, the Mix panel beside it on wide
-// screens, and the transport with Play as its one filled control and the key caps printed on the
-// controls. It is a picture (inert, one text alternative for the whole), so nothing in it can be
-// focused or pressed. The tab shows as many bars as stay at reading size: two on a phone, four on
-// a tablet, five on a desktop. The song map loads on demand, like practice's, to keep it out
-// of the landing page's first load.
-
-const WaveformTimeline = lazy(() =>
-  import('@/ui/waveform-timeline').then((module) => ({ default: module.WaveformTimeline })),
-)
+// Pieces of the practice screen as pictures (27 §3.1–§3.2), drawn with the real kit and the
+// example riff: the tab at reading size, the Mix panel and the transport. They are pictures
+// (inert, a text alternative on the frame that holds them), so nothing in them can be focused or
+// pressed. The tab shows as many bars as stay at reading size: two on a phone, four on a tablet,
+// five on a wide desktop picture.
 
 const noop = () => undefined
-
-// The example riff: 48 bars at 100 BPM, 2.4 s a bar, bars 5–8 looped, the playhead in bar 7.
-const BAR_S = 2.4
 const BARS = 48
-const DURATION = BARS * BAR_S
-const LOOP = { start: 4 * BAR_S, end: 8 * BAR_S }
-const POSITION = 6.3 * BAR_S
-const BLOCK_S = 0.05
-
-function lane(id: string, label: string, level: (t: number) => number): TimelineLane {
-  const blocks = Math.ceil(DURATION / BLOCK_S)
-  const peaks = new Float32Array(blocks * 2)
-  const rms = new Float32Array(blocks)
-  for (let b = 0; b < blocks; b += 1) {
-    const value = level(b * BLOCK_S)
-    peaks[2 * b] = -value
-    peaks[2 * b + 1] = value
-    rms[b] = value * 0.55
-  }
-  return { id, label, peaks, rms }
-}
-
-/** A plucked part that swells into the chorus at bar 17 and thins for the outro. */
-const partLevel = (t: number) => {
-  const bar = t / BAR_S
-  const section = bar < 4 ? 0.45 : bar < 16 ? 0.7 : bar < 40 ? 0.95 : 0.55
-  return section * (0.35 + 0.65 * Math.exp(-5 * ((t % (BAR_S / 4)) / BAR_S)))
-}
-
-const TIMELINE_BARS: TimelineBar[] = Array.from({ length: BARS }, (_, bar) => ({
-  bar,
-  start: bar * BAR_S,
-  label: String(bar + 1),
-}))
-
-function SongMap() {
-  const lanes = useMemo(() => [lane('guitar', m['mixer.your_part'](), partLevel)], [])
-  return (
-    <div className="border-b border-border px-3 pt-2 pb-1.5 sm:px-4">
-      <Suspense fallback={<div className="h-10" />}>
-        <WaveformTimeline
-          lanes={lanes}
-          duration={DURATION}
-          bars={TIMELINE_BARS}
-          loop={LOOP}
-          position={() => POSITION}
-          onSeek={noop}
-          labels={{
-            loopStart: m['practice.loop_start']({ bar: '5' }),
-            loopEnd: m['practice.loop_end']({ bar: '8' }),
-          }}
-        />
-      </Suspense>
-    </div>
-  )
-}
 
 const STEMS = [
   { stem: 'guitar', name: () => m['instrument.guitar'](), gain: 3, part: true },
   { stem: 'bass', name: () => m['instrument.bass'](), gain: -6, part: false },
+  { stem: 'drums', name: () => m['instrument.drums'](), gain: -6, part: false },
+  { stem: 'vocals', name: () => m['instrument.vocals'](), gain: -12, part: false },
 ] as const
 
-/** The Mix panel: your part loud, the bass under it. */
-function MixPanel() {
+/** The Mix panel: your part loud, the rest of the band under it. */
+export function MixStill({ className }: { className?: string }) {
   const labels = {
     mute: m['mixer.mute'](),
     solo: m['mixer.solo'](),
@@ -100,11 +40,8 @@ function MixPanel() {
     soloed: m['mixer.soloed'](),
   }
   return (
-    <div className="flex w-80 shrink-0 flex-col border-l border-border bg-panel max-xl:hidden">
-      <div className="flex min-h-13 items-center px-4">
-        <span className="text-title">{m['practice.tab_mix']()}</span>
-      </div>
-      <div className="flex flex-col gap-0.5 px-2 pb-3">
+    <Still label={m['home.mix_alt']()} className={className}>
+      <div className="flex flex-col gap-0.5 p-2">
         {STEMS.map(({ stem, name, gain, part }) => (
           <StemRow
             key={stem}
@@ -121,30 +58,42 @@ function MixPanel() {
           />
         ))}
       </div>
-    </div>
+    </Still>
   )
 }
 
 /**
- * The tab at reading size for the width it has (fret digits stay at 12 px or more): bars 7–8 on a
- * phone, 5–8 from `sm`, and 4–8 from `lg` where the picture is `wide` (Home's hero).
+ * The tab at reading size for the width it has (fret digits stay at 12 px or more): two bars on a
+ * phone, 5–8 from `sm`, and 4–8 from `lg` where the picture is `wide`. `live` moves the playhead
+ * with the page's clock; a phone's two bars then turn the page with it (5–6, then 7–8).
  */
 export function ReadingTab({
   loop = true,
   playhead,
+  live = false,
   wide = false,
 }: {
   loop?: boolean
   playhead?: number | null
+  live?: boolean
   wide?: boolean
 }) {
+  const host = useRef<HTMLDivElement>(null)
+  const page = useClockValue(host, (t) => (live && barAt(t) <= 6 ? 5 : 7))
   return (
-    <>
-      <TabStill bars={{ from: 7, to: 8 }} loop={loop} playhead={playhead} className="sm:hidden" />
+    <div ref={host}>
+      <TabStill
+        bars={{ from: page, to: page + 1 }}
+        loop={loop}
+        playhead={playhead}
+        live={live}
+        className="sm:hidden"
+      />
       <TabStill
         bars={{ from: 5, to: 8 }}
         loop={loop}
         playhead={playhead}
+        live={live}
         className={cn('max-sm:hidden', wide && 'lg:hidden')}
       />
       {wide && (
@@ -152,19 +101,20 @@ export function ReadingTab({
           bars={{ from: 4, to: 8 }}
           loop={loop}
           playhead={playhead}
+          live={live}
           className="max-lg:hidden"
         />
       )}
-    </>
+    </div>
   )
 }
 
 /**
- * The practice transport: Play (the one filled control) between the bar steps, the position, the
- * loop line or, after a looped pass, the pass prompt in its place, then count-in and speed. It
- * answers to its own width, not the window's (the still is narrower than the page): where one row
- * can't hold the loop line whole, the loop takes a status row above, as on a narrow practice
- * screen, and the position, count-in and bar steps drop out as the width shrinks.
+ * The practice transport: Play between the bar steps, the position, the loop line or, after a
+ * looped pass, the pass prompt in its place, then count-in and speed. It answers to its own
+ * width, not the window's (the picture is narrower than the page): where one row can't hold the
+ * loop line whole, the loop takes a status row above, as on a narrow practice screen, and the
+ * position, count-in and bar steps drop out as the width shrinks.
  */
 export function StillTransport({ after = 'loop' }: { after?: 'loop' | 'pass' }) {
   const speed = 70
@@ -259,41 +209,5 @@ export function StillTransport({ after = 'loop' }: { after?: 'loop' | 'pass' }) 
         </div>
       </div>
     </div>
-  )
-}
-
-/** The whole practice screen, framed, with one text alternative. */
-export function PracticeStill({ className }: { className?: string }) {
-  return (
-    <Still
-      label={m['home.still_label']()}
-      className={cn('rounded-panel border border-border bg-background', className)}
-    >
-      <div className="flex min-h-13 items-center gap-2 border-b border-border px-2 sm:px-3">
-        <span className="grid size-10 shrink-0 place-items-center text-muted-foreground">
-          <ChevronLeftIcon aria-hidden className="size-5" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-label">{m['home.still_title']()}</span>
-          <span className="truncate text-caption text-muted-foreground">
-            {m['home.still_meta']()}
-          </span>
-        </span>
-        <Tabs value="tab" className="max-sm:hidden">
-          <TabsList look="pill">
-            <TabsTrigger value="tab">{m['practice.view_tab']()}</TabsTrigger>
-            <TabsTrigger value="chords">{m['practice.chords']()}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-      <SongMap />
-      <div className="flex">
-        <div className="flex min-w-0 flex-1 flex-col justify-center px-2 py-4 sm:px-4 sm:py-8">
-          <ReadingTab wide />
-        </div>
-        <MixPanel />
-      </div>
-      <StillTransport />
-    </Still>
   )
 }
