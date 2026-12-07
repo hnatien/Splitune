@@ -15,7 +15,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["PYTEST_ADDOPTS"]
     },
     "e2e": {
       "dependsOn": ["build"],
