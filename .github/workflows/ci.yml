@@ -16,83 +16,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Each concern is its own job, so a failure in one never skips the others: in one long job, any
+# red step left the build, budgets, E2E and Lighthouse unrun, and a failed job never saved its
+# caches. The shared setup is .github/actions/setup.
 jobs:
-  checks:
-    name: Lint, typecheck, test
+  # Lint, types and drift: nothing that needs a service or a browser.
+  static:
+    name: Lint, typecheck, drift
     runs-on: ubuntu-24.04
-    # The nightly full matrix runs about twice as long as a pull request.
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Version comes from the packageManager field in package.json.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          python: "true"
 
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-        with:
-          version: "0.13.3"
-          enable-cache: true
-          cache-dependency-glob: services/ml/uv.lock
-
-      - name: Install JS dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Storybook story tests run in Chromium and WebKit (docs/specs/28-ui-quality-and-design-review.md §2);
-      # the web E2E journeys add Firefox (24-browser-compatibility.md §6).
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm --filter @splitune/web exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright Chromium, Firefox and WebKit
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @splitune/web exec playwright install --with-deps chromium firefox webkit
-
-      - name: Install Playwright system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @splitune/web exec playwright install-deps chromium firefox webkit
-
-      - name: Install Python dependencies
+      - name: Check the island lockfiles
         working-directory: services/ml
         run: |
-          uv sync --locked --extra cpu
-          uv sync --locked --project islands/torch --extra cpu
           uv lock --check --project islands/torch
           uv lock --check --project islands/onnx-cpu
           uv lock --check --project islands/legacy
-
-      # The decode stage, codec simulator and their tests shell out to ffmpeg/ffprobe. The Mac
-      # pins FFmpeg 8.1 (Homebrew ffmpeg@8); CI takes static 8.1 binaries from a pinned image to
-      # match it. AAC stems here come from ffmpeg's encoder, on the Mac from AudioToolbox.
-      - name: Install FFmpeg 8.1
-        run: |
-          id=$(docker create mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a36481753439ffa761045167585)
-          docker cp "$id:/ffmpeg" "$RUNNER_TEMP/ffmpeg"
-          docker cp "$id:/ffprobe" "$RUNNER_TEMP/ffprobe"
-          docker rm "$id"
-          sudo install -m 0755 "$RUNNER_TEMP/ffmpeg" "$RUNNER_TEMP/ffprobe" /usr/local/bin/
-          ffmpeg -version | head -n 1
-
-      # The node-worker backup test runs pg_dump against the compose Postgres 18; the runner's own
-      # client is Ubuntu's PostgreSQL 16, which refuses to dump a newer server.
-      - name: Install the PostgreSQL 18 client
-        run: |
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y --no-install-recommends postgresql-client-18
-          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
 
       # Regenerates JSON Schema and Pydantic models into a temp dir; fails if the committed ones differ.
       - name: Contracts drift
@@ -100,7 +47,57 @@ jobs:
 
       # Fails if the Drizzle schema changed without a committed migration.
       - name: Migrations drift
+        if: ${{ !cancelled() }}
         run: pnpm db:check
+
+      # The root scripts fan out through Turborepo; for services/ml they run `uv run ruff check`
+      # and `uv run pyright`.
+      - name: Lint (Biome, ruff)
+        if: ${{ !cancelled() }}
+        run: pnpm lint
+
+      - name: Typecheck (tsc, pyright)
+        if: ${{ !cancelled() }}
+        run: pnpm typecheck
+
+  # dsp.wasm in the pinned Emscripten image, failing if its sha256 differs from
+  # packages/audio-dsp/dsp.wasm.sha256; the stories, visual and app jobs take it from here.
+  wasm:
+    name: Build dsp.wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Build dsp.wasm
+        run: pnpm --filter @splitune/audio-dsp build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsp-wasm
+          path: packages/audio-dsp/dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  test:
+    name: Test (Vitest, pytest, audio engine)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          python: "true"
+          browsers: chromium firefox
+          ffmpeg: "true"
+          postgres-client: "true"
 
       # packages/db, packages/storage and apps/api integration tests use the compose Postgres and
       # SeaweedFS with the .env.example values.
@@ -109,15 +106,8 @@ jobs:
           docker compose -f infra/docker-compose.yml up -d --wait postgres seaweedfs
           docker compose -f infra/docker-compose.yml run --rm seaweedfs-init
 
-      # The root scripts fan out through Turborepo; for services/ml they run
-      # `uv run ruff check`, `uv run pyright` and `uv run pytest`.
-      - name: Lint (Biome, ruff)
-        run: pnpm lint
-
-      - name: Typecheck (tsc, pyright)
-        run: pnpm typecheck
-
-      # Includes the @splitune/ui-tokens contrast, gamut, CVD and naming tests (28 §3).
+      # Includes the @splitune/ui-tokens contrast, gamut, CVD and naming tests (28 §3). Builds
+      # dsp.wasm first (turbo ^build) and checks its sha256.
       # Tests marked `models` need the real weights (several GB, some under licence terms), which
       # only the worker machines hold: run them there with `uv run --no-sync pytest -m models`.
       - name: Test (Vitest, pytest)
@@ -125,27 +115,85 @@ jobs:
         env:
           PYTEST_ADDOPTS: -m "not models"
 
-      # `pnpm test` builds dsp.wasm first (turbo ^build): the pinned Emscripten image, failing if
-      # its sha256 differs from packages/audio-dsp/dsp.wasm.sha256. This suite renders the engine
-      # through the real AudioWorklet offline and checks stem decode alignment (11 §8, 18 §2).
-      # Not WebKit here: Linux WebKit decodes AAC and Opus through GStreamer, unlike Safari, and
-      # misplaces the start (s54). Run the WebKit project on the Mac:
+      # Renders the engine through the real AudioWorklet offline and checks stem decode alignment
+      # (11 §8, 18 §2). Not WebKit here: Linux WebKit decodes AAC and Opus through GStreamer, unlike
+      # Safari, and misplaces the start (s54). Run the WebKit project on the Mac:
       # `pnpm --filter @splitune/audio-engine test:browser --project=webkit`.
       - name: Audio engine offline render (Chromium, Firefox)
+        if: ${{ !cancelled() }}
         run: pnpm --filter @splitune/audio-engine test:browser --project=chromium --project=firefox
 
-      # Every story rendered in Chromium and WebKit with axe (a11y test 'error').
-      - name: Story tests (Storybook, Chromium + WebKit)
+  # Every story rendered in Chromium and WebKit with axe (a11y test 'error').
+  stories:
+    name: Story tests (Storybook, Chromium + WebKit)
+    needs: wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium webkit
+          wasm: "true"
+
+      - name: Story tests
         run: pnpm --filter @splitune/web test:stories
 
-      # The visual matrix (28 §4) against the committed baselines, Chromium + WebKit inside the
-      # pinned Playwright image (linux/amd64, like the baselines); diffs are kept on failure.
-      - name: Visual regression (Storybook screens, Docker)
+  # The visual matrix (28 §4) against the committed baselines, Chromium + WebKit inside the pinned
+  # Playwright image (linux/amd64, like the baselines); diffs are kept on failure.
+  visual:
+    name: Visual regression (Storybook screens, Docker)
+    needs: wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          wasm: "true"
+
+      - name: Visual regression
         run: pnpm --filter @splitune/web e2e:visual
+
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  # The app as Railway runs it: build, budgets, E2E and Lighthouse.
+  app:
+    name: Build, budgets, E2E, Lighthouse
+    needs: wasm
+    runs-on: ubuntu-24.04
+    # The nightly full matrix runs about twice as long as a pull request.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          python: "true"
+          browsers: chromium firefox webkit
+          ffmpeg: "true"
+          wasm: "true"
 
       # The combined server (web + API under /v1) Railway starts with `pnpm --filter @splitune/web start`.
       - name: Build the app server
-        run: pnpm --filter @splitune/web build
+        id: build
+        run: |
+          pnpm --filter @splitune/web generate
+          pnpm --filter @splitune/web build
 
       # Practice route JS (10 §9, 12 §10): ≤ 320 KB gzip, alphaTab and WASM excluded.
       - name: Practice route JS budget
@@ -153,11 +201,21 @@ jobs:
 
       # Nothing in the built CSS above the Safari 16.4 / Chrome 111 / Firefox 128 floor (24 §2).
       - name: CSS floor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @splitune/web css-floor
+
+      # The E2E global setup migrates a throwaway database on the compose Postgres and starts the
+      # workers in ML_MODE=mock. E2E runs on a built app whatever the budgets said.
+      - name: Start Postgres and SeaweedFS
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker compose -f infra/docker-compose.yml up -d --wait postgres seaweedfs
+          docker compose -f infra/docker-compose.yml run --rm seaweedfs-init
 
       # The practice suite plays audio in a real AudioContext: Firefox needs an output device,
       # which the runner hasn't (Chromium and WebKit fall back to a fake one themselves).
       - name: Audio output for Firefox (PulseAudio null sink)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1
@@ -167,30 +225,31 @@ jobs:
       # Pull requests and pushes: the smoke subset (import → analysis → practice at 70 % with
       # count-in, edits, onboarding, delete song and account) on Chromium, Firefox and WebKit.
       - name: E2E smoke (Playwright)
-        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
         run: pnpm --filter @splitune/web e2e:smoke
 
       # Nightly: every spec (adds billing, PWA, forced browser fallbacks, accessibility across
       # appearances) on Chromium, Firefox, WebKit, Pixel 7, iPhone 15, iPad Pro 11 and Galaxy Tab.
       - name: E2E full matrix (Playwright)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: pnpm --filter @splitune/web e2e
 
+      # Runs on the built app whatever E2E said.
       - name: Lighthouse CI (Home, mobile)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @splitune/web lighthouse
 
-      # Visual diffs and E2E traces, whichever step failed.
-      - name: Upload test results
+      - name: Upload E2E traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: e2e-results
           path: apps/web/test-results/
           retention-days: 7
 
-  # Its own job so a new upstream advisory fails this check alone instead of stopping lint, tests,
-  # stories and e2e before they run. pnpm audit (fails on critical) and pip-audit over the ML
-  # workspace and islands (fails on anything not accepted in scripts/audit/findings.mjs), 17 §7.
+  # Its own job so a new upstream advisory fails this check alone. pnpm audit (fails on critical)
+  # and pip-audit over the ML workspace and islands (fails on anything not accepted in
+  # scripts/audit/findings.mjs), 17 §7.
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04
@@ -200,21 +259,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - uses: ./.github/actions/setup
 
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           version: "0.13.3"
           enable-cache: true
           cache-dependency-glob: services/ml/uv.lock
-
-      - name: Install JS dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: Dependency audit
         run: pnpm audit:deps
