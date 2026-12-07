@@ -251,7 +251,7 @@ export default function CommandPalette() {
               setActive(0)
             }}
             onKeyDown={onKeyDown}
-            className="my-1.5 min-w-0 flex-1 self-stretch rounded-field bg-transparent px-2 text-title font-normal text-foreground focus-visible:outline-offset-0 placeholder:text-faint-foreground"
+            className="my-1.5 min-w-0 flex-1 self-stretch rounded-field bg-transparent px-2 text-title font-normal text-foreground outline-hidden placeholder:text-faint-foreground"
           />
           <Kbd aria-hidden>{m['nav.key_escape']()}</Kbd>
         </div>

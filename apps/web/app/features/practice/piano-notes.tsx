@@ -3,11 +3,9 @@ import {
   KeyboardDiagram,
   keyboardKeys,
   PianoRoll,
-  type RollTheme,
   rollRange,
   soundingNotes,
 } from '@splitune/notation'
-import { readColor, type TokenName } from '@splitune/ui-tokens'
 import { useEffect, useMemo, useState } from 'react'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
@@ -17,7 +15,7 @@ import { chordText } from '@/ui/chord-chip'
 import { barAt } from './model/grid'
 import { noteName } from './model/view-model'
 import { usePractice } from './practice-context'
-import { useTokens } from './score-theme'
+import { readPianoRollTheme, useTokens } from './score-theme'
 
 // Piano's Notes view (21 V4; ux/music-display-ui "keep the roll aligned to the keys"): the
 // transcribed notes fall onto a keyboard that lights the keys sounding now, hands by lightness
@@ -33,27 +31,6 @@ const KEYS_PX = { min: 56, max: 112, share: 0.09, ofHeight: 0.4 }
 // White keys between 1.2 and 4.8 times as long as they are wide.
 const KEY_LENGTH = { min: 12, max: 48 }
 
-function readRollTheme(element: HTMLElement): RollTheme {
-  const token = (name: TokenName) => readColor(name, element)
-  const style = getComputedStyle(element)
-  return {
-    family: style.fontFamily,
-    barNumberPx: Number.parseFloat(style.fontSize) || 14,
-    ink: token('--ink'),
-    staff: token('--staff'),
-    playhead: token('--score-playhead'),
-    loopFill: token('--score-loop-fill'),
-    loopEdge: token('--score-loop-edge'),
-    barLabel: token('--faint-foreground'),
-    medium: token('--conf-medium-edge'),
-    low: token('--conf-low'),
-    left: token('--key-left'),
-    leftFg: token('--key-left-fg'),
-    right: token('--key-right'),
-    rightFg: token('--key-right-fg'),
-  }
-}
-
 export function PianoNotes({
   className,
   onBarActivate,
@@ -68,7 +45,7 @@ export function PianoNotes({
   const systemReduce = useMediaQuery('(prefers-reduced-motion: reduce)', false)
   const reduced = motion === 'reduce' || (motion === 'system' && systemReduce)
   const [host, setHost] = useState<HTMLElement | null>(null)
-  const theme = useTokens(host, readRollTheme)
+  const theme = useTokens(host, readPianoRollTheme)
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
     if (!host) return

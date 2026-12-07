@@ -1,22 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { Home } from './home'
 import {
   DAYLIGHT,
   DESKTOP,
+  expectOneAction,
   expectReadablePictures,
-  filledControls,
   noSidewaysScroll,
   PHONE,
   TABLET,
   VIEWPORTS,
 } from './story-checks'
 
-// Home (27 §3.1, s47 direction §1) in the marketing shell: the practice screen drawn from the kit
-// is the hero, under the promise and its one primary action. Signed out and signed in, in Dark and
-// Light, at 1440, 768 and 375.
+// Home (27 §3.1) in the marketing shell: the promise and its one action over the live player
+// (the riff's band, one part playing in practice's Notes view), then the sections under it.
+// Signed out and signed in, in Dark and Light, at 1440, 768 and 375; and the player driven by
+// click and keys.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -33,6 +34,19 @@ const home = (signedIn: boolean) => () => (
   </AppStory>
 )
 
+/** The chosen part's Notes view has loaded and drawn in the player. */
+const playing = async (player: HTMLElement, part: string) => {
+  await waitFor(
+    async () => {
+      const view = player.querySelector(`[data-slot=live-part][data-part=${part}]`)
+      await expect(
+        view?.querySelector('canvas')?.getBoundingClientRect().height ?? 0,
+      ).toBeGreaterThan(40)
+    },
+    { timeout: 10_000 },
+  )
+}
+
 const playSignedOut: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   await expect(
@@ -41,47 +55,57 @@ const playSignedOut: Play = async ({ canvasElement }) => {
       name: 'Bring any song. Practise just your part.',
     }),
   ).toBeVisible()
-  // One filled control on the page: the hero's way in to the example song.
+  // One action on the page, offered at its top and its close: the example song.
   const main = canvas.getByRole('main')
-  const [primary, ...others] = filledControls(canvasElement)
-  await expect(others).toHaveLength(0)
-  await expect(primary).toHaveAccessibleName('Try an example song')
-  await expect(primary).toHaveAttribute('href', '/start')
-  await expect(main).toContainElement(primary as HTMLElement)
-  // The product is the picture: the practice screen, one image with a text alternative, and no
-  // decorative photography.
-  const still = within(main).getByRole('img', { name: /^Splitune's practice screen/ })
-  await expect(still).toBeVisible()
-  await expect(
-    still.querySelector('[data-slot=transport-button][data-tone=primary]'),
-  ).not.toBeNull()
+  const [primary] = await expectOneAction(canvasElement, 'Try an example song', '/start')
+  await expect(within(main).getByRole('region', { name: /^Bring any song/ })).toContainElement(
+    primary as HTMLElement,
+  )
+  // The product is the picture: the player under the headline runs practice's own Notes view,
+  // one image with a text alternative, and there is no decorative photography.
+  const player = within(main).getByRole('region', { name: 'The example song, playing' })
+  await playing(player, 'guitar')
+  await waitFor(() =>
+    expect(
+      within(player).getByRole('img', { name: /^The guitar part of bars 5 to 8/ }),
+    ).toBeVisible(),
+  )
   await expect(canvasElement.querySelectorAll('img')).toHaveLength(0)
-  // The still's loop line is whole at every width, never squeezed over count-in or speed.
-  const badge = still.querySelector('[data-slot=loop-badge]') as HTMLElement
-  const words = badge.querySelector('span > span') as HTMLElement
-  await expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth)
-  const loopBox = badge.getBoundingClientRect()
-  const transport = still.querySelector('[data-slot=still-transport]') as HTMLElement
-  for (const control of transport.querySelectorAll<HTMLElement>('button, [role=group]')) {
-    if (badge.contains(control) || control.contains(badge) || control.offsetParent === null) {
-      continue
-    }
-    const box = control.getBoundingClientRect()
-    const overlap =
-      Math.min(box.right, loopBox.right) - Math.max(box.left, loopBox.left) > 1 &&
-      Math.min(box.bottom, loopBox.bottom) - Math.max(box.top, loopBox.top) > 1
-    await expect(overlap, control.getAttribute('aria-label') ?? '').toBe(false)
-  }
+  // Demo material is labelled as such, and says it is silent.
+  await expect(within(player).getByText('Example song')).toBeVisible()
+  await expect(within(main).getByText(/^A silent preview of the example song/)).toBeVisible()
+  // The band: three parts to choose from, guitar first; vocals and drums are in it on wide
+  // screens but not choices, and piano says it is early access.
+  const parts = within(within(player).getByRole('group', { name: 'Choose a part' }))
+  await expect(parts.getAllByRole('radio')).toHaveLength(3)
+  await expect(parts.getByRole('radio', { name: /^Guitar/ })).toBeChecked()
+  await expect(parts.queryByRole('radio', { name: /^Drums/ })).toBeNull()
+  await expect(parts.getByRole('radio', { name: /^Piano/ })).toBeInTheDocument()
+  // Whatever moves can be paused (WCAG 2.2.2), from the player and from each moving picture, and
+  // pausing one pauses them all: they share a clock.
+  const pauses = within(main).getAllByRole('button', { name: 'Pause the preview' })
+  await expect(pauses.length).toBeGreaterThanOrEqual(3)
+  for (const pause of pauses) await expect(pause).not.toHaveClass('bg-primary')
+  await userEvent.click(pauses[0] as HTMLElement)
+  await expect(within(main).queryByRole('button', { name: 'Pause the preview' })).toBeNull()
+  await expect(within(main).getAllByRole('button', { name: 'Play the preview' })).toHaveLength(
+    pauses.length,
+  )
   for (const name of [
-    'Hear your part on its own',
-    'Loop it slow, then climb',
-    "Tab that admits when it's unsure",
+    /^Your part, out of the band\. Pick it/,
+    /^Practise the bars you can't play yet\. Loop them slow/,
+    /^Tab that admits when it's unsure\./,
+    /^Made for the music stand\. Your hands/,
+    /^How a session goes\./,
+    /^Free is a real practice app/,
   ]) {
     await expect(canvas.getByRole('heading', { level: 2, name })).toBeVisible()
   }
+  // The loop's picture and the honest tab are images with text alternatives.
   await expect(
-    canvas.getByRole('heading', { level: 2, name: 'Made for the music stand' }),
+    within(main).getByRole('img', { name: /^Bars 5 to 8 of the guitar tab looped/ }),
   ).toBeVisible()
+  await expect(within(main).getByRole('img', { name: /^Bars 7 and 8 of the tab/ })).toBeVisible()
   // Honesty gates (27 §3.1): no claim of a step that hasn't shipped.
   await expect(canvas.queryByText(/Every stem has its own fader/)).toBeNull()
   await expect(canvas.queryByText(/speed ladder|beat lights|Stand view/)).toBeNull()
@@ -107,10 +131,12 @@ export const PhoneDaylight: Story = {
 const playSignedIn: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const main = within(await canvas.findByRole('main'))
-  const [primary, ...others] = filledControls(canvasElement)
-  await expect(others).toHaveLength(0)
-  await expect(primary).toHaveAccessibleName('Open your library')
-  await expect(primary).toHaveAttribute('href', '/library')
+  await expectOneAction(canvasElement, 'Open your library', '/library')
+  await expect(
+    within(canvasElement.querySelector('header') as HTMLElement).getByRole('link', {
+      name: 'Library',
+    }),
+  ).toHaveAttribute('href', '/library')
   await expect(main.queryByText(/no account needed/)).toBeNull()
   await expect(main.queryByRole('link', { name: 'Try an example song' })).toBeNull()
   await expect(canvas.queryByRole('link', { name: 'Sign in' })).toBeNull()
@@ -124,3 +150,44 @@ export const SignedInDaylight: Story = {
   play: playSignedIn,
 }
 export const SignedInPhone: Story = { render: home(true), globals: PHONE, play: playSignedIn }
+
+/** Choosing a part marks it as yours and plays it in its own Notes view, by click or by keys. */
+const playPickPart: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const player = await canvas.findByRole('region', { name: 'The example song, playing' })
+  const group = within(player).getByRole('group', { name: 'Choose a part' })
+  const parts = within(group)
+  const picture = () => within(player).getByRole('img', { name: /part of bars 5 to 8/ })
+  const guitar = parts.getByRole('radio', { name: /^Guitar/ })
+  await expect(guitar).toBeChecked()
+  await playing(player, 'guitar')
+  await expect(picture()).toHaveAccessibleName(/^The guitar part of bars 5 to 8/)
+  // By click: bass becomes the part and its lanes are drawn on a four-string neck.
+  const bass = parts.getByRole('radio', { name: /^Bass/ })
+  await userEvent.click(bass)
+  await expect(bass).toBeChecked()
+  await expect(guitar).not.toBeChecked()
+  await playing(player, 'bass')
+  await expect(picture()).toHaveAccessibleName(/^The bass part of bars 5 to 8/)
+  // By keys: the lanes are one radio group, so the arrows move the choice.
+  await userEvent.keyboard('{ArrowDown}')
+  const piano = parts.getByRole('radio', { name: /^Piano/ })
+  await waitFor(() => expect(piano).toBeChecked())
+  await expect(piano).toHaveFocus()
+  await playing(player, 'piano')
+  await expect(picture()).toHaveAccessibleName(/^The piano part of bars 5 to 8/)
+  await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+  await waitFor(() => expect(guitar).toBeChecked())
+  await playing(player, 'guitar')
+  // The speed control is the real one and slows the clock every picture reads.
+  await userEvent.click(within(player).getByRole('button', { name: /^Slower by 5/ }))
+  await expect(within(player).getByRole('button', { name: /^Speed: 95/ })).toBeVisible()
+  await noSidewaysScroll(canvasElement)
+}
+
+export const PickYourPart: Story = { render: home(false), globals: DESKTOP, play: playPickPart }
+export const PickYourPartPhoneDaylight: Story = {
+  render: home(false),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playPickPart,
+}

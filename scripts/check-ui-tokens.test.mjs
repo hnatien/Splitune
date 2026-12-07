@@ -113,6 +113,12 @@ describe('base rules', () => {
     expect(checkBase(file, `<div className="bg-red-500" />`)).toHaveLength(1)
     expect(checkBase(file, `<div className="outline-none" />`)).toHaveLength(1)
   })
+
+  it('lets only the command palette leave its search field without a focus outline', () => {
+    const palette = 'apps/web/app/features/shell/command-palette.tsx'
+    expect(checkBase(palette, `<input className="outline-hidden" />`)).toEqual([])
+    expect(checkBase(palette, `<div className="bg-red-500" />`)).toHaveLength(1)
+  })
 })
 
 describe('--path', () => {

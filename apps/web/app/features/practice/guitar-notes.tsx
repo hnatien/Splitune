@@ -6,14 +6,12 @@ import {
   fretKeys,
   fretWindowAt,
   GuitarRoll,
-  type GuitarRollTheme,
   groupAfter,
   labelPx,
   noteGroups,
   STRUM_S,
   soundingNotes,
 } from '@splitune/notation'
-import { readColor } from '@splitune/ui-tokens'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
@@ -25,7 +23,7 @@ import { fretNotes, stringNames } from './model/fret-notes'
 import { barAt } from './model/grid'
 import { chordsAround } from './model/view-model'
 import { usePractice } from './practice-context'
-import { readScoreTheme, useTokens } from './score-theme'
+import { readGuitarRollTheme, useTokens } from './score-theme'
 import { useSpokenLabel } from './spoken-label'
 
 // Guitar and bass Notes (step 18b, direction A chosen by the owner 2026-10-24): the part in tab
@@ -48,24 +46,10 @@ const LABEL_EVERY_MS = 1000
 const SEEK_S = 0.25
 
 // The lanes' colours and sizes, and whether motion is reduced (the resolved setting, 26 §10).
-const readTheme = (bass: boolean) => (element: HTMLElement) => {
-  const score = readScoreTheme(element)
-  const roll: GuitarRollTheme = {
-    family: score.family,
-    tabPx: score.tabPx,
-    barNumberPx: score.barNumberPx,
-    paper: readColor('--paper', element),
-    ink: score.ink.high,
-    staff: score.staff,
-    playhead: readColor('--score-playhead', element),
-    loopFill: readColor('--score-loop-fill', element),
-    loopEdge: readColor('--score-loop-edge', element),
-    medium: score.ink.medium,
-    low: score.ink.low,
-    accent: readColor(bass ? '--fret-bass' : '--fret-guitar', element),
-  }
-  return { roll, reduced: document.documentElement.getAttribute('data-motion') === 'reduce' }
-}
+const readTheme = (bass: boolean) => (element: HTMLElement) => ({
+  roll: readGuitarRollTheme(element, bass),
+  reduced: document.documentElement.getAttribute('data-motion') === 'reduce',
+})
 
 interface Now {
   sounding: FretPosition[]

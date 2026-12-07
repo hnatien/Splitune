@@ -110,6 +110,15 @@
   --text-hero--line-height: 1.05;
   --text-hero--font-weight: 500;
   --text-hero--letter-spacing: -0.03em;
+  /* The public pages (Home, How it works, Pricing): a section's statement and the page headline. */
+  --text-statement: clamp(1.875rem, 3.6vw, 3rem);
+  --text-statement--line-height: 1.06;
+  --text-statement--font-weight: 500;
+  --text-statement--letter-spacing: -0.03em;
+  --text-headline: clamp(2.5rem, 5.6vw, 4.5rem);
+  --text-headline--line-height: 1;
+  --text-headline--font-weight: 500;
+  --text-headline--letter-spacing: -0.035em;
 
   /* Shape (§9): controls are pills (`rounded-full`); every other radius is named by what it
      rounds, and a child's never exceeds its parent's. */

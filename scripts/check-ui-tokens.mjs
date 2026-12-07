@@ -8,6 +8,7 @@
 //   produce nothing.
 // - `outline-none`/`outline-hidden` in a class list without a `focus-visible:outline-*` (or
 //   `focus-visible:after:outline-*`) replacement in the same list, and CSS `outline: none|0`.
+//   OUTLINE_EXEMPT lists the files the owner chose to leave without one (26 §9).
 // - One-off durations, delays and easings (use the --duration-*/--ease-* tokens).
 // - Utilities and tokens the s47 system retired (`bg-card`, `text-sm`, `rounded-lg`, `shadow-2`,
 //   `var(--muted)`…): the theme no longer defines them, so they'd silently produce nothing.
@@ -57,6 +58,8 @@ const OUTLINE_REMOVED = /(?<![\w-])(?:[\w-]+:)*outline-(?:none|hidden)(?![\w-])/
 const OUTLINE_REPLACED =
   /(?<![\w-])focus-visible:(?:after:|before:)?-?outline-(?!none|hidden)[\w(-]/
 const CSS_OUTLINE_NONE = /outline\s*:\s*(?:none|0)\s*[;}]/g
+// The command palette's search field is focused the whole time the palette is open; the caret shows it.
+const OUTLINE_EXEMPT = ['apps/web/app/features/shell/command-palette.tsx']
 // What the s47 system retired, each with the name that took over its job (26 §3, §6.2, §9).
 const RETIRED_ROLES = {
   card: 'raised',
@@ -225,7 +228,7 @@ export function checkBase(file, text) {
         `${file}:${lineOf(text, match.index)}: outline removed — keep the focus outline`,
       )
     }
-  } else {
+  } else if (!OUTLINE_EXEMPT.includes(file)) {
     for (const match of text.matchAll(STRING)) {
       const classes = match[2] ?? ''
       if (OUTLINE_REMOVED.test(classes) && !OUTLINE_REPLACED.test(classes)) {

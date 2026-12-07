@@ -503,11 +503,23 @@ describe('static scales', () => {
       ]).toEqual([step, size, line, weight])
     }
     expect(theme('--text-hero')).toBe('clamp(2.5rem, 5vw, 3.5rem)')
-    // Tracking tightens with size and never passes −0.03em.
+    // The public pages' two display steps: a section's statement and the page headline.
+    expect(theme('--text-statement')).toBe('clamp(1.875rem, 3.6vw, 3rem)')
+    expect(theme('--text-headline')).toBe('clamp(2.5rem, 5.6vw, 4.5rem)')
+    // Tracking tightens with size and never passes −0.035em.
     expect(
-      ['body', 'field', 'title', 'lead', 'heading', 'readout', 'display', 'hero'].map((step) =>
-        theme(`--text-${step}--letter-spacing`),
-      ),
+      [
+        'body',
+        'field',
+        'title',
+        'lead',
+        'heading',
+        'readout',
+        'display',
+        'hero',
+        'statement',
+        'headline',
+      ].map((step) => theme(`--text-${step}--letter-spacing`)),
     ).toEqual([
       '-0.01em',
       '-0.01em',
@@ -517,6 +529,8 @@ describe('static scales', () => {
       '-0.02em',
       '-0.02em',
       '-0.03em',
+      '-0.03em',
+      '-0.035em',
     ])
   })
 

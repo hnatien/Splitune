@@ -428,15 +428,8 @@ const playPaletteOpen: Story['play'] = async ({ canvasElement }) => {
   const palette = await openPalette(canvasElement)
   const field = palette.getByRole('combobox', { name: 'Search songs, clips and actions' })
   await waitFor(() => expect(field).toHaveFocus())
-  // The field's focus ring is rounded, clear of the text and whole inside its row.
-  const look = getComputedStyle(field)
-  await expect(Number.parseFloat(look.paddingLeft)).toBeGreaterThanOrEqual(8)
-  await expect(look.borderTopLeftRadius).not.toBe('0px')
-  const ring = Number.parseFloat(look.outlineWidth) + Number.parseFloat(look.outlineOffset)
-  const box = field.getBoundingClientRect()
-  const row = (field.parentElement as HTMLElement).getBoundingClientRect()
-  await expect(box.top - ring).toBeGreaterThanOrEqual(row.top)
-  await expect(box.bottom + ring).toBeLessThanOrEqual(row.bottom)
+  // The field, focused whenever the palette is open, draws no focus outline (26 §9).
+  await expect(getComputedStyle(field).outlineStyle).toBe('none')
   await expect(await palette.findByRole('group', { name: 'Songs' })).toBeVisible()
   await expect(palette.getByRole('group', { name: 'Actions' })).toBeVisible()
   const options = palette.getAllByRole('option')
@@ -552,11 +545,11 @@ export const MarketingDesktop: Story = {
   render: marketing(false),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('link', { name: 'Try an example song' })).toHaveAttribute(
+    const header = within(await canvas.findByRole('banner'))
+    await expect(header.getByRole('link', { name: 'Try an example song' })).toHaveAttribute(
       'href',
       '/start',
     )
-    const header = within(canvas.getByRole('banner'))
     await expect(header.getByRole('link', { name: 'How it works' })).toBeVisible()
     await expect(header.getByRole('link', { name: 'Pricing' })).toBeVisible()
     await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()

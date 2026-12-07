@@ -94,7 +94,7 @@ test('landing page is accessible and leads to the example', async ({ browser }) 
     'Bring any song. Practise just your part.',
   )
   await expect(
-    page.getByRole('main').getByRole('link', { name: 'Open your library' }),
+    page.getByRole('main').getByRole('link', { name: 'Open your library' }).first(),
   ).toHaveAttribute('href', '/library')
   await expectAccessible(page)
 })

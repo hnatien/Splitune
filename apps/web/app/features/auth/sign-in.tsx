@@ -186,9 +186,11 @@ export function CredentialsForm({
 const SMALL_LINK = 'underline underline-offset-4 hover:text-foreground'
 
 /**
- * The sign-in or sign-up page (27 §3.4): a heading and lead, the form, Google when configured
- * (after an "or" rule), the way to the other mode as a full-size link, and the terms at the foot
- * of the page.
+ * The sign-in or sign-up page (27 §3.4): one narrow column on the bare page, nothing framed. The
+ * heading and its lead, the form with its one filled control, Google under it as an equal button
+ * when configured, then a hairline and the way to the other mode as a full-width outline button.
+ * Wherever an account is offered (the sign-up lead, the question over the way to sign up) it
+ * says no email is needed. The terms sit at the foot of the page. The column rises in once.
  */
 export function AuthScreen({
   mode,
@@ -202,47 +204,51 @@ export function AuthScreen({
   const signUp = mode === 'sign-up'
   return (
     <>
-      <div className="my-auto flex flex-col gap-8 py-10 sm:py-16">
+      <div className="my-auto flex animate-rise-in flex-col gap-8 py-10 sm:py-16">
         <div className="flex flex-col gap-2">
           <h1 className="text-display text-balance">
             {signUp ? m['auth.sign_up_title']() : m['auth.sign_in_title']()}
           </h1>
           <p className="text-body text-pretty text-muted-foreground">
             {signUp ? m['auth.sign_up_lead']() : m['auth.sign_in_lead']()}
+            {signUp && (
+              <>
+                {' '}
+                <span>{m['auth.no_email']()}</span>
+              </>
+            )}
           </p>
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <CredentialsForm mode={mode} next={next} />
           {google && (
-            <>
-              <p className="flex items-center gap-3 text-body-sm text-muted-foreground">
-                <span aria-hidden className="h-px flex-1 bg-border" />
-                {m['auth.or']()}
-                <span aria-hidden className="h-px flex-1 bg-border" />
-              </p>
-              <Button
-                variant="outline"
-                size="lg"
-                block
-                onClick={() => authClient.signIn.social({ provider: 'google', callbackURL: next })}
-              >
-                {m['auth.google']()}
-              </Button>
-            </>
+            <Button
+              variant="outline"
+              size="lg"
+              block
+              onClick={() => authClient.signIn.social({ provider: 'google', callbackURL: next })}
+            >
+              {m['auth.google']()}
+            </Button>
           )}
         </div>
-        <div className="flex flex-col gap-1 border-t border-border pt-4">
-          <p className="flex flex-wrap items-center gap-x-1 text-body-sm text-muted-foreground">
-            {signUp ? m['auth.have_account']() : m['auth.new_here']()}
-            <Link
-              to={signUp ? '/auth/sign-in' : '/auth/sign-up'}
-              search={{ next }}
-              className={buttonVariants({ variant: 'link', size: 'sm', className: 'px-1.5' })}
-            >
-              {signUp ? m['auth.sign_in_title']() : m['auth.sign_up_title']()}
-            </Link>
+        <div className="flex flex-col gap-3 border-t border-border pt-6">
+          <p className="text-body-sm text-muted-foreground">
+            {signUp ? (
+              m['auth.have_account']()
+            ) : (
+              <>
+                {m['auth.new_here']()} <span>{m['auth.no_email']()}</span>
+              </>
+            )}
           </p>
-          {!signUp && <p className="text-caption text-muted-foreground">{m['auth.no_email']()}</p>}
+          <Link
+            to={signUp ? '/auth/sign-in' : '/auth/sign-up'}
+            search={{ next }}
+            className={buttonVariants({ variant: 'outline', size: 'lg', block: true })}
+          >
+            {signUp ? m['auth.sign_in_title']() : m['auth.sign_up_title']()}
+          </Link>
         </div>
       </div>
       <p className="pb-6 text-body-sm text-pretty text-muted-foreground">

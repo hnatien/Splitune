@@ -5,3 +5,11 @@ html body [data-slot="pedal-hud"],
 html body [data-slot="count-in"] {
   visibility: hidden;
 }
+
+/* The public pages' demo clock (27 §3.1): the playheads, the live part and the position readout
+   move with it. */
+html body [data-slot="sweep"],
+html body [data-slot="live-part"],
+html body [data-slot="demo-position"] {
+  visibility: hidden;
+}

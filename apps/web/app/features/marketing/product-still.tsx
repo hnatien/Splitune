@@ -1,6 +1,8 @@
 import type * as React from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { Sweep } from './demo-clock'
+import { BAR_S, chordOf, chordUnsure, guitarBar, type Level, LOOP_BARS } from './riff'
 
 // Product stills (27 §3.1–§3.2): the token-drawn tab with fixture data, for Home's practice
 // picture and the How it works scenes. Inert: a picture of the app, not a control. Desk reading
@@ -17,7 +19,7 @@ export function Still({
   children,
 }: {
   label?: string
-  className?: string
+  className?: string | undefined
   children: React.ReactNode
 }) {
   const picture = (
@@ -37,100 +39,16 @@ export function Still({
   )
 }
 
-// Tab: bars 4–9 of the example riff, strings 1 (high e, top line) to 6. Each note is
-// [eighth 0–7, string, fret, confidence]. Bar 8's chord and two of its notes are the unsure ones.
-type Level = 'high' | 'medium' | 'low'
-type TabNote = readonly [number, number, number, Level?]
-const TAB_BARS: { bar: number; chord: string; chordLevel?: Level; notes: TabNote[] }[] = [
-  {
-    bar: 4,
-    chord: 'G',
-    notes: [
-      [0, 6, 3],
-      [1, 4, 0],
-      [2, 3, 0],
-      [3, 2, 0],
-      [4, 1, 3],
-      [5, 2, 0],
-      [6, 3, 0],
-      [7, 4, 0],
-    ],
-  },
-  {
-    bar: 5,
-    chord: 'Am',
-    notes: [
-      [0, 5, 0],
-      [1, 3, 2],
-      [2, 2, 1],
-      [3, 3, 2],
-      [4, 4, 2],
-      [5, 3, 2],
-      [6, 2, 1],
-      [7, 1, 0],
-    ],
-  },
-  {
-    bar: 6,
-    chord: 'F',
-    notes: [
-      [0, 4, 3],
-      [1, 3, 2],
-      [2, 2, 1],
-      [3, 3, 2],
-      [4, 1, 1],
-      [5, 3, 2],
-      [6, 2, 1],
-      [7, 3, 2],
-    ],
-  },
-  {
-    bar: 7,
-    chord: 'C',
-    notes: [
-      [0, 5, 3],
-      [1, 4, 2],
-      [2, 3, 0],
-      [3, 2, 1],
-      [4, 1, 0],
-      [5, 2, 1],
-      [6, 3, 0],
-      [7, 4, 2],
-    ],
-  },
-  {
-    bar: 8,
-    chord: 'G',
-    chordLevel: 'low',
-    notes: [
-      [0, 6, 3],
-      [1, 5, 2, 'medium'],
-      [2, 4, 0],
-      [3, 3, 0],
-      [4, 1, 3, 'low'],
-      [5, 2, 0],
-      [6, 3, 0],
-      [7, 4, 0],
-    ],
-  },
-  {
-    bar: 9,
-    chord: 'Am',
-    notes: [
-      [0, 5, 0],
-      [1, 3, 2],
-      [2, 2, 1],
-      [3, 3, 2],
-      [4, 4, 2],
-      [5, 3, 2],
-      [6, 2, 1],
-      [7, 1, 0],
-    ],
-  },
-]
+// Tab: bars 4–9 of the example riff (riff.ts), strings 1 (high e, top line) to 6. Bar 8's chord
+// and two of its notes are the unsure ones.
+const TAB_BARS = [4, 5, 6, 7, 8, 9].map((bar) => ({
+  bar,
+  chord: chordOf(bar),
+  chordLevel: chordUnsure(bar) ? ('low' as const) : ('high' as const),
+  notes: guitarBar(bar),
+}))
 
 const TAB = { width: 944, height: 144, clef: 44, bar: 150, top: 44, gap: 13, pad: 12 } as const
-const LOOP_BARS = { from: 5, to: 8 } as const
 const STAFF_BOTTOM = TAB.top + TAB.gap * 5
 const barX = (index: number) => TAB.clef + index * TAB.bar
 const noteX = (index: number, eighth: number) =>
@@ -152,17 +70,19 @@ const OUTLINE: Record<Level, string> = {
  * Fret numbers on paper with the loop band over bars 5–8, the playhead in bar 7 and the unsure
  * marks. `bars` crops the picture to a range of bars, which shows them larger. How it works draws
  * the same tab before it is looped: `loop` hides the band and `playhead` places the playhead in bars
- * (null hides it).
+ * (null hides it). `live` (with `bars`) moves the playhead with the page's clock instead.
  */
 export function TabStill({
   bars,
   loop = true,
   playhead: playheadBar,
+  live = false,
   className,
 }: {
   bars?: { from: number; to: number }
   loop?: boolean
   playhead?: number | null | undefined
+  live?: boolean
   className?: string
 }) {
   const index = (bar: number) => TAB_BARS.findIndex((b) => b.bar === bar)
@@ -170,15 +90,22 @@ export function TabStill({
   const right = bars ? Math.min(TAB.width, barX(index(bars.to) + 1) + 2) : TAB.width
   const loopStart = barX(index(LOOP_BARS.from))
   const loopEnd = barX(index(LOOP_BARS.to) + 1)
+  const barAtX = (position: number) => barX(index(Math.floor(position))) + (position % 1) * TAB.bar
   const playhead =
-    playheadBar === undefined
-      ? noteX(3, 2.5)
-      : playheadBar === null
-        ? null
-        : barX(index(Math.floor(playheadBar))) + (playheadBar % 1) * TAB.bar
+    live || playheadBar === null
+      ? null
+      : playheadBar === undefined
+        ? noteX(3, 2.5)
+        : barAtX(playheadBar)
+  // Where the clock's time falls across the picture, 0–1 (outside it while another bar plays).
+  const share = (t: number) => {
+    const position = t / BAR_S + 1
+    return index(Math.floor(position)) < 0 ? -1 : (barAtX(position) - left) / (right - left)
+  }
   const inLoop = (x: number) => loop && x >= loopStart && x <= loopEnd
   return (
-    <div className={cn('overflow-hidden rounded-field bg-paper text-ink', className)}>
+    <div className={cn('relative overflow-hidden rounded-field bg-paper text-ink', className)}>
+      {live && <Sweep share={share} className="top-[20.8%] bottom-[2.8%]" />}
       <svg
         aria-hidden
         viewBox={`${left} 0 ${right - left} ${TAB.height}`}
@@ -230,7 +157,7 @@ export function TabStill({
             <text
               x={barX(i) + 18}
               y={TAB.top - 8}
-              className={cn('text-body font-medium', INK[b.chordLevel ?? 'high'])}
+              className={cn('text-body font-medium', INK[b.chordLevel])}
             >
               {b.chord}
               {b.chordLevel === 'low' && (
@@ -239,7 +166,7 @@ export function TabStill({
                 </tspan>
               )}
             </text>
-            {b.notes.map(([eighth, string, fret, level = 'high']) => {
+            {b.notes.map(([eighth, string, fret, level]) => {
               const x = noteX(i, eighth)
               const y = stringY(string)
               return (
