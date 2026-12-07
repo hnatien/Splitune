@@ -3645,3 +3645,24 @@ With the dependency audit in its own job (s52) the tests ran in CI for the first
 
 **Seventh CI run (`520d3a1`):** the test step passed with the migration lock, and the audio-engine step passed. The story step failed only on the same redraw check (`fix.stories.tsx` › Offline Queued, 12 §10's 150 ms): 183 ms in Chromium, 212 ms in WebKit. On the Mac (story runs, three each): `cbeb829` Chromium 130/135/129 ms, WebKit 34/158/232; `7726106` 135/126/130, 239/159/162; current `dev` 134/131/137, 153/166/165. Not a regression: the check was always at its limit and had never run in CI. On the owner's choice the story now guards 300 ms; the 150 ms target is checked on a device ("Waiting on the owner"). Fix stories: 32 of 32 in Chromium and WebKit.
 
+
+## 2026-12-07 — Step s55: the redraw after a note edit (12 §10, ≤ 150 ms)
+Branch `impl/55-redraw-speed` from `dev` at `de58c71`. Started from another session after s54, where the fix-flow story (`fix.stories.tsx` › Offline Queued) measured 126–239 ms on the Mac and 172–212 ms in CI against 12 §10's 150 ms, and was loosened to 300 ms on the owner's choice.
+
+**Where the time went** (timings logged in the story run, Chromium, Mac): the story clicked Fret up as soon as the Fix panel was up, while the score was still drawn the first time. That first draw waits for the Bravura font (≈ 85 ms after the API is made) and for alphaTab's render worker to start (the first `renderStarted` ≈ 200–250 ms after `renderScore` in the development build), and alphaTab draws every score it is given in turn, so the edit's draw came after the first one and an extra one (the new edited mark on the old tab, drawn before the music Worker answered). The edit's own draw took 4–8 ms of that; the music Worker answered in 6–13 ms (compute 1–5 ms). So the 126–239 ms was the first draw, not the redraw.
+
+**Changes**
+- **Story:** the edit is made on the drawn tab (it waits for the note's button, string 5 fret 3), and the redraw is checked against 150 ms again.
+- **`AlphaTabView`:** a score is handed to alphaTab only once the one it draws has finished; meanwhile only the latest score asked for waits, and a draw that a newer one waits for is not reported (`onRendered`, the bounds lookup). alphaTab reads a finished draw's bounds against the score it was given last (`BoundsLookup.fromJson(…, api.score)`), so a new score handed over mid-draw threw `undefined is not an object (evaluating 'bb.beat.notes')` when its bars differ: seen once in WebKit after Beat Fix (1 of 6 WebKit runs of the fix stories with the old view, 0 of 4 with this one). A single edit on a drawn tab is not faster for it (same numbers within noise).
+- Not done: alphaTab 1.8's `RenderHints.firstChangedMasterBar` (re-lays out from the changed system on): the whole redraw is ≈ 15–30 ms, and the overlay's bounds for the systems it keeps would point at the old score's notes.
+
+**Measurements** (`data-update-ms`, from the music request to alphaTab's `postRenderFinished`; Mac)
+- Old story (click during the first draw), old view: Chromium 130/135/137 ms; with the new view still 146/155/146: that wait is the first draw.
+- New story, old view: Chromium 41/44/42/38/48 ms, WebKit 27/35/26/43/28 ms.
+- New story, new view: Chromium 41/40/39/39/42 ms (story alone), WebKit 37/35/34/33/70 ms; whole fix-story file in both browsers, four runs: Chromium 34/56/19/59 ms, WebKit 33/68/94/30 ms.
+
+**Verification (Mac, 2026-12-07)**
+- Stories (`pnpm --filter @splitune/web test:stories app/ui/notation.stories.tsx app/features/practice/practice.stories.tsx app/features/practice/fix.stories.tsx`, both themes): WebKit 208 of 208; Chromium 208 of 208 on a second run (the first lost 37 practice stories to Vite re-optimising its dependencies and reloading the page mid-run). The fix-story file alone in both browsers, four runs: 32 of 32 each, except one WebKit run where Shaky Bar did not find its toast within 1 s (it passed four runs on its own; the toast does not wait for the score).
+- `pnpm --filter @splitune/notation typecheck` and `test` (48), `pnpm --filter @splitune/web typecheck`, Biome on the changed files: pass.
+- Route budget (`pnpm --filter @splitune/web build`, then `budget --enforce`): 312.0 KB of 320.0 KB.
+- Not done: CI (not pushed), so the 150 ms bound has not run on GitHub's runners; there the old story's number was the first draw (172–212 ms), and the edit alone is expected well under it but is unmeasured. Starting the font and render worker earlier, so the first draw is shorter, is a separate change.
