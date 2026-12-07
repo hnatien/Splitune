@@ -10,7 +10,9 @@
 // files, the missing sound device or how the engine closes its context: all four were ruled out).
 // A file on its own page seldom gets that far, so there each story file is its own run, and a
 // run whose page crashed gave no verdict and is started again, three attempts in all. A story
-// that fails is a failure and is never run again.
+// that fails is a failure and is never run again. Linux machines (CI) run that same WebKit build
+// locally, and its page crashed there too part-way through one run of every file, so on Linux the
+// local WebKit runs the same way, without the container.
 import { spawn } from 'node:child_process'
 import { globSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -104,8 +106,11 @@ async function startServer() {
   }
 }
 
-/** WebKit in the Linux image: a run for each story file, a crashed run started again. */
-async function inLinuxImage() {
+/**
+ * Linux WebKit, in the image or (`local`) on this Linux machine: a run for each story file, a
+ * crashed run started again.
+ */
+async function eachFile(local) {
   const files = globSync(STORIES, { cwd: WEB })
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => filters.length === 0 || filters.some((filter) => file.includes(filter)))
@@ -115,17 +120,21 @@ async function inLinuxImage() {
     return 1
   }
   console.log(
-    `This machine's WebKit has no Web Audio: running ${files.length} story files in WebKit in the Linux Playwright image, one run each.`,
+    local
+      ? `Running ${files.length} story files in this machine's Linux WebKit, one run each.`
+      : `This machine's WebKit has no Web Audio: running ${files.length} story files in WebKit in the Linux Playwright image, one run each.`,
   )
   const total = { passed: 0, failed: 0 }
   const unfinished = []
   const errored = []
   for (const file of files) {
     for (let attempt = 1; ; attempt++) {
-      if (!server) await startServer()
-      const result = await run('storybook-webkit', [file], {
-        PW_WEBKIT_WS_ENDPOINT: server.endpoint,
-      })
+      if (!local && !server) await startServer()
+      const result = await run(
+        'storybook-webkit',
+        [file],
+        local ? {} : { PW_WEBKIT_WS_ENDPOINT: server.endpoint },
+      )
       if (!result.crashed) {
         total.passed += result.passed
         total.failed += result.failed
@@ -160,8 +169,12 @@ try {
   if (chromium) code = (await run('storybook', filters)).code
   if (webkit) {
     // WebKit runs whatever Chromium's verdict was.
-    const local = process.env.PW_WEBKIT_WS_ENDPOINT || (await localWebKitPlays())
-    const webkitCode = local ? (await run('storybook-webkit', filters)).code : await inLinuxImage()
+    const remote = Boolean(process.env.PW_WEBKIT_WS_ENDPOINT)
+    const local = !remote && (await localWebKitPlays())
+    const webkitCode =
+      remote || (local && process.platform !== 'linux')
+        ? (await run('storybook-webkit', filters)).code
+        : await eachFile(local)
     code ||= webkitCode
   }
 } catch (error) {
