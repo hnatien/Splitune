@@ -22,8 +22,10 @@ test('a learner deletes their account and everything in it goes', async ({ brows
     .setInputFiles({ name: 'Delete me.wav', mimeType: 'audio/wav', buffer: wav(3) })
   await page.getByRole('button', { name: 'Start practising' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
-  // The upload is complete once its analysis exists (leaving earlier makes the next page finish
-  // it again, which the API answers with an expected 409).
+  // The upload is complete once its analysis exists and the page has dropped its resume record
+  // (leaving earlier makes the next page finish it again, which the API answers with an expected
+  // 409: CI WebKit closed the page after the server had started the analysis but before the page
+  // had its answer, s56).
   await expect
     .poll(
       async () => {
@@ -35,6 +37,24 @@ test('a learner deletes their account and everything in it goes', async ({ brows
       { timeout: 30_000 },
     )
     .toBe(1)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve, reject) => {
+              const open = indexedDB.open('splitune')
+              open.onerror = () => reject(open.error)
+              open.onsuccess = () => {
+                const count = open.result.transaction('uploads').objectStore('uploads').count()
+                count.onerror = () => reject(count.error)
+                count.onsuccess = () => resolve(count.result)
+              }
+            }),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(0)
 
   // Settings in a new tab of the same session: on WebKit, page.goto away from the practice page was
   // once interrupted by that page navigating to its own URL (CI, 2026-12-07).
