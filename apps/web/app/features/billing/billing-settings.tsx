@@ -90,7 +90,7 @@ export function PlanSettings({
   )
 
   return (
-    <SettingsPage title={m['settings.billing']()} intro={m['billing.demo']()}>
+    <SettingsPage title={m['settings.billing']()}>
       {checkout === 'success' && plus && (
         <InlineError
           tone="success"

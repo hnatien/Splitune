@@ -298,7 +298,7 @@ The full editor, reached from Fix → "Open full editor": the notation with the 
 
 ### 3.9 Settings `/settings/*` (app shell) · s36, rebuilt s47
 Layout: `max-w-settings` (880 px); the section list sits beside the content from 768 px and is a scrolling line of tabs on phones, so the h1 stays near the top. A section is an h1, then groups of plain hairline rows (label and hint on the left, the control on the right, wrapping under it on narrow screens). Each field saves on its own and says so.
-- **Account:** Profile (Name and Username with their hints, Main instrument as a select, "How long have you played?"). **Plan:** "Demo mode" as intro text; what is left this period as `Stat`s with a link to Usage; on Plus, Manage plan is outline and Cancel Plus is quiet. **Privacy:** export and delete; controls that need a connection say "Unavailable offline" in their names; the export's retry sits inside the failure message; the delete confirmation lists what goes; the re-auth Confirm is never disabled and shows a field error.
+- **Account:** Profile (Name and Username with their hints, Main instrument as a select, "How long have you played?"). **Plan:** what is left this period as `Stat`s with a link to Usage; on Plus, Manage plan is outline and Cancel Plus is quiet. **Privacy:** export and delete; controls that need a connection say "Unavailable offline" in their names; the export's retry sits inside the failure message; the delete confirmation lists what goes; the re-auth Confirm is never disabled and shows a field error.
 - **Usage:** the allowance meters (their tracks edged, so an unused one is visible) with the words beside them.
 - **Display & practice** ("Saved on this device" as intro text): Appearance as three `ChoiceRow`s with swatches (Dark · Light · Follow my device; `stage` stays a valid stored id with no row); Increase contrast; Reading (Where is your screen?, Reading size, Hyperlegible font); Notation; practice defaults.
 - **Keyboard & pedal:** the test area first; then the actions as rows in `12` §8 order (names wrap), each with its keys, its learned pedal key and **Learn**; while learning, the prompt shows inside that row. The two pedal sides are two of those rows ("Pedal left", "Pedal right"). Single-key shortcuts switch; Reset. The guided pedal wizard is still s43.
@@ -310,7 +310,7 @@ Layout: `max-w-settings` (880 px); the section list sits beside the content from
 - **Mock portal:** Cancel Plus is outline and only Resume Plus is filled; past due shows the warning glyph; the confirmation line takes focus; the simulations sit in their own section.
 
 ### 3.11 System pages, banners, dialogs and toasts — `States.dc.html` · s36
-**Look (s47).** A system page (unsupported, 404, error, account deleted) is a plain message at the top of the bare shell's column with no card: a one-sentence h1, one supporting sentence, then one filled control and a text link; where it leads depends on being signed in (the library, or Home and the example song). The error page says what Reload does and that the learner's data is safe. A banner (offline, worker offline, update ready, in-app browser, demo mode) is one quiet line with a `Status` glyph and words, never a tinted bar; its action (Reload) is outline. Toasts sit bottom right (bottom centre on phones), above a bottom bar or the practice transport, on `--raised` with a hairline.
+**Look (s47).** A system page (unsupported, 404, error, account deleted) is a plain message at the top of the bare shell's column with no card: a one-sentence h1, one supporting sentence, then one filled control and a text link; where it leads depends on being signed in (the library, or Home and the example song). The error page says what Reload does and that the learner's data is safe. A banner (offline, worker offline, update ready, in-app browser) is one quiet line with a `Status` glyph and words, never a tinted bar; its action (Reload) is outline. Toasts sit bottom right (bottom centre on phones), above a bottom bar or the practice transport, on `--raised` with a hairline.
 
 | Item | Content | Action |
 |---|---|---|
@@ -392,7 +392,7 @@ The active row is a 1.5 px ink edge and hover is the only fill; song rows lead w
 - No exclamation marks except success the user caused ("You're on Plus!"), at most one per screen. No emoji.
 - Errors never blame and never show raw codes; technical detail behind "Details".
 - Accessible names match visible labels (WCAG 2.5.3); icon-only buttons use the verb ("Play", "Restart loop"); state goes into the name ("Count-in, 1 bar, on").
-- Joined clauses: prefer two short sentences over an em-dash join ("Processing machine offline. Your song is queued…"); the em dash stays in fixed phrases ("Pass 2 at 75 % — how was it?", "Demo mode — no real charges.").
+- Joined clauses: prefer two short sentences over an em-dash join ("Processing machine offline. Your song is queued…"); the em dash stays in fixed phrases ("Pass 2 at 75 % — how was it?").
 
 ### 5.4 Message formula
 **What happened** (one sentence) + **what it means for you** (optional) + **what you can do** (action buttons). Example: "We couldn't find a steady beat. Bar loops won't line up, but time-based loops work. This didn't use an analysis. [Try again] [Practise with time-based loops]".
@@ -438,7 +438,6 @@ The active row is a 1.5 px ink edge and hover is the only fill; song rows lead w
 | `plan.welcome_available` | Your first full analysis is free — your part isolated, plus tab. | Use it now | — |
 | `plan.cap_full` | Full analyses are part of Plus. You've used your free Welcome analysis. | See Plus · Use Lite instead | — |
 | `plan.allowance` | {left} of {limit} Lite left · resets {date} | — | **changed** |
-| `billing.demo` | Demo mode — no real charges. Payments are simulated. | — | **changed** |
 | `billing.declined` | The (simulated) payment was declined. Nothing was charged. | Try again | — |
 | `billing.cancelled_at_period_end` | Plus stays active until {date}. Then you'll be on Free — nothing you've made is removed. | Resume Plus | — |
 | `auth.wrong_credentials` | That username and password don't match. | — | — |

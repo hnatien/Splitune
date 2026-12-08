@@ -142,9 +142,6 @@ const bare = (children: React.ReactNode, seedWith: (client: QueryClient) => void
 const playCheckout: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   await expect(await canvas.findByText('Splitune Plus, monthly')).toBeVisible()
-  await waitFor(() =>
-    expect(canvas.getByText('Demo mode — no real charges. Payments are simulated.')).toBeVisible(),
-  )
   // The three outcomes ranked by weight: success is the one filled control.
   const filled = filledControls(canvasElement)
   await expect(filled).toHaveLength(1)

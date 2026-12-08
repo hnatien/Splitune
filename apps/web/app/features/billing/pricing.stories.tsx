@@ -50,10 +50,8 @@ const pricing = (me: typeof ME | null) => () => (
 
 const playSignedOut: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  const demo = await canvas.findByText(/^Demo mode — no real charges\./)
-  await waitFor(() => expect(demo).toBeVisible())
   await expect(
-    canvas.getByRole('heading', { level: 1, name: 'Every practice tool is free.' }),
+    await canvas.findByRole('heading', { level: 1, name: 'Every practice tool is free.' }),
   ).toBeVisible()
   await expect(canvas.getByRole('region', { name: 'Free' })).toBeVisible()
   const plus = within(canvas.getByRole('region', { name: 'Plus' }))

@@ -42,7 +42,7 @@ confidence: medium
 
 ## 2. Mock billing
 - `apps/api/src/billing/mock.ts` implements the `BillingProvider` interface from `14-auth-billing-and-entitlements.md` §3; config `BILLING_PROVIDER=mock` (the only option in personal mode).
-- **Checkout:** `createCheckout` returns `/billing/mock-checkout?session=…`. The page shows the plan and price from config with a "Demo mode — no real charges" banner and three buttons: *Simulate successful payment*, *Simulate declined card*, *Cancel*. Success posts a normalised `subscription.activated` event to `/internal/billing/webhook`, HMAC-signed with a local secret, so the **real webhook handler and entitlement code run unchanged**.
+- **Checkout:** `createCheckout` returns `/billing/mock-checkout?session=…`. The page shows the plan and price from config and three buttons: *Simulate successful payment*, *Simulate declined card*, *Cancel*. Success posts a normalised `subscription.activated` event to `/internal/billing/webhook`, HMAC-signed with a local secret, so the **real webhook handler and entitlement code run unchanged**.
 - **Portal:** `/billing/mock-portal` offers cancel at period end, resume, switch monthly ↔ yearly, *simulate payment failure*, *simulate refund*.
 - **Dev clock:** `POST /internal/dev/clock { advance_days }` (dev/admin only) moves "now" for billing logic to exercise renewals, expiry, renewal reminders (emails sent only when SMTP is configured) and allowance resets.
 - **Rules kept from the commercial design:** published allowances, failed analyses never consume them, one-tap cancel, no take-backs — so the product behaviour is what a real launch would have.

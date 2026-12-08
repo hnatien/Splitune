@@ -50,7 +50,6 @@ const CATALOGUE: Record<string, string> = {
   'plan.welcome_available': 'Your first full analysis is free — your part isolated, plus tab.',
   'plan.cap_full': "Full analyses are part of Plus. You've used your free Welcome analysis.",
   'plan.allowance': '{left} of {limit} Lite left · resets {date}',
-  'billing.demo': 'Demo mode — no real charges. Payments are simulated.',
   'billing.declined': 'The (simulated) payment was declined. Nothing was charged.',
   'billing.cancelled_at_period_end':
     "Plus stays active until {date}. Then you'll be on Free — nothing you've made is removed.",
