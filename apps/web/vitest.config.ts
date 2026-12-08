@@ -23,10 +23,10 @@ import viteConfig from './vite.base.ts'
 // global setup (scripts/stories-webkit.mjs) stops a direct run that could only time out.
 const { PW_WEBKIT_WS_ENDPOINT: webkitEndpoint, CI: ci } = process.env
 
-// The fix-flow story's redraw bound (12 §10: 150 ms). GitHub's Linux WebKit runner measured 152,
-// 167 and 225 ms where the Mac measures 30–90 ms, so there the story guards at 300 ms (owner's
-// choice, s56); everywhere else it checks 150 ms.
-const REDRAW_BOUND_MS = { chromium: 150, webkit: ci ? 300 : 150 }
+// The fix-flow story's redraw bound (12 §10: 150 ms). GitHub's runners measured 152–225 ms in
+// WebKit and 198 ms in Chromium where the Mac measures 30–90 ms, so in CI the story guards at
+// 300 ms in both browsers (owner's choice, s56); everywhere else it checks 150 ms.
+const REDRAW_BOUND_MS = ci ? 300 : 150
 
 const stories = (
   name: string,
@@ -35,7 +35,7 @@ const stories = (
   maxWorkers?: number,
 ): TestProjectInlineConfiguration => ({
   extends: true,
-  define: { __REDRAW_BOUND_MS__: JSON.stringify(REDRAW_BOUND_MS[browser]) },
+  define: { __REDRAW_BOUND_MS__: JSON.stringify(REDRAW_BOUND_MS) },
   plugins: [
     storybookTest({
       configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
