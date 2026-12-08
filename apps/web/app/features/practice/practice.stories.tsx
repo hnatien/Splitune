@@ -2091,9 +2091,11 @@ export const VocalMelodyBelowGate: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByText(m['practice.chords_only_vocals'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    // The notice can still be fading in when it is found (CI WebKit, s56).
+    const notice = await canvas.findByText(m['practice.chords_only_vocals'](), undefined, {
+      timeout: 10_000,
+    })
+    await waitFor(() => expect(notice).toBeVisible(), { timeout: 10_000 })
     await expect(canvas.queryByRole('region', { name: 'Melody' })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Show notes anyway' }))
     await vocalMelody(canvasElement)
