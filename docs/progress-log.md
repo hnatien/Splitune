@@ -3698,3 +3698,13 @@ On the owner's direction (reference: a centred hero over a picture along its foo
 - `home.stories.tsx`: the checks wait for the entrance, scroll to the player (it starts under the first screen now and draws only on screen), and cover the centred headline, the piano and its 88 keys.
 
 **Verification:** Biome and `check-ui-tokens` (base rules and `--path apps/web/app/features/marketing`) clean; `pnpm --filter @splitune/web typecheck` clean; `pnpm --filter @splitune/web test:stories app/features/marketing/home.stories.tsx` 10 of 10 in Chromium and 10 of 10 in WebKit. Looked at in Storybook at 1440, 768 and 375 in Dark and Light, with a white and a black key held. The twelve Home rows of the visual matrix were retaken (`e2e:visual:update -g home`, 12 passed). Chromium still reports the headline as the LCP element. Not run: the E2E suite and Lighthouse (the LCP budget with the fade is unmeasured).
+
+## 2026-12-08 — s56: CI after the Home hero and the redraw fix
+
+CI on `dev` 2330b1b failed in three jobs: the WebKit fix-flow story (redraw 167 ms over 12 §10's 150 ms), four mock-checkout visual rows, and Lighthouse (Home LCP 2680 ms over 2500 ms). Earlier runs also lost an import-file visual row (WebKit) and once reloaded Chromium stories mid-run.
+
+- **Home LCP:** every CI run before ece0d79 passed; after it, 2680 ms. Lighthouse's LCP element is the lead paragraph, not the headline, and 99 % of its LCP was render delay: Chrome times a fading line at the end of its fade (a 120 ms delay plus 800 ms). Locally, with the headline and lead static: 1759/2689/1702 ms, LCP equal to FCP (before: 2977/2635/2626 ms). `styles.css` animates the hero's lines from the third (the buttons, the small print), with their delays unchanged; `home.tsx`, `27` §3.1 and `26` §10 say the headline and lead never animate in. Home visual rows 12 of 12 and Home stories 10 of 10 unchanged.
+- **import-file visual flake:** reproduced with eight WebKit pages at once (2 of 36 rows; with play errors reported, 10 of 60). The play threw `toBeVisible` before picking the file: `dialog()` waited for the heading's fade with Testing Library's 1 s default. It now waits up to 10 s (`LAZY`): 60 of 60 under the same load with play errors reported; import stories 26 of 26 in Chromium.
+- **mock-checkout:** the four light rows retaken after f2b3301 removed the demo notice; 12 of 12 on three repeats.
+- **Vite reload in Chromium stories:** `optimizeDeps.entries` pointed at the stories did not take (the scan still listed no entries, and an empty-cache run lost 48 practice stories to timeouts), so it was not kept. The last CI run passed every Chromium story.
+- **Not done:** the WebKit redraw over 150 ms in CI is left for the owner (the bound, or a faster redraw).
