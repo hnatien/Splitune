@@ -73,7 +73,8 @@ const playUpgrade =
   async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     const dialog = await body.findByRole('dialog', { name: 'Plus gives you' })
-    await waitFor(() => expect(dialog).toBeVisible())
+    // The sheet fades in; in CI WebKit that outlasted Testing Library's 1 s default (s56).
+    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 10_000 })
     await expect(dialog).toHaveAttribute('data-slot', layer)
     const inside = within(dialog)
     await expect(inside.getByText(/15 full analyses a month/)).toBeVisible()
