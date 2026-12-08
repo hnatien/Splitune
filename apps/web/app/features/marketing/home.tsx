@@ -21,9 +21,9 @@ import { Still, TabStill } from './product-still'
 
 // Home (27 §3.1): the promise first, then the practice desk already running. The hero fills the
 // first screen: the two-tone headline, the lead and the example song as the one filled control,
-// centred over a drawn piano (hero-piano.tsx) along its foot; its lines fade in one after another
-// on arrival, the headline first and without delay, since it is the LCP element (budget ≤ 2.5 s,
-// 10 §9). Under it the live player: the riff's band, one part chosen, playing in practice's own
+// centred over a drawn piano (hero-piano.tsx) along its foot. The headline and the lead never
+// animate in, since one of them is the LCP element (budget ≤ 2.5 s, 10 §9); the lines under them
+// fade in one after another on arrival. Under it the live player: the riff's band, one part chosen, playing in practice's own
 // Notes view on the page's clock (silently; the frame says it is the example song). Then your part
 // out of the band (the mix, and the piano falling onto its keys), the loop with its playhead and
 // passes, the honest tab, the music stand with the keys that run a session, how a session goes,
