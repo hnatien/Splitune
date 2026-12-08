@@ -14,8 +14,9 @@ import {
   VIEWPORTS,
 } from './story-checks'
 
-// Home (27 §3.1) in the marketing shell: the promise and its one action over the live player
-// (the riff's band, one part playing in practice's Notes view), then the sections under it.
+// Home (27 §3.1) in the marketing shell: the promise and its one action, centred over the drawn
+// piano, then the live player (the riff's band, one part playing in practice's Notes view) and
+// the sections under it.
 // Signed out and signed in, in Dark and Light, at 1440, 768 and 375; and the player driven by
 // click and keys.
 const meta = {
@@ -34,8 +35,12 @@ const home = (signedIn: boolean) => () => (
   </AppStory>
 )
 
-/** The chosen part's Notes view has loaded and drawn in the player. */
+/**
+ * The chosen part's Notes view has loaded and drawn in the player. The player starts under the
+ * hero's screen and draws only while it is on screen, so it is scrolled to first.
+ */
 const playing = async (player: HTMLElement, part: string) => {
+  player.scrollIntoView({ block: 'center' })
   await waitFor(
     async () => {
       const view = player.querySelector(`[data-slot=live-part][data-part=${part}]`)
@@ -49,20 +54,44 @@ const playing = async (player: HTMLElement, part: string) => {
 
 const playSignedOut: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
-    await canvas.findByRole('heading', {
-      level: 1,
-      name: 'Bring any song. Practise just your part.',
-    }),
-  ).toBeVisible()
+  const headline = await canvas.findByRole('heading', {
+    level: 1,
+    name: 'Bring any song. Practise just your part.',
+  })
+  // The hero's lines fade in one after another on arrival; the checks are of the page once
+  // whatever is still entering has.
+  const entering = (headline.parentElement as HTMLElement).getAnimations({ subtree: true })
+  await Promise.all(entering.map((animation) => animation.finished))
+  await expect(headline).toBeVisible()
   // One action on the page, offered at its top and its close: the example song.
   const main = canvas.getByRole('main')
   const [primary] = await expectOneAction(canvasElement, 'Try an example song', '/start')
   await expect(within(main).getByRole('region', { name: /^Bring any song/ })).toContainElement(
     primary as HTMLElement,
   )
-  // The product is the picture: the player under the headline runs practice's own Notes view,
-  // one image with a text alternative, and there is no decorative photography.
+  // The hero is centred over its one decoration, the drawn piano, which fills the foot of the
+  // hero and is hidden from assistive tech.
+  const hero = within(main).getByRole('region', { name: /^Bring any song/ })
+  const page = canvasElement.ownerDocument.documentElement.clientWidth
+  const title = canvas.getByRole('heading', { level: 1 }).getBoundingClientRect()
+  await expect(Math.abs(title.left + title.width / 2 - page / 2)).toBeLessThan(1)
+  const piano = hero.querySelector('[data-slot=hero-piano]') as SVGSVGElement
+  await expect(piano).toHaveAttribute('aria-hidden', 'true')
+  await expect(piano.getBoundingClientRect().width).toBe(page)
+  // All 88 keys can be held down, and the part of a key that takes the pointer is not the part
+  // that moves, so a key sinking under the pointer cannot hand it to its neighbour.
+  const keys = [...piano.querySelectorAll<SVGGElement>('[data-key]')]
+  await expect(keys).toHaveLength(88)
+  for (const key of keys) {
+    await expect(key.style.getPropertyValue('--press')).toMatch(/^matrix\(/)
+    const [target, faces] = [...key.children] as [SVGElement, SVGElement]
+    await expect(getComputedStyle(target).pointerEvents).toBe('all')
+    await expect(getComputedStyle(target).transitionProperty).not.toBe('transform')
+    await expect(getComputedStyle(faces).pointerEvents).toBe('none')
+    await expect(getComputedStyle(faces).transitionProperty).toBe('transform')
+  }
+  // The product is the picture: the player under the hero runs practice's own Notes view, one
+  // image with a text alternative, and there is no photography.
   const player = within(main).getByRole('region', { name: 'The example song, playing' })
   await playing(player, 'guitar')
   await waitFor(() =>

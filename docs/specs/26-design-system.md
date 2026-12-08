@@ -344,7 +344,10 @@ Nothing flashes more than three times a second. Every key, tap and pedal press i
 within 100 ms.
 
 The public pages (`27` §3.1–§3.2) stay still themselves: no scroll reveals, and one entrance (the
-live player on Home, the auth column) of at most two `--duration-slower`. What moves is inside
+live player on Home, the auth column) of at most two `--duration-slower`. Home's hero is the
+exception (`27` §3.1): its lines enter in a stagger of three `--stagger` each, its drawn piano
+fades in over four `--duration-slower`, and a piano key under the pointer goes down in
+`--duration-fast` and returns in `--duration-slower`. Otherwise what moves is inside
 the pictures of the app, on one clock for the page; each picture has a pause, plays only while it
 is on screen, and steps by bar under reduced motion.
 
