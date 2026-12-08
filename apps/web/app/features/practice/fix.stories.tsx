@@ -382,7 +382,7 @@ export const OfflineQueued: Story = {
     await expect(
       await body.findByText('Saved on this device · bar 4, string 5 → fret 4'),
     ).toBeVisible()
-    // The tab is redrawn with the new fret within 12 §10's 150 ms (300 ms on CI's Linux WebKit:
+    // The tab is redrawn with the new fret within 12 §10's 150 ms (300 ms in CI:
     // vitest.config.ts).
     await waitFor(() =>
       expect(within(notation).getByRole('button', { name: /fret 4$/ })).toBeVisible(),
