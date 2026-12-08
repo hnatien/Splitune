@@ -38,8 +38,6 @@ export const Free: Story = {
     const canvas = within(canvasElement)
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible()
     await expect(canvas.getByText('Your Welcome analysis is still unused.')).toBeVisible()
-    // Demo billing is said once, as words under the title, not a badge.
-    await expect(canvas.getByText(/^Demo mode — no real charges/)).toBeVisible()
     await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
     // What is left is figures (26 §12.2 Stat); the bars are on Usage.
     const stats = [...canvasElement.querySelectorAll('[data-slot=stat]')].map((s) => s.textContent)

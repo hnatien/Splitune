@@ -53,7 +53,6 @@
   "billing.current_plan": "Your plan",
   "billing.declined": "The (simulated) payment was declined. Nothing was charged.",
   "billing.declined_next": "Nothing else changed. Pick an outcome again below.",
-  "billing.demo": "Demo mode — no real charges. Payments are simulated.",
   "billing.ends_on": "Ends on {date}",
   "billing.expired_signed_in": "Start again from Settings → Plan.",
   "billing.expired_signed_out": "Sign in, then start again from Settings → Plan.",

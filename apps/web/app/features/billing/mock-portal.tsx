@@ -7,7 +7,7 @@ import { type MeData, meQuery } from '@/lib/session'
 import { useHydrated } from '@/lib/use-hydrated'
 import { Button, buttonVariants } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
-import { Banner, InlineError, type StatusTone } from '@/ui/status-message'
+import { InlineError, type StatusTone } from '@/ui/status-message'
 import { BillingCard } from './billing-card'
 import { SessionExpired } from './mock-checkout'
 import {
@@ -102,8 +102,7 @@ export function MockPortal({ session }: { session: string }) {
   const outcome = done && me ? confirmation(done, me) : undefined
   return (
     <>
-      <Banner tone="info" title={m['billing.demo']()} />
-      <h1 className="pt-6 text-display text-balance">{m['billing.portal_title']()}</h1>
+      <h1 className="text-display text-balance">{m['billing.portal_title']()}</h1>
       {details.isError || me === null ? (
         <SessionExpired />
       ) : !details.data || !me ? (

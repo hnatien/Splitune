@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { m } from '@/lib/i18n'
 import { Button, buttonVariants } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
-import { Banner, InlineError } from '@/ui/status-message'
+import { InlineError } from '@/ui/status-message'
 import { useSignedIn } from '../system/system-message'
 import { BillingCard } from './billing-card'
 import { billingClient, billingOrpc, planName, planPrice, plansQuery, useRefreshMe } from './plans'
@@ -89,8 +89,7 @@ export function MockCheckout({ session }: { session: string }) {
 
   return (
     <>
-      <Banner tone="info" title={m['billing.demo']()} />
-      <h1 className="pt-6 text-display">{m['billing.checkout_title']()}</h1>
+      <h1 className="text-display">{m['billing.checkout_title']()}</h1>
       {details.isError ? (
         <SessionExpired />
       ) : details.data && plan ? (

@@ -99,7 +99,6 @@ test.afterAll(async () => {
 
 test('billing: pricing shows Free and Plus without card fields or dark patterns', async () => {
   await page.goto('/pricing')
-  await expect(page.getByText('Demo mode — no real charges. Payments are simulated.')).toBeVisible()
   // The billing period is a two-way switch on Plus, monthly chosen (23 §5); the price follows it.
   const plus = page.getByRole('region', { name: 'Plus' })
   await expect(plus.getByRole('radio', { name: 'Monthly' })).toBeChecked()

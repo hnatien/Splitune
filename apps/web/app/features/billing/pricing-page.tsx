@@ -1,6 +1,6 @@
 import type { BillingPlansOutput } from '@splitune/contracts'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { CheckIcon, InfoIcon, MinusIcon, PlusIcon } from 'lucide-react'
+import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useEffect, useId, useState } from 'react'
 import type { z } from 'zod'
@@ -280,10 +280,6 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
         />
         <p className="max-w-[52ch] text-lead text-pretty text-muted-foreground">
           {m['pricing.lead']()}
-        </p>
-        <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
-          <InfoIcon aria-hidden className="size-4 shrink-0" />
-          {m['billing.demo']()}
         </p>
       </header>
 
