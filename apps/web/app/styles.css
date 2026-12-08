@@ -111,15 +111,14 @@ html:active-view-transition-type(library-reorder) [data-vt-view-toggle] {
   animation: none;
 }
 
-/* Home's entrance (27 §3.1), once on arrival: the hero's lines rise as they fade in, one after
-   another, its piano fades in behind them, and the live player follows. The
-   durations and the stagger are 0 ms under reduced motion, so it is all simply there. */
+/* Home's entrance (27 §3.1), once on arrival: the headline and the lead are simply there (the
+   larger of them is the LCP element, and Chrome times a fading line at the end of its fade:
+   2.7 s in Lighthouse CI), the hero's other lines rise as they fade in, one after another, its
+   piano fades in behind them, and the live player follows. The durations and the stagger are
+   0 ms under reduced motion, so it is all simply there. */
 .demo-enter,
-.hero-enter > * {
+.hero-enter > :nth-child(n + 3) {
   animation: demo-enter calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
-}
-.hero-enter > :nth-child(2) {
-  animation-delay: calc(var(--stagger) * 3);
 }
 .hero-enter > :nth-child(3) {
   animation-delay: calc(var(--stagger) * 6);
