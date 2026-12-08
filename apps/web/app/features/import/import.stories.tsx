@@ -52,9 +52,11 @@ const LAZY = { timeout: 10_000 }
 
 const dialog = async () => {
   const add = await within(document.body).findByRole('dialog', undefined, LAZY)
-  // The dialog fades and zooms in (26 §10); wait until it has.
-  await waitFor(() =>
-    expect(within(add).getByRole('heading', { name: 'Add a song' })).toBeVisible(),
+  // The dialog fades and zooms in (26 §10); wait until it has. Under load (eight WebKit pages at
+  // once) the fade outlasted the 1 s default and the play stopped before picking a file (s56).
+  await waitFor(
+    () => expect(within(add).getByRole('heading', { name: 'Add a song' })).toBeVisible(),
+    LAZY,
   )
   return within(add)
 }
