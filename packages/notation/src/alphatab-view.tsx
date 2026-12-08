@@ -238,6 +238,9 @@ export function AlphaTabView({
   const [currentBar, setCurrentBar] = useState(times.firstBar)
   const [lookupVersion, setLookupVersion] = useState(0)
   const renderStarted = useRef(0)
+  // alphaTab is drawing a score, and the draw that waits for it (the latest asked for).
+  const drawing = useRef(false)
+  const waiting = useRef<(() => void) | null>(null)
   // Page and Off share alphaTab's page layout; only Scrolling needs the horizontal one.
   const scroll = layout === 'scroll'
 
@@ -255,13 +258,27 @@ export function AlphaTabView({
     }
     attach()
     const offReady = api.playerReady.on(attach)
+    drawing.current = false
+    waiting.current = null
+    // A render that a newer score waits for is out of date: the newer one is drawn instead, and
+    // only the score on screen is reported.
+    const next = () => {
+      drawing.current = false
+      const draw = waiting.current
+      waiting.current = null
+      draw?.()
+      return draw !== null
+    }
     const offRendered = api.postRenderFinished.on(() => {
+      if (next()) return
       latest.current.onRendered?.(performance.now() - renderStarted.current)
       setLookupVersion((v) => v + 1)
     })
+    const offError = api.error.on(() => next())
     return () => {
       offReady()
       offRendered()
+      offError()
       api.destroy()
       apiRef.current = null
     }
@@ -269,22 +286,30 @@ export function AlphaTabView({
 
   // A changed score, ink, timeline or theme re-renders; overlay-only props don't. So does a new
   // API (layout mode, bars per system): it starts empty, and without its score the pane is blank
-  // and the playhead has no bounds to follow.
+  // and the playhead has no bounds to follow. A score is never handed over while alphaTab draws
+  // one: it reads a finished draw's bounds against the score it was given last, which throws (or
+  // misplaces the overlay) when that score has other bars or beats. Only the latest score asked
+  // for meanwhile waits, so an edit is not drawn behind the ones it replaced (12 §10).
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll and barsPerRow stand for the API they re-create
   useEffect(() => {
     const api = apiRef.current
     if (!api) return
-    applyTheme(api.settings, theme)
-    api.updateSettings()
-    const score = loadScore(tex, api.settings)
-    const resolved = resolveTimeline(score, times)
-    applySyncPoints(score, resolved)
-    applyInk(score, noteMap, marks, inkColors(theme))
-    scoreRef.current = score
-    latest.current.timeline = resolved
-    setTimeline(resolved)
-    renderStarted.current = performance.now()
-    api.renderScore(score, [0])
+    const draw = () => {
+      drawing.current = true
+      applyTheme(api.settings, theme)
+      api.updateSettings()
+      const score = loadScore(tex, api.settings)
+      const resolved = resolveTimeline(score, times)
+      applySyncPoints(score, resolved)
+      applyInk(score, noteMap, marks, inkColors(theme))
+      scoreRef.current = score
+      latest.current.timeline = resolved
+      setTimeline(resolved)
+      renderStarted.current = performance.now()
+      api.renderScore(score, [0])
+    }
+    if (drawing.current) waiting.current = draw
+    else draw()
   }, [tex, noteMap, marks, times, theme, scroll, barsPerRow])
 
   // Bar numbers count from the first full bar (bar-numbers.ts). alphaTab adds its SVG a chunk at
