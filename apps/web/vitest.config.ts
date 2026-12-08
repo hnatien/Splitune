@@ -21,7 +21,12 @@ import viteConfig from './vite.base.ts'
 // machine's Vite server through Playwright's loopback tunnel; `test:stories` (scripts/stories.mjs)
 // starts one in the Linux Playwright image when the local build cannot play, and the project's
 // global setup (scripts/stories-webkit.mjs) stops a direct run that could only time out.
-const { PW_WEBKIT_WS_ENDPOINT: webkitEndpoint } = process.env
+const { PW_WEBKIT_WS_ENDPOINT: webkitEndpoint, CI: ci } = process.env
+
+// The fix-flow story's redraw bound (12 §10: 150 ms). GitHub's Linux WebKit runner measured 152,
+// 167 and 225 ms where the Mac measures 30–90 ms, so there the story guards at 300 ms (owner's
+// choice, s56); everywhere else it checks 150 ms.
+const REDRAW_BOUND_MS = { chromium: 150, webkit: ci ? 300 : 150 }
 
 const stories = (
   name: string,
@@ -30,6 +35,7 @@ const stories = (
   maxWorkers?: number,
 ): TestProjectInlineConfiguration => ({
   extends: true,
+  define: { __REDRAW_BOUND_MS__: JSON.stringify(REDRAW_BOUND_MS[browser]) },
   plugins: [
     storybookTest({
       configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
