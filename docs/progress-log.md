@@ -3665,3 +3665,16 @@ No run of `ci.yml` had passed since 2026-10-21 (142 runs): each failed at a diff
 **Third run (`f34c139`):** every job passed except one E2E test: `account.spec.ts` in WebKit (56 passed). Its `page.goto('/settings/privacy')` from the practice page was interrupted by that page navigating to its own URL; nothing in the app's code was found that does so. The test now opens Settings in a new tab of the same session once the upload is done. Not run on the Mac: the local E2E setup failed before that point (the upload never reached practice, in Chromium and WebKit alike).
 
 **Fourth run (`2a9eda5`):** the app job passed, E2E smoke included (account deletion in WebKit with Settings in a new tab), and the WebKit stories ran one file per run with no crash (943 of 943). One Chromium story failed: `practice.stories.tsx` › Loop Active Wide waited 1 s (waitFor's default) for the loop bracket, which comes after alphaTab's layout; it had passed in the three runs before. That wait now allows 10 s, the assertion unchanged (Loop Active stories 5 of 5 in Chromium on the Mac).
+
+
+## 2026-12-08 — Home hero: centred, a drawn piano, an entrance
+
+On the owner's direction (reference: a centred hero over a picture along its foot), Home's hero changes; `27` §3.1 and `26` §10 are updated to match, since both had said the headline never animates and the page carries no decoration.
+
+- `apps/web/app/features/marketing/home.tsx`: the hero fills the first screen (the viewport under the bar, at most 56rem) with its text centred; the live player follows under it.
+- `apps/web/app/features/marketing/hero-piano.tsx` (new): an 88-key keyboard and its fallboard seen from the bass end, projected through a pinhole camera into one inline SVG in the theme's greys (both themes), masked to fade into the page. No image file, no `<img>`; `aria-hidden`.
+- A key under the pointer goes down. Each key turns about a pivot behind the fallboard (a transform), white keys clipped to the keybed and black keys to their own outline at rest, so a held black key sinks between the white keys instead of sliding over them. The pointer is tested against an unpainted outline that does not move: with the moving faces as the target, the pointer between two white keys pressed each in turn without end.
+- `apps/web/app/styles.css`: the hero's four lines rise and fade in one after another (the headline first, no delay), the piano fades in behind them; keys go down in `--duration-fast` and return in `--duration-slower`. All of it is 0 ms under reduced motion.
+- `home.stories.tsx`: the checks wait for the entrance, scroll to the player (it starts under the first screen now and draws only on screen), and cover the centred headline, the piano and its 88 keys.
+
+**Verification:** Biome and `check-ui-tokens` (base rules and `--path apps/web/app/features/marketing`) clean; `pnpm --filter @splitune/web typecheck` clean; `pnpm --filter @splitune/web test:stories app/features/marketing/home.stories.tsx` 10 of 10 in Chromium and 10 of 10 in WebKit. Looked at in Storybook at 1440, 768 and 375 in Dark and Light, with a white and a black key held. The twelve Home rows of the visual matrix were retaken (`e2e:visual:update -g home`, 12 passed). Chromium still reports the headline as the LCP element. Not run: the E2E suite and Lighthouse (the LCP budget with the fade is unmeasured).

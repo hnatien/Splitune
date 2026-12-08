@@ -13,22 +13,24 @@ import { buttonVariants } from '@/ui/button'
 import { CountInIcon, DistanceStandIcon, TwoPedalsIcon } from '@/ui/icons'
 import { Kbd } from '@/ui/kbd'
 import { DemoClockProvider, MotionToggle } from './demo-clock'
+import { HeroPiano } from './hero-piano'
 import { LivePlayer, LiveView } from './live-player'
 import { FRAME, GRID, Section, Statement } from './page-kit'
 import { MixStill, ReadingTab } from './practice-still'
 import { Still, TabStill } from './product-still'
 
-// Home (27 §3.1): the practice desk already running. The promise as a two-tone headline, the
-// example song as the one filled control, and directly under it the live player: the riff's band,
-// one part chosen, playing in practice's own Notes view on the page's clock (silently; the frame
-// says it is the example song). Then your part out of the band (the mix, and the piano falling
-// onto its keys), the loop with its playhead and passes, the honest tab, the music stand with the
-// keys that run a session, how a session goes, and the close. Every moving picture reads one
-// clock and has a pause beside it. Signed-in visitors get the way back to their library instead of
-// the guest pitch. The headline is the LCP element (budget ≤ 2.5 s, 10 §9), so it is plain text
-// that never animates in; the player is what enters. Honesty gates (27 §3.1): no claim of a step
-// that hasn't shipped (Stand view, the speed ladder, beat lights, a fader for every stem); drums
-// and piano are named as early access.
+// Home (27 §3.1): the promise first, then the practice desk already running. The hero fills the
+// first screen: the two-tone headline, the lead and the example song as the one filled control,
+// centred over a drawn piano (hero-piano.tsx) along its foot; its lines fade in one after another
+// on arrival, the headline first and without delay, since it is the LCP element (budget ≤ 2.5 s,
+// 10 §9). Under it the live player: the riff's band, one part chosen, playing in practice's own
+// Notes view on the page's clock (silently; the frame says it is the example song). Then your part
+// out of the band (the mix, and the piano falling onto its keys), the loop with its playhead and
+// passes, the honest tab, the music stand with the keys that run a session, how a session goes,
+// and the close. Every moving picture reads one clock and has a pause beside it. Signed-in
+// visitors get the way back to their library instead of the guest pitch. Honesty gates (27 §3.1):
+// no claim of a step that hasn't shipped (Stand view, the speed ladder, beat lights, a fader for
+// every stem); drums and piano are named as early access.
 
 /** The headline's sentences, so each can hold its own line. */
 const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [text]
@@ -96,24 +98,32 @@ function Hero({ signedIn }: { signedIn: boolean }) {
   const [claim, ...rest] = sentences(m['home.headline']())
   return (
     <section aria-labelledby="home-title">
-      <div className={cn(GRID, 'flex flex-col items-start gap-6 pt-14 sm:pt-24')}>
-        <h1 id="home-title" className="text-headline">
-          <span className="block text-balance">{claim}</span>{' '}
-          <span className="block text-balance text-muted-foreground">{rest.join(' ')}</span>
-        </h1>
-        <p className="max-w-[56ch] text-lead text-pretty text-muted-foreground">
-          {m['home.subhead']()}
-        </p>
-        <div className="flex flex-wrap items-center gap-2 pt-1 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
-          <WayIn signedIn={signedIn} />
-          <Link to="/how-it-works" className={buttonVariants({ variant: 'quiet', size: 'lg' })}>
-            {m['nav.how_it_works']()}
-            <ArrowRightIcon aria-hidden />
-          </Link>
+      <div className="relative isolate flex min-h-[min(calc(100svh-4rem),56rem)] flex-col overflow-hidden">
+        <HeroPiano className="absolute inset-x-0 bottom-0 -z-10 h-[46%] w-full" />
+        <div
+          className={cn(
+            GRID,
+            'hero-enter pointer-events-none flex flex-1 flex-col items-center justify-center gap-6 pt-14 pb-[28svh] text-center *:pointer-events-auto',
+          )}
+        >
+          <h1 id="home-title" className="text-headline">
+            <span className="block text-balance">{claim}</span>{' '}
+            <span className="block text-balance text-muted-foreground">{rest.join(' ')}</span>
+          </h1>
+          <p className="max-w-[56ch] text-lead text-pretty text-muted-foreground">
+            {m['home.subhead']()}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
+            <WayIn signedIn={signedIn} />
+            <Link to="/how-it-works" className={buttonVariants({ variant: 'quiet', size: 'lg' })}>
+              {m['nav.how_it_works']()}
+              <ArrowRightIcon aria-hidden />
+            </Link>
+          </div>
+          <p className="text-body-sm text-pretty text-muted-foreground">
+            {signedIn ? m['home.note']() : `${m['home.badge']()} · ${m['home.note']()}`}
+          </p>
         </div>
-        <p className="text-body-sm text-pretty text-muted-foreground">
-          {signedIn ? m['home.note']() : `${m['home.badge']()} · ${m['home.note']()}`}
-        </p>
       </div>
       <div className={cn(GRID, 'flex flex-col gap-4 pt-12 sm:pt-16')}>
         <LivePlayer className="demo-enter" />
