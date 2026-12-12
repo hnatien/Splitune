@@ -34,31 +34,12 @@ jobs:
         with:
           python: "true"
 
-      - name: Check the island lockfiles
-        working-directory: services/ml
-        run: |
-          uv lock --check --project islands/torch
-          uv lock --check --project islands/onnx-cpu
-          uv lock --check --project islands/legacy
-
-      # Regenerates JSON Schema and Pydantic models into a temp dir; fails if the committed ones differ.
-      - name: Contracts drift
-        run: pnpm contracts:check
-
-      # Fails if the Drizzle schema changed without a committed migration.
-      - name: Migrations drift
-        if: ${{ !cancelled() }}
-        run: pnpm db:check
-
-      # The root scripts fan out through Turborepo; for services/ml they run `uv run ruff check`
-      # and `uv run pyright`.
-      - name: Lint (Biome, ruff)
-        if: ${{ !cancelled() }}
-        run: pnpm lint
-
-      - name: Typecheck (tsc, pyright)
-        if: ${{ !cancelled() }}
-        run: pnpm typecheck
+      # scripts/check.mjs, the same command as the pre-merge hook: the island lock files, contracts
+      # drift (regenerates JSON Schema and Pydantic models into a temp dir), migrations drift (the
+      # Drizzle schema against the committed migrations), lint (Biome, ruff) and typecheck (tsc,
+      # pyright). Every step runs even after one fails; the summary names the failed ones.
+      - name: Static checks (lock files, drift, lint, typecheck)
+        run: pnpm check static
 
   # dsp.wasm in the pinned Emscripten image, failing if its sha256 differs from
   # packages/audio-dsp/dsp.wasm.sha256; the stories, visual and app jobs take it from here.
@@ -109,11 +90,10 @@ jobs:
       # Includes the @splitune/ui-tokens contrast, gamut, CVD and naming tests (28 §3). Builds
       # dsp.wasm first (turbo ^build) and checks its sha256.
       # Tests marked `models` need the real weights (several GB, some under licence terms), which
-      # only the worker machines hold: run them there with `uv run --no-sync pytest -m models`.
+      # only the worker machines hold: pytest leaves them out by default (services/ml/pyproject.toml);
+      # run them there with `uv run --no-sync pytest -m models`.
       - name: Test (Vitest, pytest)
-        run: pnpm test
-        env:
-          PYTEST_ADDOPTS: -m "not models"
+        run: pnpm check test
 
       # Renders the engine through the real AudioWorklet offline and checks stem decode alignment
       # (11 §8, 18 §2). Not WebKit here: Linux WebKit decodes AAC and Opus through GStreamer, unlike

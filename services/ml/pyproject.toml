@@ -114,7 +114,9 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["packages", "eval/tests"]
 pythonpath = ["eval"]
-addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
+# Tests marked `models` need the real weights, which only the worker machines hold: they are left
+# out by default. Run them with `uv run --no-sync pytest -m models` (a -m on the command line wins).
+addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib", "-m", "not models"]
 markers = [
     "models: runs real model weights (beat_this checkpoints are downloaded on first use)",
 ]

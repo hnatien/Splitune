@@ -40,8 +40,15 @@ apps/web/app/paraglide/
 apps/web/app/routeTree.gen.ts
 .lighthouseci/
 
-# Local agent and design-tool state
-.claude/
+# Local agent and design-tool state. Shared Claude Code config is tracked: settings.json, rules,
+# skills, agents and hooks; everything else under .claude/ (worktrees, settings.local.json) is local.
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+!.claude/skills/
+!.claude/agents/
+!.claude/hooks/
+.claude-audit/
 .playwright-mcp/
 .impeccable/
 

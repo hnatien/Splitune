@@ -38,7 +38,7 @@ If a pinned line has moved (new major, or a package is broken), choose the lates
 - **Timeline and corrections:** `docs/specs/05-analysis-schema.md`. **Browsers:** `docs/specs/24-browser-compatibility.md`.
 
 ## Verification (required)
-- Run the tests, type-checks, linters and builds relevant to your step, and any verification commands listed in your prompt. Report the exact commands and results.
+- Run `pnpm check` (lock files, contracts and migrations drift, lint, typecheck, then every test; `pnpm check static` is the part without tests), the builds relevant to your step, and any verification commands listed in your prompt. Report the exact commands and results.
 - Never claim something works if you didn't run it. If something can't be verified (a real device, a GPU you don't have), say so plainly.
 - Don't weaken or skip tests to get a green run; fix the cause.
 
@@ -97,6 +97,6 @@ What is left of the redesign that began as "Night Rehearsal" (s32–s40b and s41
 
 ## Known failures on `dev`
 The current list is in `docs/status.md` ("Production", row CI) and the newest progress-log entries. Standing ones as of s56:
-- Not run in CI, by the owner's choice: the `models` pytest tests (`pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (run on the Mac).
+- Not run in CI or by a plain `pytest`, by the owner's choice: the `models` pytest tests (`uv run --no-sync pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (run on the Mac).
 - The fix-flow story guards the redraw at 300 ms in CI and at 12 §10's 150 ms elsewhere.
 - A `test:stories` run can fail when Vite optimises a dependency late (a fresh worktree, or mid-run in Chromium); rerun once.

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { type AddressInfo, createServer } from 'node:net'
@@ -35,6 +35,10 @@ import { loadViews } from '../src/views.ts'
 import { NodeWorker } from '../src/worker.ts'
 
 const run = promisify(execFile)
+// The PostgreSQL client tools are a prerequisite of one test only; CI installs them.
+const hasPgClient = ['pg_dump', 'pg_restore'].every(
+  (bin) => spawnSync(bin, ['--version']).status === 0,
+)
 const ownerUrl = inject('databaseUrl')
 const roleUrl = (role: string, password: string | undefined) => {
   const url = new URL(ownerUrl)
@@ -475,65 +479,69 @@ describe('privacy jobs', () => {
 })
 
 describe('pg-dump', () => {
-  it('writes a restorable dump as maintenance and keeps the newest N', async () => {
-    await songWithStems(await newUser(), null)
-    const dir = await mkdtemp(join(tmpdir(), 'splitune-dump-'))
-    const scratch = `splitune_restore_${randomUUID().replaceAll('-', '').slice(0, 10)}`
-    try {
-      const dump = { dir, keep: 2, databaseUrl: maintenanceUrl, bin: 'pg_dump' }
-      const result = await backupDatabase(dump, new Date('2026-10-20T03:30:00Z'))
-      expect(result.dump_bytes).toBeGreaterThan(0)
-      await backupDatabase(dump, new Date('2026-10-21T03:30:00Z'))
-      await backupDatabase(dump, new Date('2026-10-22T03:30:00Z'))
-      // A file that is not a dump is left alone.
-      await writeFile(join(dir, 'notes.txt'), 'keep me')
-      expect((await readdir(dir)).sort()).toEqual([
-        'notes.txt',
-        'splitune-20261021T033000Z.dump',
-        'splitune-20261022T033000Z.dump',
-      ])
-
-      await owner.query(`create database ${scratch}`)
-      const target = new URL(ownerUrl)
-      target.pathname = `/${scratch}`
-      const password = decodeURIComponent(target.password)
-      target.password = ''
-      await run(
-        'pg_restore',
-        [
-          '--no-owner',
-          '--exit-on-error',
-          `--dbname=${target}`,
-          join(dir, 'splitune-20261022T033000Z.dump'),
-        ],
-        { env: { ...process.env, PGPASSWORD: password } },
-      )
-      const restored = new pg.Client({
-        connectionString: ownerUrl.replace(/\/[^/?]+(\?|$)/, `/${scratch}$1`),
-      })
-      await restored.connect()
+  // Skipped on a machine without pg_dump and pg_restore on PATH (PostgreSQL 18 client).
+  it.skipIf(!hasPgClient)(
+    'writes a restorable dump as maintenance and keeps the newest N',
+    async () => {
+      await songWithStems(await newUser(), null)
+      const dir = await mkdtemp(join(tmpdir(), 'splitune-dump-'))
+      const scratch = `splitune_restore_${randomUUID().replaceAll('-', '').slice(0, 10)}`
       try {
-        const count = async (client: pg.Client, sql: string) =>
-          ((await client.query(sql)).rows[0] as { n: number }).n
-        for (const sql of [
-          'select count(*)::int as n from users',
-          'select count(*)::int as n from artefacts',
-          'select count(*)::int as n from drizzle.__drizzle_migrations',
-          `select count(*)::int as n from pg_views where schemaname = 'dashboards'`,
-        ]) {
-          expect(await count(restored, sql), sql).toBeGreaterThan(0)
-        }
-        expect(await count(restored, 'select count(*)::int as n from users')).toBe(
-          await count(owner, 'select count(*)::int as n from users'),
+        const dump = { dir, keep: 2, databaseUrl: maintenanceUrl, bin: 'pg_dump' }
+        const result = await backupDatabase(dump, new Date('2026-10-20T03:30:00Z'))
+        expect(result.dump_bytes).toBeGreaterThan(0)
+        await backupDatabase(dump, new Date('2026-10-21T03:30:00Z'))
+        await backupDatabase(dump, new Date('2026-10-22T03:30:00Z'))
+        // A file that is not a dump is left alone.
+        await writeFile(join(dir, 'notes.txt'), 'keep me')
+        expect((await readdir(dir)).sort()).toEqual([
+          'notes.txt',
+          'splitune-20261021T033000Z.dump',
+          'splitune-20261022T033000Z.dump',
+        ])
+
+        await owner.query(`create database ${scratch}`)
+        const target = new URL(ownerUrl)
+        target.pathname = `/${scratch}`
+        const password = decodeURIComponent(target.password)
+        target.password = ''
+        await run(
+          'pg_restore',
+          [
+            '--no-owner',
+            '--exit-on-error',
+            `--dbname=${target}`,
+            join(dir, 'splitune-20261022T033000Z.dump'),
+          ],
+          { env: { ...process.env, PGPASSWORD: password } },
         )
+        const restored = new pg.Client({
+          connectionString: ownerUrl.replace(/\/[^/?]+(\?|$)/, `/${scratch}$1`),
+        })
+        await restored.connect()
+        try {
+          const count = async (client: pg.Client, sql: string) =>
+            ((await client.query(sql)).rows[0] as { n: number }).n
+          for (const sql of [
+            'select count(*)::int as n from users',
+            'select count(*)::int as n from artefacts',
+            'select count(*)::int as n from drizzle.__drizzle_migrations',
+            `select count(*)::int as n from pg_views where schemaname = 'dashboards'`,
+          ]) {
+            expect(await count(restored, sql), sql).toBeGreaterThan(0)
+          }
+          expect(await count(restored, 'select count(*)::int as n from users')).toBe(
+            await count(owner, 'select count(*)::int as n from users'),
+          )
+        } finally {
+          await restored.end()
+        }
       } finally {
-        await restored.end()
+        await owner.query(`drop database if exists ${scratch} with (force)`)
+        await rm(dir, { recursive: true, force: true })
       }
-    } finally {
-      await owner.query(`drop database if exists ${scratch} with (force)`)
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
+    },
+  )
 
   it("passes pg_dump a libpq URL: no password, Railway's no-verify TLS as require", () => {
     const railway = pgDumpTarget(
