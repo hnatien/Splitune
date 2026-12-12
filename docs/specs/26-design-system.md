@@ -9,8 +9,8 @@ confidence: medium
 
 Status: rewritten in step s47 (full redesign). This document is the source of truth for how
 Splitune looks and behaves at the component level. The decision behind it is recorded in
-`docs/design/s47-direction.md`; the evidence is `docs/design/s47-audit.md` and
-`docs/design/s47-guidelines.md`. Screens and flows are doc 27; how the system is checked is
+`docs/design/s47-direction.md`; the evidence is `docs/design/s47-guidelines.md` (the s47 audit
+of the old UI is in git history). Screens and flows are doc 27; how the system is checked is
 doc 28.
 
 Code cites this document by section ("26 §4.6", "26 §12.1"). The section numbers are stable.
@@ -38,7 +38,7 @@ Code cites this document by section ("26 §4.6", "26 §12.1"). The section numbe
 ### 1.1 Candidates considered
 
 Step s47 built three working prototypes of the practice screen, the library and import-to-ready,
-and had them scored by an independent judge on seven criteria (`s47-directions/judge.md`).
+and had them scored by an independent judge on seven criteria (prototypes and judge report: git history).
 
 | Direction | Idea | Notation share at 1440×900 / 375×812 | Keys to a slowed loop | Judge |
 |---|---|---|---|---|

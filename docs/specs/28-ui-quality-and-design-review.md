@@ -9,7 +9,7 @@ confidence: medium
 
 How Splitune keeps its UI consistent, accessible, fast and faithful to the design system: Storybook as the component workbench, automated checks (tokens, colour vision, a11y, targets, keys, motion, performance, visual regression), the design QA checklist every UI change passes, the scoring used to audit a screen, and the owner's usability and music-stand rounds. Tokens and components: `26-design-system.md`; screens and copy: `27-screens-flows-and-content.md`; the wider test pyramid: `18-testing-strategy.md`.
 
-Rewritten in place in step s31a (2026-11-08), edited in s46 (2026-11-17) and brought to the s47 system (2026-11-23): the role-numbered ramps, ink selection, 48 / 64 px practice targets, the one-key rule and the screen scoring of `docs/design/s47-audit.md`. Section numbers are unchanged.
+Rewritten in place in step s31a (2026-11-08), edited in s46 (2026-11-17) and brought to the s47 system (2026-11-23): the role-numbered ramps, ink selection, 48 / 64 px practice targets, the one-key rule and the screen scoring of the s47 audit. Section numbers are unchanged.
 
 > **Personal mode (`25-personal-mode.md`):** everything here is free and local: no Chromatic, no hosted review UI, no device cloud. Usability rounds are the owner plus a few friends.
 
@@ -176,7 +176,7 @@ Also ask: "From where you're sitting, read me bar 6." and "What does Splitune th
 ## 7. Review rubric for "beautiful and professional"
 
 ### 7.1 Screen score (the s47 audit's scale)
-A screen is scored 1–5 against the checklist of `docs/design/s47-guidelines.md` and five questions: is the music the hero; can a learner start practising in the fewest steps; is every practice action one key or one pedal press away; is the hierarchy clear without colour; are hit targets and contrast within the numbers. **5** meets the checklist with only polish left; **4** is sound with minor issues; **3** works but has several medium issues or one serious one; **2** has serious problems in hierarchy, flow or accessibility; **1** is broken. Issues are critical (blocks a task or fails WCAG AA), high, medium or low. `docs/design/s47-audit.md` holds every screen's score before and after s47. A screen ships at 4 or more with no critical issue.
+A screen is scored 1–5 against the checklist of `docs/design/s47-guidelines.md` and five questions: is the music the hero; can a learner start practising in the fewest steps; is every practice action one key or one pedal press away; is the hierarchy clear without colour; are hit targets and contrast within the numbers. **5** meets the checklist with only polish left; **4** is sound with minor issues; **3** works but has several medium issues or one serious one; **2** has serious problems in hierarchy, flow or accessibility; **1** is broken. Issues are critical (blocks a task or fails WCAG AA), high, medium or low. The scores before and after s47 (55 screens, 2.95 → 3.89 on average) are in git history (`docs/design/s47-audit.md`, `s47-qa.md`). A screen ships at 4 or more with no critical issue.
 
 ### 7.2 Craft
 Each item 1–3; a screen ships at ≥ 2 on every item.
@@ -198,7 +198,7 @@ Each item 1–3; a screen ships at ≥ 2 on every item.
 - The CVD threshold (12 ΔE2000) is met with a small margin (12.4); revisit with simulated stem lanes by eye at G2.
 
 ## Sources
-- `docs/design/s47-guidelines.md`, `s47-audit.md` and `s47-direction.md` (s47, 2026-11-23). `26-design-system.md` §1.1. `redesign/research/design_system_migration.md` (fidelity layers, token membership, WCAG 2.2 gates, LoAF perf spec, font checks), `redesign/report.md` (acceptance criteria, music-stand test), `docs/steps/00-shared-context.md` ("Redesign steps") (budgets, gates) — 2026-11-08.
+- `docs/design/s47-guidelines.md` and `s47-direction.md` (s47, 2026-11-23; the audit is in git history). `26-design-system.md` §1.1. `redesign/research/design_system_migration.md` (fidelity layers, token membership, WCAG 2.2 gates, LoAF perf spec, font checks), `redesign/report.md` (acceptance criteria, music-stand test), `docs/steps/00-shared-context.md` ("Redesign steps") (budgets, gates) — 2026-11-08.
 - [Storybook accessibility testing](https://storybook.js.org/docs/writing-tests/accessibility-testing), [Playwright snapshots](https://playwright.dev/docs/test-snapshots), [Playwright ARIA snapshots](https://playwright.dev/docs/aria-snapshots), [Long Animation Frames](https://developer.chrome.com/docs/web-platform/long-animation-frames) — tier 2.
 - Machado, Oliveira & Fernandes, IEEE TVCG 2009 — tier 1. [WCAG 2.2](https://www.w3.org/TR/WCAG22/) (1.4.1, 1.4.4, 1.4.10, 1.4.11, 2.1.4, 2.2.2, 2.3.1, 2.4.7, 2.4.11, 2.5.3, 2.5.7, 2.5.8, 4.1.3) — tier 1.
 - Cross-linked: `18-testing-strategy.md` §5, `24-browser-compatibility.md`, `research/ux/accessibility.md`, `research/ux/hands-busy-and-device-context.md`.

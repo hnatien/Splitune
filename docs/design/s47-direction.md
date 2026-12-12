@@ -1,8 +1,8 @@
 # s47 design direction
 
-The decision of step s47, Phase 3. It follows the audit (`s47-audit.md`), the guidelines brief
-(`s47-guidelines.md`), three working prototypes (`s47-directions/{a,b,c}/`, each with a
-`rationale.md` and screenshots) and an independent judge (`s47-directions/judge.md`). Docs 26–28
+The decision of step s47, Phase 3. It follows the audit, the guidelines brief
+(`s47-guidelines.md`), three working prototypes (a, b, c) and an independent judge; the audit,
+the prototypes' rationales and screenshots and the judge's report are in git history only. Docs 26–28
 are rewritten from this document in Phase 4c and are the source of truth after that.
 
 ## 1. The chosen direction
