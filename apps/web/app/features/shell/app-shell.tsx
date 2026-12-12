@@ -8,7 +8,6 @@ import type { MeData } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Wordmark } from '@/ui/brand'
 import { Button } from '@/ui/button'
-import { Kbd } from '@/ui/kbd'
 import { Panel } from '@/ui/panel'
 import { WorkerStatus } from '@/ui/worker-status'
 import { ADD_SONG_KEY, useOpenAddSong } from '../import/add-song-state'
@@ -30,26 +29,7 @@ export const isCurrent = (pathname: string, section: string) =>
 
 const RECENT = 3
 
-// The palette's shortcut as this platform writes it (feature detection: the platform string, never
-// the user agent).
-function paletteKey() {
-  const platform =
-    typeof navigator === 'undefined'
-      ? ''
-      : ((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
-          ?.platform ?? navigator.platform)
-  return /mac|iphone|ipad/i.test(platform) ? m['nav.palette_key_mac']() : m['nav.palette_key']()
-}
-
 const openPalette = () => usePalette.getState().setOpen(true)
-
-/**
- * A rail item's key cap, painted from an attribute: the key is a label on the control, so it stays
- * out of the control's name and text (WCAG 2.5.3); `aria-keyshortcuts` carries it instead.
- */
-function KeyCap({ keys }: { keys: string }) {
-  return <Kbd aria-hidden data-keys={keys} className="before:content-[attr(data-keys)]" />
-}
 
 /**
  * A rail item (26 §7): muted text with no fill at rest, the hover wash, and the current page
@@ -95,7 +75,7 @@ function useRecentSongs() {
 }
 
 // App shell (s47 direction §6, 26 §7): from 1024 px a 232 px rail (the wordmark, Library and
-// Settings with the current one marked by an ink line, Add song and Search with their keys, the
+// Settings with the current one marked by an ink line, Add song and Search, the
 // songs opened last, then the upload, the processing machine and the account) beside one
 // main column, with no top bar. Below that a 48 px top bar (the wordmark, search, account;
 // the page names itself in its own h1) and the bottom bar. A file dropped anywhere opens Add song
@@ -196,8 +176,7 @@ function Rail({
           className={RAIL_ITEM}
         >
           <PlusIcon aria-hidden />
-          <span className="flex-1">{m['nav.add_song']()}</span>
-          <KeyCap keys={ADD_SONG_KEY} />
+          {m['nav.add_song']()}
         </button>
         <button
           type="button"
@@ -207,8 +186,7 @@ function Rail({
           className={RAIL_ITEM}
         >
           <SearchIcon aria-hidden />
-          <span className="flex-1">{m['nav.search_short']()}</span>
-          <KeyCap keys={paletteKey()} />
+          {m['nav.search_short']()}
         </button>
         <Link
           to="/settings"

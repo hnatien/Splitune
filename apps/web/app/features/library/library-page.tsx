@@ -303,13 +303,12 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
           className="animate-rise-in"
           icon={<MusicIcon aria-hidden />}
           title={m['library.empty']()}
-          // A phone has no page to drop a file on, and no key caps at this width.
+          // A phone has no page to drop a file on.
           description={wide ? m['library.empty_body']() : m['library.empty_body_phone']()}
           action={
             <Button
               variant="primary"
               size="lg"
-              {...(wide ? { shortcut: ADD_SONG_KEY } : {})}
               aria-keyshortcuts={ADD_SONG_KEY}
               onClick={() => openAddSong()}
             >
