@@ -8,6 +8,26 @@
     "UV_NO_SYNC": "1"
   },
   "permissions": {
+    "allow": [
+      "Bash(pnpm lint)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm contracts:check)",
+      "Bash(pnpm db:check)",
+      "Bash(pnpm check *)",
+      "Bash(pnpm exec biome check *)",
+      "Bash(pnpm exec biome format *)",
+      "Bash(pnpm --filter * typecheck)",
+      "Bash(pnpm --filter * test *)",
+      "Bash(pnpm --filter * generate)",
+      "Bash(node scripts/check-db-access.mjs)",
+      "Bash(node scripts/check-ui-tokens.mjs)",
+      "Bash(uv run --no-sync ruff *)",
+      "Bash(uv run --no-sync pyright *)",
+      "Bash(uv run --no-sync pytest *)",
+      "Bash(uv lock --check *)",
+      "Bash(docker compose -f infra/docker-compose.yml up -d *)",
+      "Bash(docker compose -f infra/docker-compose.yml ps *)"
+    ],
     "ask": [
       "Bash(git push *)",
       "Bash(git merge *)",
