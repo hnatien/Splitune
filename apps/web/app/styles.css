@@ -130,9 +130,15 @@ html:active-view-transition-type(library-reorder) [data-vt-view-toggle] {
   animation: hero-piano calc(var(--duration-slower) * 4) var(--ease-standard) backwards;
   animation-delay: calc(var(--stagger) * 6);
   mask-image:
-    linear-gradient(to top, black 25%, transparent 96%),
-    linear-gradient(to right, black 40%, transparent 96%);
+    linear-gradient(to top, black var(--hero-piano-near, 25%), transparent 96%),
+    linear-gradient(to right, black var(--hero-piano-along, 40%), transparent 96%);
   mask-composite: intersect;
+}
+/* The fade is into the page. Into Dark's it reads as shadow, and can start low; into Light's it
+   turns the black keys grey, so there it starts above them and further along the keyboard. */
+[data-appearance="light"] .hero-piano {
+  --hero-piano-near: 55%;
+  --hero-piano-along: 45%;
 }
 /* A key under the pointer goes down at once and comes back slowly, so a pointer drawn along the
    keyboard leaves a run of keys rising behind it. --press is the key held down; the path that
