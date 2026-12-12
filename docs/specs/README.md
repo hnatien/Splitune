@@ -19,16 +19,6 @@ How to build Splitune, from the research in `docs/research/`. Folder map and num
 
 The original commercial constraints (user files only, per-user storage, licence gate, counsel/DMCA, vendors and hosted infrastructure) remain documented as a **dormant path**; `25-personal-mode.md` §8 lists how to re-enable them.
 
-## Reading order
-| If you are… | Read |
-|---|---|
-| Anyone, first | this README → **`25-personal-mode.md`** → `20-delivery-plan.md` → `00-tech-stack.md` → `01-system-architecture.md` |
-| Full-stack / API engineer | `02`, `03`, `04`, `05`, `14`, `23`, `15`, `17`, `19` |
-| Client / audio engineer | `10`, `26`, `27`, `11`, `12`, `13`, `07`, `24`, `18`, `28` |
-| ML engineer | `08` (start here in Phase 0), `06`, `05`, `07`, `09` |
-| Designer / PM | **`26`, `27`, `28`**, then `12`, `13`, `23`, `20`, `16`, `21` |
-| Founder / counsel liaison | `20` (gates), `15`, `09`, `23`, `14` |
-
 ## Index
 | # | Doc | What it decides / specifies |
 |---|---|---|
@@ -58,21 +48,10 @@ The original commercial constraints (user files only, per-user storage, licence 
 | 23 | `23-plans-free-and-paid.md` | Free vs Plus feature split, analysis types, unit economics, paywall UX rules |
 | 24 | `24-browser-compatibility.md` | Support tiers and floor, capability fallbacks, browser-specific issues, test matrix |
 | 25 | `25-personal-mode.md` | **Current mode:** Railway Hobby (app + Postgres) + R2 storage + Mac ML worker, mock billing, open-model stack (licences ignored), URL import — overrides 00–24 where they differ |
-| 26 | `26-design-system.md` | Black-and-white visual direction after OpenAI's interface language (s46; no accent colour, the ink as primary action and "now", colour only for status, stems and hands), Dark/Light themes, tokens with verified contrast and a CVD-tested stem palette, confidence encoding, Figtree type + reading sizes by distance, targets, shape, motion, brand marks, component inventory. Visual source: the code (`packages/ui-tokens`, `apps/web/app/ui`, Storybook); `redesign/mockups/` (Night Rehearsal) and `assets/design/reference.html` (Music Stand) are history, not sources |
+| 26 | `26-design-system.md` | Black-and-white visual direction after OpenAI's interface language (s46; no accent colour, the ink as primary action and "now", colour only for status, stems and hands), Dark/Light themes, tokens with verified contrast and a CVD-tested stem palette, confidence encoding, Figtree type + reading sizes by distance, targets, shape, motion, brand marks, component inventory. Visual source: the code (`packages/ui-tokens`, `apps/web/app/ui`, Storybook); `redesign/mockups/` (Night Rehearsal) is history, not a source |
 | 27 | `27-screens-flows-and-content.md` | Shells and navigation, every screen's layout and states, practice regions + progressive states, voice/terminology/style, message catalogue |
 | 28 | `28-ui-quality-and-design-review.md` | Storybook workbench, token/a11y/visual-regression checks, design QA checklist, usability rounds, review rubric |
 | 29 | `29-song-level-analysis.md` | One analysis per song instead of per instrument: separation without a target, a notes stage for every present part, song identity by audio, the part switcher (steps s49–s51) — overrides 03, 04, 05, 06, 12, 13, 14, 23 and 27 where they differ |
-
-## The steps at a glance
-```mermaid
-flowchart LR
-  P0["Phase 0 (wk 0–6)<br/>counsel · vendor terms · harness ·<br/>Prototypes 1–7 · UX tests · fake-door"] --> G0{G0}
-  G0 --> P1["Phase 1 MVP (wk 6–18)<br/>E1 platform · E2 contracts+music-core ·<br/>E3 upload · E4/E5 pipeline · E6 audio ·<br/>E7 practice · E8 onboarding · E9 billing · E10 compliance"]
-  P1 --> G1{G1}
-  G1 --> P2["Phase 2 (wk 18–24)<br/>closed beta · SLOs · cost hardening ·<br/>calibration · DMCA drill"]
-  P2 --> G2{G2 launch}
-  G2 --> P3["Phase 3 v1 (wk 24–48)<br/>speed trainer · transpose · sections ·<br/>piano · drums · mic scoring · offline ·<br/>export · native iOS/Android"]
-```
 
 ## Conventions for these docs
 - Same frontmatter as the research docs, with `workstream: engineering`.
@@ -90,4 +69,4 @@ flowchart LR
 | Local compute time (replaces unit economics in personal mode) | `23` allowances; `25` §5 concurrency; `06` model choice |
 | Web audio on phones (R13) | `11` CPU tiers; `24` fallbacks; `22` native escape hatch |
 | New/fragile dependencies (TanStack Start 1.0, Drizzle RC, dormant ML libs) | `00` pins + fallbacks; `06` image islands |
-| Notation unreadable at the stand / inconsistent UI as screens accumulate | `26` reading sizes + tokens; `28` checks, QA checklist and usability rounds; prompt steps 10a, 15a |
+| Notation unreadable at the stand / inconsistent UI as screens accumulate | `26` reading sizes + tokens; `28` checks, QA checklist and usability rounds |
