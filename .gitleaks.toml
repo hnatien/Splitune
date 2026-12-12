@@ -8,3 +8,17 @@ condition = "AND"
 paths = ['''^packages/contracts/fixtures/''']
 regexTarget = "line"
 regexes = ['''"cache_key": "[0-9a-f]{64}"''']
+
+[[allowlists]]
+description = "The sign-in password the API tests and the end-to-end tests create their users with"
+condition = "AND"
+paths = ['''^apps/api/test/helpers\.ts$''', '''^apps/web/e2e/helpers\.ts$''']
+regexTarget = "line"
+regexes = ['''(TEST|E2E)_PASSWORD = .practice-slowly-42.$''']
+
+[[allowlists]]
+description = "Progress log: an SQL example that names a feature flag key, not a credential"
+condition = "AND"
+paths = ['''^docs/progress-log(-archive/[0-9-]+)?\.md$''']
+regexTarget = "line"
+regexes = ['''feature_flags WHERE key = ''']

@@ -40,12 +40,14 @@ export async function audit(
 // --- Scheduled runs ---------------------------------------------------------------------------
 
 // Claims one run of a scheduled job due at `dueAt`: true for exactly one caller per due time, even
-// with several workers or a restart in between (compare-and-set on last_started_at).
+// with several workers or a restart in between (compare-and-set on last_started_at). `dueAt` comes
+// from the caller's clock and now() from the database's: the stored start is never earlier than
+// `dueAt`, so a database clock that runs behind cannot let a second caller claim the same run.
 export async function claimScheduledRun(db: Executor, name: string, dueAt: Date): Promise<boolean> {
   await db.insert(scheduleRuns).values({ name }).onConflictDoNothing()
   const claimed = await db
     .update(scheduleRuns)
-    .set({ lastStartedAt: sql`now()` })
+    .set({ lastStartedAt: sql`greatest(now(), ${dueAt.toISOString()}::timestamptz)` })
     .where(
       and(
         eq(scheduleRuns.name, name),

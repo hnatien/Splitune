@@ -556,3 +556,23 @@ Branch `impl/52-docs-audit` (named before s52–s56 were on `dev`; rebased onto 
 **Verification:** a script over every tracked text file found no path under `docs/` that no longer exists (apart from the untracked `s47-before/`, `s47-after/` and section shorthand such as `docs/specs/06 §4`).
 
 **Not done (owner's call):** the prompts of steps whose only open items are the owner's (s07, s15a, s16, s17, s24, s25, s28, s29) are kept; `research/` (1.2 MB) and the dormant commercial sections of the specs are untouched; the open redesign prompts s41b–s45 still open with "Night Rehearsal" wording.
+
+## 2026-12-12 — Claude Code readiness: one check, shared agent config (done; on `dev`)
+Committed straight to `dev` at the owner's request; no step number. Acts on an audit of how well an agent can work in this repo.
+
+**Why:** three documented commands failed on a clean `dev` (`pnpm dev`, `pnpm test`, `pnpm secrets:scan`), `pnpm db:check` passed after crashing on Windows, the Windows worktree rules were not in the file an agent loads, and `.claude/` was ignored whole, so no guardrail was versioned.
+
+**Changed**
+- `AGENTS.md` is the one instruction file (58 lines); `CLAUDE.md` imports it. Area rules moved to `.claude/rules/` (web UI, ML, contracts and database), loaded by path.
+- `.claude/` is tracked except local state: `settings.json` (asks before push, merge, setup, DB scripts, production workers; denies reading `.env` files, force-push, `--no-verify`, stash, hard reset, clean), four hooks (format the edited file, block edits to generated files, opt-in main-checkout guard with `SPLITUNE_MAIN_CHECKOUT_READONLY=1`, `pnpm check fast` before a turn ends), three skills (`new-worktree`, `finish-step`, `verify`) and a read-only `reviewer` agent. `.worktreeinclude` copies `.env` and `dsp.wasm` into new worktrees.
+- `pnpm check [fast|static|test]` (`scripts/check.mjs`) is the one check; the pre-merge hook and CI's `static` and `test` jobs call it.
+- pytest leaves out `models` by default (`services/ml/pyproject.toml`); `uv run --no-sync pytest -m models` runs them.
+- `packages/db/scripts/check-migrations.ts`: the temp copy is inside the package (a temp dir on another drive had no relative path, drizzle-kit hit ENOENT and still exited 0), and a run without drizzle-kit's "No schema changes" now fails.
+- `claimScheduledRun` stores `greatest(now(), dueAt)`: the caller's clock set `dueAt` and the database's set the start, so with the database clock behind, every caller claimed the same run. Here the Docker VM's clock drifts up to 30 ms from Windows and is stepped back; the Mac workers against Railway have the same exposure.
+- The node-worker `pg-dump` test skips without `pg_dump` and `pg_restore` on PATH.
+- `pnpm dev` leaves out `apps/listening` (it exits without `LISTENING_SESSION_DIR` and took the others down). `e2e:smoke`, `e2e:floor` and `lighthouse` run on Windows (`apps/web/scripts/with-env.mjs`, `lighthouse.mjs`).
+- `.gitleaks.toml` allowlists the test sign-in password and a progress-log SQL line; `.env.example` gains the names the code reads and loses `SPLITUNE_CALLBACK_SECRET`, which nothing reads.
+
+**Verification (Windows PC, compose stack up):** `pnpm check` → exit 0: static steps green; Vitest 2,745 passed and 1 skipped (the `pg-dump` test: no client on this PC) across 14 packages plus 101 in `scripts`; pytest 447 passed, 1 skipped, 22 deselected (132 s uncached). `pnpm --filter @splitune/db test` six times in a row → 180 passed each time (before: "claims a run once per due time" failed 8 of 8). `pnpm secrets:scan` → 681 commits, no leaks. `pnpm dev` → `/internal/health` 200 after 8 s. `pnpm --filter @splitune/web e2e:floor --list` → 3 tests; `e2e:smoke --list` → 60 tests; `lighthouse --help` prints the lhci help. Hook exit codes: 31 of 31 cases.
+
+**Known gaps:** CI has not run this change: the `static` and `test` jobs now call `pnpm check`, and `e2e:smoke` and `lighthouse` go through the new wrappers, tested on Windows only. Five other `packages/db` tests each failed in one or more of eight earlier runs (`repo.test.ts` "deletes a song…", three in `jobs.test.ts` and `queue-conformance.test.ts`); they passed in all six runs after this change, and their cause was not found. A backward step of the database clock makes a just-enqueued job unclaimable for that long, which fits them. Not done: gitleaks in CI, host guards on `db:migrate`, `db:roles` and `seed`, branch protection, a PR template.

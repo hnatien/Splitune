@@ -1,0 +1,8 @@
+# Gitignored files that Claude Code copies into each worktree it creates.
+# Small files only: dependencies come from `pnpm install --frozen-lockfile`, never from a copy.
+
+# Local development environment (dev server and e2e). `.env.worker` is production: never list it.
+.env
+
+# The WASM build: gitignored, and rebuilding it needs the pinned Emscripten image.
+packages/audio-dsp/dist/dsp.wasm

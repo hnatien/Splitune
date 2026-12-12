@@ -8,7 +8,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "dev": "docker compose -f infra/docker-compose.yml up -d && turbo run dev",
+    "dev": "docker compose -f infra/docker-compose.yml up -d && turbo run dev --filter=!@splitune/listening",
     "dev:all": "node scripts/dev.mjs",
     "dev:web": "node scripts/dev.mjs --web-only",
     "dev:remote-workers": "node scripts/dev.mjs --remote-workers",
@@ -19,6 +19,7 @@
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test && vitest run --dir scripts",
+    "check": "node scripts/check.mjs",
     "e2e": "turbo run e2e",
     "contracts:gen": "node scripts/contracts.mjs gen",
     "contracts:check": "node scripts/contracts.mjs check",
