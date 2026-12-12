@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 // The picture under Home's hero (27 §3.1): a piano keyboard seen from its bass end, the keys
 // running away to the right. It is drawn, not photographed: 88 keys and the fallboard behind them
 // projected through a pinhole camera into one SVG, in the theme's own greys (ivory and ebony in
-// Dark, paper and ink in Light), and faded into the page towards the far end.
+// Dark, paper and ink in Light), and faded into the page towards the far end. In Light the lines
+// are a step darker and the fallboard is paper: a fade into a white page greys whatever is dark.
 //
 // A key under the pointer goes down as a piano's does. A key is a lever on a pivot hidden behind
 // the fallboard, so the part in view sinks almost level, the front a little further than the back:
@@ -198,7 +199,7 @@ export function HeroPiano({ className }: { className?: string }) {
           </clipPath>
         ))}
       </defs>
-      <path d={fallboard} className="fill-foreground stroke-border-strong dark:fill-panel" />
+      <path d={fallboard} className="fill-panel stroke-border-strong" />
       <g clipPath="url(#hero-piano-keybed)">
         {whiteKeys.map((key) => (
           <g key={key.i} data-key="white" style={held(key)}>
@@ -207,11 +208,11 @@ export function HeroPiano({ className }: { className?: string }) {
               <path d={key.side} className="fill-muted-foreground dark:fill-faint-foreground" />
               <path
                 d={key.body}
-                className="fill-border-strong stroke-border dark:fill-muted-foreground"
+                className="fill-border-strong stroke-edge dark:fill-muted-foreground dark:stroke-border"
               />
               <path
                 d={key.top}
-                className="fill-background stroke-border-strong dark:fill-foreground"
+                className="fill-background stroke-edge dark:fill-foreground dark:stroke-border-strong"
               />
             </g>
           </g>
@@ -220,7 +221,7 @@ export function HeroPiano({ className }: { className?: string }) {
       {blackKeys.map((key) => (
         <g key={key.i} data-key="black" style={held(key)} clipPath={`url(#${clip(key)})`}>
           <path d={key.top + key.body} fill="none" />
-          <g className="stroke-border-strong">
+          <g className="stroke-muted-foreground dark:stroke-border-strong">
             <path d={key.body} className="fill-muted-foreground dark:fill-background" />
             <path d={key.top} className="fill-foreground dark:fill-raised" />
           </g>
