@@ -14,6 +14,8 @@ pnpm --filter @splitune/db generate  # write a migration for schema changes in s
 pnpm --filter db test              # integration tests: fresh throwaway database on the compose Postgres
 ```
 
+`db:migrate`, `db:roles`, `seed` and `seed:dashboards` stop when `DATABASE_URL` names a host other than this machine (`scripts/guard-local.ts`); `SPLITUNE_ALLOW_REMOTE_DB=1` allows one command against a remote database, such as `db:roles` on Railway through the TCP proxy. The Railway pre-deploy runs `scripts/migrate.ts` directly.
+
 ## Migrations
 
 - `migrations/0000_extensions.sql` (citext), `0001_schema.sql` (generated from `src/schema/`), `0002_roles_and_rls.sql` (hand-written roles, grants, policies), `0003_auth_and_uploads.sql` (generated: Better Auth tables and columns, upload multipart columns, `rate_limits`), `0004_auth_grants_and_cleanup_jobs.sql` (hand-written: maintenance grants, `jobs_owner_cleanup` policy). Custom SQL migrations are created with `drizzle-kit generate --custom --name <name>` so the journal stays consistent.
