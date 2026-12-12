@@ -589,11 +589,10 @@ const playEmpty: Story['play'] = async ({ canvasElement }) => {
         : 'Drop a file anywhere on this page, paste a link, or record it.',
     ),
   ).toBeVisible()
-  // One filled control: Add song, with its key printed on it from 640 px (its key works at any
-  // width).
+  // One filled control: Add song. Its key works but is not printed on it.
   const add = canvas.getByRole('button', { name: 'Add song' })
   await expect(add).toHaveAttribute('aria-keyshortcuts', 'A')
-  await expect(add.querySelector('[data-slot=kbd]') === null).toBe(phone)
+  await expect(add.querySelector('[data-slot=kbd]')).toBeNull()
   await expect(add).toHaveAttribute('data-variant', 'primary')
   await expect(canvas.getByRole('link', { name: 'Try an example' })).toHaveAttribute(
     'href',

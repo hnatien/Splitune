@@ -15,7 +15,7 @@ import { MarketingShell } from './marketing-shell'
 import { type PaletteAction, parseLoopQuery, usePalette, usePaletteActions } from './palette-store'
 
 // The shells (27 §1): the app shell's 232 px rail from 1024 px (Library and Settings with the
-// current one marked by an ink line, Add song and Search with their keys, Recent, the
+// current one marked by an ink line, Add song and Search, Recent, the
 // processing machine and the account) and the 48 px top bar and bottom bar below it, the account
 // menu, the "Drop to add" overlay, the ⌘K palette (open, results, a registered loop action, empty,
 // offline), the marketing shell's phone Menu and the focus shell, in Dark and Light. Phone and
@@ -92,7 +92,7 @@ const playDesktop: Story['play'] = async ({ canvasElement }) => {
   await expect(getComputedStyle(library).backgroundColor).toBe(
     getComputedStyle(nav.getByRole('link', { name: 'Settings' })).backgroundColor,
   )
-  // Add song and Search carry their keys.
+  // Add song and Search carry their keys for assistive tech only; no key cap is printed.
   await expect(nav.getByRole('button', { name: 'Add song' })).toHaveAttribute(
     'aria-keyshortcuts',
     'A',

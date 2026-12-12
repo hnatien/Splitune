@@ -421,7 +421,7 @@ Calm pills that grow to their target with a transparent border.
 - **Error / Disabled:** a destructive edge with an icon and the message under the field (`aria-describedby`); disabled fields drop the well (no fill) and take dimmed text over their solid control edge.
 
 ### Navigation
-- **Rail** (app, from 1024 px): 232 px on the page ground, the wordmark, Library and the recent songs. Items are secondary text with no fill at rest, take the hover wash, and the current page is ink with its ink line. Each item can print its key cap.
+- **Rail** (app, from 1024 px): 232 px on the page ground, the wordmark, Library and the recent songs. Items are secondary text with no fill at rest, take the hover wash, and the current page is ink with its ink line.
 - **Top bar and bottom navigation** (app, below 1024 px): a 48 px top bar with no rule under it, sticky on the ground; a bottom navigation with a hairline above, the active item in ink.
 - **Marketing bar:** one flat, sticky bar, at least 64 px tall, its content on the page grid. It has no edge or fill at the top of the page and takes a hairline and the blurred ground once scrolled (see Elevation & Depth). Wordmark left; How it works and Pricing as quiet small pills, centred from `md`; Sign in quiet; the way in as the bar's one filled small pill. The current page reads in ink with a 2 px ink line under its name (`aria-current`), in the bar and the footer alike. On phones the way in stays beside the wordmark and the pages and Sign in sit behind a quiet Menu button, the current page marked with a check.
 - **Auth header:** no bar, just the wordmark top left and a quiet small pill to the example song top right.
