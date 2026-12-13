@@ -583,3 +583,22 @@ Committed straight to `dev` at the owner's request; no step number. Acts on an a
 - Lint in place of prose: Biome `noConsole` (only `console.error` allowed) in `apps/*/src`, `apps/web/app` and `packages/*/src`; ruff `T20` (not in `eval/`, `scripts/` and the fake yt-dlp), `ERA` and `FIX`. No existing code needed a change.
 - `.github/pull_request_template.md`. The GitHub CLI is installed on the Windows PC (winget, 2.106.1) and not signed in.
 - **Not done:** branch protection with required checks on `dev`. It would reject the direct pushes and local merges this repo works by; the pre-merge hook and CI stay the gates.
+
+## 2026-12-13 — Library redesign (done; on `dev`)
+Asked for by the owner, no step prompt. `27` §3.5 describes the result, `26` §7, §9 and §10 the new tokens.
+
+**Why:** the screen said the same things several times (a "Ready" on each song that can be played, its place in the order as "practised today"), showed stills with their black bars, and gave a song that can't be opened the same tile as one that can.
+
+**Built**
+- The song on the stand (`lead-song.tsx`) with its waveform as a slider for where to start (`start-point.tsx`); the place goes to Practice as `?at={seconds}` (`model/resume.ts`).
+- Square covers for songs that can be played, grey rows for the others, the week beside the title, one menu from ⋯ and right-click.
+- Motion through view transitions: songs travel when the list changes; the cover and the waveform carry over to Practice and back (`song-transition.ts`, `use-glide.ts`).
+- Removed: `continue-card.tsx`, `song-media.tsx`, `ui/waveform-bars.tsx`. Onboarding moved to its own `max-w-onboarding` (1120 px), since `max-w-library` is now 1200 px.
+
+**Decisions and findings**
+- The stand's light is the still blended as colour alone: laid on as a plain blurred picture it took muted text to 3.7:1 and the waveform to 1.4:1 in the worst of eight test colours; now muted text is at least 8.1:1 and the waveform 3.2:1 in both themes.
+- A view transition stops as soon as an element it animates leaves the page. Practice swaps its loading screen within that time, which cut the waveform's travel at about 73 ms; it now lands on an empty box in the focus layout and plays in full.
+
+**Verification (Windows PC, compose stack up):** `pnpm check static` → passed with the shared ML venv (`UV_PROJECT_ENVIRONMENT`); without it `contracts:check` fails here, as this worktree has no Python venv of its own. Tests: Vitest all packages passed (1 skipped: `pg-dump`), pytest 447 passed, 1 skipped. Stories: 948 passed in Chromium, the 37 of the library in WebKit. `pnpm build` and `budget --enforce` → practice route 312.2 of 320 KB. Visual: the `library` and `import-file` baselines retaken in both browsers and green.
+
+**Not done:** the e2e expectations in `journey`, `progress` and `find-parts` are updated but were not run (port 3000 was in use). The `home` and two `settings` visual baselines already differ on `dev` (the piano's ink and the removed key caps) and were left. No real device.

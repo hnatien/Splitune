@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { navigationTypes, returningSong } from './song-transition'
+
+const go = (from: string | undefined, to: string) =>
+  navigationTypes({
+    ...(from ? { fromLocation: { pathname: from } } : {}),
+    toLocation: { pathname: to },
+  })
+
+describe('navigationTypes', () => {
+  it('opens and closes a song between the library and Practice', () => {
+    expect(go('/library', '/songs/abc/practice')).toEqual(['song-open'])
+    expect(go('/songs/abc/practice', '/library')).toEqual(['song-close'])
+    expect(returningSong()).toBe('abc')
+  })
+
+  it('runs none for a change of filter, and the plain cross-fade everywhere else', () => {
+    expect(go('/library', '/library')).toBe(false)
+    expect(go('/settings', '/library')).toEqual([])
+    expect(returningSong()).toBeNull()
+    expect(go('/songs/abc/practice', '/songs/abc/edit')).toEqual([])
+    expect(go(undefined, '/library')).toEqual([])
+  })
+})

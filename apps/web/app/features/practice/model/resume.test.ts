@@ -98,6 +98,14 @@ describe('planResume', () => {
   it('seeks to the saved position', () => {
     expect(plan({ saved: { position_s: 12.5 } }).seek).toBe(12.5)
   })
+
+  it('starts at the place the URL names, and leaves a saved clip that does not hold it', () => {
+    const saved = { position_s: 12.5, selected_loop_id: clip.id }
+    const at = (seconds: number) => plan({ search: { at: seconds }, saved, clips: [clip] })
+    expect(at(clip.start_s)).toMatchObject({ seek: clip.start_s, loop: { clip } })
+    expect(at(clip.end_s + 1)).toMatchObject({ seek: clip.end_s + 1, loop: null })
+    expect(at(0).seek).toBe(0)
+  })
 })
 
 describe('savedView', () => {

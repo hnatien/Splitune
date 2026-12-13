@@ -3,6 +3,7 @@ import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
+import { navigationTypes } from './features/library/song-transition'
 import { routeTree } from './routeTree.gen'
 import { NONCE_HEADER } from './server/headers.ts'
 
@@ -23,7 +24,7 @@ export function getRouter() {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreload: 'intent',
-    defaultViewTransition: true,
+    defaultViewTransition: { types: navigationTypes },
     ...(nonce ? { ssr: { nonce } } : {}),
   })
   setupRouterSsrQueryIntegration({ router, queryClient })

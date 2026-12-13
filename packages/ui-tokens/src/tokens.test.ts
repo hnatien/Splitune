@@ -273,6 +273,7 @@ describe('motion (§10)', () => {
       '200ms',
       '300ms',
       '400ms',
+      '500ms',
       '40ms',
     ])
   })
@@ -294,11 +295,13 @@ describe('motion (§10)', () => {
     expect(css).toContain('--ease-standard: cubic-bezier(0.2, 0, 0, 1)')
     expect(css).toContain('--ease-enter: cubic-bezier(0, 0, 0, 1)')
     expect(css).toContain('--ease-exit: cubic-bezier(0.3, 0, 1, 1)')
-    // Three curves only: entering decelerates, leaving accelerates, everything else is standard.
+    // Four curves only: entering decelerates, leaving accelerates, travelling glides to a stop
+    // without a bounce, everything else is standard.
     expect([...css.matchAll(/--ease-([a-z]+):/g)].map((m) => m[1])).toEqual([
       'standard',
       'enter',
       'exit',
+      'glide',
     ])
   })
 })
@@ -469,9 +472,10 @@ describe('static scales', () => {
 
   it('radii are named by what they round (§9)', () => {
     const px = (name: string) => Number.parseFloat(theme(`--radius-${name}`) ?? 'NaN') * 16
-    expect(['media', 'field', 'panel', 'dialog'].map(px)).toEqual([6, 10, 14, 20])
+    expect(['media', 'cover', 'field', 'panel', 'dialog'].map(px)).toEqual([6, 12, 10, 14, 20])
     expect([...css.matchAll(/--radius-([a-z0-9]+):/g)].map((m) => m[1])).toEqual([
       'media',
+      'cover',
       'field',
       'panel',
       'dialog',

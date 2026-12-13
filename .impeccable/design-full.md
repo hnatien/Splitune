@@ -155,6 +155,7 @@ typography:
     lineHeight: 1.15
 rounded:
   media: "6px"
+  cover: "12px"
   field: "10px"
   panel: "14px"
   dialog: "20px"
@@ -345,11 +346,11 @@ The wordmark is a logotype outside the scale: "splitune" in lowercase Figtree 50
 
 ## Layout
 
-A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1080, settings 880, pricing 1040, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px).
+A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, settings 880, pricing 1040, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px).
 
 **App shell** (library, settings): from 1024 px a 232 px rail (the wordmark, Library and the recent songs, rail items in secondary text with no fill at rest) and one main column, with no top bar; below 1024 px a 48 px top bar and a bottom navigation bar. **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, and an 80 px transport (on phones a status row over two rows). The one panel is 340 px, closed by default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on phones. Nothing floats on the notation except the count-in and a URL import's video.
 
-Lists are hairline rows, not card grids; settings are rows, not cards. Everything that is read is left-aligned. Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
+Lists are hairline rows, not card grids; settings are rows, not cards. The one shelf is the library's: the songs that can be played are square covers, the only colour on the page, and those that can't yet are grey rows. Everything that is read is left-aligned. Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
 Density is a shell attribute (`data-density`): browse controls are 44 px and practice controls 48 px (`--control-size`), Play 64 px and Stage 88 px. A target is the element's own border box; a smaller painted face pads out to it with a transparent border, and no face is smaller than 36 px. The only targets under 44 px are the 24 px section chips on the song map, on fine pointers only.
 
@@ -379,7 +380,7 @@ The public pages are as flat as the app. The frame round a product picture is th
 
 ## Shapes
 
-Every control is a pill (`rounded-full`). Every other radius is named by what it rounds: media 6 px (`rounded-media`: thumbnails, key caps, the wordmark's focus box), fields 10 px (`rounded-field`: inputs, choice rows, chord boxes), the panel, popovers, menus and toasts 14 px (`rounded-panel`), dialogs, sheets and the public pages' frames 20 px (`rounded-dialog`). A child's radius never exceeds its parent's.
+Every control is a pill (`rounded-full`). Every other radius is named by what it rounds: media 6 px (`rounded-media`: thumbnails, key caps, the wordmark's focus box), a song's cover 12 px (`rounded-cover`), fields 10 px (`rounded-field`: inputs, choice rows, chord boxes), the panel, popovers, menus and toasts 14 px (`rounded-panel`), dialogs, sheets and the public pages' frames 20 px (`rounded-dialog`). A child's radius never exceeds its parent's.
 
 Lines come in three strengths: the decorative hairline, the strong hairline that rings a labelled control, and the control edge that is a control's only boundary. One hairline per edge. Outline controls draw their ring as an inset ring so the painted face, not the padded target, defines the shape. Focus is a 2 px solid ink outline at a 2 px offset (3 px under increased contrast, inside the edge on fields), on `:focus-visible` only; removing an outline without a replacement fails lint, except on the command palette's search field, which is focused whenever the palette is open.
 
@@ -436,7 +437,8 @@ Quiet 48 px controls with their key caps; Play is the 64 px filled ink circle. I
 ### Stem Rows and the Song Map
 - **StemRow:** a stem's 4 px colour rule beside its name, inverted S and M letter toggles, a fader and a readout in words.
 - **WaveformTimeline:** section chips over the waveform (control-edge peaks, secondary-text played portion), the loop as an ink-edged band, the playhead a 2 px ink line.
-- **WaveformBars:** a song's waveform as a still picture of rounded bars, decorative, with words beside it saying what it shows.
+- **SongCover:** a song as a square: the video's still cut to its middle, or its waveform wrapped round its instrument in ink as far as the learner got. Grey until the song can be played. Decorative, with words beside it.
+- **StartPoint:** the waveform as a slider for where practice starts; ink before the playhead, the clip as a bracket over its bars, the place last stopped as a dot.
 
 ### Statement and Section (public pages)
 `Statement` renders the heading (Headline or Statement size, `h1` or `h2`): the claim in ink and, where it has one, its second clause in secondary text, as one heading. `Section` sets it beside its lead and above what it shows. Both live in `apps/web/app/features/marketing/page-kit.tsx` with the page grid and the product frame.
@@ -471,7 +473,7 @@ One column on the bare page, nothing framed, rising in once. The title at Displa
 - **Do** print the key cap on every practice control and confirm every key, tap and pedal press within 100 ms.
 - **Do** use Figtree with tabular figures for interface numbers; keep JetBrains Mono for key caps, tab digits and practice readouts.
 - **Do** separate sections with whitespace and rows with a 1 px hairline.
-- **Do** use the motion tokens: 100 / 200 / 300 / 400 ms (`--duration-fast` to `--duration-slower`), a 40 ms stagger, the standard, enter and exit curves, animating only `transform` and `opacity`, all zero under reduced motion; the playhead follows the audio clock and never eases.
+- **Do** use the motion tokens: 100 / 200 / 300 / 400 ms (`--duration-fast` to `--duration-slower`), 500 ms with the glide curve (`--duration-glide`, a spring with no bounce) for something that travels to a new place, a 40 ms stagger, the standard, enter and exit curves, animating only `transform` and `opacity`, all zero under reduced motion; the playhead follows the audio clock and never eases.
 - **Do** give every moving picture on the public pages a pause beside it and run it from the page's one clock.
 - **Do** write public-page headings as statements: the claim in ink, any second clause in secondary text, in one heading.
 - **Do** show the real app on the public pages, from fixture data, in flat product frames, keeping its stem and unsure hues.

@@ -257,7 +257,7 @@ Colors: primary: dark-ink-hover oklch(0.885 0 0); secondary: unsure-dark oklch(0
 Fonts: Figtree (headline, statement, hero, display, readout, heading, title, lead, field, body, label, body-sm, label-sm, caption, read-chord-current); JetBrains Mono (kbd, read-tab, read-readout)
 Type sizes: headline clamp(2.5rem, 5.6vw, 4.5rem), statement clamp(1.875rem, 3.6vw, 3rem), hero clamp(2.5rem, 5vw, 3.5rem), display 2rem, readout 1.75rem, heading 1.375rem, title 1.0625rem (+11 more in the frontmatter)
 Spacing: unit 4px, gutter-phone 16px, gutter-tablet 24px, gutter-desktop 32px, target-min 24px, target 44px, target-practice 48px, target-play 64px, target-stand 88px, rail 232px, panel 340px
-Radius: media 6px, field 10px, panel 14px, dialog 20px, full 9999px
+Radius: media 6px, cover 12px, field 10px, panel 14px, dialog 20px, full 9999px
 North Star: "The Practice Desk"
 Rules:
 - The No Hue Rule. The interface has no brand colour.
@@ -269,7 +269,7 @@ Don't:
 - Don't introduce a brand hue or any amber, orange or yellow accent; the interface is the twelve greys and the ink.
 - Don't show a selected or "on" state with a grey fill; selection is ink.
 - Don't use colour as decoration anywhere; the public pages are toned only by the grey ramp, and only the product pictures carry data hues.
-- Don't put a rule under a top bar, box a group of settings in a card per setting, or lay a list out as a card grid.
+- Don't put a rule under a top bar, box a group of settings in a card per setting, or lay a list out as a card grid (the library's shelf of covers is the one exception).
 - Don't round a control less than a pill, or give anything else a radius other than the one named for what it rounds.
 - Don't lift resting surfaces or the docked panel with shadows; only floating layers get elevation, on the public pages too.
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.

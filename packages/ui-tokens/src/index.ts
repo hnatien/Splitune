@@ -175,6 +175,7 @@ export const MOTION_TOKENS = [
   '--duration-base',
   '--duration-slow',
   '--duration-slower',
+  '--duration-glide',
   '--stagger',
 ] as const
 

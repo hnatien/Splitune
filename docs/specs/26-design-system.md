@@ -296,7 +296,7 @@ Floors: tab digits never below 18 px, Music-stand tab at least 36 px, the curren
   default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on
   phones. Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
-- Content widths: library 1080, settings 880, forms 400, reading 72ch, bare pages 480.
+- Content widths: library 1200, settings 880, forms 400, reading 72ch, bare pages 480.
 - Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
 ## 8. Targets and hit areas (CSS px)
@@ -315,7 +315,7 @@ out to it with a transparent border; no face is smaller than 36 px.
 ## 9. Shape, borders and elevation
 
 - **Radii by what they round:** controls are pills (`rounded-full`); media 6 px
-  (`rounded-media`); fields 10 px (`rounded-field`); the panel, popovers, menus and toasts 14 px
+  (`rounded-media`); a song's cover 12 px (`rounded-cover`); fields 10 px (`rounded-field`); the panel, popovers, menus and toasts 14 px
   (`rounded-panel`); dialogs and sheets 20 px (`rounded-dialog`). A child's radius never exceeds
   its parent's.
 - **Lines:** `--border` is decorative and has no minimum. `--border-strong` rings a control that
@@ -335,10 +335,17 @@ out to it with a transparent border; no face is smaller than 36 px.
 | `--duration-base` | 200 ms | popovers, tabs |
 | `--duration-slow` | 300 ms | dialogs, sheets, the panel |
 | `--duration-slower` | 400 ms | layout morphs only |
+| `--duration-glide` | 500 ms | something travelling to a new place |
 | `--stagger` | 40 ms | lists entering |
 
-Three curves: `ease-standard`, `ease-enter` (decelerate) and `ease-exit` (accelerate). Only
-`transform` and `opacity` animate. Press scales to 0.97. The playhead follows the audio clock by
+Four curves: `ease-standard`, `ease-enter` (decelerate), `ease-exit` (accelerate) and `ease-glide`
+(a spring with no bounce, nearly there after 350 ms), which goes with `--duration-glide` for a song
+that travels to its new place or a waveform on its way to the song map (view transitions, `27`
+§3.5). Only `transform` and `opacity` animate, except a song's waveform drawing itself in (a clip)
+and a cover taking its colour (a filter).
+A running view transition ends as soon as an element it animates leaves the page, so a name goes
+only to elements that outlive it: Practice's loading screen is replaced within that time, so the
+waveform lands on an empty box in the focus layout (`song-wave-place`). Press scales to 0.97. The playhead follows the audio clock by
 `transform`. Under reduced motion every duration is 0, pages turn and the playhead steps by beat.
 Nothing flashes more than three times a second. Every key, tap and pedal press is confirmed
 within 100 ms.
@@ -382,7 +389,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 | **ListGroup, ListRow** | A quiet group head over hairline rows. A row is media, a title, one meta line and an aside (a Status, one action, a ⋯ menu). The row's link stretches to the whole row. The current row has a 2 px ink edge on its leading side. |
 | **Status** | A glyph and words; each state has its own glyph shape (check in a circle, a ring that fills, dashed circle, triangle, cross in a circle, lines of music, struck clock, pause, struck cloud). Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
-| **WaveformBars** | A song's waveform as a still picture: rounded bars centred on the middle line, `--waveform-peak` for what is to come and `--waveform-played` up to where the learner got. It fills its box and can thin its levels to fewer bars for a narrow one. Decorative; the words beside it say what it shows. Used by the library's Continue block and song tiles (27 §3.5). |
+| **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
 | **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with their key caps; Play is the 64 px filled circle. The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles S and M, a fader and a readout in words. Presets are rows with a check. |
 | **WaveformTimeline** | The song map: section chips over the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. |

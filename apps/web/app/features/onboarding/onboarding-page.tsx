@@ -131,7 +131,7 @@ export function OnboardingPage({
 
   return (
     <FocusShell exit={!signedIn}>
-      <div className="mx-auto grid w-full max-w-library gap-x-16 gap-y-10 px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:grid-cols-2">
+      <div className="mx-auto grid w-full max-w-onboarding gap-x-16 gap-y-10 px-4 pt-6 pb-10 sm:px-6 sm:pt-10 lg:grid-cols-2">
         <header className="flex flex-col gap-2 lg:col-span-2">
           <h1 className="text-display text-balance">{m['start.title']()}</h1>
           <p className="max-w-reading text-lead text-pretty text-muted-foreground">
@@ -274,7 +274,7 @@ function StartBar({
       data-slot="start-bar"
       className="sticky bottom-0 z-(--z-sticky) mt-auto border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto flex w-full max-w-library items-center gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-onboarding items-center gap-4 px-4 py-3 sm:px-6">
         <p className="flex min-w-0 flex-1 flex-col text-body-sm text-muted-foreground">
           <span className="text-label text-foreground sm:truncate">{example.title}</span>
           <span className="sm:truncate">

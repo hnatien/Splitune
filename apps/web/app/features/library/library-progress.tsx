@@ -1,15 +1,12 @@
 import type { LibrarySong, LoopClip } from '@splitune/contracts'
 import { useQueries } from '@tanstack/react-query'
-import type * as React from 'react'
 import type { z } from 'zod'
 import { orpc } from '@/lib/api'
 import { barNumber, formatPercent, formatRelativeDate } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
-import { Sparkline } from '@/ui/sparkline'
 import { openSessionId } from '../practice/model/practice-sync'
 import {
-  chartPoints,
   clipSessions,
   daysAgo,
   latestClip,
@@ -19,15 +16,15 @@ import {
   sessionStats,
   weekSummary,
 } from '../practice/model/progress-metrics'
-import { bestTrendLabel, formatPracticeTime } from '../practice/progress-copy'
+import { formatPracticeTime } from '../practice/progress-copy'
 import { useProgressData } from '../practice/progress-data'
-import type { ContinueSummary } from './continue-card'
+import type { LeadSummary } from './lead-song'
 import type { RevisitClip } from './revisit-list'
 import type { WeekDay } from './week-strip'
 
-// The library's progress (27 §3.5, §5.5; s39): the Continue block's clip, notes and 30-day
-// sparkline, This week and Worth a revisit, from the progress the Progress tab uses (GET
-// /v1/progress plus passes not sent yet). Clip bars and ladders come from each song's loop list,
+// The library's progress (27 §3.5, §5.5; s39): the lead song's clip and notes, This week and Worth
+// a revisit, from the progress the Progress tab uses (GET /v1/progress plus passes not sent yet).
+// Clip bars and ladders come from each song's loop list,
 // revisit titles from the song; only the songs these strips name are asked for.
 
 type Song = z.infer<typeof LibrarySong>
@@ -48,36 +45,43 @@ function firstCleanBadge(first: { pct: number; at: Date }, now: Date): string {
 }
 
 /** Before any progress (27 §3.5): the song, its part and its best clean tempo from the list. */
-function songSummary(song: Song): ContinueSummary {
+function songSummary(song: Song, now: Date): LeadSummary {
   const best = song.best_clean
-  const meta = [
-    song.artist,
-    instrumentLabel(song.instrument),
-    best &&
-      m['library.bars']({
-        start: String(barNumber(best.start_bar)),
-        end: String(barNumber(best.end_bar)),
-      }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
   return {
-    title: song.title,
-    meta,
-    when: formatRelativeDate(new Date(song.last_opened_at ?? song.created_at)),
+    meta: [
+      song.artist,
+      instrumentLabel(song.instrument),
+      formatRelativeDate(new Date(song.last_opened_at ?? song.created_at), now),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    clip: undefined,
     notes: best
-      ? [{ label: m['library.best_clean']({ pct: formatPercent(best.tempo_pct) }), lead: false }]
+      ? [
+          {
+            label: m['practice.loop_bars']({
+              bars: `${barNumber(best.start_bar)}–${barNumber(best.end_bar)}`,
+            }),
+            lead: true,
+          },
+          { label: m['library.best_clean']({ pct: formatPercent(best.tempo_pct) }), lead: false },
+        ]
       : [],
   }
 }
 
 export type LibraryProgress = {
-  continueCard: (song: Song) => { summary: ContinueSummary; chart: React.ReactNode }
-  week: { days: WeekDay[]; stats: { value: string; label: string }[] } | null
+  lead: (song: Song) => LeadSummary
+  week: { days: WeekDay[]; total: string; notes: string[] } | null
   revisit: (RevisitClip & { songId: string; loop: string })[]
 }
 
-export function useLibraryProgress(last: Song | undefined, now = new Date()): LibraryProgress {
+export function useLibraryProgress(
+  last: Song | undefined,
+  /** The songs already loaded: a clip's cover may be its song's waveform, which only they carry. */
+  loaded: readonly Song[],
+  now = new Date(),
+): LibraryProgress {
   const { data } = useProgressData()
   const sessions = sessionStats(data, { now, openSessionId: openSessionId() })
   const week = weekSummary(data, sessions, now)
@@ -102,72 +106,51 @@ export function useLibraryProgress(last: Song | undefined, now = new Date()): Li
   })
   const songs = new Map(details.flatMap((d) => (d.data ? [[d.data.id, d.data] as const] : [])))
 
-  const continueCard = (song: Song) => {
+  const lead = (song: Song): LeadSummary => {
     const loop = current ? loops.get(current.loop_clip_id) : undefined
-    if (!current || !loop) return { summary: songSummary(song), chart: null }
-    const bySession = clipSessions(current, sessions)
-    const points = chartPoints(bySession, now)
-    const label = clipLabel(current, loop)
-    const range = m['library.bars']({
-      start: String(barNumber(loop.start_bar)),
-      end: String(barNumber(loop.end_bar)),
-    })
-    const clipMeta =
-      current.name === null ? (
-        range
-      ) : (
-        <>
-          {m['library.clip']()} <strong className="font-medium text-foreground">{label}</strong>,{' '}
-          {range}
-        </>
-      )
+    if (!current || !loop) return songSummary(song, now)
     const lastSession = sessions.filter((s) => s.songId === song.id).at(-1)
+    const when = lastSession
+      ? m['library.when_minutes']({
+          when: formatRelativeDate(lastSession.startedAt, now),
+          minutes: formatPracticeTime(lastSession.minutes),
+        })
+      : formatRelativeDate(new Date(song.last_opened_at ?? song.created_at), now)
     const ladder = loop.trainer
     const ladderPct = ladder?.current_pct ?? ladder?.start_pct
-    const first = latestFirstClean(bySession)
+    const first = latestFirstClean(clipSessions(current, sessions))
     const best = current.best_clean_tempo_pct
-    const notes: ContinueSummary['notes'] = [
-      ...(ladder && ladderPct !== undefined
-        ? [
-            {
-              label: m['library.ladder_at']({
-                current: formatPercent(ladderPct),
-                goal: formatPercent(ladder.end_pct),
-              }),
-              lead: true,
-            },
-          ]
-        : []),
-      ...(best === null
-        ? []
-        : [{ label: m['library.best_clean']({ pct: formatPercent(best) }), lead: false }]),
-      ...(first ? [{ label: firstCleanBadge(first, now), lead: false }] : []),
-    ]
-    const head = [song.artist, instrumentLabel(song.instrument)].filter(Boolean).join(' · ')
     return {
-      summary: {
-        title: song.title,
-        meta: (
-          <>
-            {head} · {clipMeta}
-          </>
-        ),
-        when: lastSession
-          ? m['library.when_minutes']({
-              when: formatRelativeDate(lastSession.startedAt, now),
-              minutes: formatPracticeTime(lastSession.minutes),
-            })
-          : formatRelativeDate(new Date(song.last_opened_at ?? song.created_at), now),
-        notes,
-      },
-      chart:
-        points.length > 0 ? (
-          <Sparkline
-            values={points.map((p) => ({ at: p.at, value: p.best }))}
-            domain={[new Date(now.getTime() - 29 * 86_400_000), now]}
-            label={bestTrendLabel(points.map((p) => p.best))}
-          />
-        ) : null,
+      meta: [song.artist, instrumentLabel(song.instrument), when].filter(Boolean).join(' · '),
+      clip: { start: loop.start_s, end: loop.end_s },
+      notes: [
+        {
+          label:
+            current.name === null
+              ? m['practice.loop_bars']({ bars: bars(loop) })
+              : m['library.clip_bars']({
+                  clip: current.name,
+                  start: String(barNumber(loop.start_bar)),
+                  end: String(barNumber(loop.end_bar)),
+                }),
+          lead: true,
+        },
+        ...(ladder && ladderPct !== undefined
+          ? [
+              {
+                label: m['library.ladder_at']({
+                  current: formatPercent(ladderPct),
+                  goal: formatPercent(ladder.end_pct),
+                }),
+                lead: false,
+              },
+            ]
+          : []),
+        ...(best === null
+          ? []
+          : [{ label: m['library.best_clean']({ pct: formatPercent(best) }), lead: false }]),
+        ...(first ? [{ label: firstCleanBadge(first, now), lead: false }] : []),
+      ],
     }
   }
 
@@ -175,22 +158,29 @@ export function useLibraryProgress(last: Song | undefined, now = new Date()): Li
   const total = formatPracticeTime(week.minutes)
 
   return {
-    continueCard,
+    lead,
     // Nothing practised in the last seven days: no strip at all, never a row of empty days.
     week:
       week.practisedDays === 0
         ? null
         : {
             days: week.days.map((d) => ({ letter: d.letter, minutes: d.minutes })),
-            stats: [
-              { value: total, label: m['library.week_practised']() },
-              { value: String(week.clean), label: m['library.week_clean']() },
+            total,
+            // A figure of nothing says nothing: no "0 clean passes".
+            notes: [
+              ...(week.clean === 0
+                ? []
+                : [
+                    week.clean === 1
+                      ? m['library.clean_pass_one']()
+                      : m['library.clean_passes']({ n: String(week.clean) }),
+                  ]),
               ...(week.gain && gainLabel
                 ? [
-                    {
-                      value: `+${formatPercent(week.gain.pct)}`,
-                      label: m['library.week_gain']({ clip: gainLabel }),
-                    },
+                    m['library.week_gain_on']({
+                      pct: formatPercent(week.gain.pct),
+                      clip: gainLabel,
+                    }),
                   ]
                 : []),
             ],
@@ -205,7 +195,10 @@ export function useLibraryProgress(last: Song | undefined, now = new Date()): Li
           id: r.clip.loop_clip_id,
           songId: song.id,
           loop: `${barNumber(loop.start_bar)}-${barNumber(loop.end_bar)}`,
-          instrument: song.instrument,
+          song: {
+            ...song,
+            waveform: loaded.find((entry) => entry.id === song.id)?.waveform ?? null,
+          },
           clip: label,
           meta: m['library.revisit_meta']({
             song: song.title,

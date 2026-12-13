@@ -41,6 +41,8 @@ export interface PracticeSearch {
   level?: Level | undefined
   /** The inspector tab to open (27 §1); the device's last tab otherwise. */
   tab?: 'loop' | 'mix' | 'progress' | 'fix' | undefined
+  /** Where in the song to start, in seconds (the library's waveform); the saved place otherwise. */
+  at?: number | undefined
 }
 
 export interface ResumeInput {
@@ -100,7 +102,11 @@ export function planResume({
   // ladder and history carry on.
   const urlClip =
     fromUrl && clips.find((c) => c.start_bar === fromUrl.startBar && c.end_bar === fromUrl.endBar)
-  const clip = urlClip || clips.find((c) => c.id === saved.selected_loop_id)
+  // A place picked outside the saved clip starts there, not inside the clip's loop.
+  const { at } = search
+  const inside = (c: Clip) => at === undefined || (at >= c.start_s && at <= c.end_s)
+  const clip = urlClip || clips.find((c) => c.id === saved.selected_loop_id && inside(c))
+  const seek = at ?? saved.position_s
   return {
     ...(startLevel ? { level: startLevel } : {}),
     ...(speed === undefined ? {} : { speed }),
@@ -111,7 +117,7 @@ export function planResume({
         : { saved: own.mix as Mix | undefined },
     ...(view ? { view } : {}),
     loop: fromUrl && !urlClip ? { range: fromUrl } : clip ? { clip } : null,
-    ...(saved.position_s === undefined ? {} : { seek: saved.position_s }),
+    ...(seek === undefined ? {} : { seek }),
   }
 }
 

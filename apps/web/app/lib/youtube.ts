@@ -33,5 +33,9 @@ export function youtubeVideoId(url: string | null | undefined): string | null {
  * letterboxed inside, so a 16:9 box that covers it shows the frame alone. */
 export const youtubeStill = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
 
+/** The same still at 1280 × 720 and true 16:9. A video uploaded small has none. */
+export const youtubeSharpStill = (videoId: string) =>
+  `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
+
 /** YouTube answers a missing still with a 120 px wide grey placeholder instead of an error. */
 export const isMissingStill = (image: HTMLImageElement) => image.naturalWidth <= 120
