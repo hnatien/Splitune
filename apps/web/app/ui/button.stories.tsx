@@ -144,7 +144,7 @@ export const Link: Story = {
   },
 }
 
-/** Every action shows its key: a key cap after the label, and aria-keyshortcuts for the name. */
+/** An action's key is named to assistive tech (aria-keyshortcuts) and never printed. */
 export const WithShortcut: Story = {
   render: () => (
     <div className="flex gap-3">
@@ -162,15 +162,7 @@ export const WithShortcut: Story = {
     for (const frame of themeFrames(canvasElement)) {
       const loop = within(frame).getByRole('button', { name: 'Loop' })
       await expect(loop).toHaveAttribute('aria-keyshortcuts', 'L')
-      const cap = loop.querySelector('kbd') as HTMLElement
-      await expect(cap).toHaveTextContent('L')
-      await expect(cap).toHaveAttribute('aria-hidden', 'true')
-      // On the filled control the cap takes the page colour, so it stays legible on the ink.
-      const play = within(frame).getByRole('button', { name: 'Play' })
-      const playCap = play.querySelector('kbd') as HTMLElement
-      await expect(
-        contrast(getComputedStyle(playCap).color, surfaceOf(play)),
-      ).toBeGreaterThanOrEqual(4.5)
+      await expect(frame.querySelector('kbd')).toBeNull()
     }
   },
 }

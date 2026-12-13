@@ -286,7 +286,7 @@ const VIEWPORTS = {
 const PHONE = { viewport: { value: 'phone', isRotated: false }, pointer: 'coarse' } as const
 
 /** The practice screen's "[?] 6 unsure" chip opens the key and the "Show uncertainty" switch in a
- * popover; on a phone the dashed "?" box alone stays, a 48 px target, and the key cap goes. */
+ * popover; on a phone the dashed "?" box alone stays, a 48 px target. */
 export const LegendButton: Story = {
   render: () => <ChordStrip popover />,
   parameters: VIEWPORTS,
@@ -297,7 +297,7 @@ export const LegendButton: Story = {
     const chip = canvas.getByRole('button', { name: m['practice.legend_short']({ count: '6' }) })
     await expectTargets([chip], 48)
     await expect(chip).toHaveAttribute('aria-keyshortcuts', 'U')
-    await expect(chip.querySelector('kbd')).not.toBeVisible()
+    await expect(chip.querySelector('kbd')).toBeNull()
     const mark = chip.querySelector('[data-slot=legend-chip-mark]') as HTMLElement
     await expect(getComputedStyle(mark).borderTopStyle).toBe('dashed')
     await userEvent.click(chip)
@@ -318,7 +318,7 @@ export const LegendButtonStage: Story = {
   globals: { ...PHONE, appearance: 'stage' },
 }
 
-/** On fine pointers the chip prints its words and its key cap; open, it has the ink edge. */
+/** On fine pointers the chip prints its words; open, it has the ink edge. */
 export const LegendButtonDesk: Story = {
   render: () => <ChordStrip popover />,
   globals: BOTH_THEMES,
@@ -327,7 +327,7 @@ export const LegendButtonDesk: Story = {
     const chip = within(frame as HTMLElement).getByRole('button', {
       name: m['practice.legend_short']({ count: '6' }),
     })
-    await expect(within(chip).getByText('U')).toBeVisible()
+    await expect(chip.querySelector('kbd')).toBeNull()
     await userEvent.click(chip)
     await expect(chip).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(inkEdgeOf(chip.firstElementChild as HTMLElement).width).toBe(1.5))

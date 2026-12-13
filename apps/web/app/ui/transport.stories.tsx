@@ -33,8 +33,8 @@ import { TransportButton } from './transport-button.tsx'
 // The practice transport as the s47 direction sets it (§6): the transport keys and Play (the one
 // filled control, 64 px) with the bar readout on the left; the loop toggle and the loop line in
 // the centre, replaced by the pass prompt after a looped pass; count-in, speed and Mix on the
-// right. Every other control is a quiet 48 px circle or pill, each with its key cap on fine
-// pointers. On a phone the groups wrap into rows and the key caps go.
+// right. Every other control is a quiet 48 px circle or pill with no key printed on it.
+// On a phone the groups wrap into rows.
 const meta = { title: 'Kit/Transport' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
@@ -226,8 +226,8 @@ export const OneFilledControl: Story = {
   },
 }
 
-/** Every control with a key prints its key cap on fine pointers and names it to assistive tech. */
-export const KeyCaps: Story = {
+/** Every control with a key names it to assistive tech and prints none. */
+export const KeysNamedNotPrinted: Story = {
   render: () => <Transport />,
   play: async ({ canvasElement }) => {
     const keyed = [...canvasElement.querySelectorAll<HTMLElement>('[aria-keyshortcuts]')]
@@ -243,26 +243,7 @@ export const KeyCaps: Story = {
       '.',
       'X',
     ])
-    for (const control of keyed) {
-      const cap = control.querySelector('kbd')
-      await expect(cap).toBeVisible()
-      await expect(cap).toHaveTextContent(control.getAttribute('aria-keyshortcuts') ?? '')
-    }
-  },
-}
-
-/** Coarse pointers hide the key caps; the keys still work, so the names keep them. */
-export const KeyCapsHiddenOnTouch: Story = {
-  render: () => <Transport />,
-  globals: { pointer: 'coarse' },
-  play: async ({ canvasElement }) => {
-    const caps = [...canvasElement.querySelectorAll('kbd')]
-    await expect(caps.length).toBeGreaterThan(0)
-    for (const cap of caps) await expect(cap).not.toBeVisible()
-    await expect(within(canvasElement).getByRole('button', { name: 'Play' })).toHaveAttribute(
-      'aria-keyshortcuts',
-      'Space',
-    )
+    await expect(canvasElement.querySelector('kbd')).toBeNull()
   },
 }
 
@@ -469,7 +450,7 @@ export const LabelsWhenWide: Story = {
   },
 }
 
-/** After a looped pass the pass prompt takes the loop line's place, its answers 48 px with keys. */
+/** After a looped pass the pass prompt takes the loop line's place, its answers 48 px. */
 const onClean = fn()
 export const PassPromptReplacesLoopLine: Story = {
   render: () => <Transport prompting onClean={onClean} />,
@@ -482,7 +463,7 @@ export const PassPromptReplacesLoopLine: Story = {
     // Left means again, right means go: Not yet before Felt clean, as the pedal reads them.
     await expect(answers[0]).toHaveAccessibleName(/^Not yet/)
     await expect(answers[1]).toHaveAccessibleName(/^Felt clean/)
-    await expect(answers.map((answer) => answer.querySelector('kbd')?.textContent)).toEqual([
+    await expect(answers.map((answer) => answer.getAttribute('aria-keyshortcuts'))).toEqual([
       'N',
       'C',
     ])
@@ -500,7 +481,7 @@ export const PassPromptReplacesLoopLineDark: Story = {
 }
 
 /** 375 px with a touch pointer: the groups wrap into rows, nothing overflows or is clipped, the
- * targets hold, and the key caps go. */
+ * and the targets hold. */
 const fitsOnAPhone: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const transport = canvasElement.querySelector<HTMLElement>('[data-slot=transport]')
   if (!transport) throw new Error('no transport')
@@ -524,7 +505,6 @@ const fitsOnAPhone: NonNullable<Story['play']> = async ({ canvasElement }) => {
     controls(transport).filter((control) => control !== play),
     48,
   )
-  for (const cap of transport.querySelectorAll('kbd')) await expect(cap).not.toBeVisible()
 }
 export const Phone: Story = {
   render: () => <Transport />,
@@ -730,7 +710,7 @@ export const LoopBadgeStates: Story = {
       true,
     )
     await expect(badge('resting').querySelector('.lucide-pause')).not.toBeNull()
-    await expect(within(badge('active')).getByText('L')).toBeVisible()
+    await expect(badge('active').querySelector('kbd')).toBeNull()
   },
 }
 export const LoopBadgeStatesDark: Story = { ...LoopBadgeStates, globals: { appearance: 'dark' } }

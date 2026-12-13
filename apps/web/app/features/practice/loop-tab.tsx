@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
 import { Input } from '@/ui/input'
-import { Kbd } from '@/ui/kbd'
 import { Label } from '@/ui/label'
 import { ListRow } from '@/ui/list-row'
 import { NumberField } from '@/ui/number-field'
@@ -395,12 +394,7 @@ function BetweenRepeats({ loop }: { loop: LoopRange }) {
       />
       <SwitchRow
         label={m['practice.ask_after_pass']()}
-        hint={
-          <>
-            <Kbd>{keyLabel('c')}</Kbd> <Kbd>{keyLabel('n')}</Kbd>{' '}
-            {m['practice.ask_after_pass_hint']()}
-          </>
-        }
+        hint={m['practice.ask_after_pass_hint']()}
         checked={passPrompt}
         onCheckedChange={(on) => {
           update({ passPrompt: on })

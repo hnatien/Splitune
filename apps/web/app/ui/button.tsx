@@ -2,7 +2,6 @@ import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 import { Spinner } from '@/ui/spinner'
 
 // Doc 26 §12.1. Every button is a pill. Each size paints its face (`--face` tall) and pads the
@@ -66,8 +65,8 @@ type ButtonProps = ButtonPrimitive.Props &
   VariantProps<typeof buttonStyles> & {
     /** Blocks presses, keeps the label and shows a spinner beside it after 300 ms. */
     loading?: boolean
-    /** The key that does the same thing, shown as a key cap after the label (26 §12.1). */
-    shortcut?: string
+    /** The key that does the same thing, named to assistive tech, not printed (26 §12.1). */
+    shortcut?: string | undefined
     /** Added to the accessible name while disabled ("Unavailable", 26 §12.3). */
     unavailableLabel?: string
   }
@@ -111,14 +110,6 @@ function Button({
     >
       {showSpinner && <Spinner aria-hidden />}
       {children}
-      {shortcut && (
-        <Kbd
-          aria-hidden
-          className="pointer-coarse:hidden group-data-[variant=primary]/button:border-primary-foreground group-data-[variant=primary]/button:text-primary-foreground"
-        >
-          {shortcut}
-        </Kbd>
-      )}
       {props.disabled && !loading && unavailableLabel && (
         <span className="sr-only">, {unavailableLabel}</span>
       )}

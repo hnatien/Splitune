@@ -11,14 +11,12 @@ import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
-import { Kbd } from '@/ui/kbd'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { Toggle } from '@/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { OptionSegments } from '../common/option-segments'
 import { nextInBeats } from './bar-text'
-import { keyLabel } from './input-mapper'
 import { type GuideLevel, guideLevel, withGuide } from './model/mixer'
 import { loopedPhrase, phraseAtTime } from './model/phrases'
 import { spelledNote } from './model/view-model'
@@ -191,9 +189,6 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
             aria-keyshortcuts="L"
           >
             <RepeatIcon aria-hidden />
-            <Kbd aria-hidden className="pointer-coarse:hidden">
-              {keyLabel('l')}
-            </Kbd>
           </Toggle>
         )}
         {guide && !compact && (

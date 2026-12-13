@@ -51,7 +51,7 @@ import { usePracticeUi } from './practice-store'
 //
 // Confidence is shape, never hue alone: unsure is a dashed edge and "?", probably a dotted edge,
 // edited a 2 px underline, and every digit and chord name stays ink. The suggested fix of the spot
-// (its first alternative, else "It's right") carries `data-fix-primary` and the Y key cap: Y and
+// (its first alternative, else "It's right") carries `data-fix-primary` and the Y key: Y and
 // the button are one path. `data-fix-focus` marks the spot's first action, which a key's
 // selection focuses so Enter hears or confirms it. Every change is a correction op, applied at
 // once, named in the toast with Undo.
@@ -63,7 +63,7 @@ export const barLabel = (bar: number) => (bar < 0 ? m['practice.pickup']() : Str
 export const barsLabel = (bar: number, endBar: number = bar) =>
   endBar > bar ? `${barLabel(bar)}–${barLabel(endBar)}` : barLabel(bar)
 
-/** The suggested fix's marks: the Y key cap, and the attribute Y clicks (input-mapper.ts). */
+/** The suggested fix's marks: the Y key, and the attribute Y clicks (input-mapper.ts). */
 const accept = (on: boolean) => (on ? { shortcut: keyLabel('y'), 'data-fix-primary': '' } : {})
 
 const barsOf = (bar: number, endBar: number = bar) =>

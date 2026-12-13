@@ -61,13 +61,12 @@ export const Practise: Story = {
   render: scene(3),
   play: async ({ canvasElement }) => {
     const picture = within(canvasElement).getByRole('img', { name: /^Bars 5 to 8 looped/ })
-    // The pass prompt sits in the transport beside Play, with the keys printed on its answers.
+    // The pass prompt sits in the transport beside Play, with no key printed on its answers.
     await expect(within(picture).getByText(/Best clean pass: 70/)).toBeInTheDocument()
     await expect(
       picture.querySelector('[data-slot=transport-button][data-tone=primary]'),
     ).not.toBeNull()
-    const keys = [...picture.querySelectorAll('[data-slot=kbd]')].map((key) => key.textContent)
-    await expect(keys).toEqual(expect.arrayContaining(['N', 'C']))
+    await expect(picture.querySelector('[data-slot=kbd]')).toBeNull()
     await expectReadablePictures(canvasElement)
   },
 }

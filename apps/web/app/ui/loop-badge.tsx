@@ -1,13 +1,12 @@
 import { PauseIcon, RepeatIcon } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 
 // Doc 26 §12.2, s47 direction §6: the loop line in the transport, a 48 px pill ("Bars 5–8 · 70 %"
 // with an optional second line, "pass 2 · rest 1 beat"). States differ by edge, icon and words,
 // never by colour or a fill: off (a hairline edge, muted text: "No loop · tap two bars"), armed
 // (a dashed ink edge: bar A tapped, waiting for B), active (the 1.5 px ink edge, ink text) and
-// resting (active with a pause icon). Its key cap is printed on fine pointers.
+// resting (active with a pause icon).
 
 export type LoopState = 'off' | 'armed' | 'active' | 'resting'
 
@@ -32,7 +31,7 @@ function LoopBadge({
   children: React.ReactNode
   /** The second line ("pass 2 · rest 1 beat", "tap two bars, or a section"). */
   detail?: React.ReactNode
-  /** The key that opens or toggles the loop ("L"), printed as a key cap on fine pointers. */
+  /** The key that opens or toggles the loop ("L"), named to assistive tech. */
   shortcut?: string | undefined
 }) {
   const Icon = state === 'resting' ? PauseIcon : RepeatIcon
@@ -61,11 +60,6 @@ function LoopBadge({
           <span className="truncate text-caption text-muted-foreground tabular-nums">{detail}</span>
         )}
       </span>
-      {shortcut && (
-        <Kbd aria-hidden className="pointer-coarse:hidden">
-          {shortcut}
-        </Kbd>
-      )}
     </button>
   )
 }

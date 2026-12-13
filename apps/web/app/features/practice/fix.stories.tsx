@@ -272,7 +272,7 @@ export const EnterByKey: Story = {
 }
 
 /** Y accepts the suggested fix (s47 direction §7): on a note spot "It's right", on a chord spot
- * its first alternative; the button carries the Y key cap, so the key and the button are one. */
+ * its first alternative; the button carries the Y key, so the key and the button are one. */
 export const AcceptByKey: Story = {
   render: screen(),
   play: async ({ canvasElement }) => {

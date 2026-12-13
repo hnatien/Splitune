@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, use
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 import { barText } from './bar-text'
 import type { PracticeLayout } from './layout'
 import { barsPerSystem, resolveScreen, type Screen } from './model/screen'
@@ -359,12 +358,7 @@ function KeyRow({ marks, capo }: { marks: boolean; capo?: boolean | undefined })
           </span>
         </div>
       )}
-      <p className="ml-auto flex items-center gap-1.5 pointer-coarse:hidden max-lg:hidden">
-        {m['practice.loop_hint']()}
-        <span aria-hidden>·</span>
-        <Kbd>4</Kbd>
-        {m['practice.loop_hint_key']()}
-      </p>
+      <p className="ml-auto pointer-coarse:hidden max-lg:hidden">{m['practice.loop_hint']()}</p>
       {capo !== undefined && (
         <Suspense fallback={null}>
           <ScoreTools capo={capo} />

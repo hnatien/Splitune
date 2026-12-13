@@ -1,6 +1,5 @@
 import { lazy, Suspense, useId } from 'react'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { Switch } from '@/ui/switch'
 
@@ -11,7 +10,7 @@ import { Switch } from '@/ui/switch'
 // notes in this song are marked unsure") and the "Show uncertainty" switch; with uncertainty
 // hidden the key goes too. No card of its own: it sits in a popover, a panel or the key row. On
 // the practice screen ConfidenceLegendPopover keeps it one tap away behind the chip "[?] 6 unsure"
-// (a 48 px target; the "?" box alone below `md`) with its key cap; the popover's contents load on
+// (a 48 px target; the "?" box alone below `md`); the popover's contents load on
 // first open (12 §10 route budget).
 
 const LegendPanel = lazy(() =>
@@ -133,7 +132,7 @@ function ConfidenceLegendPopover({
 }: Omit<ConfidenceLegendProps, 'className'> & {
   /** Catalogue `practice.legend_short`, e.g. "6 unsure". */
   buttonLabel: string
-  /** The key that shows or hides the marks ("U"), printed as a key cap on fine pointers. */
+  /** The key that shows or hides the marks ("U"), named to assistive tech. */
   shortcut?: string | undefined
   className?: string
 }) {
@@ -161,11 +160,6 @@ function ConfidenceLegendPopover({
             ?
           </span>
           <span className="max-md:sr-only">{buttonLabel}</span>
-          {shortcut && (
-            <Kbd aria-hidden className="pointer-coarse:hidden">
-              {shortcut}
-            </Kbd>
-          )}
         </span>
       </PopoverTrigger>
       <Suspense fallback={null}>

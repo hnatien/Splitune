@@ -191,7 +191,7 @@ function EditScreen() {
             onNoteActivate={selectNote}
             onBarActivate={(bar) => usePracticeUi.setState({ editor: { kind: 'bar', bar } })}
           />
-          <FixKey editor />
+          <FixKey />
         </div>
         <Panel
           aria-label={m['edit.inspector']()}

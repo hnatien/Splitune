@@ -2,15 +2,13 @@ import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 import { WithTooltip } from '@/ui/tooltip'
 
 // Doc 26 §8, §12.2, s47 direction §6–§7: the practice transport's controls. Play is the one
 // filled ink control on the screen, a 64 px circle; every other control is a quiet 48 px circle
-// with a 1.8-stroke icon, or a pill once its label, detail or key cap shows. Each control prints
-// its key cap on fine pointers (hidden on coarse pointers; the key still works) and names it in
-// the tooltip. Pass `pressed` to make it a toggle (loop, count-in, metronome); `active` marks a
-// running loop without toggling. On and active are the 1.5 px ink edge with ink text, never a
+// with a 1.8-stroke icon, or a pill once its label or detail shows. A control's key is not
+// printed on it: the tooltip and `aria-keyshortcuts` name it. Pass `pressed` to make it a toggle
+// (loop, count-in, metronome); `active` marks a running loop without toggling. On and active are the 1.5 px ink edge with ink text, never a
 // fill. Disabled is faint text inside a dashed ≥ 3:1 edge with no fill (never an opacity fade,
 // and never a solid ring, which would read as "on"), and
 // `unavailableLabel` says why in the name and the tooltip ("Unavailable · after the beat is found").
@@ -22,9 +20,9 @@ const on =
   'data-pressed:text-foreground data-pressed:inset-ring-[1.5px] data-pressed:inset-ring-selected data-[active]:text-foreground data-[active]:inset-ring-[1.5px] data-[active]:inset-ring-selected'
 
 const tones = {
-  /** Play: the filled ink circle, 64 px; its key cap sits under the icon. */
+  /** Play: the filled ink circle, 64 px. */
   primary:
-    "size-target-play flex-col gap-0.5 px-0 bg-primary text-primary-foreground inset-ring-transparent hover:bg-primary-hover [&_svg]:fill-current [&_svg:not([class*='size-'])]:size-7",
+    "size-target-play px-0 bg-primary text-primary-foreground inset-ring-transparent hover:bg-primary-hover [&_svg]:fill-current [&_svg:not([class*='size-'])]:size-7",
   /** Every other transport control: quiet, no edge at rest. */
   neutral: `text-muted-foreground inset-ring-transparent hover:bg-hover hover:text-foreground ${on} [&_svg:not([class*='size-'])]:size-5`,
   /** A control standing on its own (the speed steppers outside the transport): a hairline edge. */
@@ -43,7 +41,7 @@ type TransportButtonProps = {
   showLabel?: boolean | 'wide'
   /** A quieter second word after the label, shown with it ("1 bar", "Your part loud"). */
   detail?: string | undefined
-  /** The key (or keys) that do the same; printed as key caps on fine pointers. */
+  /** The key (or keys) that do the same; named in the tooltip and to assistive tech. */
   shortcut?: string | string[] | undefined
   /**
    * Kept for the screens: both sizes are the 48 px practice target now (Play is always 64).
@@ -83,7 +81,7 @@ function TransportButton({
     'hidden in-data-[distance=floor]:inline in-data-[distance=stand]:inline',
     showLabel === 'wide' ? 'xl:inline' : 'md:inline',
   )
-  // The name is a visually hidden span, not aria-label: the printed key cap and detail are
+  // The name is a visually hidden span, not aria-label: the printed label and detail are
   // decoration beside it, so the name and what is seen never disagree (WCAG 2.5.3).
   const content = (
     <>
@@ -95,18 +93,6 @@ function TransportButton({
           {detail && <span className="ml-1.5 font-normal text-faint-foreground">{detail}</span>}
         </span>
       )}
-      {keys.map((key) => (
-        <Kbd
-          key={key}
-          aria-hidden
-          className={cn(
-            'pointer-coarse:hidden',
-            tone === 'primary' && 'border-primary-foreground text-primary-foreground',
-          )}
-        >
-          {key}
-        </Kbd>
-      ))}
     </>
   )
   const props = {

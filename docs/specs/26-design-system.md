@@ -48,7 +48,7 @@ and had them scored by an independent judge on seven criteria (prototypes and ju
 
 A was chosen. It has the clearest hierarchy without colour and it carries over to every other
 screen. It takes from C the loop made on the score, chord names over the tab, the music shown in
-the library and the pedal rule; and from B the key caps on controls, the digit keys for loop
+the library and the pedal rule; and from B the digit keys for loop
 lengths and speeds, and the 44 / 48 px targets.
 
 ### 1.2 Principles (use them to settle design arguments)
@@ -63,7 +63,8 @@ lengths and speeds, and the 44 / 48 px targets.
 3. **State is shape.** Selection, confidence, status and focus are each readable with every hue
    removed.
 4. **One key, one press.** Every practice action is one key or one pedal press, the key is
-   printed on its control, and the HUD confirms it within 100 ms.
+   listed in the shortcuts overlay (the transport's tooltips name theirs too; none is printed on
+   a control), and the HUD confirms it within 100 ms.
 5. **Nothing arriving moves what is in use.** The transport never moves; a layer that arrives is
    announced, not swapped in under the playhead.
 6. **Say why.** A control that cannot be used yet says what it is waiting for.
@@ -372,7 +373,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 
 | Component | Rule |
 |---|---|
-| **Button** | A pill. Variants `primary` (the one filled ink control), `outline` (the everyday button), `quiet` (recedes into the chrome), `selected` (an "on" state, the 1.5 px ink edge), `destructive`, `destructiveSolid`, `link`. Sizes `sm` 36, `md` 40, `lg` 48, `xl` 56, `practice` 48, `play` 64 and the icon sizes. `shortcut` prints the key cap and sets `aria-keyshortcuts`. Loading keeps the label and adds a spinner after 300 ms. |
+| **Button** | A pill. Variants `primary` (the one filled ink control), `outline` (the everyday button), `quiet` (recedes into the chrome), `selected` (an "on" state, the 1.5 px ink edge), `destructive`, `destructiveSolid`, `link`. Sizes `sm` 36, `md` 40, `lg` 48, `xl` 56, `practice` 48, `play` 64 and the icon sizes. `shortcut` sets `aria-keyshortcuts`; the key is not printed. Loading keeps the label and adds a spinner after 300 ms. |
 | **Kbd** | A key cap: 11 px, 20 px tall, a flat `--border-strong` edge, no fill. Hidden on coarse pointers. |
 | **Toggle, ToggleGroup** | Pills side by side with no track. On is the 1.5 px ink edge; `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
 | **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="pill"`: compact rounded tabs that never span the width, the selected one with the ink edge, for views of one thing. |
@@ -390,7 +391,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 | **Status** | A glyph and words; each state has its own glyph shape (check in a circle, a ring that fills, dashed circle, triangle, cross in a circle, lines of music, struck clock, pause, struck cloud). Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
 | **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
-| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with their key caps; Play is the 64 px filled circle. The pass prompt sits in the transport, never on the notation. |
+| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles S and M, a fader and a readout in words. Presets are rows with a check. |
 | **WaveformTimeline** | The song map: section chips over the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. |
 | **ChordChip, ConfidenceLegend** | §5. |
