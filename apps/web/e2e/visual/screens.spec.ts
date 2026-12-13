@@ -56,10 +56,18 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       appearances: ['light'],
       viewports: ['tablet'],
     },
-    // The waiting screen (27 §3.7.3): a song-level analysis still running, nothing to play.
+    // A song arrives (27 §3.7.3): a song-level analysis still running, nothing to play. The
+    // lanes in each of their states: ready, being transcribed, waiting, and not in the song.
     {
       name: 'practice-waiting',
-      story: 'screens-practice-parts--waiting',
+      story: 'screens-practice-parts--waiting-writing',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    // The part picker a song opens on the first time (27 §3.7.8).
+    {
+      name: 'practice-part-picker',
+      story: 'screens-practice-parts--choose',
       appearances: ['light', 'dark'],
       viewports: ALL,
     },

@@ -5,6 +5,7 @@ import { useRouterState } from '@tanstack/react-router'
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
@@ -129,9 +130,11 @@ export const Menu: Story = {
       'Vocals',
     ])
     await expect(items[0]).toHaveAttribute('aria-checked', 'true')
-    // The check is the cue, not a colour.
-    await expect(items[0]?.querySelector('svg')).not.toBeNull()
-    await expect(items[1]?.querySelector('svg')).toBeNull()
+    // The check is the cue, not a colour (every part has its instrument's drawing).
+    const check = '[data-slot=dropdown-menu-radio-item-indicator] svg'
+    await expect(items[0]?.querySelector(check)).not.toBeNull()
+    await expect(items[1]?.querySelector(check)).toBeNull()
+    for (const item of items) await expect(item.querySelector(':scope > svg')).not.toBeNull()
     await waitFor(() =>
       expect(within(menu).getByText('No piano or drums in this song')).toBeVisible(),
     )
@@ -402,6 +405,29 @@ const WAITING_PARTS: NonNullable<Patch['songLevel']> = {
   'notes.drums': { status: 'pending' },
   'notes.vocals': { status: 'pending' },
 }
+// Earlier: the beat is being found and nothing has been taken apart.
+const LISTENING: NonNullable<Patch['songLevel']> = {
+  ...WAITING_PARTS,
+  beats: { status: 'running' },
+  tag: { status: 'pending' },
+  separate: { status: 'pending' },
+}
+// Later: the stems exist, the guitar is written down, the bass is being transcribed, the voice
+// waits and the song has no piano.
+const WRITING: NonNullable<Patch['songLevel']> = {
+  separate: { status: 'done' },
+  stem_post: { status: 'done' },
+  chords: { status: 'done' },
+  'notes.guitar': { status: 'done' },
+  'notes.bass': { status: 'running' },
+  'notes.piano': { status: 'skipped', error_code: 'part_absent' },
+  'notes.drums': { status: 'pending' },
+  'notes.vocals': { status: 'pending' },
+}
+const FOUND: Kind[] = ['beats', 'chords', 'presence']
+/** The band song opened for the first time: every artefact, and where each instrument plays. */
+const FRESH_BAND: Kind[] = [...BAND_KINDS, 'presence']
+const fresh = (): Patch => ({ ...band('chords_only'), fresh: true })
 
 const noPractice = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
@@ -411,22 +437,47 @@ const noPractice = async (canvasElement: HTMLElement) => {
   await expect(canvas.queryByRole('group', { name: 'View' })).toBeNull()
   await expect(requests).toEqual([])
 }
+const lanesOf = (canvasElement: HTMLElement) =>
+  Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-slot=lane]'))
 
-/** The waiting screen: the song's title, what is being worked out, the overall bar with a time
- * and the steps, the five transcriptions as one row. Nothing to play, and no audio asked for. */
+/** The arrival screen while the instruments are separated: the song with what is known of it,
+ * the step in words with a time over the one bar, and a lane per instrument, come apart from the
+ * one line and still moving. Every step is behind "Show every step", the five transcriptions as
+ * one row. Nothing to play, and no audio asked for. */
 export const Waiting: Story = {
-  render: screen([], { running: true, songLevel: WAITING_PARTS }),
+  render: screen(['beats'], { running: true, songLevel: WAITING_PARTS, fresh: true }),
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const title = await canvas.findByRole('heading', { level: 1 }, { timeout: 10_000 })
     await expect(title).toHaveTextContent('Riff in A minor')
-    await expect(canvas.getByText(m['practice.waiting_lead']())).toBeVisible()
+    await expect(
+      canvas.getByRole('heading', { level: 2, name: 'Separating the instruments' }),
+    ).toBeVisible()
     await expect(canvas.getByRole('progressbar')).toBeVisible()
-    const steps = canvas.getAllByRole('listitem')
+    await expect(canvas.getByText(/min left/)).toBeVisible()
+    await expect(canvas.getByText('Every instrument on its own')).toBeVisible()
+    // The beat is found already: the tempo stands with the song.
+    await expect(await canvas.findByText(/^\d+ BPM$/)).toBeVisible()
+    const lanes = lanesOf(canvasElement)
+    await expect(lanes.map((lane) => lane.getAttribute('data-instrument'))).toEqual([
+      'guitar',
+      'bass',
+      'piano',
+      'drums',
+      'vocals',
+    ])
+    for (const lane of lanes) await expect(lane).toHaveAttribute('data-state', 'separating')
+    await expect(canvasElement.querySelector('[data-slot=lanes]')).not.toHaveAttribute(
+      'data-merged',
+    )
+    await userEvent.click(canvas.getByRole('button', { name: 'Show every step' }))
+    const steps = within(
+      canvasElement.querySelector('[data-slot=stage-list]') as HTMLElement,
+    ).getAllByRole('listitem')
     await expect(steps).toHaveLength(8)
-    await expect(canvas.getByText('Separating the instruments')).toBeVisible()
-    await expect(canvas.getByText('Transcribing the parts')).toBeVisible()
+    // The list rises in.
+    await waitFor(() => expect(canvas.getByText('Transcribing the parts')).toBeVisible())
     await expect(canvas.getAllByRole('link', { name: /library/i }).length).toBeGreaterThan(0)
     await noPractice(canvasElement)
   },
@@ -436,9 +487,81 @@ export const WaitingLight: Story = { ...Waiting, globals: { ...WIDE, ...LIGHT } 
 export const WaitingPhone: Story = { ...Waiting, globals: PHONE }
 export const WaitingPhoneLight: Story = { ...Waiting, globals: { ...PHONE, ...LIGHT } }
 
+/** Before anything is taken apart the song is one line: every lane lies on it, unnamed. */
+export const WaitingListening: Story = {
+  render: screen([], { running: true, songLevel: LISTENING, fresh: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByRole(
+        'heading',
+        { level: 2, name: 'Finding the beat' },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible()
+    await expect(canvasElement.querySelector('[data-slot=lanes]')).toHaveAttribute('data-merged')
+    // The instruments aren't known yet, so none is named to assistive tech either.
+    await expect(canvas.queryByRole('list')).toBeNull()
+    await noPractice(canvasElement)
+  },
+}
+
+export const WaitingListeningLight: Story = {
+  ...WaitingListening,
+  globals: { ...WIDE, ...LIGHT },
+}
+export const WaitingListeningPhone: Story = { ...WaitingListening, globals: PHONE }
+
+/** While the parts are written down each lane says how far its own is: the guitar ready and
+ * drawn where it plays, the bass being transcribed, the voice waiting, and no piano. */
+export const WaitingWriting: Story = {
+  render: screen(FOUND, { running: true, songLevel: WRITING, fresh: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByRole(
+        'heading',
+        { level: 2, name: 'Transcribing the parts' },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible()
+    // The guitar is written down and the piano has nothing to write.
+    await expect(canvas.getByText('2 of 5 parts done')).toBeVisible()
+    const state = (instrument: string) =>
+      canvasElement.querySelector(`[data-slot=lane][data-instrument=${instrument}]`)
+    await expect(state('guitar')).toHaveAttribute('data-state', 'ready')
+    await expect(state('bass')).toHaveAttribute('data-state', 'writing')
+    await expect(state('piano')).toHaveAttribute('data-state', 'absent')
+    await expect(state('vocals')).toHaveAttribute('data-state', 'found')
+    await expect(within(state('guitar') as HTMLElement).getByText('Ready')).toBeVisible()
+    await expect(within(state('bass') as HTMLElement).getByText('Transcribing')).toBeVisible()
+    await expect(within(state('piano') as HTMLElement).getByText('Not in this song')).toBeVisible()
+    // Where the guitar plays is a picture with its words.
+    await waitFor(() =>
+      expect(
+        within(state('guitar') as HTMLElement).getByRole('img', {
+          name: 'Plays through most of the song',
+        }),
+      ).toBeVisible(),
+    )
+    // The key came with the chords.
+    await expect(canvas.getByText('A minor')).toBeVisible()
+    await noPractice(canvasElement)
+  },
+}
+
+export const WaitingWritingLight: Story = { ...WaitingWriting, globals: { ...WIDE, ...LIGHT } }
+export const WaitingWritingPhone: Story = { ...WaitingWriting, globals: PHONE }
+export const WaitingWritingPhoneLight: Story = {
+  ...WaitingWriting,
+  globals: { ...PHONE, ...LIGHT },
+}
+
 /** The processing machine is offline: the queued line, and no time promised. */
 export const WaitingOffline: Story = {
-  render: screen([], { workerOffline: true, songLevel: WAITING_PARTS }),
+  render: screen([], { workerOffline: true, songLevel: WAITING_PARTS, fresh: true }),
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -446,33 +569,187 @@ export const WaitingOffline: Story = {
       await canvas.findByText(m['analysis.queued_offline'](), undefined, { timeout: 10_000 }),
     ).toBeVisible()
     await expect(canvas.queryByText(/min left/)).toBeNull()
+    // Nothing is being worked on, so no line moves.
+    await expect(canvasElement.querySelectorAll('.lane-wave[data-on]')).toHaveLength(0)
     await noPractice(canvasElement)
   },
 }
 
 export const WaitingOfflineLight: Story = { ...WaitingOffline, globals: { ...WIDE, ...LIGHT } }
 
-/** The analysis finishes: the waiting screen gives way to the practice screen once, complete,
- * and only then is the audio asked for. */
-export const WaitingThenPractice: Story = {
-  render: screen([], { running: true, songLevel: WAITING_PARTS }),
+// Added while the machine is off: nothing has started.
+const QUEUED: NonNullable<Patch['songLevel']> = {
+  ...WAITING_PARTS,
+  decode: { status: 'pending' },
+  beats: { status: 'pending' },
+  tag: { status: 'pending' },
+  separate: { status: 'pending' },
+  stem_post: { status: 'pending' },
+  chords: { status: 'pending' },
+}
+
+/** A song added while the processing machine is off: the song, the queued line, the first step
+ * with an empty bar, and the song as one still line. */
+export const WaitingQueued: Story = {
+  render: screen([], { workerOffline: true, songLevel: QUEUED, fresh: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByText(m['analysis.queued_offline'](), undefined, { timeout: 10_000 }),
+    ).toBeVisible()
+    await expect(canvas.queryByText(/min left/)).toBeNull()
+    const stack = canvasElement.querySelector('[data-slot=lanes]') as HTMLElement
+    await expect(stack).toHaveAttribute('data-merged')
+    await expect(stack.querySelectorAll('.lane-wave[data-on]')).toHaveLength(0)
+    // One line's room, not five lanes of it.
+    await expect(stack.getBoundingClientRect().height).toBeLessThan(160)
+    await noPractice(canvasElement)
+  },
+}
+
+export const WaitingQueuedLight: Story = { ...WaitingQueued, globals: { ...WIDE, ...LIGHT } }
+export const WaitingQueuedPhone: Story = { ...WaitingQueued, globals: PHONE }
+
+const picker = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  const group = await canvas.findByRole(
+    'radiogroup',
+    { name: 'Choose your part' },
+    { timeout: 10_000 },
+  )
+  return { canvas, group, radios: within(group).getAllByRole('radio') }
+}
+
+/** A song with several parts, opened for the first time, asks which one the learner plays: the
+ * present parts as rows, each with what it opens on and where it plays, the learner's own
+ * instrument chosen, the absent ones in one quiet line, and one ink button that names the part.
+ * Nothing of practice is mounted and no audio is asked for until a part is heard or chosen. */
+export const Choose: Story = {
+  render: screen(FRESH_BAND, fresh()),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const { canvas, radios } = await picker(canvasElement)
+    await expect(radios.map((radio) => radio.getAttribute('value'))).toEqual([
+      'guitar',
+      'bass',
+      'vocals',
+    ])
+    await expect(radios[0]).toBeChecked()
+    await expect(radios[0]).toHaveAccessibleDescription(/Tab and chords/)
+    await expect(radios[1]).toHaveAccessibleDescription('Chords only')
+    await expect(canvas.getByText('Your instrument')).toBeVisible()
+    await expect(canvas.getByText('No piano or drums in this song')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Practise guitar' })).toBeEnabled()
+    await expect(canvas.queryByRole('progressbar')).toBeNull()
+    // The whole row chooses: the lane is not in the pointer's way.
+    const track = canvasElement.querySelector(
+      '[data-instrument=bass] [data-slot=lane-track]',
+    ) as HTMLElement
+    const box = track.getBoundingClientRect()
+    await expect(
+      canvasElement.ownerDocument.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      ),
+    ).toBe(radios[1])
+    await noPractice(canvasElement)
+  },
+}
+
+export const ChooseLight: Story = { ...Choose, globals: { ...WIDE, ...LIGHT } }
+export const ChoosePhone: Story = { ...Choose, globals: PHONE }
+export const ChoosePhoneLight: Story = { ...Choose, globals: { ...PHONE, ...LIGHT } }
+
+/** A part is heard on its own before it is chosen: only then is its stem asked for, the button
+ * turns to Stop and a line moves along the lane. Hearing a part doesn't choose it. */
+export const ChooseListen: Story = {
+  render: screen(FRESH_BAND, fresh()),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const { canvas, radios } = await picker(canvasElement)
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Listen to the bass on its own' }),
+    )
+    await waitFor(() =>
+      expect(requests).toEqual([{ kind: 'stem', artefactId: expect.any(String), stemId: 'bass' }]),
+    )
+    await expect(await canvas.findByRole('button', { name: 'Stop the bass' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(radios[0]).toBeChecked()
+    await userEvent.click(canvas.getByRole('button', { name: 'Stop the bass' }))
+    await expect(
+      await canvas.findByRole('button', { name: 'Listen to the bass on its own' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+  },
+}
+
+/** Another part is chosen with the arrow keys and Enter starts it: the practice screen opens on
+ * the bass, with the part in the bar to switch, and the song is saved on it. */
+export const ChooseThenPractice: Story = {
+  render: screen(FRESH_BAND, fresh()),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const { canvas, radios } = await picker(canvasElement)
+    radios[0]?.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(radios[1]).toBeChecked()
+    await expect(canvas.getByRole('button', { name: 'Practise bass' })).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await playable(canvasElement)
+    await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
+    await expect(await canvas.findByRole('button', { name: 'Part: Bass' })).toBeVisible()
+    if (!cache) throw new Error('no cache')
+    const saved = cache.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
+    await expect(saved?.instrument).toBe('bass')
+  },
+}
+
+/** The analysis finishes while the learner watches: the lanes they watched become the parts to
+ * choose from, the bar gives way to the question, and nothing is played until they choose. */
+export const WaitingThenChoose: Story = {
+  render: screen(FOUND, { running: true, songLevel: WRITING, fresh: true }),
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByRole('heading', { level: 1 }, { timeout: 10_000 })
     await noPractice(canvasElement)
+    const guitar = canvasElement.querySelector('[data-slot=lane][data-instrument=guitar]')
     if (!cache) throw new Error('no cache')
     // What the song and its analysis read as once finalize has ended.
-    seed(BAND_KINDS, band())(cache)
-    await playable(canvasElement)
-    await expect(canvas.queryByRole('heading', { level: 1 })).toBeNull()
-    await expect(await canvas.findByRole('button', { name: 'Part: Guitar' })).toBeVisible()
-    await waitFor(() =>
-      expect(
-        within(canvas.getByRole('group', { name: 'View' })).getAllByRole('button'),
-      ).toHaveLength(3),
+    seed(FRESH_BAND, fresh())(cache)
+    const { radios } = await picker(canvasElement)
+    await expect(radios).toHaveLength(3)
+    // The same lane, not a new screen.
+    await expect(canvasElement.querySelector('[data-slot=lane][data-instrument=guitar]')).toBe(
+      guitar,
     )
+    await noPractice(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Practise guitar' }))
+    await playable(canvasElement)
+    await expect(await canvas.findByRole('button', { name: 'Part: Guitar' })).toBeVisible()
     await expect(requests.filter((request) => request.kind === 'stem')).toHaveLength(4)
+  },
+}
+
+/** A song with one part has nothing to choose: opened for the first time it goes straight to
+ * practice. */
+export const OnePartOpens: Story = {
+  render: screen(ALL, {
+    fresh: true,
+    songLevel: {
+      'notes.bass': { status: 'skipped', error_code: 'part_absent' },
+      'notes.piano': { status: 'skipped', error_code: 'part_absent' },
+      'notes.drums': { status: 'skipped', error_code: 'part_absent' },
+      'notes.vocals': { status: 'skipped', error_code: 'part_absent' },
+    },
+  }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
   },
 }
 
