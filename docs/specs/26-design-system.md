@@ -290,14 +290,14 @@ Floors: tab digits never below 18 px, Music-stand tab at least 36 px, the curren
 ## 7. Layout and spacing
 
 - A 4 px grid; gutters of 16, 24 and 32 px.
-- **App shell** (library, settings): from 1024 px a 232 px rail and one main column, no top bar;
-  below that a 48 px top bar and a bottom navigation bar.
+- **App shell** (library, settings): one column under a top bar at every width, no sidebar (27 §1
+  says why): 64 px from 1024 px, 48 px and a bottom navigation bar below that.
 - **Practice**: top bar 52 px (48 on phones), song map, the music edge to edge with a key row,
   the transport (80 px; on phones a status row over two rows). The one panel is 340 px, closed by
   default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on
   phones. Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
-- Content widths: library 1200, settings 880, forms 400, reading 72ch, bare pages 480.
+- Content widths: library 1200, the Settings column 648, forms 400, reading 72ch, bare pages 480.
 - Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
 ## 8. Targets and hit areas (CSS px)
