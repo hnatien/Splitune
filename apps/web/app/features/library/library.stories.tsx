@@ -372,7 +372,7 @@ export const PopulatedPhoneDaylight: Story = {
   globals: { ...PHONE, ...DAYLIGHT },
 }
 
-// Tablet: no rail, three covers to a row.
+// Tablet: three covers to a row.
 export const PopulatedTablet: Story = {
   render: populated,
   globals: TABLET,

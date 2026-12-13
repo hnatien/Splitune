@@ -5,21 +5,16 @@ import { Button } from '@/ui/button'
 
 /**
  * Panel (doc 26 §12.2): the one side panel a screen may dock (the practice tools, the analysis
- * while a song is getting ready, the app rail). A --panel surface with one hairline on the edge
+ * while a song is getting ready). A --panel surface with one hairline on the edge
  * that faces the content; it does not float, so it casts no shadow. On narrow screens the same
  * content is shown in a Drawer sheet instead: the Panel parts lay out the same inside either.
  */
-function Panel({
-  side = 'right',
-  className,
-  ...props
-}: React.ComponentProps<'aside'> & { side?: 'left' | 'right' }) {
+function Panel({ className, ...props }: React.ComponentProps<'aside'>) {
   return (
     <aside
       data-slot="panel"
-      data-side={side}
       className={cn(
-        'flex min-h-0 w-85 shrink-0 flex-col border-border bg-panel text-foreground data-[side=left]:border-r data-[side=right]:border-l',
+        'flex min-h-0 w-85 shrink-0 flex-col border-l border-border bg-panel text-foreground',
         className,
       )}
       {...props}

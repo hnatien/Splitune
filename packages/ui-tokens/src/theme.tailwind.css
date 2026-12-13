@@ -214,7 +214,7 @@
   /* Content widths (§7): Library, Settings, Pricing, Home sections, onboarding, forms, reading,
      a plain page and the bare system pages. */
   --container-library: 1200px;
-  --container-settings: 880px;
+  --container-settings: 648px;
   --container-pricing: 1040px;
   --container-marketing: 1240px;
   --container-onboarding: 1120px;

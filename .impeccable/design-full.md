@@ -170,7 +170,6 @@ spacing:
   target-practice: "48px"
   target-play: "64px"
   target-stand: "88px"
-  rail: "232px"
   panel: "340px"
 components:
   button-primary:
@@ -236,10 +235,10 @@ components:
     backgroundColor: "{colors.dark-raised}"
     textColor: "{colors.dark-ink}"
     rounded: "{rounded.dialog}"
-  rail:
+  app-bar:
     backgroundColor: "{colors.dark-page}"
-    textColor: "{colors.dark-secondary-text}"
-    width: "232px"
+    textColor: "{colors.dark-ink}"
+    height: "64px"
   product-frame:
     backgroundColor: "{colors.dark-panel}"
     textColor: "{colors.dark-ink}"
@@ -299,7 +298,7 @@ Twelve steps per theme, numbered by job; a step does the same job in Dark and Li
 - **Hover and Wash** (`dark-hover` / `light-hover`, step 4): hover, and the wash under a current bar or row, which only ever sits under an ink line. **Pressed** (`dark-pressed` / `light-pressed`, step 5).
 - **Hairline** (`dark-hairline` / `light-hairline`, step 6): decorative lines with no contrast minimum (list rules, the panel's edge, card edges). **Strong Hairline** (`dark-hairline-strong` / `light-hairline-strong`, step 7): the ring of a control that also has a label or an icon.
 - **Control Edge** (`dark-edge` / `light-edge`, step 8): a control's only boundary (fields, steppers, checkboxes, switch and slider tracks), staff lines and the waveform; at least 3:1.
-- **Dimmed Text** (`dark-dimmed-text` / `light-dimmed-text`, step 9): dimmed chrome, placeholders, disabled labels. **Secondary Text** (`dark-secondary-text` / `light-secondary-text`, step 10): supporting copy and the resting colour of quiet controls and rail items.
+- **Dimmed Text** (`dark-dimmed-text` / `light-dimmed-text`, step 9): dimmed chrome, placeholders, disabled labels. **Secondary Text** (`dark-secondary-text` / `light-secondary-text`, step 10): supporting copy and the resting colour of quiet controls.
 
 Increased contrast moves text, lines and boundaries one step further from the ground (the `-more` roles) and widens focus to 3 px. Forced colours maps surfaces to `Canvas`, text and lines to `CanvasText`, and selection, focus and "now" to `Highlight`.
 
@@ -346,9 +345,9 @@ The wordmark is a logotype outside the scale: "splitune" in lowercase Figtree 50
 
 ## Layout
 
-A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, settings 880, pricing 1040, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px).
+A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, the Settings column 648, pricing 1040, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px).
 
-**App shell** (library, settings): from 1024 px a 232 px rail (the wordmark, Library and the recent songs, rail items in secondary text with no fill at rest) and one main column, with no top bar; below 1024 px a 48 px top bar and a bottom navigation bar. **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, and an 80 px transport (on phones a status row over two rows). The one panel is 340 px, closed by default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on phones. Nothing floats on the notation except the count-in and a URL import's video.
+**App shell** (library, settings): one column under a top bar, no sidebar: from 1024 px a 64 px bar (the wordmark, then Search, Add song and the account; inside Settings the way back takes the wordmark's place); below 1024 px a 48 px top bar and a bottom navigation bar. **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, and an 80 px transport (on phones a status row over two rows). The one panel is 340 px, closed by default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on phones. Nothing floats on the notation except the count-in and a URL import's video.
 
 Lists are hairline rows, not card grids; settings are rows, not cards. The one shelf is the library's: the songs that can be played are square covers, the only colour on the page, and those that can't yet are grey rows. Everything that is read is left-aligned. Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
@@ -422,7 +421,7 @@ Calm pills that grow to their target with a transparent border.
 - **Error / Disabled:** a destructive edge with an icon and the message under the field (`aria-describedby`); disabled fields drop the well (no fill) and take dimmed text over their solid control edge.
 
 ### Navigation
-- **Rail** (app, from 1024 px): 232 px on the page ground, the wordmark, Library and the recent songs. Items are secondary text with no fill at rest, take the hover wash, and the current page is ink with its ink line.
+- **App bar** (app, from 1024 px): 64 px on the page ground, sticky, no rule under it, on the Library's grid. Wordmark left, or a quiet "‹ Back to library" inside Settings; Search quiet, Add song outlined, the account as initials in a circle. It names the processing machine only while that is off.
 - **Top bar and bottom navigation** (app, below 1024 px): a 48 px top bar with no rule under it, sticky on the ground; a bottom navigation with a hairline above, the active item in ink.
 - **Marketing bar:** one flat, sticky bar, at least 64 px tall, its content on the page grid. It has no edge or fill at the top of the page and takes a hairline and the blurred ground once scrolled (see Elevation & Depth). Wordmark left; How it works and Pricing as quiet small pills, centred from `md`; Sign in quiet; the way in as the bar's one filled small pill. The current page reads in ink with a 2 px ink line under its name (`aria-current`), in the bar and the footer alike. On phones the way in stays beside the wordmark and the pages and Sign in sit behind a quiet Menu button, the current page marked with a check.
 - **Auth header:** no bar, just the wordmark top left and a quiet small pill to the example song top right.

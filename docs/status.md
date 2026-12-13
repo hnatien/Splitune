@@ -99,4 +99,4 @@ Work done without a step prompt. Its progress-log headings use their own numbers
 | Step 26 | Piano accuracy follow-up: candidate screen, Transkun pop fine-tune on the solo-piano path | s24 follow-up |
 | Step 27 | Guitar accuracy follow-up: P2g with intervals, note ends, bends, half/full-step-down detection | s22 follow-up |
 | s57 (2026-12-12) | Second docs audit: finished step prompts and design artefacts removed, progress log split into an archive, `00-shared-context.md` brought to the current design system | — |
-| Library redesign (2026-12-13) | The Library rebuilt around the song opened last (27 §3.5). On `dev`. Open: the e2e run, a check on real devices | s48 follow-up |
+| Library redesign (2026-12-13) | The Library rebuilt around the song opened last (27 §3.5). On `dev`. The sidebar replaced by a top bar (27 §1). Open: the e2e run, a check on real devices | s48 follow-up |

@@ -602,3 +602,16 @@ Asked for by the owner, no step prompt. `27` §3.5 describes the result, `26` §
 **Verification (Windows PC, compose stack up):** `pnpm check static` → passed with the shared ML venv (`UV_PROJECT_ENVIRONMENT`); without it `contracts:check` fails here, as this worktree has no Python venv of its own. Tests: Vitest all packages passed (1 skipped: `pg-dump`), pytest 447 passed, 1 skipped. Stories: 948 passed in Chromium, the 37 of the library in WebKit. `pnpm build` and `budget --enforce` → practice route 312.2 of 320 KB. Visual: the `library` and `import-file` baselines retaken in both browsers and green.
 
 **Not done:** the e2e expectations in `journey`, `progress` and `find-parts` are updated but were not run (port 3000 was in use). The `home` and two `settings` visual baselines already differ on `dev` (the piano's ink and the removed key caps) and were left. No real device.
+
+## 2026-12-13 — The sidebar replaced by a top bar (done; on `dev`)
+Asked for by the owner, with Apple's guidelines as the measure. `27` §1 has the result and the reason.
+
+**Why:** the rail listed two places (Library and Settings), repeated the page's three last songs and always said that the machine was on. Apple's Sidebars and Tab bars pages keep a sidebar for many areas or a hierarchy. A slim 88 px rail was built and compared first: it still spent a column on one destination.
+
+**Built:** `app-shell.tsx` has one bar at every width (64 px from 1024 px: the wordmark, Search, Add song, the account; "‹ Back to library" in the wordmark's place inside Settings). The processing machine is named only while it is off. Settings moves to the Library's grid, its section list at the page's left edge (`max-w-settings` is now the content's 648 px). Phones and tablets below 1024 px are unchanged. Removed: the rail, Recent, `nav.recent`, `nav.worker_online`, `Panel`'s `side`.
+
+**Verification (Windows PC, compose stack up):** `pnpm check` → passed (1 pytest and the `pg-dump` test skipped). Chromium stories: 942 of 950 in the full run; the 8 that failed (Practice, mostly 15 s timeouts with other sessions running) are in five files that then passed 265 of 265. WebKit: the shell, settings and library stories passed. Practice route 312.1 of 320 KB. Visual: `library`, `import-file` and the two `settings` baselines retaken; only `home` light still differs, as on `dev`.
+
+The app run from this branch on a copy of the local database: Search, Add song, their keys, the account menu, Settings and the way back from it and from Practice, in both themes.
+
+**Not done:** e2e (port 3000 was in use), real devices.

@@ -169,7 +169,6 @@ spacing:
   target-practice: "48px"
   target-play: "64px"
   target-stand: "88px"
-  rail: "232px"
   panel: "340px"
 components:
   button-primary:
@@ -235,10 +234,10 @@ components:
     backgroundColor: "{colors.dark-raised}"
     textColor: "{colors.dark-ink}"
     rounded: "{rounded.dialog}"
-  rail:
+  app-bar:
     backgroundColor: "{colors.dark-page}"
-    textColor: "{colors.dark-secondary-text}"
-    width: "232px"
+    textColor: "{colors.dark-ink}"
+    height: "64px"
   product-frame:
     backgroundColor: "{colors.dark-panel}"
     textColor: "{colors.dark-ink}"
@@ -256,7 +255,7 @@ Name: Splitune
 Colors: primary: dark-ink-hover oklch(0.885 0 0); secondary: unsure-dark oklch(0.72 0.137 255); tertiary: stem-guitar-dark oklch(0.605 0.103 193); neutral: dark-page oklch(0.168 0 0) (+46 more in the sidecar)
 Fonts: Figtree (headline, statement, hero, display, readout, heading, title, lead, field, body, label, body-sm, label-sm, caption, read-chord-current); JetBrains Mono (kbd, read-tab, read-readout)
 Type sizes: headline clamp(2.5rem, 5.6vw, 4.5rem), statement clamp(1.875rem, 3.6vw, 3rem), hero clamp(2.5rem, 5vw, 3.5rem), display 2rem, readout 1.75rem, heading 1.375rem, title 1.0625rem (+11 more in the frontmatter)
-Spacing: unit 4px, gutter-phone 16px, gutter-tablet 24px, gutter-desktop 32px, target-min 24px, target 44px, target-practice 48px, target-play 64px, target-stand 88px, rail 232px, panel 340px
+Spacing: unit 4px, gutter-phone 16px, gutter-tablet 24px, gutter-desktop 32px, target-min 24px, target 44px, target-practice 48px, target-play 64px, target-stand 88px, panel 340px
 Radius: media 6px, cover 12px, field 10px, panel 14px, dialog 20px, full 9999px
 North Star: "The Practice Desk"
 Rules:

@@ -16,17 +16,15 @@ import { usageItems, usedText } from '../settings/usage-settings'
 // Usage (the account menu's Usage row): what this period's allowances have used, one row each
 // ("Lite analyses … 1 of 5 used", a bar, "Resets 1 Dec"), then the plan with View plan and, on
 // Free, See Plus. Settings → Usage and Plan hold the full pages. It opens from the account control
-// (beside the rail, under the top bar) and hands focus back to it when it closes.
+// (under the top bar) and hands focus back to it when it closes.
 export function UsagePopover({
   me: initial,
   anchor,
-  side,
   open,
   onOpenChange,
 }: {
   me: MeData
   anchor: React.RefObject<HTMLElement | null>
-  side: 'right' | 'bottom'
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -41,7 +39,7 @@ export function UsagePopover({
         <PopoverContent
           anchor={anchor}
           finalFocus={anchor}
-          side={side}
+          side="bottom"
           align="end"
           sideOffset={8}
           className="gap-0 p-0"

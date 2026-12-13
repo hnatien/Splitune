@@ -14,12 +14,12 @@ import { FocusShell } from './focus-shell'
 import { MarketingShell } from './marketing-shell'
 import { type PaletteAction, parseLoopQuery, usePalette, usePaletteActions } from './palette-store'
 
-// The shells (27 §1): the app shell's 232 px rail from 1024 px (Library and Settings with the
-// current one marked by an ink line, Add song and Search, Recent, the
-// processing machine and the account) and the 48 px top bar and bottom bar below it, the account
-// menu, the "Drop to add" overlay, the ⌘K palette (open, results, a registered loop action, empty,
-// offline), the marketing shell's phone Menu and the focus shell, in Dark and Light. Phone and
-// tablet stories set the viewport global, so the same breakpoints apply as in the app.
+// The shells (27 §1): the app shell's one top bar (from 1024 px the wordmark, Search, Add song and
+// the account, with the way back in the wordmark's place inside Settings; below that 48 px and the
+// bottom bar), the account menu, the "Drop to add" overlay, the ⌘K palette (open, results, a
+// registered loop action, empty, offline), the marketing shell's phone Menu and the focus shell, in
+// Dark and Light. Phone and tablet stories set the viewport global, so the same breakpoints apply
+// as in the app.
 const meta = {
   title: 'Screens/Shell',
   parameters: { layout: 'fullscreen' },
@@ -74,44 +74,35 @@ const appShell = (path: string) => () => (
   </AppStory>
 )
 
-const rail = async (canvasElement: HTMLElement) =>
-  within(await within(canvasElement).findByRole('complementary', { name: 'App' }))
+const bar = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement).findByRole('banner'))
 
 const playDesktop: Story['play'] = async ({ canvasElement }) => {
-  const app = await rail(canvasElement)
-  const aside = canvasElement.querySelector('[data-slot=panel]') as HTMLElement
-  // A 232 px rail, docked (a hairline, no shadow), and no top bar from 1024 px (26 §7).
-  await expect(aside.getBoundingClientRect().width).toBe(232)
-  await expect(getComputedStyle(aside).boxShadow).toBe('none')
-  await expect(within(canvasElement).queryByRole('banner')).toBeNull()
-  const nav = within(app.getByRole('navigation', { name: 'Main' }))
-  const library = nav.getByRole('link', { name: 'Library' })
-  // The current page is a 2 px ink line on the item's leading side, not a fill.
-  await expect(library).toHaveAttribute('aria-current', 'page')
-  await expect(getComputedStyle(library, '::before').borderLeftWidth).toBe('2px')
-  await expect(getComputedStyle(library).backgroundColor).toBe(
-    getComputedStyle(nav.getByRole('link', { name: 'Settings' })).backgroundColor,
-  )
-  // Add song and Search carry their keys for assistive tech only; no key cap is printed.
-  await expect(nav.getByRole('button', { name: 'Add song' })).toHaveAttribute(
-    'aria-keyshortcuts',
-    'A',
-  )
-  await expect(
-    nav.getByRole('button', { name: 'Search songs, clips and actions' }),
-  ).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K')
-  // Recent: the songs opened last, newest first, each to Practice.
-  const recent = within(app.getByRole('region', { name: 'Recent' }))
-  await expect(recent.getAllByRole('link')[0]).toHaveAttribute(
-    'href',
-    `/songs/${SONGS[0]?.id}/practice`,
-  )
-  await expect(app.getByText('Processing machine online')).toBeVisible()
-  // The initials are painted from data-initials; the button's text is the name after "Account".
-  const account = app.getByRole('button', { name: 'Account, Ana' })
-  await expect(account.querySelector('[data-initials]')).toHaveAttribute('data-initials', 'A')
-  await expectTargets(app.getAllByRole('button'))
+  const app = await bar(canvasElement)
+  const canvas = within(canvasElement)
+  // One bar and nothing beside the page (26 §7): no sidebar, no bottom bar.
+  await expect(canvas.getByRole('banner').getBoundingClientRect().height).toBe(64)
+  await expect(canvas.queryByRole('complementary')).toBeNull()
   await expect(canvasElement.querySelector('[data-slot="bottom-tabs"]')).not.toBeVisible()
+  const home = app.getByRole('link', { name: 'Splitune, go to your library' })
+  await expect(home).toHaveAttribute('href', '/library')
+  await expect(app.queryByRole('link', { name: 'Back to library' })).toBeNull()
+  // The mark stands on the page's own left edge, the account on its right one.
+  const title = canvas.getByRole('heading', { level: 1 }).getBoundingClientRect()
+  const mark = home.querySelector('svg') as SVGElement
+  await expect(Math.abs(mark.getBoundingClientRect().left - title.left)).toBeLessThanOrEqual(1)
+  // Search and Add song say what they are; their keys are for assistive tech only.
+  const search = app.getByRole('button', { name: 'Search songs, clips and actions' })
+  await expect(search).toHaveTextContent('Search')
+  await expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K')
+  const add = app.getByRole('button', { name: 'Add song' })
+  await expect(add).toHaveAttribute('aria-keyshortcuts', 'A')
+  // Not filled: the page keeps its own one primary.
+  await expect(isClear(getComputedStyle(add).backgroundColor)).toBe(true)
+  await expect(app.getByRole('button', { name: 'Account' })).toBeVisible()
+  // A machine that is on is not news.
+  await expect(app.queryByText(/Processing machine/)).toBeNull()
+  await expectTargets(app.getAllByRole('button'))
 }
 
 export const AppDesktop: Story = { render: appShell('/library'), play: playDesktop }
@@ -121,38 +112,49 @@ export const AppDesktopDaylight: Story = {
   globals: DAYLIGHT,
 }
 
-// In Settings the shell says so: Settings is the current rail item.
+// Inside Settings the bar starts with the way back, as in Practice.
+const playSettings: Story['play'] = async ({ canvasElement }) => {
+  const app = await bar(canvasElement)
+  await expect(app.getByRole('link', { name: 'Back to library' })).toHaveAttribute(
+    'href',
+    '/library',
+  )
+  await expect(app.queryByRole('link', { name: 'Splitune, go to your library' })).toBeNull()
+  await expect(app.getByRole('button', { name: 'Add song' })).toBeVisible()
+}
 export const AppDesktopSettings: Story = {
   render: appShell('/settings/account'),
-  play: async ({ canvasElement }) => {
-    const nav = within((await rail(canvasElement)).getByRole('navigation', { name: 'Main' }))
-    await expect(nav.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    await expect(nav.getByRole('link', { name: 'Library' })).not.toHaveAttribute('aria-current')
-  },
+  play: playSettings,
+}
+export const AppDesktopSettingsDaylight: Story = {
+  render: appShell('/settings/account'),
+  play: playSettings,
+  globals: DAYLIGHT,
 }
 
-// The machine that analyses songs is offline: the rail says so in the ink, with its own glyph.
-export const AppDesktopWorkerOffline: Story = {
-  render: () => (
-    <AppStory
-      path="/library"
-      seed={(client) => {
-        seed(client)
-        client.setQueryData(workerStatusQuery.queryKey, WORKER_OFFLINE)
-      }}
-    >
-      <AppShell me={ME}>
-        <h1 className="text-heading">Library</h1>
-      </AppShell>
-    </AppStory>
-  ),
-  play: async ({ canvasElement }) => {
-    const app = await rail(canvasElement)
-    await expect(await app.findByText('Processing machine offline')).toBeVisible()
-  },
+// The machine that analyses songs is off: the bar says so, with its own glyph.
+const offlineShell = () => (
+  <AppStory
+    path="/library"
+    seed={(client) => {
+      seed(client)
+      client.setQueryData(workerStatusQuery.queryKey, WORKER_OFFLINE)
+    }}
+  >
+    <AppShell me={ME}>
+      <h1 className="text-heading">Library</h1>
+    </AppShell>
+  </AppStory>
+)
+const playOffline: Story['play'] = async ({ canvasElement }) => {
+  const app = await bar(canvasElement)
+  await expect(await app.findByText('Processing machine offline')).toBeVisible()
+}
+export const AppDesktopWorkerOffline: Story = { render: offlineShell, play: playOffline }
+export const AppDesktopWorkerOfflineDaylight: Story = {
+  render: offlineShell,
+  play: playOffline,
+  globals: DAYLIGHT,
 }
 
 // `A` opens Add song from anywhere in the shell, unless single keys are off (WCAG 2.1.4) or the
@@ -172,7 +174,7 @@ export const AddSongKey: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const location = () => canvas.getByTestId('location').textContent ?? ''
-    await rail(canvasElement)
+    await bar(canvasElement)
     await userEvent.click(canvas.getByLabelText('Notes'))
     await userEvent.keyboard('a')
     await expect(location()).not.toContain('add=')
@@ -241,9 +243,9 @@ const playUsageFree: Story['play'] = async ({ canvasElement }) => {
     '/settings/plan',
   )
   await expect(popover.getByRole('button', { name: 'See Plus' })).toBeVisible()
-  // It opens beside the rail, from the account row, and hands focus back to it on Escape.
-  await expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-    trigger.getBoundingClientRect().right,
+  // It opens under the account button and hands focus back to it on Escape.
+  await expect(dialog.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    trigger.getBoundingClientRect().bottom,
   )
   await userEvent.keyboard('{Escape}')
   await waitFor(() => expect(trigger).toHaveFocus())

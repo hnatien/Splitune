@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
   BookOpenIcon,
-  ChevronsUpDownIcon,
   FileTextIcon,
   GaugeIcon,
   KeyboardIcon,
@@ -71,20 +70,17 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 
 const ICON = 'text-muted-foreground'
 
-// Account menu (27 §1): in the rail a row with the initials and the name; in the phone and tablet
-// top bar a 44 px circle. The menu leads with the account (initials, name and the username it signs
+// Account menu (27 §1): the initials in a circle, at the end of the top bar. The menu leads with the account (initials, name and the username it signs
 // in with) and the appearance as a row of three icons, then Settings · Usage (its popover, from this
 // control) · Keyboard & pedal, the help pages and Sign out: every row led by its icon, groups split by hairlines rather than headings.
 export function AccountMenu({
   me,
   name,
   username,
-  layout = 'icon',
 }: {
   me: MeData
   name: string
   username?: string | null | undefined
-  layout?: 'icon' | 'rail'
 }) {
   const appearance = useDisplay((s) => s.appearance)
   const update = useDisplay((s) => s.update)
@@ -107,33 +103,11 @@ export function AccountMenu({
       >
         <DropdownMenuTrigger
           ref={trigger}
-          render={
-            layout === 'rail' ? (
-              <button
-                type="button"
-                className="flex min-h-target w-full items-center gap-3 rounded-field px-2 text-left text-label text-foreground transition-colors duration-(--duration-fast) hover:bg-hover data-popup-open:bg-hover focus-visible:-outline-offset-2"
-              />
-            ) : (
-              <Button variant="quiet" size="icon" aria-label={m['nav.account']()} />
-            )
-          }
+          render={<Button variant="quiet" size="icon" aria-label={m['nav.account']()} />}
         >
           <Avatar name={name} />
-          {layout === 'rail' && (
-            <>
-              <span className="min-w-0 flex-1 truncate">
-                <span className="sr-only">{m['nav.account']()}, </span>
-                {name}
-              </span>
-              <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-faint-foreground" />
-            </>
-          )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align={layout === 'rail' ? 'start' : 'end'}
-          side={layout === 'rail' ? 'top' : 'bottom'}
-          className="w-64"
-        >
+        <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex items-center gap-3 pt-3 pb-2">
               <Avatar name={name} className="size-8" />
@@ -213,13 +187,7 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <UsagePopover
-        me={me}
-        anchor={trigger}
-        side={layout === 'rail' ? 'right' : 'bottom'}
-        open={usage}
-        onOpenChange={setUsage}
-      />
+      <UsagePopover me={me} anchor={trigger} open={usage} onOpenChange={setUsage} />
     </>
   )
 }

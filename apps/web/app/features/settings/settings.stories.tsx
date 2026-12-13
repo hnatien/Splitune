@@ -179,7 +179,7 @@ export const Account: Story = {
     await expect(canvas.getByRole('group', { name: 'How long have you played?' })).toBeVisible()
     await expect(canvas.queryByText(/Demo/)).toBeNull()
     await expect(canvas.getByRole('button', { name: 'Sign out' })).toBeVisible()
-    // The current section is the ink line, the same mark as the rail's current page.
+    // The current section is the ink line, the mark of every current page.
     const sections = within(canvas.getByRole('navigation', { name: 'Settings sections' }))
     const current = sections.getByRole('link', { name: 'Account' })
     await expect(current).toHaveAttribute('aria-current', 'page')
