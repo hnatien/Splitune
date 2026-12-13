@@ -77,7 +77,20 @@ export async function signIn(page: Page, label: string): Promise<string> {
   await submitPastRateLimit(page, page.getByRole('button', { name: 'Create account' }))
   await expect(page).toHaveURL(/\/library/)
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await page.addLocatorHandler(partPicker(page), async (picker) => {
+    await picker.getByRole('button', { name: /^Practise / }).click()
+  })
   return username
+}
+
+// A song with several parts opens on the part picker the first time (27 §3.7.8), and the mock
+// workers give every song every part. A spec about something else starts the part chosen already
+// (the learner's own instrument) whenever the picker is in its way; a spec about the picker
+// itself takes that help away first with `keepPartPicker`.
+const partPicker = (page: Page) => page.locator('[data-slot=part-picker]')
+
+export async function keepPartPicker(page: Page) {
+  await page.removeLocatorHandler(partPicker(page))
 }
 
 // WebKit logs a fetch to the app's own origin that a navigation cancels as "/localhost:3000/v1/…

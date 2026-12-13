@@ -1,5 +1,6 @@
 import type * as React from 'react'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { errorCode } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
@@ -18,7 +19,7 @@ import {
   usePracticeLayout,
   useTransportStacked,
 } from './layout'
-import { isWaiting, useSongAnalysis } from './model/data'
+import { awaitsPart, isWaiting, useSongAnalysis } from './model/data'
 import { barRange } from './model/loops'
 import { hasSwitcher } from './model/parts'
 import type { ViewLabel } from './model/screen'
@@ -38,8 +39,8 @@ import { useVideoUrl } from './video-url'
 
 // Overlays and regions that aren't needed at first paint load on demand, outside the route's JS
 // budget (12 §10, D6).
-const WaitingRoute = lazy(() =>
-  import('./waiting-route').then((module) => ({ default: module.WaitingRoute })),
+const ArrivalRoute = lazy(() =>
+  import('./arrival-route').then((module) => ({ default: module.ArrivalRoute })),
 )
 const HearChords = lazy(() =>
   import('./hear-chords').then((module) => ({ default: module.HearChords })),
@@ -75,9 +76,11 @@ function useOpened(open: boolean): boolean {
 }
 
 // PracticeRoute (12 §2, 27 §3.7, 29 §6): the song is read first. While its analysis is queued or
-// running the route is the waiting screen and nothing of practice is mounted: no provider, so no
-// audio engine and no stem, source audio or notes request. Once the analysis has finished (or the
-// song already had a finished one) it is the practice screen, mounted once and complete.
+// running the route is the arrival screen and nothing of practice is mounted: no provider, so no
+// audio engine and no stem, source audio or notes request. When the analysis has finished, a song
+// with several parts that has never been practised asks, on the same screen, which part the
+// learner plays (27 §3.7.8). Then (or at once, for a song practised before) it is the practice
+// screen, mounted once and complete, with the part's name in the bar to switch.
 //
 // The practice screen is one structure for every layout around one provider: two decks. The page
 // is exactly the viewport. The read deck is the music from edge to edge under the quiet top bar,
@@ -107,6 +110,13 @@ export function PracticePage({
 }) {
   const source = useSongAnalysis(songId)
   const { song } = source
+  // The learner's part is settled for this visit (chosen, or there was nothing to choose).
+  const [arrived, setArrived] = useState(false)
+  const arrive = useCallback(() => {
+    // The practice screen takes the picker's place through the page's cross-fade.
+    if (typeof document.startViewTransition !== 'function') return setArrived(true)
+    document.startViewTransition(() => flushSync(() => setArrived(true)))
+  }, [])
   if (song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
   if (song.isError) {
     // A song that is gone can't be fetched again; anything else is usually the connection.
@@ -123,10 +133,17 @@ export function PracticePage({
       />
     )
   }
-  if (isWaiting(source)) {
+  // One element for both, so the lanes watched while waiting are the parts chosen from.
+  if (isWaiting(source) || (!arrived && !guest && awaitsPart(source))) {
     return (
       <Suspense fallback={<PracticeLoading />}>
-        <WaitingRoute songId={songId} source={source} guest={guest} />
+        <ArrivalRoute
+          songId={songId}
+          source={source}
+          guest={guest}
+          fetchAudio={fetchAudio}
+          onArrived={arrive}
+        />
       </Suspense>
     )
   }
