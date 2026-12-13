@@ -1,8 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
   MetronomeIcon,
-  PauseIcon,
-  PlayIcon,
   RepeatIcon,
   RotateCcwIcon,
   SkipBackIcon,
@@ -12,7 +10,7 @@ import {
   Volume2Icon,
   VolumeXIcon,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
@@ -28,29 +26,36 @@ import { barAndBeat } from './bar-text'
 import { pedalMoment } from './input-mapper'
 import { isPhone, type PracticeLayout, useTransportStacked } from './layout'
 import { presetName } from './mix-copy'
+import { LOOP_BARS, type LoopBars } from './model/keymap'
+import { barRange } from './model/loops'
 import { presetOf } from './model/mixer'
 import { usePractice } from './practice-context'
-import { openTab, usePracticeUi } from './practice-store'
+import { openTab, showHud, usePracticeUi } from './practice-store'
 
 // The volume's fields load on first open (12 §10 route budget).
 const VolumePanel = lazy(() =>
   import('./volume-panel').then((module) => ({ default: module.VolumePanel })),
 )
 
-// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): one bar for every layout, at the bottom edge, that
-// nothing arriving ever moves.
+// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): the controls of the play deck, the one island at the
+// bottom of the practice screen (practice-page.tsx puts the song map over it). Nothing arriving
+// ever moves it.
 //
-// Wide (fine pointers, tablets): one 80 px row. Left: From the top, Previous bar, Play (the one
-// filled control on the screen, 64 px), Next bar and the position. Centre: the loop toggle and
-// the loop line, which opens the Loop tab; after a looped pass the pass prompt takes this place,
-// so it never covers the music. Right: Count-in, Click, speed − / "70 %" / +, Tools and the volume.
+// Wide (fine pointers, tablets in landscape): one 72 px row in three zones. Left: the loop, one
+// capsule. With no loop it offers the loop itself, 1, 2, 4 or 8 bars from the bar that is playing,
+// one press each (the keys 1, 2, 4 and 8 do the same); with a loop it is the toggle and the loop
+// line, which opens the Loop tab. After a looped pass the pass prompt takes this place, so it
+// never covers the music. Centre: From the top, Previous bar, Play (the one filled control on the
+// screen, 64 px) and Next bar, Play in the middle of the deck from 1280 px. Right: the speed
+// capsule, then the quiet helpers (Count-in, Click, Tools, the volume), which recede while the
+// song plays untouched.
 //
-// Phones and screens under 1024 px: a status row (the loop line or the pass prompt) over two rows,
-// loop · count-in · speed and Tools · previous · Play · next · from the top (with the click and the
-// volume where there is room). Every control keeps its own 48 px target and
-// nothing wraps or overflows at 375 px.
+// Phones and screens under 1024 px: a status row (the loop line or the pass prompt, with the
+// loop lengths while there is no loop) over two rows, loop · count-in · speed and Tools · previous
+// · Play · next · from the top (with the click and the volume where there is room). Every
+// control keeps its own 48 px target and nothing wraps or overflows at 375 px.
 
-const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
+export const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
 const time = (seconds: number) => {
   const s = Math.max(0, Math.floor(seconds))
@@ -104,15 +109,12 @@ export function useLoopPill(): { state: LoopState; text: string; detail?: string
   }
 }
 
-// The position, written straight into the readout once per frame when its text changes (no
-// re-render, no layout read). A press switches bar.beat and time.
-function Position() {
+// The position, at the two ends of the song map as a player prints it: bar and beat of the song's
+// bars before it, the clock of the song's length after it. Each is written straight into its
+// readout once per frame when its text changes (no re-render, no layout read).
+export function Position({ part, className }: { part: 'bars' | 'time'; className?: string }) {
   const { audio, grid, data } = usePractice()
-  const [asTime, setAsTime] = useState(false)
-  const hintId = useId()
   const main = useRef<HTMLSpanElement>(null)
-  const sub = useRef<HTMLSpanElement>(null)
-  const total = useRef<HTMLSpanElement>(null)
   const duration = audio.duration || data.song.data?.duration_s || 0
   useEffect(() => {
     let frame = 0
@@ -120,44 +122,54 @@ function Position() {
     const tick = () => {
       frame = requestAnimationFrame(tick)
       const seconds = audio.position()
-      const at = grid && !asTime ? grid.positionAt(seconds) : undefined
-      const bars = grid?.positionAt(seconds)
-      const barBeat = bars ? barAndBeat(bars) : undefined
-      const big = at ? barAndBeat(at) : time(seconds)
-      const small = at ? `${time(seconds)} / ${time(duration)}` : (barBeat ?? '')
-      const key = `${big}|${small}`
-      if (key === last) return
-      last = key
-      if (main.current) main.current.textContent = big
-      if (sub.current) sub.current.textContent = small
+      const at = grid?.positionAt(seconds)
+      const text = part === 'time' ? time(seconds) : at ? barAndBeat(at) : '–'
+      if (text === last) return
+      last = text
+      if (main.current) main.current.textContent = text
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [audio, grid, asTime, duration])
-  useEffect(() => {
-    if (total.current) {
-      total.current.textContent =
-        grid && !asTime ? ` / ${grid.lastBar + 1}` : ` / ${time(duration)}`
-    }
-  }, [grid, asTime, duration])
+  }, [audio, grid, part])
+  const total = part === 'time' ? time(duration) : grid ? String(grid.lastBar + 1) : ''
   return (
-    <button
-      type="button"
-      aria-describedby={hintId}
-      aria-pressed={asTime}
-      data-slot="position"
-      onClick={() => setAsTime(!asTime)}
-      className="flex min-h-target-practice w-28 shrink-0 flex-col items-start justify-center rounded-field px-2 text-left hover:bg-hover"
+    <p
+      data-slot={part === 'time' ? 'position-time' : 'position'}
+      className={cn(
+        'flex h-10 shrink-0 items-center gap-1 whitespace-nowrap tabular-nums',
+        part === 'time' ? 'justify-end text-label-sm text-muted-foreground' : 'text-title',
+        className,
+      )}
     >
-      <span className="text-title tabular-nums">
-        <span ref={main} />
-        <span ref={total} className="text-body-sm text-faint-foreground" />
+      <span className="sr-only">
+        {part === 'time' ? m['practice.position_time']() : m['practice.position']()}:{' '}
       </span>
-      <span ref={sub} className="text-caption text-muted-foreground tabular-nums" />
-      <span id={hintId} className="sr-only">
-        {m['practice.position']()}
-      </span>
-    </button>
+      <span ref={main} />
+      {total && (
+        <span
+          className={
+            part === 'time' ? 'text-faint-foreground' : 'text-body-sm text-faint-foreground'
+          }
+        >
+          / {total}
+        </span>
+      )}
+    </p>
+  )
+}
+
+/** Play and Pause as one mark: the triangle's two halves open into the two bars (styles.css). */
+export function PlayMark({ playing }: { playing: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="play-mark"
+      data-playing={playing || undefined}
+      className="play-mark relative block size-8"
+    >
+      <span />
+      <span />
+    </span>
   )
 }
 
@@ -285,8 +297,8 @@ function PedalLegend({ className }: { className?: string }) {
   )
 }
 
-/** The loop toggle (L). With no loop yet it shows how to make one. */
-function LoopToggle({ ready }: { ready: boolean }) {
+/** The loop toggle (L): the loop on or off, once there is one. */
+function LoopToggle({ ready, className }: { ready: boolean; className?: string }) {
   const { player, send } = usePractice()
   const loopActive = player.loop !== null
   return (
@@ -303,24 +315,108 @@ function LoopToggle({ ready }: { ready: boolean }) {
           }
         : { onClick: () => usePracticeUi.setState({ loopHint: true }) })}
       disabled={!ready}
+      {...(className ? { className } : {})}
     />
   )
 }
 
-/** The loop toggle joined to the loop line, which opens the Loop tab. */
+/**
+ * The loop itself, one press: 1, 2, 4 or 8 bars from the bar that is playing become the loop, as
+ * their keys do. It stands where the loop line will be, so the place to make a loop and the place
+ * that names it are the same place.
+ */
+function LoopLengths({ ready, className }: { ready: boolean; className?: string }) {
+  const practice = usePractice()
+  const { grid, audio } = practice
+  const loopBars = (bars: LoopBars) => {
+    if (!grid) return
+    const start = Math.max(grid.firstBar, grid.positionAt(audio.position()).bar)
+    const end = Math.min(grid.lastBar, start + bars - 1)
+    practice.setLoop(barRange(grid, start, end), 'numeric')
+    showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
+  }
+  return (
+    <fieldset
+      aria-label={m['shortcuts.loop_bars']()}
+      data-slot="loop-lengths"
+      disabled={!ready || !grid}
+      className={cn('group/lengths m-0 flex shrink-0 items-center border-0 p-0', className)}
+    >
+      {LOOP_BARS.map((bars) => (
+        <button
+          key={bars}
+          type="button"
+          aria-keyshortcuts={String(bars)}
+          onClick={() => loopBars(bars)}
+          className="grid size-target-practice shrink-0 place-items-center rounded-full font-reading text-label text-foreground tabular-nums transition-[background-color,scale] duration-(--duration-fast) ease-standard hover:bg-hover active:scale-[0.94] disabled:text-faint-foreground"
+        >
+          <span aria-hidden>{bars}</span>
+          <span className="sr-only">
+            {bars === 1
+              ? m['practice.loop_one_from_here']()
+              : m['practice.loop_from_here']({ bars: String(bars) })}
+          </span>
+        </button>
+      ))}
+      <span aria-hidden className="pr-3 pl-1 text-caption text-muted-foreground max-xl:hidden">
+        {m['practice.loop_lengths_unit']()}
+      </span>
+    </fieldset>
+  )
+}
+
+/** The loop's place in the deck: with no loop, the capsule that makes one; with a loop, its
+ * toggle joined to the loop line, which opens the Loop tab. */
 function LoopControl({ ready }: { ready: boolean }) {
   const pill = useLoopPill()
+  const { player } = usePractice()
+  const none = player.loop === null && pill.state !== 'armed'
+  if (none) {
+    return (
+      <fieldset
+        aria-label={m['practice.group_loop']()}
+        data-slot="loop-control"
+        data-state="off"
+        className="m-0 flex min-w-0 items-center rounded-full border-0 p-0 inset-ring inset-ring-border-strong"
+      >
+        <LoopBadge
+          state="off"
+          onClick={() => openTab('loop')}
+          className="shrink-0 pr-3 inset-ring-transparent"
+        >
+          {m['practice.loop']()}
+        </LoopBadge>
+        <span aria-hidden className="h-5 w-px shrink-0 bg-border-strong" />
+        <LoopLengths ready={ready} className="pl-1 max-xl:pr-1" />
+      </fieldset>
+    )
+  }
+  if (pill.state === 'armed') {
+    return (
+      <LoopBadge state="armed" onClick={() => openTab('loop')} className="max-w-80 min-w-0 shrink">
+        {pill.text}
+      </LoopBadge>
+    )
+  }
+  // One capsule: its edge is the loop's state (ink while it runs, a hairline while it is off),
+  // so the toggle and the line inside carry no edge of their own.
   return (
     <fieldset
       aria-label={m['practice.group_loop']()}
-      className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
+      data-slot="loop-control"
+      data-state={pill.state}
+      className={cn(
+        'm-0 flex min-w-0 items-center rounded-full border-0 p-0 inset-ring transition-[box-shadow] duration-(--duration-base) ease-standard loop-set',
+        player.loopOn ? 'inset-ring-[1.5px] inset-ring-selected' : 'inset-ring-border-strong',
+      )}
     >
-      <LoopToggle ready={ready} />
+      <LoopToggle ready={ready} className="data-pressed:inset-ring-transparent" />
       <LoopBadge
         state={pill.state}
+        icon={false}
         detail={pill.detail}
         onClick={() => openTab('loop')}
-        className="max-w-72 min-w-0 shrink"
+        className="max-w-72 min-w-0 shrink pl-1 inset-ring-transparent"
       >
         {pill.text}
       </LoopBadge>
@@ -389,7 +485,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const play = (
     <TransportButton
       tone="primary"
-      icon={playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
+      icon={<PlayMark playing={playing} />}
       label={playing ? m['practice.pause']() : m['practice.play']()}
       showLabel={false}
       shortcut={m['practice.key_space']()}
@@ -456,6 +552,9 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       shortcuts={{ decrease: ',', increase: '.', open: 'S' }}
       open={speedOpen}
       onOpenChange={(open) => usePracticeUi.setState({ speedOpen: open })}
+      // The loop's twin on the other side of Play: the two things changed all session, as capsules.
+      capsule
+      className="shrink-0"
     />
   )
   const announce = (
@@ -477,34 +576,37 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         data-slot="transport"
         data-layout="compact"
         // A phone keeps the click in the Mix tab and uses the device's volume; wider screens have room.
-        className="flex shrink-0 flex-col border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+        className="flex shrink-0 flex-col"
       >
-        <div data-slot="transport-status" className="border-b border-border px-3">
-          <div className="relative mx-auto flex min-h-14 w-full max-w-xl items-center gap-2">
+        <div data-slot="transport-status" className="px-3">
+          <div className="relative mx-auto flex min-h-13 w-full max-w-xl items-center gap-1">
             <Hud className="top-1/2 right-0 -translate-y-1/2" />
             {pass.asking ? (
               <PassControl {...pass.props} compact className="w-full justify-between" />
             ) : (
-              <button
-                type="button"
-                data-slot="loop-line"
-                onClick={() => openTab('loop')}
-                className="flex min-h-target min-w-0 flex-1 items-center rounded-field px-1 text-left text-label-sm text-muted-foreground hover:bg-hover"
-              >
-                <span className="truncate">
-                  <span className="text-foreground">{loopLine.text}</span>
-                  {loopLine.detail && ` · ${loopLine.detail}`}
-                </span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  data-slot="loop-line"
+                  onClick={() => openTab('loop')}
+                  className="flex min-h-target min-w-0 flex-1 items-center rounded-field px-1 text-left text-label-sm text-muted-foreground hover:bg-hover"
+                >
+                  <span className="truncate">
+                    <span className="text-foreground">{loopLine.text}</span>
+                    {loopLine.detail && loopActive && ` · ${loopLine.detail}`}
+                  </span>
+                </button>
+                {!loopActive && loopLine.state !== 'armed' && <LoopLengths ready={ready} />}
+              </>
             )}
           </div>
         </div>
-        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2 pt-2">
+        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2">
           <LoopToggle ready={ready} />
           {countIn}
           {speed}
         </div>
-        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2 py-2">
+        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2 pt-1 pb-2">
           <ToolsButton compact />
           {!phone && click}
           {previous}
@@ -524,9 +626,15 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.transport']()}
       data-slot="transport"
       data-layout="wide"
-      className="relative flex h-20 shrink-0 items-center gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom)]"
+      // Play stands in the middle of the deck once both sides have the room (1280 px); under that
+      // the loop takes what the helpers leave.
+      className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 pb-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
-      <Hud className="bottom-full left-1/2 mb-0.5 -translate-x-1/2" />
+      <div className="flex min-w-0 items-center gap-3">
+        {pass.asking ? <PassControl {...pass.props} /> : <LoopControl ready={ready} />}
+        {/* The pass question needs the room: the pedal line steps aside while it is up. */}
+        {!pass.asking && <PedalLegend className="max-2xl:hidden" />}
+      </div>
       <fieldset
         aria-label={m['practice.group_position']()}
         className="m-0 flex shrink-0 items-center gap-1 border-0 p-0"
@@ -535,35 +643,34 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         {previous}
         {play}
         {next}
+        {/* Balances From the top, so Play is the centre of its group and of the deck. */}
+        <span aria-hidden className="size-target-practice shrink-0 max-xl:hidden" />
       </fieldset>
-      {/* The pass question needs the row: the readouts step aside while it is up. */}
-      {!pass.asking && (
-        <>
-          <div className="max-xl:hidden">
-            <Position />
-          </div>
-          <PedalLegend className="max-2xl:hidden" />
-        </>
-      )}
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-        {pass.asking ? <PassControl {...pass.props} /> : <LoopControl ready={ready} />}
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        {speed}
+        <div data-recede className="flex shrink-0 items-center gap-1">
+          <fieldset
+            aria-label={m['practice.group_helpers']()}
+            // Under 1536 px the pass question's two answers need this room while it is up (their
+            // keys, I and T, keep working); the controls after it don't move.
+            className={cn(
+              'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
+              pass.asking && 'max-2xl:hidden',
+            )}
+          >
+            {countIn}
+            {click}
+          </fieldset>
+          <ToolsButton compact={false} />
+          <VolumeControl />
+        </div>
       </div>
-      <fieldset
-        aria-label={m['practice.group_helpers']()}
-        // Under 1536 px the pass question's two answers need this room while it is up (their
-        // keys, I and T, keep working); the controls after it don't move.
-        className={cn(
-          'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
-          pass.asking && 'max-2xl:hidden',
-        )}
-      >
-        {countIn}
-        {click}
-      </fieldset>
-      {speed}
-      <ToolsButton compact={false} />
-      <VolumeControl />
       {announce}
     </div>
   )
+}
+
+/** The key and pedal line of the deck: it shows over the deck's top edge, beside the music. */
+export function DeckHud() {
+  return <Hud className="bottom-full left-1/2 mb-1 -translate-x-1/2" />
 }

@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils'
 // never hue alone: "Probably" adds a 1.5 px dotted box in `--conf-medium-edge`; "Unsure" a 1.5 px
 // dashed box and a "?" in `--conf-low-edge`, the only place the unsure hue appears; "Edited" a
 // 2 px underline in `--edited`. With uncertainty hidden the name is plain ink. In the strip
-// (`name`) the chords are plain names; the current chord is set at the larger reading size on the
-// current-bar wash with a 2 px ink line under it (the wash is never there without the line). The
-// one chip open in the editor (`selected`) has the 1.5 px ink edge. `pill` is the Now column's
+// (`name`) the chords are plain names; the current chord is the same type at the larger reading
+// size, with no wash or box: the strip draws the line under it, which runs out as the next chord
+// comes. The one chip open in the editor (`selected`) has the 1.5 px ink edge. `pill` is the Now column's
 // "Then" chip: a pill with a hairline edge at `--read-chord`, painted inside a 48 px box (26 §8).
 
 export type ChordTiming = 'past' | 'current' | 'upcoming'
@@ -120,9 +120,7 @@ function ChordChip({
       className={cn(
         'relative inline-flex min-h-target-practice min-w-target-practice items-center justify-center rounded-field border-[1.5px] border-transparent bg-paper px-2 py-px font-reading leading-none whitespace-nowrap text-ink inset-ring inset-ring-transparent transition-[border-color,background-color,box-shadow] duration-(--duration-base) ease-enter hover:bg-hover',
         uncertain && outline[confidence],
-        timing === 'current'
-          ? 'min-w-[1.6em] bg-bar-current px-3 text-read-chord-current after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1 after:h-0.5 after:rounded-full after:bg-score-loop-edge'
-          : 'text-read-chord',
+        timing === 'current' ? 'min-w-[1.6em] px-1 text-read-chord-current' : 'text-read-chord',
         selected && 'inset-ring-[1.5px] inset-ring-selected',
         className,
       )}

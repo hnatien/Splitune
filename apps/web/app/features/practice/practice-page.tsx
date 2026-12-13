@@ -16,6 +16,7 @@ import {
   type PracticeLayout,
   usePanelDocked,
   usePracticeLayout,
+  useTransportStacked,
 } from './layout'
 import { isWaiting, useSongAnalysis } from './model/data'
 import { barRange } from './model/loops'
@@ -32,7 +33,7 @@ import { PracticeError, PracticeLoading } from './practice-loading'
 import { openTab, showHud, usePracticeUi } from './practice-store'
 import { PracticeTimeline } from './practice-timeline'
 import { PracticeStatus } from './status-bar'
-import { Transport } from './transport'
+import { DeckHud, PLAYING, Position, Transport } from './transport'
 import { useVideoUrl } from './video-url'
 
 // Overlays and regions that aren't needed at first paint load on demand, outside the route's JS
@@ -78,12 +79,15 @@ function useOpened(open: boolean): boolean {
 // audio engine and no stem, source audio or notes request. Once the analysis has finished (or the
 // song already had a finished one) it is the practice screen, mounted once and complete.
 //
-// The practice screen is one structure for every layout around one provider. The page
-// is exactly the viewport. From the top: the quiet top bar, the song map, the music from edge to
-// edge, and the transport at the bottom edge, which nothing arriving ever moves (27 §3.7.3). The
-// one panel (Loop · Mix · Progress · Fix) is closed until asked for; it docks beside the music
-// from 1180 px and is a sheet above the transport on phones. Nothing floats on the notation
-// except the count-in and a URL import's video: the pass prompt lives in the transport.
+// The practice screen is one structure for every layout around one provider: two decks. The page
+// is exactly the viewport. The read deck is the music from edge to edge under the quiet top bar,
+// with the chords as type at its head. The play deck is the one island at the bottom edge: the
+// song map between the position's two readouts, and the transport under it, which nothing
+// arriving ever moves (27 §3.7.3). The one panel (Loop · Mix · Progress · Fix) is closed until
+// asked for; it stands beside the music from 1180 px and is a sheet above the deck on phones.
+// Nothing floats on the notation except the count-in and a URL import's video: the pass prompt
+// lives in the deck. While the song plays and nothing is touched, everything but the music and
+// the controls used all session goes quiet (styles.css, [data-quiet]).
 
 export function PracticePage({
   songId,
@@ -155,6 +159,7 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
   usePracticePalette(layout)
   useSheetFix(!desktop)
   const transport = useTransportHeight()
+  const quiet = useQuiet(PLAYING.has(practice.state))
 
   // The focus sink (12 §8): pedal keys reach the page, never a scroll container's defaults.
   useEffect(() => {
@@ -163,7 +168,12 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
 
   if (!practice.settled) return <PracticeLoading slowText={m['practice.loading']()} />
   return (
-    <FocusShell fill exit={practice.guest} status={<PracticeStatus layout={layout} />}>
+    <FocusShell
+      fill
+      quiet={quiet}
+      exit={practice.guest}
+      status={<PracticeStatus layout={layout} />}
+    >
       {/* The caller's own line (onboarding's guide) comes first, in view and in Tab order. */}
       {children}
       {/* Notices sit in one slim stack above the music; it takes no room when there are none. */}
@@ -172,31 +182,66 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
           <PracticeBanners />
         </Suspense>
       </div>
-      <PracticeTimeline map compact={isPhone(layout)} />
       <div className="flex min-h-0 flex-1">
         <Stage layout={layout} fixing={fixing} />
         <Suspense fallback={null}>
           <Inspector docked={desktop && wide} layout={layout} />
         </Suspense>
       </div>
-      <div ref={transport} className="shrink-0">
+      <Deck ref={transport} layout={layout}>
         {fixing && editing ? (
-          <Suspense fallback={<div className="h-20 border-t border-border" />}>
+          <Suspense fallback={<div className="h-18" />}>
             <FixDock />
           </Suspense>
         ) : (
           <Transport layout={layout} />
         )}
-      </div>
+      </Deck>
       <Overlays layout={layout} />
     </FocusShell>
   )
 }
 
-/** The transport's height as `--transport-height` on the page, for the layers that stop above it
- * (the tools sheet and drawer are portalled out of the practice tree). */
+// The play deck: the one island of the screen, inset from the edges on the paper. The song map
+// is its top, between the bar and the clock where there is room for them, and the transport (or
+// Fix mode's dock) its foot. It stands where the loading screen's deck rose into place, so the
+// song arrives without the controls moving.
+function Deck({
+  ref,
+  layout,
+  children,
+}: {
+  ref: React.Ref<HTMLDivElement>
+  layout: PracticeLayout
+  children: React.ReactNode
+}) {
+  const phone = isPhone(layout)
+  const stacked = useTransportStacked(layout)
+  return (
+    <div
+      ref={ref}
+      data-slot="deck"
+      className="shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),--spacing(3))] max-sm:px-2 max-sm:pb-[max(env(safe-area-inset-bottom),--spacing(2))]"
+    >
+      <div className="relative rounded-dialog bg-raised shadow-popover inset-ring inset-ring-border">
+        {!stacked && <DeckHud />}
+        <div
+          className={cn('flex items-start', phone ? 'px-3 pt-2' : 'gap-4 px-5 pt-3 max-lg:px-4')}
+        >
+          {!stacked && <Position part="bars" className="w-22" />}
+          <PracticeTimeline compact={phone} />
+          {!stacked && <Position part="time" className="w-22" />}
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** The deck's height (its inset included) as `--transport-height` on the page, for the layers that
+ * stop above it (the tools sheet and drawer are portalled out of the practice tree). */
 function useTransportHeight() {
-  // One observer per transport element, not one per render: a new observer's first report in the
+  // One observer per deck element, not one per render: a new observer's first report in the
   // middle of the notation's own resizes left WebKit with undelivered notifications (an error).
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -214,6 +259,47 @@ function useTransportHeight() {
   return setElement
 }
 
+/** How long the song plays untouched before the screen goes quiet. */
+const QUIET_AFTER_MS = 2500
+
+/**
+ * True once the song has played for a while with no input: the top bar and the helpers recede so
+ * the music is the brightest thing on the screen (styles.css). Any pointer move, press, key or
+ * pedal brings them back at once, and they stay while a panel, a popover or a question is up.
+ */
+function useQuiet(playing: boolean) {
+  const held = usePracticeUi(
+    (s) =>
+      s.inspectorOpen ||
+      s.displayOpen ||
+      s.speedOpen ||
+      s.shortcutsOpen ||
+      s.fixing ||
+      s.editor !== null ||
+      s.promptPass > 0,
+  )
+  const [quiet, setQuiet] = useState(false)
+  useEffect(() => {
+    if (!playing || held) {
+      setQuiet(false)
+      return
+    }
+    let timer = window.setTimeout(() => setQuiet(true), QUIET_AFTER_MS)
+    const wake = () => {
+      window.clearTimeout(timer)
+      setQuiet(false)
+      timer = window.setTimeout(() => setQuiet(true), QUIET_AFTER_MS)
+    }
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
+    for (const event of events) window.addEventListener(event, wake, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      for (const event of events) window.removeEventListener(event, wake)
+    }
+  }, [playing, held])
+  return quiet
+}
+
 // The music: a strip where the paper needs one (the lanes' chord, the chord sheet's Now and Next,
 // piano's keyboard, the phrases), then the notation from edge to edge; on a phone's Chords view,
 // the glance view. In Fix mode a tap selects the bar or the note instead of looping (27 §3.7.4).
@@ -222,6 +308,11 @@ function Stage({ layout, fixing }: { layout: PracticeLayout; fixing: boolean }) 
   const screen = useScreen(layout)
   const editing = usePracticeUi((s) => s.editor)
   const desktop = layout === 'desktop'
+  // The paper the screen opened on is simply there (it is what the page loads for); only a view
+  // chosen afterwards arrives through the fade.
+  const [opened] = useState(screen.paper)
+  const [switched, setSwitched] = useState(false)
+  if (!switched && screen.paper !== opened) setSwitched(true)
   // A chord, a "?", E or J / K opens the bar in the Fix tab.
   useEffect(() => {
     if (editing && desktop) openTab('fix')
@@ -254,7 +345,12 @@ function Stage({ layout, fixing }: { layout: PracticeLayout; fixing: boolean }) 
               }}
             />
           ) : (
-            <NotationPane compact={screen.compactNotes} />
+            // Each paper is its own mount, so a view that is switched to arrives through a short fade.
+            <NotationPane
+              key={screen.paper}
+              compact={screen.compactNotes}
+              {...(switched ? { className: 'view-enter' } : {})}
+            />
           )}
         </>
       )}
@@ -334,9 +430,12 @@ function CountInCounter() {
     <div
       aria-hidden
       data-slot="count-in"
-      className="pointer-events-none absolute top-1/2 left-1/2 z-(--z-hud) flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-panel border border-border bg-raised px-10 py-5 shadow-popover"
+      className="pointer-events-none absolute top-1/2 left-1/2 z-(--z-hud) flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-dialog bg-raised px-10 py-5 shadow-popover inset-ring inset-ring-border"
     >
-      <span className="text-read-chord-next leading-none font-medium text-foreground tabular-nums">
+      <span
+        key={number}
+        className="count-beat text-read-chord-next leading-none font-medium text-foreground tabular-nums"
+      >
         {number}
       </span>
       <span className="text-read-label text-muted-foreground">

@@ -113,6 +113,8 @@ export function Inspector({ docked, layout }: { docked: boolean; layout: Practic
       <Panel
         aria-label={m['practice.tools_label']()}
         data-slot="inspector"
+        // An island like the deck under it, arriving from the edge it stands at.
+        className="panel-enter mr-3 mb-1 overflow-hidden rounded-dialog bg-raised inset-ring inset-ring-border data-[side=right]:border-l-0"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !event.defaultPrevented) close()
         }}

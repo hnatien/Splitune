@@ -17,6 +17,7 @@ export function FocusShell({
   status,
   exit = false,
   fill = false,
+  quiet = false,
   children,
 }: {
   status?: React.ReactNode
@@ -24,16 +25,23 @@ export function FocusShell({
   exit?: boolean
   /** Exactly the viewport (practice): regions size themselves and the transport never moves. */
   fill?: boolean
+  /** Practice, playing untouched: the bar recedes so the music leads (styles.css). */
+  quiet?: boolean
   children: React.ReactNode
 }) {
   return (
     <div
+      data-slot="focus-shell"
       data-density="practice"
+      data-quiet={quiet || undefined}
       className={fill ? 'flex h-dvh flex-col overflow-hidden' : 'flex min-h-dvh flex-col'}
     >
       <SkipLink />
       <header className="sticky top-0 z-(--z-sticky) bg-background pt-[env(safe-area-inset-top)] [view-transition-name:app-header]">
-        <div className="flex min-h-13 items-center gap-2 px-2 max-sm:min-h-12 sm:px-3">
+        <div
+          data-recede={fill || undefined}
+          className="flex min-h-13 items-center gap-2 px-2 max-sm:min-h-12 sm:px-3"
+        >
           <Link
             to={exit ? '/' : '/library'}
             className={buttonVariants({

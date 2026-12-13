@@ -359,6 +359,24 @@ the pointer goes down in `--duration-fast` and returns in `--duration-slower`. O
 the pictures of the app, on one clock for the page; each picture has a pause, plays only while it
 is on screen, and steps by bar under reduced motion.
 
+The practice screen (`27` §3.7.1) moves only to say what changed, each move once, within the
+tokens above and with no bounce (`apps/web/app/styles.css`, "practice motion"):
+
+| Motion | What it says | How |
+|---|---|---|
+| The hand-off | the chord changed | every name on the chord line travels from where it stood to where it now stands (`hand-off.ts`; measured once per change, moved by `transform`, `--duration-slow`, `ease-enter`): Next glides to Now's place and grows to its size, the names behind close up, a new name fades in at the end, and the chord that was Now fades out where it stood (`--duration-base`, `ease-exit`). The 2 px line under the current chord runs out as the change comes, written from the audio clock by `transform`; under reduced motion it is a plain line that does not move |
+| Play ⇄ Pause | the transport's state | the mark morphs between the triangle and the two bars (`clip-path`, `--duration-base`) |
+| The view switch | which paper is shown | the one ink edge slides to the new choice (`ToggleGroup indicator`, `--duration-base`); the paper switched to fades in (`--duration-base`). The paper the screen opens on does not fade |
+| A loop is made | the loop exists | a wash of ink drains out of the loop capsule (`--duration-slower`); the capsule itself is never faded, moved or resized, so it is a control from its first frame |
+| The tools panel | the panel docked | slides 24 px and fades in (`--duration-slow`, `ease-enter`) |
+| Quiet mode | the player is playing, not operating | the top bar, the deck's helpers and the paper's rare controls fade out over two `--duration-slower`, and return in `--duration-base`. They leave entirely, as a video's controls do: a dimmed label would fall under 4.5:1 |
+| The play deck | the screen arrived | rises 16 px and fades in once, on the loading screen (`--duration-slower`); the real deck then stands in the same place without moving |
+| Count-in | the beat | the number steps in on each beat (`--duration-base`) |
+
+`clip-path` (the Play mark), `background-color` (the loop's wash) and the indicator's `width` are
+the only properties animated besides `transform` and `opacity`; each is one small element. Under
+reduced motion all of it is instant.
+
 ## 11. Iconography and brand marks
 
 Lucide at a 1.8 stroke, 20 px in controls and 16 px in small ones, plus the custom set in
@@ -375,7 +393,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 |---|---|
 | **Button** | A pill. Variants `primary` (the one filled ink control), `outline` (the everyday button), `quiet` (recedes into the chrome), `selected` (an "on" state, the 1.5 px ink edge), `destructive`, `destructiveSolid`, `link`. Sizes `sm` 36, `md` 40, `lg` 48, `xl` 56, `practice` 48, `play` 64 and the icon sizes. `shortcut` sets `aria-keyshortcuts`; the key is not printed. Loading keeps the label and adds a spinner after 300 ms. |
 | **Kbd** | A key cap: 11 px, 20 px tall, a flat `--border-strong` edge, no fill. Hidden on coarse pointers. |
-| **Toggle, ToggleGroup** | Pills side by side with no track. On is the 1.5 px ink edge; `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
+| **Toggle, ToggleGroup** | Pills side by side with no track. On is the 1.5 px ink edge (with `indicator`, one edge that slides to the new choice); `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
 | **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="pill"`: compact rounded tabs that never span the width, the selected one with the ink edge, for views of one thing. |
 | **ChoiceRow, ChoiceRowGroup** | One of several, as rows; the chosen row has the ink edge and a check. `size="sm"` is the list form. |
 | **Switch, Checkbox, RadioGroup** | An `--edge` boundary at rest; on is the ink with a knob position, a check or a dot. |
@@ -391,7 +409,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 | **Status** | A glyph and words; each state has its own glyph shape (check in a circle, a ring that fills, dashed circle, triangle, cross in a circle, lines of music, struck clock, pause, struck cloud). Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
 | **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
-| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. The pass prompt sits in the transport, never on the notation. |
+| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. Controls that belong together share one capsule with a hairline edge (the loop switch and its name, ink-edged while the loop is on; the speed steppers and readout). The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles S and M, a fader and a readout in words. Presets are rows with a check. |
 | **WaveformTimeline** | The song map: section chips over the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. |
 | **ChordChip, ConfidenceLegend** | §5. |

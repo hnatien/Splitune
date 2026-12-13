@@ -23,6 +23,7 @@ function LoopBadge({
   children,
   detail,
   shortcut,
+  icon = true,
   className,
   ...props
 }: React.ComponentProps<'button'> & {
@@ -33,6 +34,8 @@ function LoopBadge({
   detail?: React.ReactNode
   /** The key that opens or toggles the loop ("L"), named to assistive tech. */
   shortcut?: string | undefined
+  /** Off beside a loop toggle, which already carries the mark. */
+  icon?: boolean
 }) {
   const Icon = state === 'resting' ? PauseIcon : RepeatIcon
   return (
@@ -48,7 +51,7 @@ function LoopBadge({
       )}
       {...props}
     >
-      <Icon aria-hidden strokeWidth={1.8} />
+      {(icon || state === 'resting') && <Icon aria-hidden strokeWidth={1.8} />}
       <span className="flex min-w-0 flex-col">
         <span className="truncate tabular-nums">
           {children}

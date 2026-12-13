@@ -23,7 +23,7 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx'
 // Doc 26 §12.1 `.chip` (Toggle) and ToggleGroup, s47 direction §3–§4: "on" is the 1.5 px ink edge
 // with ink text and aria-pressed, never a grey fill; `dot` adds a hollow dot that fills when on;
 // `invert` fills the ink for the one- and two-letter toggles (M, S). A group is pills side by side
-// with no track behind them and nothing that slides.
+// with no track behind them; with `indicator` its one ink edge slides to the new choice.
 const meta = { title: 'Base/Toggle', component: Toggle } satisfies Meta<typeof Toggle>
 export default meta
 type Story = StoryObj<typeof meta>
@@ -178,13 +178,20 @@ export const Inverted: Story = {
   },
 }
 
-function ViewGroup({ disabled = false }: { disabled?: boolean }) {
+function ViewGroup({
+  disabled = false,
+  indicator = false,
+}: {
+  disabled?: boolean
+  indicator?: boolean
+}) {
   const [view, setView] = useState(['tab'])
   return (
     <ToggleGroup
       aria-label="View"
       value={view}
       disabled={disabled}
+      indicator={indicator}
       onValueChange={(next) => next.length > 0 && setView(next)}
     >
       <ToggleGroupItem value="tab">Tab</ToggleGroupItem>
@@ -250,6 +257,45 @@ export const GroupPressed: Story = {
     await waitFor(() => expect(edgeOf(chords)?.width).toBe(1.5))
     // The edge leaving Tab fades out over the same transition.
     await waitFor(() => expectChosen(canvas.getByRole('group'), chords))
+  },
+}
+
+/** With `indicator` (the practice screen's view switch) the ink edge is one mark that slides to
+ * the new choice: it lies on the chosen item's face, the items carry no edge of their own, and
+ * after a press it comes to rest on the item that was pressed. */
+export const GroupIndicator: Story = {
+  render: () => <ViewGroup indicator />,
+  globals: BOTH_THEMES,
+  play: async ({ canvasElement }) => {
+    const liesOn = (mark: HTMLElement, item: HTMLElement) => {
+      const a = mark.getBoundingClientRect()
+      const b = item.getBoundingClientRect()
+      const pad = Number.parseFloat(getComputedStyle(item).borderLeftWidth)
+      expect(Math.abs(a.left - (b.left + pad))).toBeLessThan(1)
+      expect(Math.abs(a.top - (b.top + pad))).toBeLessThan(1)
+      expect(Math.abs(a.width - (b.width - pad * 2))).toBeLessThan(1)
+      expect(Math.abs(a.height - (b.height - pad * 2))).toBeLessThan(1)
+    }
+    for (const frame of themeFrames(canvasElement)) {
+      const group = within(frame).getByRole('group')
+      const tab = within(frame).getByRole('button', { name: 'Tab' })
+      const chords = within(frame).getByRole('button', { name: 'Chords' })
+      const mark = await waitFor(() => {
+        const found = group.querySelector<HTMLElement>('[data-slot=toggle-indicator]')
+        if (!found) throw new Error('no indicator yet')
+        return found
+      })
+      await waitFor(() => liesOn(mark, tab))
+      await expectInkEdge(mark)
+      // The mark is the edge: no item draws a second one under it.
+      for (const item of within(group).getAllByRole('button')) {
+        await waitFor(() => expect(isClear(edgeOf(item)?.color ?? 'transparent')).toBe(true))
+      }
+      await userEvent.click(chords)
+      await expect(chords).toHaveAttribute('aria-pressed', 'true')
+      await waitFor(() => liesOn(mark, chords))
+      await expectTargets(within(group).getAllByRole('button'), 44)
+    }
   },
 }
 

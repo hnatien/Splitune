@@ -254,3 +254,133 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
     transform: translateY(1.5rem);
   }
 }
+
+/* Practice (27 §3.7): the read deck and the play deck. Every duration is a token, so reduced
+   motion (0 ms) leaves each element simply in its resting state. */
+
+/* The play deck arrives once, after the music: it rises into its place at the bottom. */
+.deck-enter {
+  animation: deck-enter var(--duration-slower) var(--ease-enter) backwards;
+}
+@keyframes deck-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+/* The line under Now runs out as the next chord comes: its length is the time left, written once
+   a frame as --chord-left (1 → 0) by the strip, so nothing re-renders and no layout is read.
+   Under reduced motion it is a plain line under the chord and does not move. (The hand-off at
+   the change itself is hand-off.ts.) */
+.chord-drain {
+  transform: scaleX(var(--chord-left, 1));
+  transform-origin: left center;
+}
+[data-motion="reduce"] .chord-drain {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .chord-drain {
+    transform: none;
+  }
+}
+
+/* The count-in's number lands on each beat. */
+.count-beat {
+  animation: count-beat var(--duration-base) var(--ease-enter) backwards;
+}
+@keyframes count-beat {
+  from {
+    opacity: 0.3;
+    transform: scale(1.18);
+  }
+}
+
+/* A loop that has just been made: a wash of ink drains out of its capsule. It is a control the
+   moment it exists, so it is never faded, moved or resized on the way in. */
+.loop-set {
+  animation: loop-set var(--duration-slower) var(--ease-standard) backwards;
+}
+@keyframes loop-set {
+  from {
+    background-color: var(--pressed);
+  }
+}
+
+/* A view (Tab, Notes, Chords) arrives through a short fade, never a slide: the paper is the same
+   paper. */
+.view-enter {
+  animation: view-enter var(--duration-base) var(--ease-standard) backwards;
+}
+@keyframes view-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The tools panel comes from the edge it is docked to. */
+.panel-enter {
+  animation: panel-enter var(--duration-slow) var(--ease-enter) backwards;
+}
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+/* While it plays and nothing is touched, everything but the music and the four things used all
+   session leaves the screen, as a video's controls do; any input brings it back at once. What
+   has left keeps its place, comes back under the pointer or the keyboard's focus, stays while a
+   menu of its own is open, and is never
+   left half-seen (a dimmed label would fall under 4.5:1). On touch a first tap only wakes it, so
+   nothing unseen is pressed. Increased contrast keeps everything on screen. */
+[data-recede] {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+[data-quiet] [data-recede] {
+  opacity: 0;
+  transition-duration: calc(var(--duration-slower) * 2);
+}
+[data-quiet]
+  [data-recede]:is(:hover, :focus-within, [aria-expanded="true"], :has([aria-expanded="true"])) {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+}
+@media (hover: none) {
+  [data-quiet]
+    [data-recede]:not(:focus-within, [aria-expanded="true"], :has([aria-expanded="true"])) {
+    pointer-events: none;
+  }
+}
+[data-contrast="more"] [data-quiet] [data-recede] {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-contrast: more) {
+  :root:not([data-contrast]) [data-quiet] [data-recede] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Play and Pause are one mark that changes shape: the triangle's two halves open into the bars. */
+.play-mark > span {
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  transition: clip-path var(--duration-base) var(--ease-standard);
+}
+.play-mark > span:first-child {
+  clip-path: polygon(30% 18%, 54% 33%, 54% 67%, 30% 82%);
+}
+.play-mark > span:last-child {
+  clip-path: polygon(54% 33%, 80% 50%, 80% 50%, 54% 67%);
+}
+.play-mark[data-playing] > span:first-child {
+  clip-path: polygon(27% 20%, 43% 20%, 43% 80%, 27% 80%);
+}
+.play-mark[data-playing] > span:last-child {
+  clip-path: polygon(57% 20%, 73% 20%, 73% 80%, 57% 80%);
+}

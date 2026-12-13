@@ -183,7 +183,8 @@ const toolsFrame = async (canvasElement: HTMLElement, tab: RegExp) => {
     },
     { timeout: 10_000 },
   )
-  await expect(selected).toBeVisible()
+  // The docked panel arrives through a short fade.
+  await waitFor(() => expect(selected).toBeVisible())
   const panel = await body.findByRole('tabpanel', undefined, { timeout: 10_000 })
   await waitFor(() => expect(panel).toBeVisible())
   // The panel (docked, a drawer or a sheet) stops above the transport; Fix mode swaps the
@@ -304,9 +305,9 @@ export const LayoutTablet: Story = {
   play: ({ canvasElement }) => layoutHolds(canvasElement, null, 2),
 }
 
-/** Loading (27 §4): the screen's own regions as skeletons (the song map, the paper with its
- * staff lines, the key row and the transport), so nothing moves when the song arrives; "Loading
- * your song…" after 1 s. */
+/** Loading (27 §4): the screen's own regions as skeletons (the paper with its staff lines, the
+ * key row and the play deck with the song map and the controls), so nothing moves when the song
+ * arrives; "Loading your song…" after 1 s. */
 export const Loading: Story = {
   render: () => (
     <AppStory path={`/songs/${SONG_ID}/practice`}>
@@ -317,13 +318,21 @@ export const Loading: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
     for (const slot of ['loading-map', 'loading-paper', 'loading-transport']) {
-      await expect(canvasElement.querySelector(`[data-slot=${slot}]`)).toBeVisible()
+      const region = canvasElement.querySelector(`[data-slot=${slot}]`)
+      // The deck rises in with the screen.
+      await waitFor(() => expect(region).toBeVisible())
     }
-    // The transport's skeleton stands where the transport will: at the bottom edge, 80 px.
+    // The deck's skeleton stands where the deck will: an island one gutter (12 px) in from the
+    // screen's edges, the map over a 72 px row of controls.
+    const deck = canvasElement.querySelector('[data-slot=loading-deck]') as HTMLElement
+    const island = deck.firstElementChild as HTMLElement
     const transport = canvasElement.querySelector('[data-slot=loading-transport]') as HTMLElement
     const view = canvasElement.ownerDocument.defaultView as Window
-    await expect(Math.round(transport.getBoundingClientRect().bottom)).toBe(view.innerHeight)
-    await expect(Math.round(transport.getBoundingClientRect().height)).toBe(80)
+    await waitFor(() =>
+      expect(Math.round(view.innerHeight - island.getBoundingClientRect().bottom)).toBe(12),
+    )
+    await expect(Math.round(island.getBoundingClientRect().left)).toBe(12)
+    await expect(Math.round(transport.getBoundingClientRect().height)).toBe(72)
     await expect(
       await canvas.findByText('Loading your song…', undefined, { timeout: 3_000 }),
     ).toBeVisible()
@@ -645,6 +654,109 @@ export const LoopActiveWide: Story = {
   render: screen(ALL, {}, { loop: '5-6' }),
   globals: { viewport: { value: 'desktop1440' } },
   play: loopActive,
+}
+
+/** A loop in one press (the deck's loop capsule): with no loop it offers 1, 2, 4 and 8 bars from
+ * the bar that is playing, as the number keys do. 2 makes bars 1–2 the loop, and the capsule then
+ * names it where the lengths stood, with the loop switch beside it. */
+const loopFromHere: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = await playable(canvasElement)
+  const dock = within(canvas.getByRole('toolbar', { name: 'Playback' }))
+  const lengths = canvasElement.querySelector('[data-slot=loop-lengths]') as HTMLElement
+  await expect(lengths).toHaveAccessibleName(m['shortcuts.loop_bars']())
+  const offered = within(lengths).getAllByRole('button')
+  await expect(offered.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+    '1',
+    '2',
+    '4',
+    '8',
+  ])
+  await expect(offered[0]).toHaveAccessibleName(m['practice.loop_one_from_here']())
+  for (const button of offered) await atLeast(button, 48)
+  await userEvent.click(
+    within(lengths).getByRole('button', { name: m['practice.loop_from_here']({ bars: '2' }) }),
+  )
+  await expect(await dock.findByRole('button', { name: /^Loop · bars 1–2/ })).toBeVisible()
+  await expect(canvasElement.querySelector('[data-slot=loop-lengths]')).toBeNull()
+  await expect(dock.getByRole('button', { name: 'Loop', pressed: true })).toBeVisible()
+}
+
+export const LoopFromHere: Story = {
+  render: screen(ALL),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: loopFromHere,
+}
+
+export const LoopFromHereDaylight: Story = {
+  ...LoopFromHere,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+}
+
+/** The deck says where the song is on both sides of the map, at once: bar and beat of the bar
+ * count on the left, the time of the song's length on the right. Neither is a control. */
+export const DeckReadouts: Story = {
+  render: screen(ALL),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    const deck = canvasElement.querySelector('[data-slot=deck]') as HTMLElement
+    const bars = deck.querySelector('[data-slot=position]') as HTMLElement
+    const time = deck.querySelector('[data-slot=position-time]') as HTMLElement
+    const map = deck.querySelector('section') as HTMLElement
+    await waitFor(() => expect(bars).toHaveTextContent(/\/ \d+$/))
+    await waitFor(() => expect(time).toHaveTextContent(/0:00\s*\/ \d:\d\d/))
+    await expect(bars.closest('button')).toBeNull()
+    await expect(time.closest('button')).toBeNull()
+    await expect(bars.getBoundingClientRect().right).toBeLessThanOrEqual(
+      map.getBoundingClientRect().left,
+    )
+    await expect(time.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      map.getBoundingClientRect().right,
+    )
+    // The island: one gutter in from the screen's edges, the transport inside it.
+    const island = deck.firstElementChild as HTMLElement
+    const view = canvasElement.ownerDocument.defaultView as Window
+    await expect(Math.round(island.getBoundingClientRect().left)).toBe(12)
+    await expect(Math.round(view.innerHeight - island.getBoundingClientRect().bottom)).toBe(12)
+    await expect(island).toContainElement(within(canvasElement).getByRole('toolbar'))
+  },
+}
+
+/** Playing untouched, the chrome steps back so the music is what is seen: after a moment the top
+ * bar and the deck's helpers leave the screen (never Play, the loop or the speed), and any
+ * movement of the pointer, a key or a touch brings them straight back. Paused, nothing leaves. */
+export const QuietWhilePlaying: Story = {
+  render: screen(ALL),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const shell = canvasElement.querySelector('[data-slot=focus-shell]') as HTMLElement
+    const receding = Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-recede]'))
+    await expect(receding.length).toBeGreaterThanOrEqual(2)
+    await expect(shell).not.toHaveAttribute('data-quiet')
+    await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
+    const pause = await canvas.findByRole('button', { name: 'Pause' })
+    // The pointer leaves the screen, as a hand goes back to the instrument.
+    await userEvent.unhover(pause)
+    await waitFor(() => expect(shell).toHaveAttribute('data-quiet'), { timeout: 6_000 })
+    // What has left is gone, not dimmed: a half-seen label would be under 4.5:1.
+    for (const part of receding) {
+      await waitFor(() => expect(Number(getComputedStyle(part).opacity)).toBe(0), {
+        timeout: 4_000,
+      })
+      await expect(part).not.toContainElement(pause)
+    }
+    await expect(Number(getComputedStyle(pause).opacity)).toBe(1)
+    // Any sign of the player wakes it.
+    await userEvent.keyboard('{Shift}')
+    await waitFor(() => expect(shell).not.toHaveAttribute('data-quiet'))
+    for (const part of receding) {
+      await waitFor(() => expect(Number(getComputedStyle(part).opacity)).toBe(1))
+    }
+    await userEvent.click(pause)
+    await canvas.findByRole('button', { name: 'Play' })
+    await expect(shell).not.toHaveAttribute('data-quiet')
+  },
 }
 
 /** The tools panel is closed by default, so the music has the width; at 1180 Tools docks it
@@ -1536,7 +1648,9 @@ export const LoopOptions: Story = {
     const canvas = await playable(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /^Loop · bars 5–6/ }))
     await toolsFrame(canvasElement, /^Loop/)
-    await expect(canvas.getByRole('complementary', { name: 'Practice tools' })).toBeVisible()
+    await waitFor(() =>
+      expect(canvas.getByRole('complementary', { name: 'Practice tools' })).toBeVisible(),
+    )
   },
 }
 
@@ -2344,7 +2458,10 @@ export const InspectorMix: Story = {
     await toolsFrame(canvasElement, /^Mix/)
     const panel = canvas.getByRole('complementary', { name: 'Practice tools' })
     const view = canvasElement.ownerDocument.defaultView as Window
-    await expect(Math.round(panel.getBoundingClientRect().right)).toBe(view.innerWidth)
+    // An island like the deck under it: it stops one gutter (12 px) short of the screen's edge.
+    await waitFor(() =>
+      expect(Math.round(view.innerWidth - panel.getBoundingClientRect().right)).toBe(12),
+    )
     // Escape closes it and gives the music its width back.
     within(panel).getByRole('tab', { name: /^Mix/ }).focus()
     await userEvent.keyboard('{Escape}')
@@ -2697,7 +2814,7 @@ export const DisplayFromStage: Story = {
   },
 }
 
-/** Piano Hands from the top bar (27 §3.7.5): Left draws the right hand at 45 %, audio unchanged. */
+/** Piano Hands at the head of the falling notes (27 §3.7.5): Left draws the right hand at 45 %, audio unchanged. */
 export const PianoHandsLeft: Story = {
   beforeEach: () => {
     usePracticeDefaults.getState().update({ pianoHands: 'both' })

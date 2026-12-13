@@ -25,6 +25,7 @@ export function ScoreTools({ capo }: { capo: boolean }) {
       <PopoverTrigger
         render={
           <Button
+            data-recede
             variant="quiet"
             size="sm"
             className="ml-auto shrink-0 in-data-[appearance=stage]:hidden"

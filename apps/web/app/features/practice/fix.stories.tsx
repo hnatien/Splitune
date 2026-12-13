@@ -125,7 +125,7 @@ export const Empty: Story = {
     // `?tab=fix` opens the panel on Fix; Tools only has to be pressed if it is closed.
     if (tools.getAttribute('aria-pressed') !== 'true') await userEvent.click(tools)
     const empty = await canvas.findByText(m['practice.fix_empty']())
-    await expect(empty).toBeVisible()
+    await waitFor(() => expect(empty).toBeVisible())
     await expect(empty.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'ready')
     await expect(await canvas.findByText(m['fix.fixing']())).toBeVisible()
     await expect(canvas.getByRole('button', { name: m['fix.done']() })).toBeVisible()
@@ -232,7 +232,11 @@ export const KeysOnly: Story = {
     await press('k')
     await expect(await panel.findByRole('heading', { name: 'Spot 2 of 2 · bar 3–4' })).toBeVisible()
     await press('{Escape}')
-    await waitFor(() => expect(canvas.queryByText(m['fix.fixing']())).toBeNull())
+    // The story opens in Fix, so this is the first time the top bar's own controls load: the pill
+    // stays in the document, hidden, until that chunk arrives.
+    await waitFor(() => expect(canvas.queryByText(m['fix.fixing']())).toBeNull(), {
+      timeout: 5000,
+    })
     // Back on the tab this device used before Fix (Loop on a fresh device).
     const before = { loop: 'Loop', mix: 'Mix', progress: 'Progress', fix: 'Fix' }[rememberedTab()]
     await expect(canvas.getByRole('tab', { name: new RegExp(`^${before}`) })).toHaveAttribute(
