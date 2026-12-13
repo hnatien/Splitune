@@ -159,7 +159,7 @@ function ConfidenceLegendPopover({
           >
             ?
           </span>
-          <span className="max-md:sr-only">{buttonLabel}</span>
+          <span className="max-lg:sr-only">{buttonLabel}</span>
         </span>
       </PopoverTrigger>
       <Suspense fallback={null}>

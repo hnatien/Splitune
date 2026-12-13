@@ -358,7 +358,9 @@ function KeyRow({ marks, capo }: { marks: boolean; capo?: boolean | undefined })
           </span>
         </div>
       )}
-      <p className="ml-auto pointer-coarse:hidden max-lg:hidden">{m['practice.loop_hint']()}</p>
+      <p data-recede className="ml-auto pointer-coarse:hidden max-lg:hidden">
+        {m['practice.loop_hint']()}
+      </p>
       {capo !== undefined && (
         <Suspense fallback={null}>
           <ScoreTools capo={capo} />

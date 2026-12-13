@@ -1,13 +1,15 @@
 import { instrumentProfile } from '@splitune/contracts'
 import { ChevronDownIcon, PianoIcon } from 'lucide-react'
-import { usePracticeDefaults } from '@/lib/display-store'
+import { PIANO_HANDS, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
+import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { OptionSegments } from '../common/option-segments'
+import { handsLabel as handsName } from './display-options'
 import { usePractice } from './practice-context'
 
 // Piano options at the strip's end, in place of guitar's level and capo: the chords as triads or
@@ -101,5 +103,32 @@ export function PianoOptions({
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+// Piano's Hands (27 §3.7.5): Both · Left · Right, at the head of the falling notes they change;
+// the other hand is drawn at 45 %, the audio is unchanged. One hand at a time is how a piano part
+// is learned, so it stays one press away, beside the paper and out of the top bar.
+export function PianoHands({ className }: { className?: string }) {
+  const hands = usePracticeDefaults((s) => s.pianoHands)
+  const update = usePracticeDefaults((s) => s.update)
+  return (
+    <ToggleGroup
+      aria-label={m['practice.hands']()}
+      size="md"
+      indicator
+      value={[hands]}
+      onValueChange={(next) => {
+        const picked = PIANO_HANDS.find((h) => h === next[0])
+        if (picked) update({ pianoHands: picked })
+      }}
+      className={cn('shrink-0 in-data-[appearance=stage]:hidden', className)}
+    >
+      {PIANO_HANDS.map((value) => (
+        <ToggleGroupItem key={value} value={value}>
+          {handsName(value)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }

@@ -1,9 +1,8 @@
-import { PIANO_HANDS, usePracticeDefaults } from '@/lib/display-store'
+import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
-import { handsLabel } from './display-options'
 import { keyLabel } from './input-mapper'
 import { isPhone, type PracticeLayout } from './layout'
 import { oneInBand } from './model/getting-ready'
@@ -15,12 +14,12 @@ import { usePractice } from './practice-context'
 import { chooseView } from './practice-store'
 
 // The top bar's own controls, loaded on demand (12 §10 route budget): in the centre the part
-// switcher (27 §3.7.7; phones have it in the ⋯ panel) and the view switch (27 §3.7.5; piano adds
-// Hands on desktop); and the legend chip (26 §5).
+// switcher (27 §3.7.7; phones have it in the ⋯ panel) and the view switch (27 §3.7.5; piano's
+// Hands stand at the head of the paper, piano-options.tsx); and the legend chip (26 §5).
 
 export function StatusControls({ layout }: { layout: PracticeLayout }) {
   const screen = useScreen(layout)
-  const { data, layers, parts, setPart, findParts, findingParts } = usePractice()
+  const { data, parts, setPart, findParts, findingParts } = usePractice()
   return (
     <>
       {!isPhone(layout) && (
@@ -40,7 +39,6 @@ export function StatusControls({ layout }: { layout: PracticeLayout }) {
           layout={layout}
         />
       )}
-      {layout === 'desktop' && data.instrument === 'piano' && layers.roll && <PianoHands />}
     </>
   )
 }
@@ -101,6 +99,7 @@ function ViewSwitch({
       <ToggleGroup
         aria-label={m['practice.view']()}
         size={isPhone(layout) ? 'sm' : 'md'}
+        indicator
         value={[viewSwitch.selected]}
         onValueChange={(next) => {
           const view = next[0]
@@ -120,30 +119,6 @@ function ViewSwitch({
         ))}
       </ToggleGroup>
     </div>
-  )
-}
-
-// Piano's Hands (27 §3.7.5, Practice-Piano.dc.html): Both · Left · Right; the other hand is drawn
-// at 45 %, the audio is unchanged.
-function PianoHands() {
-  const hands = usePracticeDefaults((s) => s.pianoHands)
-  const update = usePracticeDefaults((s) => s.update)
-  return (
-    <ToggleGroup
-      aria-label={m['practice.hands']()}
-      size="md"
-      value={[hands]}
-      onValueChange={(next) => {
-        const picked = PIANO_HANDS.find((h) => h === next[0])
-        if (picked) update({ pianoHands: picked })
-      }}
-    >
-      {PIANO_HANDS.map((value) => (
-        <ToggleGroupItem key={value} value={value}>
-          {handsLabel(value)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   )
 }
 

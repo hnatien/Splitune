@@ -1,12 +1,4 @@
-import {
-  MinusIcon,
-  PauseIcon,
-  PencilIcon,
-  PlayIcon,
-  PlusIcon,
-  Redo2Icon,
-  Undo2Icon,
-} from 'lucide-react'
+import { MinusIcon, PencilIcon, PlusIcon, Redo2Icon, Undo2Icon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
@@ -27,6 +19,7 @@ import type { RestBetween } from './model/player-machine'
 import { chordEvents, chordVoicing, noteEvents, type SynthEvent } from './model/synth-schedule'
 import { usePractice } from './practice-context'
 import { leaveFix, showHud, usePracticeUi } from './practice-store'
+import { PlayMark } from './transport'
 
 // Fix mode (12 §4, 27 §3.7.4; s47 direction §7), loaded when it is entered: the queue of unsure
 // spots and the selection J / K / E (and the pedal) move through it; the player handed over to the
@@ -359,11 +352,11 @@ export function FixDock() {
       role="toolbar"
       aria-label={m['practice.transport']()}
       data-slot="fix-dock"
-      className="flex h-20 shrink-0 items-center gap-3 border-t border-border bg-background px-4"
+      className="flex h-18 shrink-0 items-center gap-3 px-4 pb-2"
     >
       <TransportButton
         tone="primary"
-        icon={playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
+        icon={<PlayMark playing={playing} />}
         label={
           playing || bar === undefined || endBar === undefined
             ? playing

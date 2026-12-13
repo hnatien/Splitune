@@ -1,10 +1,9 @@
 import { pcOfName } from '@splitune/music-core'
-import { Link } from '@tanstack/react-router'
-import { ALargeSmallIcon, EllipsisIcon, KeyboardIcon } from 'lucide-react'
+import { ALargeSmallIcon, EllipsisIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
-import { Button, buttonVariants } from '@/ui/button'
+import { Button } from '@/ui/button'
 import { chordText } from '@/ui/chord-chip'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { isPhone, type PracticeLayout } from './layout'
@@ -34,7 +33,7 @@ const FixPill = lazy(() => import('./fix-mode').then((module) => ({ default: mod
 // the title over one meta line "{artist} · {part} · {key} · {bpm} BPM" (the key spelled in the
 // song's own key), the part switcher (27 §3.7.7) and the view tabs in the middle, then the
 // unsure chip, Display and reading
-// (Aa), Keyboard & pedal and More (⋯). Everything here is quiet: no fill at rest, so the music
+// (Aa) and More (⋯, which holds Keyboard & pedal). Everything here is quiet: no fill at rest, so the music
 // below takes the ink. Phones keep back, the view tabs, Aa and ⋯ and nothing else, so nothing
 // overlaps at 375 px; the title is read out there, as in Stage. In Fix mode (§3.7.4) the middle
 // is the "Fixing" pill with Undo and Done, and the bar keeps only Display and More beside it.
@@ -110,15 +109,6 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
             <DisplayPanel />
           </Suspense>
         </Popover>
-        {!phone && !fixing && (
-          <Link
-            to="/settings/keyboard"
-            aria-label={m['nav.keyboard']()}
-            className={buttonVariants({ variant: 'quiet', size: 'icon' })}
-          >
-            <KeyboardIcon aria-hidden />
-          </Link>
-        )}
         <Popover open={moreOpen} onOpenChange={setMoreOpen}>
           <PopoverTrigger
             render={<Button variant="quiet" size="icon" aria-label={m['practice.more']()} />}

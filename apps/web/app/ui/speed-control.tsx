@@ -49,6 +49,9 @@ type SpeedControlProps = {
   compact?: boolean
   /** The presets inline from `2xl` too (tablet transport); the desktop dock leaves them out. */
   inlinePresets?: boolean
+  /** One hairline capsule around the three (the practice deck); a stepper at its limit is then
+   * faint with no dashed edge of its own inside it. */
+  capsule?: boolean
   className?: string
 }
 
@@ -101,6 +104,7 @@ function SpeedControl({
   onOpenChange,
   compact = false,
   inlinePresets = true,
+  capsule = false,
   className,
 }: SpeedControlProps) {
   const [min, max] = advanced ? [25, 200] : [50, 100]
@@ -118,7 +122,14 @@ function SpeedControl({
     set(value + direction * (event.shiftKey ? SPEED_FINE_STEP : SPEED_STEP))
 
   return (
-    <div data-slot="speed-control" className={cn('inline-flex items-center', className)}>
+    <div
+      data-slot="speed-control"
+      className={cn(
+        'inline-flex items-center',
+        capsule && 'rounded-full inset-ring inset-ring-border-strong',
+        className,
+      )}
+    >
       <TransportButton
         icon={<MinusIcon aria-hidden />}
         label={labels.decrease}
@@ -126,6 +137,7 @@ function SpeedControl({
         shortcut={shortcuts?.decrease}
         disabled={value <= min}
         onClick={step(-1)}
+        {...(capsule ? { className: 'disabled:outline-0' } : {})}
       />
       <Popover
         open={shownOpen}
@@ -196,6 +208,7 @@ function SpeedControl({
         shortcut={shortcuts?.increase}
         disabled={value >= max}
         onClick={step(1)}
+        {...(capsule ? { className: 'disabled:outline-0' } : {})}
       />
       {inlinePresets && (
         <div className="ml-2 hidden 2xl:block">

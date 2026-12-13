@@ -10,12 +10,13 @@ import { FocusShell } from '../shell/focus-shell'
 const SLOW_MS = 1000
 
 // Practice loading state (27 §4, 26 §13): the practice screen's own regions as skeletons, so
-// nothing moves when the song arrives. Under the top bar the song map, then the paper with three
-// systems of staff lines and the key row, then the transport at the bottom edge: one 80 px row
-// with Play in the left cluster from 640 px, a status row over two rows of controls on a phone.
-// `slowText` ("Loading your song…") shows in the paper after 1 s. Its own module (route pending
-// components are not code-split); the page passes the text, so the route's entry chunk doesn't
-// carry the message.
+// nothing moves when the song arrives. Under the top bar the paper with three systems of staff
+// lines and the key row, then the play deck as it will stand: an island a gutter in from the
+// edges, the song map on top and the controls under it (Play in the middle from 640 px; a status
+// row over two rows of controls on a phone). The deck rises into place here, once, with the screen;
+// the real one then takes its place without moving. `slowText` ("Loading your song…") shows in
+// the paper after 1 s. Its own module (route pending components are not code-split); the page
+// passes the text, so the route's entry chunk doesn't carry the message.
 export function PracticeLoading({ slowText }: { slowText?: string }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -24,9 +25,6 @@ export function PracticeLoading({ slowText }: { slowText?: string }) {
   }, [])
   return (
     <FocusShell fill>
-      <div data-slot="loading-map" className="shrink-0 border-b border-border px-4 pt-2.5 pb-1.5">
-        <Skeleton className="h-8 rounded-media sm:h-17.5" />
-      </div>
       <div
         aria-busy="true"
         data-slot="loading-paper"
@@ -49,21 +47,36 @@ export function PracticeLoading({ slowText }: { slowText?: string }) {
       <div aria-hidden className="h-9 shrink-0 bg-paper" />
       <div
         aria-hidden
-        data-slot="loading-transport"
-        className="flex shrink-0 flex-col border-t border-border pb-[env(safe-area-inset-bottom)] sm:h-20 sm:flex-row sm:items-center sm:gap-2 sm:px-4"
+        data-slot="loading-deck"
+        className="shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),--spacing(3))] max-sm:px-2 max-sm:pb-[max(env(safe-area-inset-bottom),--spacing(2))]"
       >
-        <div className="flex min-h-14 items-center border-b border-border px-3 sm:hidden">
-          <Skeleton className="h-4 w-40" />
+        <div className="deck-enter rounded-dialog bg-raised shadow-popover inset-ring inset-ring-border">
+          <div data-slot="loading-map" className="px-5 pt-3 max-lg:px-4 max-sm:px-3 max-sm:pt-2">
+            <Skeleton className="h-8 rounded-media sm:h-14" />
+          </div>
+          <div
+            data-slot="loading-transport"
+            className="flex flex-col sm:grid sm:h-18 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-3 sm:px-3 sm:pb-2"
+          >
+            <div className="flex h-13 items-center px-3 sm:hidden">
+              <Skeleton className="h-4 w-40" />
+            </div>
+            <div className="flex h-12 items-center gap-3 px-2 sm:hidden">
+              <Skeleton className="size-target-practice rounded-full" />
+              <Skeleton className="size-target-practice rounded-full" />
+              <Skeleton className="h-target-practice flex-1 rounded-full" />
+            </div>
+            <Skeleton className="h-target-practice w-56 rounded-full max-sm:hidden" />
+            <div className="flex items-center justify-between gap-1 px-2 pt-1 pb-2 sm:gap-2 sm:p-0">
+              <Skeleton className="size-target-practice rounded-full" />
+              <Skeleton className="size-target-practice rounded-full" />
+              <Skeleton className="size-target-play rounded-full" />
+              <Skeleton className="size-target-practice rounded-full" />
+              <Skeleton className="size-target-practice rounded-full sm:invisible" />
+            </div>
+            <Skeleton className="h-target-practice w-48 justify-self-end rounded-full max-sm:hidden" />
+          </div>
         </div>
-        <div className="flex items-center justify-between gap-1 px-2 py-2 sm:contents">
-          <Skeleton className="size-target-practice rounded-full" />
-          <Skeleton className="size-target-practice rounded-full" />
-          <Skeleton className="size-target-play rounded-full" />
-          <Skeleton className="size-target-practice rounded-full" />
-          <Skeleton className="size-target-practice rounded-full max-sm:hidden" />
-        </div>
-        <div className="flex-1 max-sm:hidden" />
-        <Skeleton className="h-target-practice w-40 rounded-full max-sm:hidden" />
       </div>
     </FocusShell>
   )

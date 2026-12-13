@@ -157,12 +157,15 @@ export const Levels: Story = {
       await expect(mark.textDecorationLine).toBe('underline')
       await expect(mark.textDecorationThickness).toBe('2px')
       await expect(sameColour(mark.textDecorationColor, tokenColour('--edited', frame))).toBe(true)
-      // Current: the wash with a 2 px ink line under it, never the wash alone.
+      // Current: the same ink at the larger reading size, on the bare paper. It has no wash and no
+      // line of its own: the strip draws the line under it, which runs out as the next chord comes.
       const current = canvas.getByRole('button', { name: 'C' })
       await expect(current).toHaveAttribute('aria-current', 'true')
-      const line = getComputedStyle(current, '::after')
-      await expect(line.height).toBe('2px')
-      await expect(sameColour(line.backgroundColor, tokenColour('--selected', frame))).toBe(true)
+      await expect(Number.parseFloat(getComputedStyle(current).fontSize)).toBeGreaterThan(
+        Number.parseFloat(getComputedStyle(probably).fontSize),
+      )
+      await expect(sameColour(getComputedStyle(current).backgroundColor, paper)).toBe(true)
+      await expect(getComputedStyle(current, '::after').content).toBe('none')
       // Open in the editor: the 1.5 px ink edge, ≥ 3:1.
       const selected = canvas.getByRole('button', { name: 'B♭, probably' })
       await expect(selected).toHaveAttribute('aria-pressed', 'true')
@@ -302,7 +305,9 @@ export const LegendButton: Story = {
     await expect(getComputedStyle(mark).borderTopStyle).toBe('dashed')
     await userEvent.click(chip)
     // The popover's contents load on first open.
-    const popup = await within(canvasElement.ownerDocument.body).findByRole('dialog')
+    const popup = await within(canvasElement.ownerDocument.body).findByRole('dialog', undefined, {
+      timeout: 10_000,
+    })
     // Popups fade in (26 §10).
     await waitFor(async () => expect(await within(popup).findByText(COPY.legend)).toBeVisible())
     await userEvent.click(within(popup).getByRole('switch', { name: COPY.showUncertainty }))

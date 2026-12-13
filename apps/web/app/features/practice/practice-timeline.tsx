@@ -16,16 +16,15 @@ const WaveformTimeline = lazy(() =>
 // before stems), the unsure hatch, the loop band with keyboard-nudgeable edges, the now-line and
 // the ruler (bar numbers every 8 bars, seconds before the beat is known). Tap seeks to the bar's
 // downbeat and dragging across the map scrubs bar by bar; dragging a loop edge snaps to bars. No section chips until sections exist (s41b), never
-// fake ones. On desktop (`map`) it's the region under the top bar; tablets keep it above the
-// transport and phone landscape keeps only the compact ruler.
+// fake ones. It is the top of the play deck (practice-page.tsx) in every layout, between the two
+// position readouts where there is room; phones keep only the compact ruler.
 
 export function PracticeTimeline({
   compact = false,
-  map = false,
+  className,
 }: {
   compact?: boolean
-  /** Desktop: the song map region under the top bar. */
-  map?: boolean
+  className?: string
 }) {
   const practice = usePractice()
   const { lanes, grid, player, view, audio } = practice
@@ -75,10 +74,7 @@ export function PracticeTimeline({
     <section
       aria-label={m['practice.song_map']()}
       data-slot="song-map"
-      className={cn(
-        'shrink-0',
-        map ? 'border-b border-border px-4 pt-2.5 pb-1.5' : 'px-4 pt-2 md:px-6',
-      )}
+      className={cn('min-w-0 flex-1', className)}
     >
       <Suspense fallback={<div className={height} />}>
         <WaveformTimeline
