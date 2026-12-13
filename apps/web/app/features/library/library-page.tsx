@@ -1,5 +1,5 @@
 import { type LibrarySong, LibrarySort, LibraryStatusFilter } from '@splitune/contracts'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDownIcon, MusicIcon, SearchIcon, SearchXIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -8,6 +8,7 @@ import { m } from '@/lib/i18n'
 import { INSTRUMENTS, type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { useOnline } from '@/lib/use-online'
+import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/ui/button'
 import {
   DropdownMenu,
@@ -20,21 +21,22 @@ import {
 } from '@/ui/dropdown-menu'
 import { EmptyState } from '@/ui/empty-state'
 import { Input } from '@/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select'
 import { InlineError } from '@/ui/status-message'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { WorkerStatus } from '@/ui/worker-status'
 import { ADD_SONG_KEY, useOpenAddSong } from '../import/add-song-state'
 import { isUploading, useUploads } from '../import/upload-store'
 import { AddSongTile } from './add-song-tile'
-import { ContinueBlock } from './continue-card'
+import { LeadSong } from './lead-song'
 import { useLibraryProgress } from './library-progress'
 import { LibrarySkeleton, SongsSkeleton } from './library-skeleton'
 import { type LibraryFilters, libraryQuery, workerStatusQuery } from './queries'
 import { RevisitList } from './revisit-list'
-import { SongMedia } from './song-media'
+import { SongRow } from './song-row'
 import { cardStatus, isInProgress, type SongNeed, songNeed } from './song-status'
 import { SongTile } from './song-tile'
+import { returningSong } from './song-transition'
+import { useGlide } from './use-glide'
 import { WeekStrip } from './week-strip'
 
 type Song = z.infer<typeof LibrarySong>
@@ -47,11 +49,14 @@ const ALL = 'all'
 /** From this many songs the list gets its toolbar: fewer fit on one screen with nothing to find. */
 const TOOLBAR_FROM = 7
 
-const GROUPS: { need: SongNeed; title: () => string }[] = [
-  { need: 'getting_ready', title: () => m['library.group_getting_ready']() },
+/** The songs that can't be played yet, above the shelf: what waits for the learner comes first. */
+const QUEUES: { need: SongNeed; title: () => string }[] = [
   { need: 'needs_you', title: () => m['library.group_needs_you']() },
-  { need: 'ready', title: () => m['library.group_ready']() },
+  { need: 'getting_ready', title: () => m['library.group_getting_ready']() },
 ]
+
+/** The library draws itself in once per visit to the app, not each time the learner comes back. */
+let opened = false
 
 function sortLabel(sort: Sort): string {
   if (sort === 'added') return m['library.sort_added']()
@@ -74,15 +79,15 @@ function statusLabel(status: StatusFilter | undefined): string {
   }
 }
 
-// Library (27 §3.5): the page title, Continue (the last song's waveform with the place the learner
-// stopped, and Resume practice, the page's one filled control), This week as one row across the
-// page, Worth a revisit, then the songs as tiles, three across from 1024 px, two from 640 px and
-// one on phones, grouped by what each song needs (Getting ready, Needs you, Ready to practise),
-// 24 at a time, closing with the tile that adds the next song. The toolbar (instrument, title
-// search, what to show and the sort, all in the URL and each naming its current value) appears
-// once there is something to find: from seven songs, or while a filter is on (one row from 1280 px). The instrument
-// choices are the parts the library's songs have (29 §5). The progress parts read the practice progress
-// (library-progress.tsx, s39).
+// Library (27 §3.5): the title with the week beside it, the song on the stand (the one practised
+// last, its waveform and the page's one filled control), clips worth a revisit, then the songs.
+// Those that can't be played yet are rows (Needs you, Getting ready); the rest are covers on a
+// shelf, five across on a wide screen and two on a phone, 24 at a time, closing with the place for
+// the next song. In its usual order the shelf leaves out the song on the stand, which would be its
+// first. The toolbar (instrument, title search, what to show and the sort, all in the URL and each
+// naming its current value) appears once there is something to find: from seven songs, or while a
+// filter is on. The instrument choices are the parts the library's songs have (29 §5). When songs
+// are sorted, filtered, added or become ready, each travels to its new place (useGlide).
 export function LibraryPage({ search }: { search: LibrarySearch }) {
   const navigate = useNavigate({ from: '/library' })
   const openAddSong = useOpenAddSong()
@@ -90,6 +95,8 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
   const wide = useMediaQuery('(min-width: 640px)')
   const songs = useInfiniteQuery({
     ...libraryQuery(search),
+    // A new filter or sort keeps the songs on screen until its own arrive.
+    placeholderData: keepPreviousData,
     // Rows of songs being analysed refresh themselves; the list catches status changes.
     refetchInterval: (query) =>
       query.state.data?.pages.some((page) =>
@@ -98,12 +105,19 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
         ? 10_000
         : false,
   })
-  // Continue follows the most recently opened song whatever the filters show (the unfiltered first
-  // page: the same request when no filter is on).
-  const recent = useInfiniteQuery({ ...libraryQuery({}), enabled: songs.isSuccess })
-  const last = recent.data?.pages[0]?.items.find((song) => song.last_opened_at !== null)
-  const progress = useLibraryProgress(last)
-  const lead = last && progress.continueCard(last)
+  // The lead follows the most recently opened song whatever the filters show (the unfiltered first
+  // page: the same request when no filter is on). Back from Practice the list is read again, for
+  // the place the learner has just stopped.
+  const recent = useInfiniteQuery({
+    ...libraryQuery({}),
+    enabled: songs.isSuccess,
+    refetchOnMount: returningSong() ? 'always' : true,
+  })
+  const loaded = recent.data?.pages[0]?.items ?? []
+  const last = loaded.find(
+    (song) => song.last_opened_at !== null && songNeed(cardStatus(song, false)) === 'ready',
+  )
+  const progress = useLibraryProgress(last, loaded)
   const items = songs.data?.pages.flatMap((page) => page.items) ?? []
   const anyWaiting = items.some((song) => isInProgress(cardStatus(song, false)))
   const worker = useQuery({ ...workerStatusQuery, enabled: anyWaiting })
@@ -131,14 +145,32 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
   const count = items.length
   const empty = songs.isSuccess && count === 0 && !filtered
 
-  if (songs.isPending && !filtered) return <LibrarySkeleton />
+  const [arriving] = useState(() => !opened)
+  useEffect(() => {
+    opened = true
+  }, [])
 
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    songs: items.filter(
-      (song: Song) => songNeed(cardStatus(song, isUploading(uploads[song.id]))) === group.need,
-    ),
-  })).filter((group) => group.songs.length > 0)
+  const need = (song: Song) => songNeed(cardStatus(song, isUploading(uploads[song.id])))
+  const usual = !filtered && (search.sort ?? 'last_practised') === 'last_practised'
+  const lists = {
+    queues: QUEUES.map((queue) => ({
+      ...queue,
+      songs: items.filter((song) => need(song) === queue.need),
+    })).filter((queue) => queue.songs.length > 0),
+    shelf: items.filter((song) => need(song) === 'ready' && !(usual && song.id === last?.id)),
+    last,
+  }
+  const shown = useGlide(
+    lists,
+    [
+      last?.id,
+      ...lists.queues.flatMap((queue) => [queue.need, ...queue.songs.map((song) => song.id)]),
+      'shelf',
+      ...lists.shelf.map((song) => song.id),
+    ].join(' '),
+  )
+
+  if (songs.isPending && !filtered) return <LibrarySkeleton />
 
   const tools = filtered || songs.hasNextPage === true || count >= TOOLBAR_FROM
   // Every instrument while more songs can still load or a filter hides some; otherwise the parts
@@ -151,12 +183,12 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
         )
   const choices = present.length > 1 || search.instrument ? present : []
 
-  // The tile that adds a song closes the whole list: not a page that has more to load, and not a
+  // The place for the next song closes the whole shelf: not a page that has more to load, and not a
   // filtered view, which shows what was asked for.
-  const closes = (index: number) => index === groups.length - 1 && !filtered && !songs.hasNextPage
+  const closes = !filtered && !songs.hasNextPage
 
   const instrument =
-    choices.length === 0 ? null : wide ? (
+    choices.length === 0 ? null : (
       <ToggleGroup
         aria-label={m['library.filter_instrument']()}
         className="flex-wrap"
@@ -172,31 +204,6 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-    ) : (
-      <Select
-        value={search.instrument ?? ALL}
-        onValueChange={(value) =>
-          setSearch({ instrument: value === ALL ? undefined : (value as InstrumentName) })
-        }
-      >
-        <SelectTrigger aria-label={m['library.filter_instrument']()} className="min-w-0 flex-1">
-          <SelectValue>
-            {(value: string) =>
-              value === ALL
-                ? m['library.all_instruments']()
-                : instrumentLabel(value as InstrumentName)
-            }
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent aria-label={m['library.filter_instrument']()}>
-          <SelectItem value={ALL}>{m['library.all_instruments']()}</SelectItem>
-          {choices.map((value) => (
-            <SelectItem key={value} value={value}>
-              {instrumentLabel(value)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
     )
 
   const showMenu = (
@@ -214,9 +221,11 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
               setSearch({ status: value === ALL ? undefined : (value as StatusFilter) })
             }
           >
-            <DropdownMenuRadioItem value={ALL}>{m['library.filter_all']()}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value={ALL} closeOnClick>
+              {m['library.filter_all']()}
+            </DropdownMenuRadioItem>
             {LibraryStatusFilter.options.map((value) => (
-              <DropdownMenuRadioItem key={value} value={value}>
+              <DropdownMenuRadioItem key={value} value={value} closeOnClick>
                 {statusLabel(value)}
               </DropdownMenuRadioItem>
             ))}
@@ -243,7 +252,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
             }
           >
             {LibrarySort.options.map((value) => (
-              <DropdownMenuRadioItem key={value} value={value}>
+              <DropdownMenuRadioItem key={value} value={value} closeOnClick>
                 {sortLabel(value)}
               </DropdownMenuRadioItem>
             ))}
@@ -254,45 +263,41 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
   )
 
   return (
-    <div className="flex flex-col gap-10 max-sm:gap-8">
-      <h1 className="text-heading">{m['library.title']()}</h1>
+    <div className="flex flex-col gap-12 max-sm:gap-9">
+      <div className="flex flex-col gap-6 max-sm:gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <h1 className="text-display max-sm:text-readout">{m['library.title']()}</h1>
+          {progress.week && <WeekStrip {...progress.week} className="max-sm:w-full" />}
+        </header>
 
-      {workerOffline && <WorkerStatus online={false} text={m['analysis.queued_offline']()} />}
+        {workerOffline && <WorkerStatus online={false} text={m['analysis.queued_offline']()} />}
 
-      {(lead || progress.week) && (
-        <div className="flex flex-col gap-8">
-          {last && lead && (
-            <ContinueBlock
-              song={lead.summary}
-              media={<SongMedia lead song={last} bars={wide ? 96 : 48} />}
-              chart={lead.chart}
-              renderLink={({ className, children }) => (
-                <Link
-                  to="/songs/$songId/practice"
-                  params={{ songId: last.id }}
-                  className={className}
-                >
-                  {children}
-                </Link>
-              )}
-            />
-          )}
-          {progress.week && <WeekStrip days={progress.week.days} stats={progress.week.stats} />}
-        </div>
-      )}
+        {shown.last && (
+          <LeadSong
+            key={shown.last.id}
+            song={shown.last}
+            summary={progress.lead(shown.last)}
+            wide={wide}
+            draw={arriving}
+          />
+        )}
+      </div>
 
       {/* Phones keep the songs close to the top: no revisit rows (27 §3.5 Phone). */}
       {wide && progress.revisit.length > 0 && (
         <RevisitList
           clips={progress.revisit}
-          renderLink={(clip) => {
+          renderLink={(clip, { className, children }) => {
             const target = progress.revisit.find((r) => r.id === clip.id)
             return (
               <Link
                 to="/songs/$songId/practice"
                 params={{ songId: target?.songId ?? '' }}
                 search={{ loop: target?.loop, tab: 'progress' }}
-              />
+                className={className}
+              >
+                {children}
+              </Link>
             )
           }}
         />
@@ -322,7 +327,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
           }
         />
       ) : (
-        <section aria-labelledby="songs-title" className="flex flex-col gap-5">
+        <section aria-labelledby="songs-title" className="flex flex-col gap-8">
           <h2 id="songs-title" className="sr-only">
             {m['library.songs_heading']()}
           </h2>
@@ -331,7 +336,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
             role="search"
             className={tools ? 'flex flex-col gap-3 xl:flex-row xl:items-center' : 'hidden'}
           >
-            {wide && instrument}
+            {instrument}
             <div className="flex flex-wrap items-center gap-2 xl:ml-auto xl:flex-nowrap">
               <div className="relative min-w-0 flex-1 max-sm:basis-full sm:max-w-80 xl:w-60 xl:flex-none">
                 <SearchIcon
@@ -347,8 +352,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </div>
-              {!wide && instrument}
-              <div className="flex items-center gap-1 sm:ml-auto">
+              <div className="flex flex-wrap items-center gap-1 max-sm:-ml-3 sm:ml-auto">
                 {filtered && count > 0 && (
                   <Button variant="quiet" size="sm" onClick={clearFilters}>
                     <XIcon aria-hidden />
@@ -380,35 +384,66 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
               action={<Button onClick={clearFilters}>{m['library.clear_filters']()}</Button>}
             />
           ) : (
-            <div className="flex flex-col gap-10">
-              {groups.map((group, index) => (
+            <>
+              {shown.queues.length > 0 && (
+                <div className="grid gap-x-12 gap-y-8 lg:auto-cols-fr lg:grid-flow-col">
+                  {shown.queues.map((queue) => (
+                    <section
+                      key={queue.need}
+                      aria-label={queue.title()}
+                      data-need={queue.need}
+                      className="flex min-w-0 flex-col gap-1"
+                    >
+                      <h3 className="text-title">{queue.title()}</h3>
+                      <ul
+                        className={cn(
+                          'm-0 grid list-none gap-x-12 p-0',
+                          shown.queues.length === 1 && queue.songs.length > 1 && 'lg:grid-cols-2',
+                        )}
+                      >
+                        {queue.songs.map((song) => (
+                          <SongRow
+                            key={song.id}
+                            song={song}
+                            workerOffline={workerOffline}
+                            unavailable={!online}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              )}
+              {(shown.shelf.length > 0 || closes) && (
                 <section
-                  key={group.need}
-                  aria-label={group.title()}
-                  data-need={group.need}
-                  className="flex flex-col gap-3"
+                  aria-label={m['library.group_ready']()}
+                  data-need="ready"
+                  className="flex flex-col gap-4"
                 >
-                  <header className="flex items-center gap-2">
-                    <h3 className="text-label-sm text-muted-foreground">{group.title()}</h3>
-                    <span className="text-caption text-faint-foreground tabular-nums">
-                      {group.songs.length}
-                    </span>
-                  </header>
-                  <ul className="m-0 grid list-none gap-x-6 gap-y-8 p-0 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.songs.map((song) => (
+                  {shown.shelf.length > 0 && (
+                    <h3 className="text-title">{m['library.group_ready']()}</h3>
+                  )}
+                  <ul
+                    className={cn(
+                      'stagger-children m-0 grid list-none grid-cols-2 gap-x-4 gap-y-7 p-0 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 lg:grid-cols-4',
+                      // A handful of songs fills its row with larger covers.
+                      shown.shelf.length > 3 && 'xl:grid-cols-5',
+                    )}
+                  >
+                    {shown.shelf.map((song, index) => (
                       <SongTile
                         key={song.id}
                         song={song}
-                        bars={48}
-                        workerOffline={workerOffline}
+                        index={index}
+                        enter={arriving}
                         unavailable={!online && cardStatus(song, false).kind !== 'ready'}
                       />
                     ))}
-                    {closes(index) && <AddSongTile wide={wide} />}
+                    {closes && <AddSongTile wide={wide} alone={shown.shelf.length === 0} />}
                   </ul>
                 </section>
-              ))}
-            </div>
+              )}
+            </>
           )}
 
           {songs.hasNextPage && (

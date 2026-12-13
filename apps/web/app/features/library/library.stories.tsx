@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { meQuery } from '@/lib/session'
 import { expectTargets } from '@/ui/story-kit'
@@ -26,12 +26,12 @@ import { libraryQuery, statsQuery, workerStatusQuery } from './queries'
 import { RevisitList } from './revisit-list'
 import { WeekStrip } from './week-strip'
 
-// Library screen states (27 §3.5, §4): Continue (the last song's waveform with the place the
-// learner stopped, its clip, notes and sparkline), This week as a row across the page, Worth a
-// revisit, and the songs as tiles grouped by what each needs, every status a glyph and words; a
-// tile's picture (the video's still, the waveform, the instrument's drawing), the small library
-// with no toolbar, phone and tablet, empty, no results, loading, load error, offline and the
-// worker-offline line, in Dark and Light.
+// Library screen states (27 §3.5, §4): the song on the stand (its cover, its waveform as the place
+// to start from, its clip and notes), the week beside the title, Worth a revisit, the songs that
+// can't be played yet as rows, and the rest as covers on a shelf; a cover's picture (the video's
+// still, the waveform round the instrument, the bare groove), the small library with no toolbar,
+// phone and tablet, empty, no results, loading, load error, offline and the worker-offline line, in
+// Dark and Light.
 const meta = {
   title: 'Screens/Library',
   parameters: { layout: 'fullscreen' },
@@ -119,8 +119,8 @@ const waveform = (n: number) =>
     return Math.round(Math.min(1, x > 0.96 ? 0.08 : shape * grain) * 100)
   })
 
-// What the library's pictures need, on top of the shared fixtures: the songs that were opened
-// have a waveform and the place the learner stopped; the rest show their instrument's drawing.
+// What the library's covers need, on top of the shared fixtures: the songs that were opened have a
+// waveform and the place the learner stopped; the rest have the bare groove.
 const STOPPED_AT = [71, 0, 0, 150, 30, 190]
 const SONGS = LIBRARY.map((entry, index) =>
   entry.last_opened_at === null
@@ -131,7 +131,7 @@ const SONGS = LIBRARY.map((entry, index) =>
         player_state: { position_s: STOPPED_AT[index] ?? 0 },
       },
 )
-// A song added by a video link: its tile is the video's still.
+// A song added by a video link: its cover is the video's still.
 const LINKED = {
   ...(SONGS[3] as (typeof SONGS)[number]),
   id: '00000000-0000-4000-8000-000000000099',
@@ -183,7 +183,7 @@ const populated = () => (
 const main = (canvasElement: HTMLElement) =>
   within(canvasElement.querySelector('main') as HTMLElement)
 
-/** The titles of the tiles in one group, by its name. */
+/** The titles of the songs in one group, by its name. */
 const groupTitles = (canvasElement: HTMLElement, name: string) =>
   [
     ...within(canvasElement)
@@ -191,10 +191,14 @@ const groupTitles = (canvasElement: HTMLElement, name: string) =>
       .querySelectorAll('[data-slot=song-tile-title]'),
   ].map((title) => title.textContent)
 
-/** Each tile's line that explains its state is shown whole: it wraps under the title, never cut off. */
+/** A song's entry, on the shelf or in a queue, by the start of its title. */
+const entry = (canvas: ReturnType<typeof within>, title: RegExp) =>
+  canvas.getByRole('link', { name: title }).closest('[data-song]') as HTMLElement
+
+/** The line that explains a song's state is shown whole: it wraps under the title, never cut off. */
 const linesWhole = async (canvasElement: HTMLElement) => {
   const lines = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot=song-status-line]')]
-  await expect(lines.length).toBeGreaterThan(3)
+  await expect(lines.length).toBeGreaterThan(2)
   for (const line of lines) {
     await expect(line.scrollWidth, line.textContent ?? '').toBeLessThanOrEqual(line.clientWidth)
     await expect(getComputedStyle(line).textOverflow).not.toBe('ellipsis')
@@ -204,10 +208,9 @@ const linesWhole = async (canvasElement: HTMLElement) => {
 const playPopulated: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   await expect(await canvas.findByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
-  // Every status is a glyph and words (26 §12.2), never a tinted pill.
+  // Every state is a glyph and words (26 §12.2), never a tinted pill.
   for (const label of [
-    'Ready',
-    'Analysing 3/8',
+    'Isolating your part',
     'Queued',
     'Chords only',
     'Partial',
@@ -219,64 +222,61 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
     await expect(words.closest('[data-slot=status]')?.querySelector('svg')).not.toBeNull()
   }
   await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
-  // Tiles are grouped by what each song needs (27 §3.5), each group in the list's order.
-  await expect(groupTitles(canvasElement, 'Getting ready')).toEqual([
-    'Walking bass in F',
-    'Campfire strumming',
-  ])
+  // A song that is simply ready says nothing: being on the shelf in colour is how it says so.
+  await expect(canvas.queryByText('Ready')).toBeNull()
+  // What can't be played yet is a row, what can is a cover, each in the list's order. The song on
+  // the stand would be the shelf's first, so the shelf leaves it out.
   await expect(groupTitles(canvasElement, 'Needs you')).toEqual([
     'Old practice take',
     'Corrupted voice memo',
     'Song from the bus',
   ])
+  await expect(groupTitles(canvasElement, 'Getting ready')).toEqual([
+    'Walking bass in F',
+    'Campfire strumming',
+  ])
   await expect(groupTitles(canvasElement, 'Ready to practise')).toEqual([
-    'Riff in A minor',
     'Ballad with a capo',
     expect.stringMatching(/^Indie Rock/),
   ])
-  // Continue: the most recently opened song, its waveform with the place the learner stopped,
-  // its clip and bars, what it works towards and the 30-day sparkline (27 §3.5), with no box.
-  const continueBlock = canvas.getByRole('region', { name: 'Pick up where you left off' })
-  const lead = within(continueBlock)
-  const map = continueBlock.querySelector('[data-slot=song-media]') as HTMLElement
-  await expect(map).toHaveAttribute('data-shows', 'waveform')
-  await expect(map.querySelectorAll('[data-slot=waveform-bars] > span')).toHaveLength(96)
-  await expect(lead.getByText('1:11 · you stopped here')).toBeVisible()
-  await expect(continueBlock.querySelector('img')).toBeNull()
+  // The song on the stand: the one opened last, with its clip and what it works towards.
+  const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
+  const lead = within(stand)
   await expect(lead.getByRole('heading', { level: 2, name: 'Riff in A minor' })).toBeVisible()
-  await expect(lead.getByText('Chorus riff', { selector: 'strong' })).toBeVisible()
-  await expect(lead.getByText(/bars 17–20 · yesterday, 24\smin$/)).toBeVisible()
+  await expect(lead.getByText(/^Guitar · yesterday, 24\smin$/)).toBeVisible()
+  await expect(lead.getByText('Chorus riff, bars 17–20')).toBeVisible()
   await expect(lead.getByText(/^Ladder at 75\s% → 100\s%$/)).toBeVisible()
-  await expect(lead.getByText('Best clean 85 %')).toBeVisible()
-  await expect(lead.getByText("Yesterday's first clean pass: 70 %")).toBeVisible()
-  await expect(
-    lead.getByRole('img', { name: 'Best clean speed rose from 60 to 85 percent over 9 sessions' }),
-  ).toBeVisible()
-  // This week: figures and seven day bars, never a streak or a missed day.
+  await expect(lead.getByText(/^Best clean 85\s%$/)).toBeVisible()
+  await expect(lead.getByText(/^Yesterday's first clean pass: 70\s%$/)).toBeVisible()
+  // Its waveform opens at the place the learner stopped, the clip marked over it.
+  await expect(lead.getByRole('slider', { name: 'Where to start' })).toHaveAttribute(
+    'aria-valuetext',
+    '1:11 of 3:34',
+  )
+  await expect(stand.querySelector('[data-slot=start-point-clip]')).not.toBeNull()
+  // This week: the time, what it came to and seven day bars, never a streak or a missed day.
   const week = within(canvas.getByRole('region', { name: 'This week' }))
   await expect(week.getByRole('img', { name: 'Practised on 4 of the last 7 days' })).toBeVisible()
-  await expect(week.getByText('+10 %')).toBeVisible()
-  await expect(week.getByText('on Chorus riff')).toBeVisible()
-  await expect(week.getByText('1 h 14')).toBeVisible()
+  await expect(week.getByText(/^1\sh 14 this week$/)).toBeVisible()
+  await expect(week.getByText(/clean passes · \+10\s% on Chorus riff$/)).toBeVisible()
   await expect(canvasElement.textContent).not.toMatch(/streak|missed|in a row/i)
   // Worth a revisit: three clips, the newest first, each opening Practice on its bars.
   const revisit = within(canvas.getByRole('region', { name: 'Worth a revisit' }))
   const links = revisit.getAllByRole('link')
   await expect(links.map((link) => link.textContent)).toEqual([
-    expect.stringMatching(/^Bridge bendsBallad with a capo · 6 days ago · best 65\s%$/),
-    expect.stringMatching(/^Bars 9–12Indie Rock .* · best 90\s%$/),
-    expect.stringMatching(/^Solo runOld practice take · .* · best 55\s%$/),
+    'Bridge bends',
+    'Bars 9–12',
+    'Solo run',
   ])
+  await expect(revisit.getByText(/^Ballad with a capo · 6 days ago · best 65\s%$/)).toBeVisible()
   await expect(links[0]).toHaveAttribute(
     'href',
     `/songs/${songId(4)}/practice?loop=3-4&tab=progress`,
   )
   // What each state means and what to do, beside it.
-  await expect(canvas.getAllByText('Opens when the analysis has finished').length).toBeGreaterThan(
-    0,
-  )
+  await expect(canvas.getByText('Opens when the analysis has finished')).toBeVisible()
   await expect(canvas.getByText('Add stems + tab with a Full analysis')).toBeVisible()
-  await settled(await canvas.findByText(/Isolating your part · about \d+ min left/))
+  await settled(await canvas.findByText(/^About \d+ min left$/))
   await settled(await canvas.findByText(/This didn't use an analysis\./))
   await linesWhole(canvasElement)
   await expect(
@@ -285,37 +285,26 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
   await expect(
     canvas.getByRole('button', { name: 'Re-create stems: Old practice take' }),
   ).toBeVisible()
-  // A tile's picture: the waveform once the song has been opened, with the length and how far
-  // the learner got; the instrument's drawing before that. A song that isn't playable carries its
-  // state on the picture.
-  const tile = (title: RegExp) =>
-    canvas.getByRole('link', { name: title }).closest('[data-slot=song-tile]') as HTMLElement
-  const ballad = tile(/^Ballad with a capo/)
-  const picture = ballad.querySelector('[data-slot=song-media]') as HTMLElement
-  await expect(picture).toHaveAttribute('data-shows', 'waveform')
-  await expect(within(picture).getByText('3:34')).toBeVisible()
-  await expect(within(picture).queryByText('Chords only')).toBeNull()
-  const walking = tile(/^Walking bass in F/)
-  const waiting = walking.querySelector('[data-slot=song-media]') as HTMLElement
-  await expect(waiting).toHaveAttribute('data-shows', 'drawing')
-  await expect(within(waiting).getByText('Analysing 3/8')).toBeVisible()
-  // Three tiles share a row from 1024 px.
-  const ready = [
-    ...canvas.getByRole('region', { name: 'Ready to practise' }).querySelectorAll('li'),
-  ].map((item) => item.getBoundingClientRect().top)
-  await expect(new Set(ready.slice(0, 3)).size).toBe(1)
-  // The list closes with the tile that adds the next song, which is not a second filled control.
+  // A cover: the waveform once the song has been opened, and grey while it can't be played.
+  const cover = (title: RegExp) =>
+    entry(canvas, title).querySelector('[data-slot=song-cover]') as HTMLElement
+  await expect(cover(/^Ballad with a capo/)).toHaveAttribute('data-shows', 'groove')
+  await expect(cover(/^Ballad with a capo/)).not.toHaveAttribute('data-waiting')
+  await expect(cover(/^Walking bass in F/)).toHaveAttribute('data-waiting')
+  const box = cover(/^Ballad with a capo/).getBoundingClientRect()
+  await expect(Math.abs(box.width - box.height)).toBeLessThan(1)
+  // The shelf closes with the place for the next song, which is not a second filled control.
   const add = canvas.getByRole('button', { name: /^Add a song/ })
   await expect(add).toHaveAttribute('aria-keyshortcuts', 'A')
-  await expect(add.closest('ul')).toBe(
-    canvas.getByRole('link', { name: /^Indie Rock/ }).closest('ul'),
+  await expect(add.closest('ul')).toBe(entry(canvas, /^Indie Rock/).closest('ul'))
+  // A whole entry opens Practice; its menu is a 44 px target above it.
+  await expect(canvas.getByRole('link', { name: /^Ballad with a capo/ })).toHaveAttribute(
+    'href',
+    `/songs/${songId(4)}/practice`,
   )
-  // The whole tile opens Practice; its own controls are 44 px targets above it.
-  const riff = canvas.getByRole('link', { name: /^Riff in A minor/ })
-  await expect(riff).toHaveAttribute('href', `/songs/${songId(1)}/practice`)
   await expectTargets(canvas.getAllByRole('button', { name: /^More for / }))
-  // Resume practice is the page's one filled control.
-  const resume = canvas.getByRole('link', { name: 'Resume practice' })
+  // Resume is the page's one filled control (the play disc on a cover is only its hover).
+  const resume = canvas.getByRole('link', { name: 'Resume at 1:11' })
   await expect(resume).toHaveAttribute('href', `/songs/${songId(1)}/practice`)
   const ink = document.createElement('span')
   ink.className = 'bg-primary'
@@ -345,25 +334,34 @@ export const PopulatedDaylightIncreasedContrast: Story = {
   globals: { ...DAYLIGHT, contrast: 'more' },
 }
 
-// Phones (27 §3.5 Phone): one tile per row at the screen's width; the instrument filter is a menu;
-// no revisit rows.
+// Phones (27 §3.5 Phone): two covers to a row; an action takes its own line under a row's words; no
+// revisit rows.
 const playPhone: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   const walking = await canvas.findByRole('link', { name: /^Walking bass in F/ })
-  const row = walking.closest('[data-slot=song-tile]') as HTMLElement
-  await expect(within(row).getByText('Analysing 3/8')).toBeVisible()
+  const row = walking.closest('[data-slot=song-row]') as HTMLElement
+  await expect(within(row).getByText('Isolating your part')).toBeVisible()
   await expect(row.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth - 40)
   await expect(walking.scrollWidth).toBeLessThanOrEqual(walking.clientWidth)
-  await settled(await canvas.findByText(/This didn't use an analysis\./))
+  const reason = await canvas.findByText(/This didn't use an analysis\./)
+  await settled(reason)
+  await expect(
+    canvas.getByRole('button', { name: 'Try again: Corrupted voice memo' }).getBoundingClientRect()
+      .top,
+  ).toBeGreaterThanOrEqual(reason.getBoundingClientRect().bottom)
   await linesWhole(canvasElement)
   await expect(canvas.getByRole('region', { name: 'Pick up where you left off' })).toBeVisible()
-  // Resume practice takes the row's width on a phone.
-  const resume = canvas.getByRole('link', { name: 'Resume practice' })
-  await expect(resume.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth - 40)
+  // Resume takes the panel's width on a phone.
+  const resume = canvas.getByRole('link', { name: 'Resume at 1:11' })
+  await expect(resume.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth - 80)
   await expect(canvas.getByRole('img', { name: 'Practised on 4 of the last 7 days' })).toBeVisible()
   await expect(canvas.queryByRole('region', { name: 'Worth a revisit' })).toBeNull()
-  await expect(canvas.getByRole('combobox', { name: 'Instrument' })).toBeVisible()
+  await expect(canvas.getByRole('group', { name: 'Instrument' })).toBeVisible()
   await expect(canvas.getByRole('searchbox', { name: 'Filter by title' })).toBeVisible()
+  const tops = [entry(canvas, /^Ballad with a capo/), entry(canvas, /^Indie Rock/)].map(
+    (tile) => tile.offsetTop,
+  )
+  await expect(tops[0]).toBe(tops[1])
   // Nothing is wider than the screen.
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 }
@@ -374,26 +372,85 @@ export const PopulatedPhoneDaylight: Story = {
   globals: { ...PHONE, ...DAYLIGHT },
 }
 
-// Tablet: no rail, two tiles to a row.
+// Tablet: no rail, three covers to a row.
 export const PopulatedTablet: Story = {
   render: populated,
   globals: TABLET,
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
-    const row = (await canvas.findByRole('link', { name: /^Walking bass in F/ })).closest(
-      '[data-slot=song-tile]',
-    ) as HTMLElement
-    await expect(within(row).getByText('Analysing 3/8')).toBeVisible()
-    const tops = [...(row.parentElement as HTMLElement).children].map(
-      (item) => item.getBoundingClientRect().top,
-    )
-    await expect(tops[0]).toBe(tops[1])
+    await canvas.findByRole('link', { name: /^Walking bass in F/ })
+    const shelf = entry(canvas, /^Ballad with a capo/).parentElement as HTMLElement
+    const tops = [...shelf.children].map((item) => (item as HTMLElement).offsetTop)
+    await expect(tops).toHaveLength(3)
+    await expect(new Set(tops).size).toBe(1)
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   },
 }
 export const PopulatedTabletDaylight: Story = {
   ...PopulatedTablet,
   globals: { ...TABLET, ...DAYLIGHT },
+}
+
+// The waveform is where to start from (27 §3.5): a slider that opens at the place the learner
+// stopped. The button says where practice will begin, and its link carries that place.
+const playStartPoint: Story['play'] = async ({ canvasElement }) => {
+  const canvas = main(canvasElement)
+  const slider = await canvas.findByRole<HTMLInputElement>('slider', { name: 'Where to start' })
+  await expect(canvas.getByRole('link', { name: 'Resume at 1:11' })).toBeVisible()
+  const move = (seconds: number) => fireEvent.change(slider, { target: { value: String(seconds) } })
+  await move(120)
+  const start = await canvas.findByRole('link', { name: 'Start from 2:00' })
+  await expect(start).toHaveAttribute('href', `/songs/${songId(1)}/practice?at=120`)
+  await expect(slider).toHaveAttribute('aria-valuetext', '2:00 of 3:34')
+  // Back near the place the learner stopped means exactly that place.
+  await move(72)
+  await expect(await canvas.findByRole('link', { name: 'Resume at 1:11' })).toHaveAttribute(
+    'href',
+    `/songs/${songId(1)}/practice`,
+  )
+  // The keyboard: arrows move it, and Enter starts.
+  await move(150)
+  slider.focus()
+  await userEvent.keyboard('{Enter}')
+  await waitFor(() =>
+    expect(canvasElement.querySelector('[data-testid=search]')).toHaveTextContent('150'),
+  )
+}
+const startPoint = () => (
+  <AppStory path="/library" seed={seed()}>
+    <Screen />
+    <SearchProbe />
+  </AppStory>
+)
+export const StartPoint: Story = { render: startPoint, play: playStartPoint }
+export const StartPointDaylight: Story = {
+  render: startPoint,
+  play: playStartPoint,
+  globals: DAYLIGHT,
+}
+
+// A song's menu opens from its ⋯ button, and under the pointer on a right-click anywhere on it.
+export const SongMenu: Story = {
+  render: populated,
+  play: async ({ canvasElement }) => {
+    const canvas = main(canvasElement)
+    await canvas.findByRole('link', { name: /^Ballad with a capo/ })
+    const tile = entry(canvas, /^Ballad with a capo/)
+    const box = tile.getBoundingClientRect()
+    const at = { clientX: box.left + 40, clientY: box.top + 60 }
+    fireEvent.contextMenu(tile, at)
+    const menu = await within(document.body).findByRole('menu')
+    const item = within(menu).getByRole('menuitem', { name: 'Practise from the start' })
+    await waitFor(() => expect(item).toBeVisible())
+    await expect(item).toHaveAttribute('href', `/songs/${songId(4)}/practice?at=0`)
+    await expect(Math.abs(menu.getBoundingClientRect().left - at.clientX)).toBeLessThan(24)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
+    await userEvent.click(canvas.getByRole('button', { name: 'More for Ballad with a capo' }))
+    await expect(
+      await within(document.body).findByRole('menuitem', { name: 'Delete song' }),
+    ).toBeInTheDocument()
+  },
 }
 
 // The filters come from the router here, so the instrument pills and the Show and sort menus
@@ -435,8 +492,7 @@ export const Filters: Story = {
     await waitFor(() => expect(canvas.getByTestId('search').textContent).toContain('"failed"'))
     await expect(await canvas.findByRole('button', { name: 'Show: Failed' })).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: /^Sort by: / }))
-    // Looked for in the page, not in "the" menu: the Show menu is still there while it fades
-    // out, and was sometimes taken for the Sort menu.
+    // Looked for in the page, not in "the" menu: the Show menu is still there while it fades out.
     await userEvent.click(
       await within(document.body).findByRole('menuitemradio', { name: 'Title' }),
     )
@@ -444,13 +500,14 @@ export const Filters: Story = {
   },
 }
 
-// Parts (29 §5, §6): what an analysis found is on the tile and in the filter. The shared fixture's
+// Parts (29 §5, §6): what an analysis found is said with the song and in the filter. The shared fixture's
 // songs have no part list, so the story adds one here.
 const first = SONGS[0] as (typeof SONGS)[number]
 const fourth = SONGS[3] as (typeof SONGS)[number]
 const BAND_SONGS = [
-  { ...first, parts: ['guitar' as const, 'bass' as const, 'vocals' as const] },
-  ...SONGS.slice(1),
+  ...SONGS.slice(0, 3),
+  { ...fourth, parts: ['guitar' as const, 'bass' as const, 'vocals' as const] },
+  ...SONGS.slice(4),
 ]
 
 /** A song analysed once says how many parts it has, and the filter lists every part a song has:
@@ -463,15 +520,12 @@ export const Parts: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
-    const tile = (await canvas.findByRole('link', { name: /^Riff in A minor/ })).closest(
-      '[data-slot=song-tile]',
-    ) as HTMLElement
-    await expect(within(tile).getByText('Guitar · 3 parts')).toBeVisible()
+    await canvas.findByRole('link', { name: /^Ballad with a capo/ })
+    await expect(
+      within(entry(canvas, /^Ballad with a capo/)).getByText(/^Guitar · 3 parts/),
+    ).toBeVisible()
     // A song with no part list keeps "{part}" alone.
-    const ballad = canvas
-      .getByRole('link', { name: /^Ballad with a capo/ })
-      .closest('[data-slot=song-tile]') as HTMLElement
-    await expect(ballad).not.toHaveTextContent(/parts/)
+    await expect(entry(canvas, /^Indie Rock/)).not.toHaveTextContent(/parts/)
     const pills = within(canvas.getByRole('group', { name: 'Instrument' }))
     await expect(pills.getAllByRole('button').map((pill) => pill.textContent)).toEqual([
       'All',
@@ -504,8 +558,8 @@ const AGAIN_SONGS = [
 ]
 type Run = NonNullable<(typeof SONGS)[number]['latest_analysis']>
 
-/** Being analysed again is not "Getting ready": the tile stays with the songs to practise, with
- * its picture and "Ready", and one line says what is being worked out. */
+/** Being analysed again is not "Getting ready": the song stays where it is played from, with its own
+ * cover, and one line says what is being worked out. */
 export const AnalysedAgain: Story = {
   render: () => (
     <AppStory path="/library" seed={seed(AGAIN_SONGS)}>
@@ -516,7 +570,6 @@ export const AnalysedAgain: Story = {
     const canvas = main(canvasElement)
     await canvas.findByRole('heading', { level: 1, name: 'Library' })
     await expect(groupTitles(canvasElement, 'Ready to practise')).toEqual([
-      'Riff in A minor',
       'Ballad with a capo',
       expect.stringMatching(/^Indie Rock/),
     ])
@@ -524,21 +577,16 @@ export const AnalysedAgain: Story = {
       'Walking bass in F',
       'Campfire strumming',
     ])
-    const tile = (title: RegExp) =>
-      canvas.getByRole('link', { name: title }).closest('[data-slot=song-tile]') as HTMLElement
-    const riff = tile(/^Riff in A minor/)
+    const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
     await expect(
-      within(riff).getByText('Finding the other parts. You can keep practising.'),
+      within(stand).getByText('Finding the other parts. You can keep practising.'),
     ).toBeVisible()
-    // The state is a glyph and words under the title, and the picture is the song's own.
-    const state = within(riff).getByText('Ready').closest('[data-slot=status]') as HTMLElement
-    await expect(state.querySelector('svg')).not.toBeNull()
-    const picture = riff.querySelector('[data-slot=song-media]') as HTMLElement
-    await expect(picture).toHaveAttribute('data-shows', 'waveform')
-    await expect(picture.contains(state)).toBe(false)
+    await expect(within(stand).getByRole('link', { name: 'Resume at 1:11' })).toBeVisible()
+    const ballad = entry(canvas, /^Ballad with a capo/)
     await expect(
-      within(tile(/^Ballad with a capo/)).getByText('Analysing again. You can keep practising.'),
+      within(ballad).getByText('Analysing again. You can keep practising.'),
     ).toBeVisible()
+    await expect(ballad.querySelector('[data-slot=song-cover]')).not.toHaveAttribute('data-waiting')
     // Nothing offers a second analysis while one runs.
     await userEvent.click(canvas.getByRole('button', { name: 'More for Riff in A minor' }))
     const menu = within(await within(document.body).findByRole('menu'))
@@ -626,8 +674,8 @@ export const NoResults: Story = {
   },
 }
 
-// The skeleton is the final layout: the title, Continue (the waveform well beside its words),
-// This week as its row, a group head and tiles in the songs' grid.
+// The skeleton is the final layout: the title, the song on the stand, a heading and the shelf's
+// covers.
 const loading = () => (
   <AppStory path="/library">
     <AppShell me={ME}>
@@ -641,14 +689,13 @@ const playLoading: Story['play'] = async ({ canvasElement }) => {
   const list = canvas.getByRole('list', { name: 'Loading your library' })
   await expect(list).toHaveAttribute('aria-busy', 'true')
   const root = canvasElement.querySelector('main') as HTMLElement
-  const week = root.querySelector('[data-slot=week-skeleton]') as HTMLElement
-  await expect(week.querySelectorAll('[data-slot=skeleton]').length).toBeGreaterThan(7)
-  await expect(root.querySelector('[data-slot=continue-skeleton]')).not.toBeNull()
-  // A group head over the tiles, as the loaded list has, and the grid's columns for this width.
+  await expect(root.querySelector('[data-slot=lead-skeleton]')).not.toBeNull()
+  // A heading over the covers, as the loaded list has, and the grid's columns for this width.
   await expect(list.previousElementSibling?.querySelector('[data-slot=skeleton]')).not.toBeNull()
-  // offsetTop: the tiles rise in (26 §10), and a transform under way moves their rectangles.
+  // offsetTop: the covers rise in (26 §10), and a transform under way moves their rectangles.
   const tops = [...list.children].map((item) => (item as HTMLElement).offsetTop)
-  const columns = window.innerWidth >= 1024 ? 3 : window.innerWidth >= 640 ? 2 : 1
+  const columns =
+    window.innerWidth >= 1280 ? 5 : window.innerWidth >= 1024 ? 4 : window.innerWidth >= 640 ? 3 : 2
   await expect(new Set(tops.slice(0, columns)).size).toBe(1)
   await expect(tops[columns]).toBeGreaterThan(tops[0] as number)
 }
@@ -656,8 +703,8 @@ export const Loading: Story = { render: loading, play: playLoading }
 export const LoadingDaylight: Story = { render: loading, play: playLoading, globals: DAYLIGHT }
 export const LoadingPhone: Story = { render: loading, play: playLoading, globals: PHONE }
 
-// A library that fits on one screen (27 §3.5): no toolbar, since there is nothing to find, and
-// the tile that adds the next song right beside the songs.
+// A library that fits on one screen (27 §3.5): no toolbar, since there is nothing to find. Its one
+// song is on the stand, so the shelf is the place for the next one, across the page.
 const few = () => (
   <AppStory path="/library" seed={seed(SONGS.slice(0, 1))}>
     <Screen />
@@ -665,7 +712,7 @@ const few = () => (
 )
 const playFew: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
-  await expect(await canvas.findByRole('link', { name: 'Riff in A minor' })).toBeVisible()
+  await expect(await canvas.findByRole('heading', { name: 'Riff in A minor' })).toBeVisible()
   await expect(canvas.queryByRole('search')).toBeNull()
   await expect(canvas.queryByRole('searchbox')).toBeNull()
   await expect(canvas.queryByRole('group', { name: 'Instrument' })).toBeNull()
@@ -674,48 +721,70 @@ const playFew: Story['play'] = async ({ canvasElement }) => {
   const add = canvas.getByRole('button', { name: /^Add a song/ })
   await expect(add).toBeVisible()
   await expect(within(add).getByText(/paste a link, or record it\.$/)).toBeVisible()
-  await expect(canvas.getByRole('link', { name: 'Resume practice' })).toBeVisible()
+  const list = add.closest('ul') as HTMLElement
+  await expect(add.getBoundingClientRect().width).toBeCloseTo(list.getBoundingClientRect().width, 0)
+  await expect(canvas.getByRole('link', { name: 'Resume at 1:11' })).toBeVisible()
 }
 export const Few: Story = { render: few, play: playFew }
 export const FewDaylight: Story = { render: few, play: playFew, globals: DAYLIGHT }
 export const FewPhone: Story = { render: few, play: playFew, globals: PHONE }
 
-// A song added by a video link shows the video's still. When the still can't be had (offline, a
-// video that has gone), the tile falls back to the song's waveform.
+// A song added by a video link has the video's still for its cover, and on the stand the still also
+// lights the panel. When it can't be had (offline, a video that has gone), the cover falls back to
+// the song's waveform.
 const linked = () => (
   <AppStory path="/library" seed={seed([SONGS[0] as (typeof SONGS)[number], LINKED])}>
     <Screen />
   </AppStory>
 )
-const linkedPicture = async (canvasElement: HTMLElement) => {
-  const tile = (
-    await main(canvasElement).findByRole('link', { name: 'Big Buck Bunny theme' })
-  ).closest('[data-slot=song-tile]') as HTMLElement
-  return tile.querySelector('[data-slot=song-media]') as HTMLElement
+const linkedCover = async (canvasElement: HTMLElement) => {
+  const canvas = main(canvasElement)
+  await canvas.findByRole('link', { name: 'Big Buck Bunny theme' })
+  return entry(canvas, /^Big Buck Bunny theme/).querySelector(
+    '[data-slot=song-cover]',
+  ) as HTMLElement
 }
 export const VideoStill: Story = {
   render: linked,
   play: async ({ canvasElement }) => {
-    const picture = await linkedPicture(canvasElement)
-    const still = picture.querySelector('img')
+    const cover = await linkedCover(canvasElement)
+    const still = cover.querySelector('img')
     // The still is decorative, and it comes from the one image host the CSP allows. Without a
     // network (the test run) it has already given way to the waveform.
     if (still) {
       await expect(still).toHaveAttribute('alt', '')
       await expect(still).toHaveAttribute('src', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')
-    } else await expect(picture).toHaveAttribute('data-shows', 'waveform')
-    await expect(within(picture).getByText('3:34')).toBeVisible()
+    } else await expect(cover).toHaveAttribute('data-shows', 'groove')
   },
 }
 export const VideoStillDaylight: Story = { ...VideoStill, globals: DAYLIGHT }
+const linkedLead = () => (
+  <AppStory path="/library" seed={seed([LINKED])}>
+    <Screen />
+  </AppStory>
+)
+const playLinkedLead: Story['play'] = async ({ canvasElement }) => {
+  const canvas = main(canvasElement)
+  await expect(await canvas.findByRole('heading', { name: 'Big Buck Bunny theme' })).toBeVisible()
+  const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
+  // The light is the picture's colour alone: a blend that keeps the panel's own lightness, so no
+  // picture can take the words' contrast away.
+  const light = stand.querySelector<HTMLElement>('.song-light')
+  if (light) await expect(getComputedStyle(light).mixBlendMode).toBe('color')
+}
+export const VideoStillLead: Story = { render: linkedLead, play: playLinkedLead }
+export const VideoStillLeadDaylight: Story = {
+  render: linkedLead,
+  play: playLinkedLead,
+  globals: DAYLIGHT,
+}
 export const VideoStillGone: Story = {
   render: linked,
   play: async ({ canvasElement }) => {
-    const picture = await linkedPicture(canvasElement)
-    picture.querySelector('img')?.dispatchEvent(new Event('error'))
-    await waitFor(() => expect(picture).toHaveAttribute('data-shows', 'waveform'))
-    await expect(picture.querySelector('img')).toBeNull()
-    await expect(within(picture).getByText('3:34')).toBeVisible()
+    const cover = await linkedCover(canvasElement)
+    cover.querySelector('img')?.dispatchEvent(new Event('error'))
+    await waitFor(() => expect(cover).toHaveAttribute('data-shows', 'groove'))
+    await expect(cover.querySelector('img')).toBeNull()
   },
 }
 
@@ -767,22 +836,28 @@ const WEEK = [
   { letter: 'S', minutes: 0 },
   { letter: 'S', minutes: 24 },
 ]
+const coverOf = (instrument: (typeof SONGS)[number]['instrument']) => ({
+  instrument,
+  source_url: null,
+  duration_s: null,
+  player_state: {},
+})
 const CLIPS = [
   {
     id: 'c1',
-    instrument: 'guitar' as const,
+    song: coverOf('guitar'),
     clip: 'Bridge bends',
     meta: 'Northbound Lights · 6 days ago · best 65 %',
   },
   {
     id: 'c2',
-    instrument: 'bass' as const,
+    song: coverOf('bass'),
     clip: 'Walking line',
     meta: 'Low Tide Waltz · 9 days ago · best 90 %',
   },
   {
     id: 'c3',
-    instrument: 'piano' as const,
+    song: coverOf('piano'),
     clip: 'Left hand intro',
     meta: 'Copper Sky · 12 days ago · best 55 %',
   },
@@ -790,18 +865,14 @@ const CLIPS = [
 const progressSections = () => (
   <AppStory>
     <div className="flex max-w-library flex-col gap-10 p-6">
-      <WeekStrip
-        days={WEEK}
-        stats={[
-          { value: '1 h 20', label: 'practised' },
-          { value: '23', label: 'clean passes' },
-          { value: '+10 %', label: 'on Chorus riff' },
-        ]}
-      />
+      <WeekStrip days={WEEK} total="1 h 20" notes={['23 clean passes', '+10 % on Chorus riff']} />
       <RevisitList
         clips={CLIPS}
-        // biome-ignore lint/a11y/useAnchorContent: the row fills the link with its title and meta
-        renderLink={(clip) => <a href={`#${clip.id}`} />}
+        renderLink={(clip, { className, children }) => (
+          <a href={`#${clip.id}`} className={className}>
+            {children}
+          </a>
+        )}
       />
     </div>
   </AppStory>

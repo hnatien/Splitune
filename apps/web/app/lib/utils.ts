@@ -15,7 +15,7 @@ const twMerge = extendTailwindMerge({
         'control',
       ],
       shadow: ['popover', 'dialog'],
-      radius: ['media', 'field', 'panel', 'dialog'],
+      radius: ['media', 'cover', 'field', 'panel', 'dialog'],
       text: [
         'kbd',
         'caption',
@@ -40,7 +40,7 @@ const twMerge = extendTailwindMerge({
         'read-label',
       ],
       font: ['reading'],
-      ease: ['standard', 'enter', 'exit'],
+      ease: ['standard', 'enter', 'exit', 'glide'],
     },
   },
 })

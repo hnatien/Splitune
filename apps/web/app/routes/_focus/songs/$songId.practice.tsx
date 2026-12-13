@@ -24,6 +24,8 @@ const Search = z.object({
     .optional()
     .catch(undefined),
   tab: z.enum(['loop', 'mix', 'progress', 'fix']).optional().catch(undefined),
+  // Seconds into the song: the place picked on the library's waveform (27 §3.5).
+  at: z.coerce.number().min(0).optional().catch(undefined),
   // Onboarding's steps 4–5 over an example song (27 §3.3).
   guide: z.boolean().optional().catch(undefined),
 })

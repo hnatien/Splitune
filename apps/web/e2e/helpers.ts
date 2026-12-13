@@ -123,7 +123,7 @@ const BLANK_PNG =
 /**
  * A song added by a video link asks the video site for its still in the library (27 §3.5). The
  * tests' video does not exist and they don't call out: answer with a blank image, which the tile
- * treats as no still, so it shows the waveform or the instrument's drawing.
+ * treats as no still, so it shows the song's waveform or a bare groove.
  */
 export async function stubVideoStills(page: Page) {
   await page.route('https://i.ytimg.com/**', (route) =>

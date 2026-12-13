@@ -123,6 +123,7 @@
   /* Shape (§9): controls are pills (`rounded-full`); every other radius is named by what it
      rounds, and a child's never exceeds its parent's. */
   --radius-media: 0.375rem;
+  --radius-cover: 0.75rem;
   --radius-field: 0.625rem;
   --radius-panel: 0.875rem;
   --radius-dialog: 1.25rem;
@@ -131,6 +132,27 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0, 0, 0, 1);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  /* A spring with no bounce (0.35 s response, settled after --duration-glide), for things that
+     travel from one place to another: a song to its new place, the waveform to the song map. */
+  --ease-glide: linear(
+    0,
+    0.113,
+    0.317,
+    0.512,
+    0.667,
+    0.779,
+    0.857,
+    0.909,
+    0.943,
+    0.964,
+    0.978,
+    0.987,
+    0.992,
+    0.995,
+    0.997,
+    0.998,
+    1
+  );
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 
   /*
@@ -191,7 +213,7 @@
 
   /* Content widths (§7): Library, Settings, Pricing, Home sections, onboarding, forms, reading,
      a plain page and the bare system pages. */
-  --container-library: 1080px;
+  --container-library: 1200px;
   --container-settings: 880px;
   --container-pricing: 1040px;
   --container-marketing: 1240px;
@@ -327,6 +349,7 @@
   --duration-base: 200ms;
   --duration-slow: 300ms;
   --duration-slower: 400ms;
+  --duration-glide: 500ms;
   --stagger: 40ms;
 
   --z-sticky: 10;
@@ -422,6 +445,7 @@
   --duration-base: 0ms;
   --duration-slow: 0ms;
   --duration-slower: 0ms;
+  --duration-glide: 0ms;
   --stagger: 0ms;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -430,6 +454,7 @@
     --duration-base: 0ms;
     --duration-slow: 0ms;
     --duration-slower: 0ms;
+    --duration-glide: 0ms;
     --stagger: 0ms;
   }
 }

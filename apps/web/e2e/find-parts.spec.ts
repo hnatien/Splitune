@@ -121,10 +121,10 @@ test('an older song finds its other parts and stays practisable meanwhile', asyn
   expect(errors).toEqual([])
 })
 
-test('the library lists it with the songs to practise, not under Getting ready', async () => {
+test('the library keeps it as the song to pick up, not under Getting ready', async () => {
   await page.goto('/library')
-  const ready = page.getByRole('region', { name: 'Ready to practise' })
-  await expect(ready.getByRole('link', { name: 'Older riff' })).toBeVisible()
+  const stand = page.getByRole('region', { name: 'Pick up where you left off' })
+  await expect(stand.getByRole('heading', { level: 2, name: 'Older riff' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Getting ready' })).toHaveCount(0)
   expect(errors).toEqual([])
 })

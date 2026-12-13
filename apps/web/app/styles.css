@@ -65,50 +65,140 @@ html {
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: view-transition reduced motion */
 
-/* Library re-sorts, filters and grid/list switches (27 §3.5) run as a "library-reorder" view
-   transition. Only during one does each entry get its own name, so cards glide to their new place
-   while other navigations keep the plain cross-fade. Engines without transition types never
-   match the first rule and just cross-fade. */
+/* The library rearranging itself (27 §3.5): sorting, filtering, a new song, a song that became
+   ready. It runs as a "library-reorder" view transition (use-glide.ts), and only during one does
+   every cover and every caption have its own name, so each travels to its new place; a small grey
+   cover in a row grows into the one on the shelf. Other navigations keep the plain cross-fade, and
+   engines without transition types never match the first rule. */
 html:active-view-transition-type(library-reorder) [data-vt-song] {
   view-transition-name: var(--vt-song);
   view-transition-class: song-entry;
 }
 ::view-transition-group(.song-entry) {
-  animation-duration: var(--duration-slower);
-  animation-timing-function: var(--ease-standard);
+  animation-duration: var(--duration-glide);
+  animation-timing-function: var(--ease-glide);
 }
-/* A card and its row are one entry changing shape (matched geometry): the frame springs between
-   the two boxes while both images keep their own size, pinned top-left (where tile and title sit
-   in both layouts) and clipped to the frame, so nothing is stretched to the other's aspect ratio.
-   The old image leaves quickly and the new one arrives just behind it. */
+/* Nothing is stretched to the other picture's shape: each keeps its own size, pinned top-left. */
 ::view-transition-old(.song-entry) {
-  height: 100%;
-  overflow: clip;
-  object-fit: none;
-  object-position: left top;
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-exit);
 }
 ::view-transition-new(.song-entry) {
-  height: 100%;
-  overflow: clip;
-  object-fit: none;
-  object-position: left top;
   animation-duration: var(--duration-slow);
-  animation-delay: var(--duration-fast);
   animation-timing-function: var(--ease-enter);
 }
 
-/* The grid/list control animates its own capsule (ToggleGroup `capsule`), so during the reorder it
-   is shown live only: a cross-fade from the snapshot would leave a ghost capsule behind. */
-html:active-view-transition-type(library-reorder) [data-vt-view-toggle] {
-  view-transition-name: library-view-toggle;
+/* Opening a song (song-transition.ts): the pressed cover comes towards the learner and is gone,
+   while the waveform it was started from travels to the place of the song map at the top of
+   Practice. Coming back plays the same the other way. The header gives up its own name meanwhile:
+   Practice renders it anew once the song is there, which would end the transition early. */
+html:active-view-transition-type(song-open) header {
+  view-transition-name: none;
 }
-::view-transition-old(library-view-toggle) {
+html:active-view-transition-type(song-open) [data-opening] [data-slot="song-cover"],
+html:active-view-transition-type(song-close) [data-opening] [data-slot="song-cover"] {
+  view-transition-name: song-cover;
+}
+html:active-view-transition-type(song-open) [data-opening] [data-slot="start-point"],
+html:active-view-transition-type(song-close) [data-opening] [data-slot="start-point"],
+html:active-view-transition-type(song-open) [data-slot="song-wave-place"],
+html:active-view-transition-type(song-close) [data-slot="song-map"] {
+  view-transition-name: song-wave;
+}
+/* Both pages are dense: the one being left is gone before the other is fully there. */
+html:active-view-transition-type(song-open)::view-transition-old(root),
+html:active-view-transition-type(song-close)::view-transition-old(root) {
+  animation-duration: var(--duration-fast);
+  animation-timing-function: var(--ease-exit);
+}
+html:active-view-transition-type(song-open)::view-transition-new(root),
+html:active-view-transition-type(song-close)::view-transition-new(root) {
+  animation-duration: var(--duration-slow);
+  animation-delay: var(--duration-fast);
+  animation-fill-mode: both;
+  animation-timing-function: var(--ease-enter);
+}
+::view-transition-group(song-wave) {
+  z-index: 1;
+  animation-duration: var(--duration-glide);
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(song-wave) {
+  height: 100%;
+  animation-duration: var(--duration-slow);
+}
+::view-transition-new(song-wave) {
+  height: 100%;
+  animation-duration: var(--duration-slower);
+}
+::view-transition-old(song-cover):only-child {
+  animation: song-cover-out var(--duration-slower) var(--ease-standard) both;
+}
+::view-transition-new(song-cover):only-child {
+  animation: song-cover-in var(--duration-glide) var(--ease-glide) both;
+}
+@keyframes song-cover-out {
+  to {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+@keyframes song-cover-in {
+  from {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+/* The light a song's cover throws on the stand (lead-song.tsx): the still blurred until only its
+   colour is left, then blended as colour alone. The panel keeps its own lightness, so text on it
+   keeps its contrast over any picture, and a black-and-white cover leaves the panel neutral. */
+.song-light {
+  filter: blur(5rem) saturate(2);
+  mix-blend-mode: color;
+  opacity: 0.6;
+  transform: scale(1.4);
+}
+[data-appearance="light"] .song-light {
+  opacity: 0.9;
+}
+[data-contrast="more"] .song-light {
   display: none;
 }
-::view-transition-new(library-view-toggle) {
-  animation: none;
+@media (prefers-contrast: more) {
+  :root:not([data-contrast]) .song-light {
+    display: none;
+  }
+}
+
+/* The waveform draws itself in from the left, once, as the library opens. */
+.wave-draw {
+  animation: wave-draw calc(var(--duration-slower) * 2) var(--ease-standard) backwards;
+}
+@keyframes wave-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: scaleY(0.4);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The slider over the waveform is invisible and one pixel of thumb, so the place under the pointer
+   is the place it picks. */
+.start-point-range {
+  appearance: none;
+}
+.start-point-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.start-point-range::-moz-range-thumb {
+  width: 1px;
+  height: 100%;
+  border: 0;
 }
 
 /* Home's entrance (27 §3.1), once on arrival: the headline and the lead are simply there (the
