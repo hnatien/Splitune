@@ -21,7 +21,7 @@ export function SwitchRow({
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
-  /** Shown before the switch (a level readout, a key cap). */
+  /** Shown before the switch (a level readout). */
   aside?: React.ReactNode
   className?: string
 }) {

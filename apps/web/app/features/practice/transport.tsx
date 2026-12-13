@@ -476,9 +476,8 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         aria-label={m['practice.transport']()}
         data-slot="transport"
         data-layout="compact"
-        // Two rows leave no room for key caps; the keys still work and are named to AT. A phone
-        // keeps the click in the Mix tab and uses the device's volume; wider screens have room.
-        className="flex shrink-0 flex-col border-t border-border bg-background pb-[env(safe-area-inset-bottom)] [&_[data-slot=kbd]]:hidden"
+        // A phone keeps the click in the Mix tab and uses the device's volume; wider screens have room.
+        className="flex shrink-0 flex-col border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
       >
         <div data-slot="transport-status" className="border-b border-border px-3">
           <div className="relative mx-auto flex min-h-14 w-full max-w-xl items-center gap-2">
@@ -525,8 +524,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.transport']()}
       data-slot="transport"
       data-layout="wide"
-      // Key caps need the room a docked panel needs: they show from 1180 px.
-      className="relative flex h-20 shrink-0 items-center gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom)] max-[1180px]:[&_[data-slot=kbd]]:hidden"
+      className="relative flex h-20 shrink-0 items-center gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom)]"
     >
       <Hud className="bottom-full left-1/2 mb-0.5 -translate-x-1/2" />
       <fieldset

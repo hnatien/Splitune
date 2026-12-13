@@ -2,7 +2,6 @@ import { PIANO_HANDS, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
-import { Kbd } from '@/ui/kbd'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { handsLabel } from './display-options'
 import { keyLabel } from './input-mapper'
@@ -120,9 +119,6 @@ function ViewSwitch({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <Kbd aria-hidden className="pointer-coarse:hidden max-lg:hidden">
-        {keyLabel('v')}
-      </Kbd>
     </div>
   )
 }

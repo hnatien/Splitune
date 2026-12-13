@@ -24,7 +24,7 @@ import { TransportButton } from './transport-button.tsx'
 
 // Doc 26 §8, §12.2 TransportButton and SpeedControl, s47 direction §6: Play is the one filled
 // control, a 64 px ink circle; every other control is a quiet 48 px circle (a pill once a label
-// or key cap shows). On and active are the 1.5 px ink edge, never a fill; disabled keeps a ≥ 3:1
+// shows). On and active are the 1.5 px ink edge, never a fill; disabled keeps a ≥ 3:1
 // edge and says why.
 const meta = { title: 'Kit/TransportButton' } satisfies Meta
 export default meta
@@ -132,7 +132,7 @@ export const Default: Story = {
   },
 }
 
-/** A touch pointer drops the key caps, so every icon-only control is a 48 px circle. */
+/** Every icon-only control is a 48 px circle. */
 export const CirclesOnTouch: Story = {
   render: Dock,
   globals: { density: 'practice', distance: 'floor', pointer: 'coarse' },
@@ -147,8 +147,8 @@ export const CirclesOnTouch: Story = {
   },
 }
 
-/** Fine pointers print each key under Play's icon and beside the others'. */
-export const KeyCaps: Story = {
+/** Each key is named to assistive tech and in the tooltip, never printed on the control. */
+export const KeysNamedNotPrinted: Story = {
   render: Dock,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -160,13 +160,8 @@ export const KeyCaps: Story = {
     ] as const) {
       const control = canvas.getByRole('button', { name })
       await expect(control).toHaveAttribute('aria-keyshortcuts', key)
-      await expect(within(control).getByText(key)).toBeVisible()
+      await expect(control.querySelector('kbd')).toBeNull()
     }
-    // Play's cap reads on the ink: it is drawn in the paper colour.
-    const cap = within(canvas.getByRole('button', { name: 'Play' })).getByText('Space')
-    await expect(
-      sameColour(getComputedStyle(cap).color, tokenColour('--primary-foreground', cap)),
-    ).toBe(true)
   },
 }
 

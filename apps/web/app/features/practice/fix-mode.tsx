@@ -12,13 +12,11 @@ import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
-import { Kbd } from '@/ui/kbd'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { TransportButton } from '@/ui/transport-button'
 import { barLabel, barsLabel } from './fix-cards'
 import { useFix } from './fix-store'
 import { FixSynth } from './fix-synth'
-import { keyLabel } from './input-mapper'
 import { useCorrections } from './model/corrections'
 import { FIX_LISTEN, type FixListen, listensToSynth } from './model/fix-listen'
 import { buildQueue, type Spot, spotFor, stepSpot } from './model/fix-queue'
@@ -278,8 +276,8 @@ export function FixPill({ onDone = leaveFix }: { onDone?: () => void }) {
 
 // The key line under the notation in Fix mode: what the marks mean, as samples drawn the way the
 // notation draws them (ink digits; unsure a dashed edge and "?", probably a dotted edge, edited an
-// underline), and the keys. The full editor adds its own: ← / → for notes and Delete.
-export function FixKey({ editor = false }: { editor?: boolean }) {
+// underline).
+export function FixKey() {
   const { music, view } = usePractice()
   const sample =
     'inline-flex min-w-6 items-center justify-center rounded-media px-0.5 font-reading-mono leading-5 text-foreground'
@@ -292,16 +290,6 @@ export function FixKey({ editor = false }: { editor?: boolean }) {
     const notes = new Set(view.notes.filter((n) => n.confidence === 'low').map((n) => n.id))
     return wrongOneIn([...low(chords, music.displayChords), ...low(notes, music.tab?.notes ?? [])])
   }, [music, view])
-  const keys: [string[], string][] = [
-    [[keyLabel('j'), keyLabel('k')], m['fix.key_keys']()],
-    [[keyLabel('y')], m['fix.key_accept']()],
-    ...(editor
-      ? ([
-          [[keyLabel('ArrowLeft'), keyLabel('ArrowRight')], m['fix.key_notes']()],
-          [[m['fix.key_delete']()], m['editor.delete_note']()],
-        ] as [string[], string][])
-      : []),
-  ]
   return (
     <div
       data-slot="fix-key"
@@ -334,14 +322,6 @@ export function FixKey({ editor = false }: { editor?: boolean }) {
         </span>
         <span>{m['practice.edited']()}</span>
       </span>
-      {keys.map(([caps, text]) => (
-        <span key={text} className="inline-flex items-center gap-1.5 pointer-coarse:hidden">
-          {caps.map((cap) => (
-            <Kbd key={cap}>{cap}</Kbd>
-          ))}
-          <span>{text}</span>
-        </span>
-      ))}
     </div>
   )
 }

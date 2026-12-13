@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
-import { Kbd } from '@/ui/kbd'
 import { hasSwitcher, type PartList } from './model/parts'
 
 // The part switcher (27 §3.7.7, 29 §6): the song's present parts in the top bar, beside the views
@@ -30,8 +29,8 @@ const either = (words: string[]) =>
 export interface PartSwitcherProps {
   list: PartList
   current: InstrumentName
-  /** The key of "Next part", printed beside the switcher on fine pointers. */
-  shortcut?: string
+  /** The key of "Next part", named to assistive tech. */
+  shortcut?: string | undefined
   /** The other parts of an older song are being found. */
   finding?: boolean
   onChoose: (instrument: InstrumentName) => void
@@ -53,7 +52,12 @@ export function PartSwitcher({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="quiet" size="md" aria-label={m['practice.part_named']({ part })} />
+            <Button
+              variant="quiet"
+              size="md"
+              aria-label={m['practice.part_named']({ part })}
+              shortcut={shortcut}
+            />
           }
         >
           {part}
@@ -116,11 +120,6 @@ export function PartSwitcher({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {shortcut && (
-        <Kbd aria-hidden className="pointer-coarse:hidden max-lg:hidden">
-          {shortcut}
-        </Kbd>
-      )}
     </div>
   )
 }

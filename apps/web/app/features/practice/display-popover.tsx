@@ -10,7 +10,6 @@ import {
 } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
-import { Kbd } from '@/ui/kbd'
 import { Label } from '@/ui/label'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { Slider } from '@/ui/slider'
@@ -49,11 +48,6 @@ function SwitchRow({
       <Label htmlFor={id} className="flex-1">
         {label}
       </Label>
-      {shortcut && (
-        <Kbd aria-hidden className="pointer-coarse:hidden">
-          {shortcut}
-        </Kbd>
-      )}
     </div>
   )
 }

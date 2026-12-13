@@ -66,7 +66,7 @@ async function expectMode(page: Page, mode: Mode) {
 }
 
 /** The accessible name (or text) of the focused element; empty when nothing is focused. A
- * transport control's printed key cap is aria-hidden beside its name, so it is left out. */
+ * transport control's printed label is aria-hidden beside its name, so it is left out. */
 const focusedName = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement

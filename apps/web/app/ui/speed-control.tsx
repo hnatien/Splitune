@@ -1,14 +1,13 @@
 import { MinusIcon, PlusIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { Kbd } from '@/ui/kbd'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { LadderIcon } from '@/ui/speed-ladder'
 import { TransportButton } from '@/ui/transport-button'
 
 // Doc 26 §12.2, 27 §5.3, s47 direction §6–§7: − / readout / +, the steppers quiet 48 px circles
-// (5 %, 1 % with Shift) with their key caps. The readout is "70 %" over "70 BPM" in tabular
-// figures and a fixed width, so the transport never moves as the speed changes; it opens the speed
+// (5 %, 1 % with Shift). The readout is "70 %" over "70 BPM" in tabular figures and a fixed
+// width, so the transport never moves as the speed changes; it opens the speed
 // panel (presets and a typed field, focused on open, so S → type → Enter sets a speed). While the
 // speed ladder is on, the readout says so on the control: the ladder mark and its goal after the
 // BPM ("72 BPM · → 100"). The presets may also sit inline from `2xl` (tablet transport).
@@ -38,7 +37,7 @@ type SpeedControlProps = {
     /** The typed field's name, e.g. "Speed in percent"; defaults to `speed`. */
     field?: string
   }
-  /** Key caps: −/+ steppers and the key that opens the panel ("S"). */
+  /** Keys, named to assistive tech: −/+ steppers and the key that opens the panel ("S"). */
   shortcuts?: { decrease?: string; increase?: string; open?: string }
   /**
    * The panel's open state, for opening it from a key (`S`); uncontrolled when omitted. On open
@@ -170,11 +169,6 @@ function SpeedControl({
               )}
             </span>
           </span>
-          {shortcuts?.open && (
-            <Kbd aria-hidden className="pointer-coarse:hidden">
-              {shortcuts.open}
-            </Kbd>
-          )}
         </PopoverTrigger>
         <Suspense fallback={null}>
           <SpeedPanel

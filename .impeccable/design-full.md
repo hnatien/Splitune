@@ -401,7 +401,7 @@ Calm pills that grow to their target with a transparent border.
 - **Quiet:** no fill and no ring, secondary text; hover fills one step and the text turns ink. Bar links, icon buttons, close buttons.
 - **Selected:** an "on" state, the 1.5 px ink edge. **Destructive:** red text and ring, red surface on hover; **destructive solid** for confirmed deletes only. **Link:** ink text, underlined, a 2 px decoration on hover.
 - **Press / Focus:** press scales to 0.97; focus is the 2 px ink outline 2 px off the face.
-- **Disabled:** dimmed text, a **dashed** control-edge ring (a solid ring means "on"), no fill, never an opacity fade; "Unavailable" in the accessible name and the reason in words where there is room. **Loading:** keeps the label and adds a spinner after 300 ms. **Shortcut:** prints its key cap inside the button and sets `aria-keyshortcuts`.
+- **Disabled:** dimmed text, a **dashed** control-edge ring (a solid ring means "on"), no fill, never an opacity fade; "Unavailable" in the accessible name and the reason in words where there is room. **Loading:** keeps the label and adds a spinner after 300 ms. **Shortcut:** sets `aria-keyshortcuts`; the key is not printed.
 
 ### Toggles and Tabs
 - **Toggle, ToggleGroup:** pills side by side with no track, secondary text at rest. On is the 1.5 px ink edge; `invert` fills with the ink for the S and M letter toggles; `dot` adds a hollow dot that fills.
@@ -432,7 +432,7 @@ Calm pills that grow to their target with a transparent border.
 `Kbd`: JetBrains Mono 11 px, 20 px tall, a flat 1 px strong-hairline edge, no fill, 6 px corners, secondary text; hidden on coarse pointers. Home's "keys that run a session" use the same flat cap enlarged (32 px tall, field radius, label size, ink). A key cap is never drawn raised or bevelled.
 
 ### Transport and Practice Controls
-Quiet 48 px controls with their key caps; Play is the 64 px filled ink circle. Icons are Lucide at a 1.8 stroke (20 px in controls, 16 in small ones), filled glyphs only for Play and Pause. The playhead, loop edges and the beat-now dot are the ink; the current bar and the loop band are one grey step off the ground under an ink line. The pass prompt sits in the transport, never on the notation. The pedal HUD is one quiet line on the raised layer naming the source and the action, confirming every key, tap and pedal press within 100 ms.
+Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled ink circle. Icons are Lucide at a 1.8 stroke (20 px in controls, 16 in small ones), filled glyphs only for Play and Pause. The playhead, loop edges and the beat-now dot are the ink; the current bar and the loop band are one grey step off the ground under an ink line. The pass prompt sits in the transport, never on the notation. The pedal HUD is one quiet line on the raised layer naming the source and the action, confirming every key, tap and pedal press within 100 ms.
 
 ### Stem Rows and the Song Map
 - **StemRow:** a stem's 4 px colour rule beside its name, inverted S and M letter toggles, a fader and a readout in words.
@@ -470,7 +470,7 @@ One column on the bare page, nothing framed, rising in once. The title at Displa
 - **Do** draw every "now" mark (playhead, loop edges, current beat, current tab line) in the ink.
 - **Do** pair every status or confidence colour with words, shape or hatch, and check Dark, Light and Stage at both contrast levels.
 - **Do** keep interactive targets at 44 px browse, 48 px practice, 64 px Play, with the painted face inside a transparent border and no face under 36 px.
-- **Do** print the key cap on every practice control and confirm every key, tap and pedal press within 100 ms.
+- **Do** list every practice key in the shortcuts overlay (and the transport's tooltips), never on the control, and confirm every key, tap and pedal press within 100 ms.
 - **Do** use Figtree with tabular figures for interface numbers; keep JetBrains Mono for key caps, tab digits and practice readouts.
 - **Do** separate sections with whitespace and rows with a 1 px hairline.
 - **Do** use the motion tokens: 100 / 200 / 300 / 400 ms (`--duration-fast` to `--duration-slower`), 500 ms with the glide curve (`--duration-glide`, a spring with no bounce) for something that travels to a new place, a 40 ms stagger, the standard, enter and exit curves, animating only `transform` and `opacity`, all zero under reduced motion; the playhead follows the audio clock and never eases.

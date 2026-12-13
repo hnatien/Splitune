@@ -2,7 +2,6 @@ import { RotateCcwIcon } from 'lucide-react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
 import { Button } from '@/ui/button'
-import { Kbd } from '@/ui/kbd'
 import { MixPresetList } from '@/ui/mix-preset-group'
 import { NumberField } from '@/ui/number-field'
 import { PanelSection } from '@/ui/panel'
@@ -11,7 +10,6 @@ import { PopoverContent } from '@/ui/popover-content'
 import { Status } from '@/ui/status'
 import { formatDb, GAIN_RANGE, StemRow } from '@/ui/stem-row'
 import { SwitchRow } from '../common/switch-row'
-import { keyLabel } from './input-mapper'
 import { presetName } from './mix-copy'
 import { CLICK_RANGE, useMixerPrefs } from './mixer-prefs'
 import { type MixPreset, presetOf, presetsFor } from './model/mixer'
@@ -97,16 +95,7 @@ export function MixTab(_: { orientation?: 'horizontal' | 'vertical' }) {
           }))}
         />
       </PanelSection>
-      <PanelSection
-        title={m['mixer.stems']()}
-        action={
-          <span className="flex items-center gap-1.5 text-caption text-muted-foreground pointer-coarse:hidden">
-            <Kbd aria-hidden>{keyLabel('m')}</Kbd>
-            {m['shortcuts.mute_part']()}
-          </span>
-        }
-        className="gap-1"
-      >
+      <PanelSection title={m['mixer.stems']()} className="gap-1">
         {channels.map((channel) => {
           const state = mix[channel.stemId] ?? { gain_db: 0, muted: false, solo: false }
           const set = (patch: Partial<typeof state>) =>

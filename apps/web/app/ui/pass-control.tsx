@@ -4,12 +4,11 @@ import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { CheckDrawIcon } from '@/ui/icons/check-draw'
-import { Kbd } from '@/ui/kbd'
 
 // Doc 26 §12.2, 27 §3.7.1, s47 direction §6–§7: "Not yet" and "Felt clean" — competence
 // evidence, never a score or streak. Two outline pills at the practice target (48), Not yet first
-// and Felt clean second, as the pedal reads them (left means again, right means go), each with
-// its key cap on fine pointers (N, C). It sits inside the transport, never over the music: after
+// and Felt clean second, as the pedal reads them (left means again, right means go); their
+// keys (N, C) work but are not printed. It sits inside the transport, never over the music: after
 // a looped pass (`prompting`) it takes the loop line's place on wide screens, or the full-width
 // status row on phones, as "How was pass 3?" then the pair, fading in. The row wraps, so when
 // the room runs out the question takes its own line above the answers. Otherwise it shows the
@@ -66,11 +65,6 @@ function Answer({
     >
       {icon}
       {compact ? <span className="sr-only">{label}</span> : label}
-      {shortcut && (
-        <Kbd aria-hidden className="pointer-coarse:hidden">
-          {shortcut}
-        </Kbd>
-      )}
     </Button>
   )
 }

@@ -121,7 +121,7 @@ export function StillTransport({ after = 'loop' }: { after?: 'loop' | 'pass' }) 
   return (
     <div
       data-slot="still-transport"
-      className="@container border-t border-border px-2 py-2 max-sm:[&_[data-slot=kbd]]:hidden sm:px-3"
+      className="@container border-t border-border px-2 py-2 sm:px-3"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <div className="flex items-center gap-1">
