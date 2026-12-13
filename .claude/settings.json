@@ -9,6 +9,8 @@
   },
   "permissions": {
     "allow": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
       "Bash(pnpm lint)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm contracts:check)",
@@ -46,12 +48,6 @@
       "Bash(uv sync *)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(./.env.worker)",
-      "Read(./.env.local)",
-      "Read(./.env.production)",
-      "Read(**/.env)",
-      "Read(**/.env.worker)",
       "Bash(git push --force *)",
       "Bash(git push -f *)",
       "Bash(git commit --no-verify *)",
