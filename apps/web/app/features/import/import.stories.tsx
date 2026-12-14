@@ -161,6 +161,12 @@ export const PlusCapReached: Story = {
     await expect(await add.findByText(/You've used this period's 15 full analyses/)).toBeVisible()
     await expect(add.getByRole('radio', { name: /^Lite/ })).toBeChecked()
     await expect(add.queryByRole('button', { name: 'See Plus' })).toBeNull()
+    // The way to more from Plus is Ultra.
+    await userEvent.click(add.getByRole('button', { name: 'See Ultra' }))
+    const body = within(document.body)
+    const sheet = await body.findByRole('dialog', { name: 'Ultra gives you' }, LAZY)
+    // The sheet fades in (26 §10).
+    await waitFor(() => expect(sheet).toBeVisible(), LAZY)
   },
 }
 

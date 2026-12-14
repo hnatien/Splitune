@@ -87,6 +87,8 @@ const Env = z.object({
     .default('USD'),
   BILLING_PRICE_MONTHLY_MINOR: z.coerce.number().int().positive().default(999),
   BILLING_PRICE_YEARLY_MINOR: z.coerce.number().int().positive().default(7999),
+  BILLING_PRICE_ULTRA_MONTHLY_MINOR: z.coerce.number().int().positive().default(1999),
+  BILLING_PRICE_ULTRA_YEARLY_MINOR: z.coerce.number().int().positive().default(15999),
   ENABLE_DEV_CLOCK: flag.default(false),
   ANALYTICS_SALT: z.string().min(16, 'ANALYTICS_SALT must be at least 16 characters'),
 })
@@ -138,6 +140,8 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       priceMinor: {
         paid_monthly: e.BILLING_PRICE_MONTHLY_MINOR,
         paid_yearly: e.BILLING_PRICE_YEARLY_MINOR,
+        ultra_monthly: e.BILLING_PRICE_ULTRA_MONTHLY_MINOR,
+        ultra_yearly: e.BILLING_PRICE_ULTRA_YEARLY_MINOR,
       },
     },
     devClock: e.ENABLE_DEV_CLOCK,

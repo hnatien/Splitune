@@ -19,6 +19,7 @@ import {
   revokeSessions,
   songs,
   stageRuns,
+  subscriptions,
   users,
   youtubeRefs,
 } from '../src/index.ts'
@@ -142,6 +143,7 @@ describe('stems sweeper', () => {
   it('selects only stems inactive for the window, never shared example files', async () => {
     const candidates = await lifecycle.stemsToSweep(maintenance, {
       inactiveBefore: daysAgo(180),
+      now: new Date(),
       limit: 1000,
     })
     const mine = candidates.filter((c) => c.userId === user).map((c) => c.artefactId)
@@ -153,7 +155,11 @@ describe('stems sweeper', () => {
 
   it('marks a sweep once, audits it and stops selecting it', async () => {
     const candidate = (
-      await lifecycle.stemsToSweep(maintenance, { inactiveBefore: daysAgo(180), limit: 1000 })
+      await lifecycle.stemsToSweep(maintenance, {
+        inactiveBefore: daysAgo(180),
+        now: new Date(),
+        limit: 1000,
+      })
     ).find((c) => c.artefactId === stale.stems.id)
     if (!candidate) throw new Error('missing candidate')
     expect(
@@ -164,6 +170,7 @@ describe('stems sweeper', () => {
     )
     const after = await lifecycle.stemsToSweep(maintenance, {
       inactiveBefore: daysAgo(180),
+      now: new Date(),
       limit: 1000,
     })
     expect(after.map((c) => c.artefactId)).not.toContain(stale.stems.id)
@@ -178,6 +185,37 @@ describe('stems sweeper', () => {
     // The library now reports the song's stems as expired.
     const page = await repos.songs.library(user, { limit: 50 })
     expect(page.find((e) => e.song.id === stale.song.id)?.stems).toBe('expired')
+  })
+
+  it('keeps the stems of an account on Ultra, until its period has ended', async () => {
+    const now = new Date()
+    const swept = async (userId: string) =>
+      (
+        await lifecycle.stemsToSweep(maintenance, {
+          inactiveBefore: daysAgo(180),
+          now,
+          limit: 1000,
+        })
+      )
+        .filter((c) => c.userId === userId)
+        .map((c) => c.artefactId)
+    const subscribe = async (plan: 'paid_yearly' | 'ultra_monthly', currentPeriodEnd: Date) => {
+      const userId = await createUser(db)
+      const { stems } = await songWithStems(userId, {
+        lastOpened: daysAgo(200),
+        stemsMade: daysAgo(300),
+      })
+      await db
+        .insert(subscriptions)
+        .values({ userId, provider: 'mock', plan, status: 'active', currentPeriodEnd })
+      return { userId, stems }
+    }
+    const ultra = await subscribe('ultra_monthly', daysAgo(-10))
+    const lapsed = await subscribe('ultra_monthly', daysAgo(1))
+    const plus = await subscribe('paid_yearly', daysAgo(-10))
+    expect(await swept(ultra.userId)).toEqual([])
+    expect(await swept(lapsed.userId)).toEqual([lapsed.stems.id])
+    expect(await swept(plus.userId)).toEqual([plus.stems.id])
   })
 })
 

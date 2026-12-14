@@ -18,7 +18,7 @@ import { Popover, PopoverTrigger } from '@/ui/popover'
 import { PopoverContent } from '@/ui/popover-content'
 import { InlineError } from '@/ui/status-message'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
-import type { Trigger } from '../billing/plans'
+import { nextTier, type Trigger } from '../billing/plans'
 import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { type AddTab, rememberTab, usePendingFile } from './add-song-state'
 import { AnalysisChoice, type AnalysisKind, analysisAvailability } from './analysis-choice'
@@ -392,6 +392,7 @@ export default function AddSongDialog({
         open={upgrade !== undefined}
         onClose={() => setUpgrade(undefined)}
         trigger={upgrade ?? 'cap_full'}
+        tier={nextTier(me)}
         returnPath="/library?add=file"
       />
     </>

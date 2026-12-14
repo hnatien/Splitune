@@ -8,14 +8,25 @@ import { Button, buttonVariants } from '@/ui/button'
 import { Stat, Stats } from '@/ui/stat'
 import { InlineError } from '@/ui/status-message'
 import { SettingRows, SettingSection, SettingsPage } from '../settings/setting-row'
-import { billingClient, periodLine, planName, portalAction, useRefreshMe } from './plans'
+import {
+  billingClient,
+  nextTier,
+  periodLine,
+  planName,
+  portalAction,
+  seeTier,
+  tierName,
+  tierOfMe,
+  useRefreshMe,
+} from './plans'
 import { UpgradeSheet } from './upgrade-sheet'
 
 // Settings → Plan (27 §3.9, §3.10): "Demo billing" said once under the title, then what is left
 // this period as figures (26 §12.2 Stat) with the way to Usage, then the plan between hairlines
 // with the Welcome status or renewal line and its actions: See Plus on Free (the page's one filled
-// control); on Plus, Manage plan with Cancel Plus beside it as the quieter path, or Resume Plus
-// while it is cancelling (14 §4.4: one tap, never a retention maze). Checkout returns land here.
+// control); on a paid plan, Manage plan (then See Ultra on Plus) with Cancel beside it as the
+// quieter path, or Resume while it is cancelling (14 §4.4: one tap, never a retention maze).
+// Checkout returns land here.
 
 // A checkout cancelled from Settings comes back here to say so.
 export const CANCELLED_PATH = '/settings/plan?checkout=cancelled'
@@ -29,7 +40,7 @@ function allowanceStats(me: MeData) {
   return [
     plus
       ? full.cap === null
-        ? undefined
+        ? { value: m['billing.stat_no_limit'](), label: m['settings.plan_full']() }
         : { value: left(full.used, full.cap), label: m['billing.stat_full_left']() }
       : {
           value: left(me.usage.welcome_available ? 0 : 1, 1),
@@ -38,7 +49,7 @@ function allowanceStats(me: MeData) {
     lite.cap === null
       ? { value: m['billing.stat_no_limit'](), label: m['settings.plan_lite']() }
       : { value: left(lite.used, lite.cap), label: m['billing.stat_lite_left']() },
-  ].filter((stat) => stat !== undefined)
+  ]
 }
 
 export function PlanSettings({
@@ -58,6 +69,10 @@ export function PlanSettings({
 
   const subscription = current.subscription
   const plus = current.plan !== 'free' && subscription !== null
+  const tier = tierOfMe(current)
+  // The plan's name in a sentence or on a button; the sheet sells the plan above it.
+  const plan = tier === 'free' ? '' : tierName(tier)
+  const upgrade = nextTier(current)
   const { full, lite } = current.usage
   const resets = (iso: string | null) => (iso ? formatDate(new Date(iso)) : '')
 
@@ -94,10 +109,11 @@ export function PlanSettings({
       {checkout === 'success' && plus && (
         <InlineError
           tone="success"
-          title={m['billing.success']({
-            limit: String(full.cap ?? 0),
-            date: resets(full.resets_at),
-          })}
+          title={
+            full.cap === null
+              ? m['billing.success_ultra']()
+              : m['billing.success']({ limit: String(full.cap), date: resets(full.resets_at) })
+          }
         />
       )}
       {checkout === 'cancelled' && (
@@ -129,7 +145,12 @@ export function PlanSettings({
                   <p className="text-body-sm text-muted-foreground">{periodLine(current)}</p>
                   {subscription.status === 'past_due' && (
                     <p className="text-body-sm text-muted-foreground">
-                      {m['billing.status_past_due']()}
+                      {m['billing.status_past_due']({ plan })}
+                    </p>
+                  )}
+                  {full.cap === null && (
+                    <p className="text-body-sm text-muted-foreground">
+                      {m['billing.full_unlimited']()}
                     </p>
                   )}
                   {lite.cap === null && (
@@ -147,8 +168,8 @@ export function PlanSettings({
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              {/* Resume leads when Plus is ending; otherwise Manage, with the quiet Cancel after it
-                  rather than starting the row. */}
+              {/* Resume leads when the plan is ending; otherwise Manage (and See Ultra on Plus),
+                  with the quiet Cancel after them rather than starting the row. */}
               {plus ? (
                 subscription.cancel_at_period_end ? (
                   <>
@@ -158,20 +179,25 @@ export function PlanSettings({
                       disabled={pending !== undefined}
                       onClick={() => run('resume')}
                     >
-                      {m['billing.resume_plus']()}
+                      {m['billing.resume_plan']({ plan })}
                     </Button>
                     {manage}
                   </>
                 ) : (
                   <>
                     {manage}
+                    {upgrade && (
+                      <Button disabled={pending !== undefined} onClick={() => setUpgrading(true)}>
+                        {seeTier(upgrade)}
+                      </Button>
+                    )}
                     <Button
                       variant="quiet"
                       loading={pending === 'cancel'}
                       disabled={pending !== undefined}
                       onClick={() => run('cancel')}
                     >
-                      {m['billing.cancel_plus']()}
+                      {m['billing.cancel_plan']({ plan })}
                     </Button>
                   </>
                 )
@@ -187,6 +213,7 @@ export function PlanSettings({
           <InlineError
             tone="success"
             title={m['billing.cancelled_at_period_end']({
+              plan,
               date: resets(subscription.current_period_end),
             })}
           />
@@ -197,6 +224,7 @@ export function PlanSettings({
         open={upgrading}
         onClose={() => setUpgrading(false)}
         trigger="settings"
+        tier={upgrade}
         returnPath={CANCELLED_PATH}
       />
     </SettingsPage>

@@ -2,17 +2,28 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { m } from '@/lib/i18n'
+import { meQuery } from '@/lib/session'
 import { Button, buttonVariants } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
 import { InlineError } from '@/ui/status-message'
 import { useSignedIn } from '../system/system-message'
 import { BillingCard } from './billing-card'
-import { billingClient, billingOrpc, planName, planPrice, plansQuery, useRefreshMe } from './plans'
+import {
+  billingClient,
+  billingOrpc,
+  planName,
+  planPrice,
+  plansQuery,
+  tierName,
+  tierOfMe,
+  useRefreshMe,
+} from './plans'
 
 // Mock checkout (27 §3.10, 25 §2): the demo line, the plan and its price, and three buttons that
 // make the mock provider act, ranked by weight: success (the one filled control) sends the real
 // webhook event, declined and cancel create nothing. A declined card says so where it happened and
-// leaves the three outcomes to pick again. No card fields, ever.
+// leaves the three outcomes to pick again. Ultra bought from Plus says that it starts today in
+// place of Plus. No card fields, ever.
 
 type Outcome = 'success' | 'declined' | 'cancel'
 
@@ -48,6 +59,7 @@ export function SessionExpired() {
 export function MockCheckout({ session }: { session: string }) {
   const details = useQuery(billingOrpc.billing.mockSession.queryOptions({ input: { session } }))
   const plans = useQuery(plansQuery)
+  const me = useQuery(meQuery).data
   const navigate = useNavigate()
   const refreshMe = useRefreshMe()
   const [pending, setPending] = useState<Outcome | undefined>()
@@ -96,8 +108,11 @@ export function MockCheckout({ session }: { session: string }) {
         <BillingCard
           title={planName(plan.plan)}
           price={planPrice(plan)}
-          note={m['billing.renews_note']()}
+          note={m['billing.renews_note']({ plan: tierName(plan.tier) })}
         >
+          {plan.tier === 'ultra' && tierOfMe(me) === 'plus' && (
+            <InlineError tone="info" title={m['billing.upgrade_note']()} />
+          )}
           {declined && (
             <InlineError
               title={m['billing.declined']()}

@@ -24,11 +24,12 @@ const YOUTUBE_DATA_DAYS = 30
 const RATE_LIMIT_WINDOWS_DAYS = 1
 
 // Stems of songs not opened for `stemsInactiveDays`: delete the audio files, keep stems.json, mark
-// the artefact purged (the library and practice screen then offer "Re-create stems").
+// the artefact purged (the library and practice screen then offer "Re-create stems"). Accounts on
+// Ultra keep theirs.
 export async function sweepStems(s: LifecycleServices, now = new Date()) {
   const inactiveBefore = new Date(now.getTime() - s.config.stemsInactiveDays * DAY_MS)
   return purgeStems(s, () =>
-    queue.lifecycle.stemsToSweep(s.maintenance, { inactiveBefore, limit: BATCH }),
+    queue.lifecycle.stemsToSweep(s.maintenance, { inactiveBefore, now, limit: BATCH }),
   )
 }
 

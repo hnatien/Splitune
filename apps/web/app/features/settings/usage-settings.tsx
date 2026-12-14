@@ -25,8 +25,9 @@ export type UsageItem = { id: string; label: string; hint?: string | undefined }
 )
 
 /**
- * The allowances in the order they matter: Full (Plus' bar, or "Part of Plus"), Lite (its bar, or
- * what's used with no limit on Plus), and the Welcome analysis on Free. Settings → Usage and the
+ * The allowances in the order they matter: Full (Plus' bar, what's used with no limit on Ultra, or
+ * "Part of Plus"), Lite (its bar, or what's used with no limit on Plus and Ultra), and the Welcome
+ * analysis on Free. Settings → Usage and the
  * app bar's Usage popover both list these.
  */
 export function usageItems(me: MeData): UsageItem[] {
@@ -35,15 +36,22 @@ export function usageItems(me: MeData): UsageItem[] {
   const resets = (iso: string | null) =>
     iso ? m['settings.usage_resets']({ date: formatDate(new Date(iso)) }) : undefined
   const items: UsageItem[] = [
-    full.cap
+    full.cap === null
       ? {
           id: 'full',
           label: m['settings.plan_full'](),
           hint: resets(full.resets_at),
-          used: Math.min(full.used, full.cap),
-          limit: full.cap,
+          note: m['settings.usage_used_no_limit']({ used: String(full.used) }),
         }
-      : { id: 'full', label: m['settings.plan_full'](), note: m['settings.usage_plus_only']() },
+      : full.cap
+        ? {
+            id: 'full',
+            label: m['settings.plan_full'](),
+            hint: resets(full.resets_at),
+            used: Math.min(full.used, full.cap),
+            limit: full.cap,
+          }
+        : { id: 'full', label: m['settings.plan_full'](), note: m['settings.usage_plus_only']() },
     lite.cap === null
       ? {
           id: 'lite',

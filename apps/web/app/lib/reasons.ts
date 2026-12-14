@@ -94,6 +94,10 @@ export function apiErrorMessage(
         limit: String(limit ?? ''),
         date: typeof resets_at === 'string' ? formatDate(new Date(resets_at)) : '',
       }
+      // No published limit (Plus Lite, Ultra): what ran out is the plan's fair-use bound.
+      if (type !== 'welcome' && (limit === undefined || limit === null)) {
+        return m['plan.cap_fair_use']({ date: values.date })
+      }
       // `full` is Plus' monthly allowance; a Free account's full analysis is its Welcome one.
       return type === 'lite'
         ? m['plan.cap_lite'](values)

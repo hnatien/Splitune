@@ -60,7 +60,12 @@ describe('configFromEnv', () => {
     expect(config.billing).toMatchObject({
       provider: 'mock',
       currency: 'USD',
-      priceMinor: { paid_monthly: 999, paid_yearly: 7999 },
+      priceMinor: {
+        paid_monthly: 999,
+        paid_yearly: 7999,
+        ultra_monthly: 1999,
+        ultra_yearly: 15999,
+      },
     })
     expect(config.devClock).toBe(false)
     expect(configFromEnv({ ...base, ENABLE_DEV_CLOCK: 'true' }).devClock).toBe(true)

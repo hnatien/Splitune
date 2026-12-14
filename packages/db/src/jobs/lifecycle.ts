@@ -1,4 +1,19 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
+import { PaidPlan, tierOf } from '@splitune/contracts'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import type { Database, Executor } from '../client.ts'
 import {
   analyses,
@@ -27,6 +42,8 @@ import {
 // deletes what RLS would hide. Each step is idempotent and leaves an audit_log entry.
 
 export const LIFECYCLE_ACTOR = 'lifecycle'
+
+const ULTRA_PLANS = PaidPlan.options.filter((plan) => tierOf(plan) === 'ultra')
 
 export async function audit(
   db: Executor,
@@ -89,11 +106,23 @@ export interface StemsCandidate {
 
 // Stems artefacts whose song was last opened (or, never opened, created) before `inactiveBefore`
 // and that were themselves made before it: a stem re-created today survives tonight's sweep.
-// Shared example objects (assets/examples/…) are never swept.
+// Shared example objects (assets/examples/…) are never swept, and neither are the stems of an
+// account on Ultra at `now` (23 §3: Ultra keeps stems however long a song stays unopened).
 export async function stemsToSweep(
   db: Executor,
-  { inactiveBefore, limit }: { inactiveBefore: Date; limit: number },
+  { inactiveBefore, now, limit }: { inactiveBefore: Date; now: Date; limit: number },
 ): Promise<StemsCandidate[]> {
+  const onUltra = db
+    .select({ userId: subscriptions.userId })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.userId, artefacts.userId),
+        inArray(subscriptions.plan, ULTRA_PLANS),
+        inArray(subscriptions.status, ['active', 'trialing', 'past_due']),
+        or(isNull(subscriptions.currentPeriodEnd), gt(subscriptions.currentPeriodEnd, now)),
+      ),
+    )
   return db
     .select({
       artefactId: artefacts.id,
@@ -111,6 +140,7 @@ export async function stemsToSweep(
         isNull(artefacts.purgedAt),
         sql`${artefacts.objectKey} like 'u/%'`,
         sql`greatest(coalesce(${songs.lastOpenedAt}, ${songs.createdAt}), ${artefacts.createdAt}) < ${inactiveBefore}`,
+        notExists(onUltra),
       ),
     )
     .orderBy(asc(artefacts.createdAt))

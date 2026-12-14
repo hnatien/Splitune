@@ -56,6 +56,8 @@ export default defineRailway(() => {
       BILLING_CURRENCY: 'USD',
       BILLING_PRICE_MONTHLY_MINOR: '999',
       BILLING_PRICE_YEARLY_MINOR: '7999',
+      BILLING_PRICE_ULTRA_MONTHLY_MINOR: '1999',
+      BILLING_PRICE_ULTRA_YEARLY_MINOR: '15999',
       ANALYTICS_SALT: preserve(),
       S3_ENDPOINT: preserve(),
       S3_REGION: 'auto',

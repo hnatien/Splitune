@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
 import { toast } from '@/ui/toast'
+import { nextTier } from '../billing/plans'
 import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { analysisAvailability } from '../import/analysis-choice'
 import { DeleteSongDialog, RenameSongDialog } from './song-dialogs'
@@ -92,11 +93,11 @@ export function SongMenu({
 
   const canAnalyse = song.latest_analysis !== null && !isInProgress(status)
   const lite = song.latest_analysis?.type === 'lite'
-  // Stems + tab for a Lite song is a point of action: locked when no full analysis is left, and on
-  // Free it leads to Plus (23 §5).
+  // Stems + tab for a Lite song is a point of action: locked when no full analysis is left, and it
+  // then leads to the next plan up (23 §5).
   const fullLocked = lite && me != null && !analysisAvailability(me).full
   const upgradeFull = () => {
-    if (fullLocked && me?.plan === 'free') setUpgrading(true)
+    if (fullLocked && nextTier(me)) setUpgrading(true)
     else analyse.mutate('full')
   }
 
@@ -173,6 +174,7 @@ export function SongMenu({
         open={upgrading}
         onClose={() => setUpgrading(false)}
         trigger="lite_song"
+        tier={nextTier(me)}
         returnPath="/library"
       />
     </>

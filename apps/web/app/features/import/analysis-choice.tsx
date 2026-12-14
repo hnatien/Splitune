@@ -7,7 +7,7 @@ import type { MeData } from '@/lib/session'
 import { Button } from '@/ui/button'
 import { ChoiceRow, ChoiceRowGroup } from '@/ui/choice-row'
 import { InlineError } from '@/ui/status-message'
-import type { Trigger } from '../billing/plans'
+import { nextTier, seeTier, type Trigger } from '../billing/plans'
 
 export type AnalysisKind = z.infer<typeof AnalysisType>
 
@@ -33,7 +33,7 @@ export function analysisAvailability(me: MeData) {
 // The Full / Lite choice (27 §3.6), shared by the File, Link and Record tabs: two choice rows
 // (26 §12.1), each with what it gives and, at its end, the Welcome note or what is left. A used-up
 // allowance says "Unavailable" on its row and explains itself right under the rows, where the
-// learner acts (23 §5), with the way to Plus.
+// learner acts (23 §5), with the way to the next plan up.
 export function AnalysisChoice({
   me,
   type,
@@ -57,8 +57,10 @@ export function AnalysisChoice({
     available.liteCap !== null && available.liteLeft !== undefined
       ? { left: String(available.liteLeft), limit: String(available.liteCap) }
       : undefined
+  // The way to more: Plus from Free, Ultra from Plus.
+  const upgrade = nextTier(me)
   const seePlus = (trigger: Trigger) =>
-    !available.plus && <Button onClick={() => onSeePlus(trigger)}>{m['plan.see_plus']()}</Button>
+    upgrade && <Button onClick={() => onSeePlus(trigger)}>{seeTier(upgrade)}</Button>
   return (
     <div data-analysis className="flex min-w-0 flex-col gap-2">
       <span id={legend} className="flex min-h-target items-center text-label">
@@ -111,7 +113,7 @@ export function AnalysisChoice({
               : m['plan.cap_full']()
           }
           actions={
-            (!available.plus || (available.lite && type === 'full')) && (
+            (upgrade || (available.lite && type === 'full')) && (
               <>
                 {seePlus('cap_full')}
                 {available.lite && type === 'full' && (

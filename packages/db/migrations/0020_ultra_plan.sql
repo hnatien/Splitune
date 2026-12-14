@@ -1,0 +1,2 @@
+ALTER TABLE "subscriptions" DROP CONSTRAINT "subscriptions_plan_check";--> statement-breakpoint
+ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_plan_check" CHECK ("subscriptions"."plan" in ('free', 'paid_monthly', 'paid_yearly', 'ultra_monthly', 'ultra_yearly'));
