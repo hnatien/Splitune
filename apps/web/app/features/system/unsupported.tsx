@@ -12,12 +12,13 @@ import { SystemMessage, SystemText, useSignedIn } from './system-message'
 // one primary; and the way back: the library when signed in (it still reads without the audio
 // engine), the home page when not.
 
-const NAMES: Record<Requirement, () => string> = {
+/** A hard requirement in plain words. */
+export const REQUIREMENT_NAMES: Record<Requirement, () => string> = {
   audioWorklet: () => m['system.missing_audio_worklet'](),
   wasmSimd: () => m['system.missing_wasm_simd'](),
 }
 
-const LIST = new Intl.ListFormat('en', { type: 'conjunction' })
+export const REQUIREMENT_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
 
 export function UnsupportedBrowser() {
   const signedIn = useSignedIn()
@@ -54,7 +55,9 @@ export function UnsupportedBrowser() {
       }
     >
       <SystemText>
-        {m['system.unsupported']({ missing: LIST.format(listed.map((r) => NAMES[r]())) })}
+        {m['system.unsupported']({
+          missing: REQUIREMENT_LIST.format(listed.map((r) => REQUIREMENT_NAMES[r]())),
+        })}
       </SystemText>
       <details className="group/details flex flex-col items-start gap-1">
         <summary

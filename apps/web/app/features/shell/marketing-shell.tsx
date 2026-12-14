@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { CheckIcon, MenuIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { CONTACT_EMAIL } from '@/lib/contact'
 import { m } from '@/lib/i18n'
 import { useHydrated } from '@/lib/use-hydrated'
 import { cn } from '@/lib/utils'
@@ -19,14 +20,15 @@ import { SkipLink } from './skip-link'
 // Marketing shell (27 §1): one 52 px bar of frosted glass on the page's grid, so the wordmark, the
 // headline and the pictures share a left edge. The bar is the page's ground at 80 % with the page
 // blurred and saturated through it and a hairline under it, from the top of the page on, and it
-// stays while the page scrolls; over Home's black stage it is dark in both themes. How it works
-// and Pricing are muted links, centred in the bar; the page you are on
+// stays while the page scrolls; over Home's black stage it is dark in both themes. How it works,
+// Instruments, Pricing and Help are muted links, centred in the bar; the page you are on
 // reads in ink with a 2 px ink line under its name (aria-current), in the bar and the footer
 // alike. Its right end is the way in: Sign in, quiet, then the example song (or Library when
-// signed in) as the bar's one filled control. Below `lg` the way in stays in the bar beside the
+// signed in) as the bar's one filled control. Below `lg`, where four links, Sign in and the way in
+// no longer fit one row, the way in stays in the bar beside the
 // wordmark and the rest sits behind the Menu button, so the bar is one row. The system banners
 // sit under the bar on the same grid, and the footer closes the page as a directory on the panel
-// ground, in the caption size: the product's pages, the account, the legal pages.
+// ground, in the caption size: the product's pages, help and contact, the account, the legal pages.
 
 const GRID = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8'
 
@@ -42,7 +44,9 @@ const FOOTER_LINK =
 /** The public pages the bar, the phone menu and the footer link to, in reading order. */
 const PAGES = [
   { to: '/how-it-works', label: () => m['nav.how_it_works']() },
+  { to: '/instruments', label: () => m['nav.instruments']() },
   { to: '/pricing', label: () => m['nav.pricing']() },
+  { to: '/help', label: () => m['nav.help']() },
 ] as const
 
 // The stage a page has put under the bar, if any. The page says so itself (stageRef), so the bar
@@ -103,9 +107,12 @@ function useOverStage(bar: React.RefObject<HTMLElement | null>): boolean {
 
 export function MarketingShell({
   signedIn,
+  contact = CONTACT_EMAIL,
   children,
 }: {
   signedIn: boolean
+  /** The address the footer's Contact link writes to; without one the link is left out. */
+  contact?: string | null
   children: React.ReactNode
 }) {
   const bar = useRef<HTMLElement>(null)
@@ -153,7 +160,7 @@ export function MarketingShell({
       <main id="main" tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <SiteFooter signedIn={signedIn} />
+      <SiteFooter signedIn={signedIn} contact={contact} />
     </div>
   )
 }
@@ -201,10 +208,17 @@ function PhoneMenu({ signedIn }: { signedIn: boolean }) {
 }
 
 /**
- * The footer: the wordmark and the promise, then the site as a directory in three columns (the
- * product's pages, the account, the legal pages), on the panel ground.
+ * The footer: the wordmark and the promise, then the site as a directory in four columns (the
+ * product's pages, help and the way to write to us, the account, the legal pages), on the panel
+ * ground.
  */
-export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
+export function SiteFooter({
+  signedIn = false,
+  contact = CONTACT_EMAIL,
+}: {
+  signedIn?: boolean
+  contact?: string | null
+}) {
   const page = (to: (typeof PAGES)[number]['to'], label: string) => (
     <Link key={to} to={to} className={FOOTER_LINK}>
       {label}
@@ -215,10 +229,24 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
       title: m['footer.product'](),
       links: [
         page('/how-it-works', m['nav.how_it_works']()),
+        page('/instruments', m['nav.instruments']()),
         page('/pricing', m['nav.pricing']()),
         <Link key="example" to="/start" className={FOOTER_LINK}>
           {m['home.cta_example']()}
         </Link>,
+      ],
+    },
+    {
+      title: m['footer.support'](),
+      links: [
+        page('/help', m['nav.help']()),
+        ...(contact
+          ? [
+              <a key="contact" href={`mailto:${contact}`} className={FOOTER_LINK}>
+                {m['footer.contact']()}
+              </a>,
+            ]
+          : []),
       ],
     },
     {
@@ -256,7 +284,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
         aria-label={m['footer.nav']()}
         className={cn(
           GRID,
-          'grid grid-cols-2 gap-x-10 gap-y-8 pt-10 pb-14 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]',
+          'grid grid-cols-2 gap-x-10 gap-y-8 pt-10 pb-14 sm:grid-cols-4 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]',
         )}
       >
         <div className="col-span-full flex flex-col items-start gap-3 lg:col-span-1">

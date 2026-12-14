@@ -36,6 +36,8 @@ const MODES: Mode[] = [
 const PAGES = [
   { path: '/', heading: /./ },
   { path: '/pricing', heading: /./ },
+  { path: '/instruments', heading: /./ },
+  { path: '/help', heading: /./ },
   { path: '/library', heading: /./ },
   { path: '/import', heading: /./ },
   { path: '/settings/display', heading: /./ },

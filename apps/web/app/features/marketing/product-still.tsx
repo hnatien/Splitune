@@ -65,6 +65,12 @@ const OUTLINE: Record<Level, string> = {
   medium: 'stroke-conf-medium',
   low: 'stroke-conf-low',
 }
+/** The app's own outlines (the practice legend): dashed is unsure, dotted is probably right. */
+const DASH: Record<Level, string | undefined> = {
+  high: undefined,
+  medium: '0.1 3',
+  low: '2.5 2',
+}
 
 /**
  * Fret numbers on paper with the loop band over bars 5–8, the playhead in bar 7 and the unsure
@@ -178,7 +184,8 @@ export function TabStill({
                     height={14}
                     rx={2}
                     strokeWidth={1.5}
-                    strokeDasharray={level === 'high' ? undefined : '2.5 2'}
+                    strokeDasharray={DASH[level]}
+                    strokeLinecap={level === 'medium' ? 'round' : undefined}
                     className={cn(
                       inLoop(x) ? 'fill-score-loop-fill' : 'fill-paper',
                       OUTLINE[level],

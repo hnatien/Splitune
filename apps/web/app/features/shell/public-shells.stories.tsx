@@ -7,6 +7,7 @@ import {
   DAYLIGHT,
   DESKTOP,
   filledControls,
+  LAPTOP,
   noSidewaysScroll,
   PHONE,
   TABLET,
@@ -27,11 +28,14 @@ export default meta
 type Story = StoryObj<typeof meta>
 type Play = NonNullable<Story['play']>
 
+/** A stand-in address (a reserved example domain), so the stories never show a real one. */
+const ADDRESS = 'hello@example.com'
+
 const marketing =
-  (signedIn: boolean, path = '/pricing') =>
+  (signedIn: boolean, path = '/pricing', contact: string | null = ADDRESS) =>
   () => (
     <AppStory path={path}>
-      <MarketingShell signedIn={signedIn}>
+      <MarketingShell signedIn={signedIn} contact={contact}>
         <p className={`${GRID} py-8`}>Page content</p>
       </MarketingShell>
     </AppStory>
@@ -56,7 +60,9 @@ const playDesktop: Play = async ({ canvasElement }) => {
   // The public pages, in reading order.
   await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/how-it-works',
+    '/instruments',
     '/pricing',
+    '/help',
   ])
   await expect(bar.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in')
   // The bar's one filled control is the way in, the example song.
@@ -96,14 +102,23 @@ const playDesktop: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 
-/** The footer is the site's directory: the public pages, the account and the
- * legal pages, with the page you are on marked. */
+/** The footer is the site's directory: every public page, the way to write to us, the account
+ * and the legal pages, with the page you are on marked. */
 async function expectFooter(canvasElement: HTMLElement) {
   const footer = within(within(canvasElement).getByRole('navigation', { name: 'Footer' }))
   await expectCurrent(footer.getByRole('link', { name: 'Pricing' }))
   await expect(
     footer.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-  ).toEqual(['Product', 'Account', 'Legal'])
+  ).toEqual(['Product', 'Support', 'Account', 'Legal'])
+  await expect(footer.getByRole('link', { name: 'Instruments' })).toHaveAttribute(
+    'href',
+    '/instruments',
+  )
+  await expect(footer.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help')
+  await expect(footer.getByRole('link', { name: 'Contact' })).toHaveAttribute(
+    'href',
+    `mailto:${ADDRESS}`,
+  )
 }
 
 export const MarketingDesktop: Story = {
@@ -115,6 +130,35 @@ export const MarketingDesktopDaylight: Story = {
   render: marketing(false),
   globals: { ...DESKTOP, ...DAYLIGHT },
   play: playDesktop,
+}
+/** Until an address is named the footer offers no Contact link, rather than a guessed one. */
+export const MarketingWithoutContact: Story = {
+  render: marketing(false, '/pricing', null),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const footer = within(await within(canvasElement).findByRole('navigation', { name: 'Footer' }))
+    await expect(footer.getByRole('link', { name: 'Help' })).toBeVisible()
+    await expect(footer.queryByRole('link', { name: 'Contact' })).toBeNull()
+  },
+}
+export const MarketingWithoutContactDaylight: Story = {
+  ...MarketingWithoutContact,
+  globals: { ...DESKTOP, ...DAYLIGHT },
+}
+/** At 1024, the narrowest width with the full bar, the centred links clear what is at its ends. */
+export const MarketingLaptop: Story = {
+  render: marketing(false),
+  globals: LAPTOP,
+  play: async (context) => {
+    await playDesktop(context)
+    const bar = within(context.canvasElement).getByRole('banner')
+    const nav = within(bar).getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
+    const home = within(bar).getByRole('link', { name: 'Splitune home' }).getBoundingClientRect()
+    const signIn = within(bar).getByRole('link', { name: 'Sign in' }).getBoundingClientRect()
+    await expect(nav.left - home.right).toBeGreaterThanOrEqual(16)
+    await expect(signIn.left - nav.right).toBeGreaterThanOrEqual(16)
+    await noSidewaysScroll(context.canvasElement)
+  },
 }
 export const MarketingSignedIn: Story = {
   render: marketing(true, '/how-it-works'),
@@ -130,7 +174,7 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// Below 1024 px the way in stays in the
+// Below 1024 px four links, Sign in and the way in no longer fit one row: the way in stays in the
 // bar beside the wordmark and the rest is behind Menu, with the current page checked. The pinned
 // bar stays one row.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
@@ -145,6 +189,11 @@ const playPhoneMenu: Play = async ({ canvasElement }) => {
     'href',
     '/how-it-works',
   )
+  await expect(menu.getByRole('menuitem', { name: 'Instruments' })).toHaveAttribute(
+    'href',
+    '/instruments',
+  )
+  await expect(menu.getByRole('menuitem', { name: 'Help' })).toHaveAttribute('href', '/help')
   const pricing = menu.getByRole('menuitem', { name: 'Pricing' })
   await expect(pricing).toHaveAttribute('href', '/pricing')
   await expect(pricing).toHaveAttribute('aria-current', 'page')
