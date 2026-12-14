@@ -52,19 +52,33 @@ colors:
   stem-other-light: "oklch(0.528 0.028 87)"
   hand-left: "oklch(0.59 0.11 230)"
   hand-right: "oklch(0.59 0.13 128)"
+  stage: "oklch(0 0 0)"
+  piano-felt: "oklch(0.4 0.13 25)"
 typography:
   headline:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(2.5rem, 5.6vw, 4.5rem)"
-    fontWeight: 500
-    lineHeight: 1
+    fontSize: "clamp(2.5rem, 1.1rem + 6vw, 5rem)"
+    fontWeight: 600
+    lineHeight: 1.05
     letterSpacing: "-0.035em"
   statement:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(1.875rem, 3.6vw, 3rem)"
-    fontWeight: 500
-    lineHeight: 1.06
+    fontSize: "clamp(2rem, 1rem + 4.2vw, 4rem)"
+    fontWeight: 600
+    lineHeight: 1.07
     letterSpacing: "-0.03em"
+  tile:
+    fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem)"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  intro:
+    fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem)"
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: "-0.01em"
   hero:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(2.5rem, 5vw, 3.5rem)"
@@ -159,6 +173,7 @@ rounded:
   field: "10px"
   panel: "14px"
   dialog: "20px"
+  tile: "28px"
   full: "9999px"
 spacing:
   unit: "4px"
@@ -244,9 +259,20 @@ components:
     textColor: "{colors.dark-ink}"
     rounded: "{rounded.dialog}"
   marketing-bar:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.dark-page}"
     textColor: "{colors.dark-ink}"
-    height: "64px"
+    height: "52px"
+  marketing-bar-over-stage:
+    backgroundColor: "{colors.stage}"
+    textColor: "{colors.dark-ink}"
+  stage:
+    backgroundColor: "{colors.stage}"
+    textColor: "{colors.dark-ink}"
+  tile:
+    backgroundColor: "{colors.dark-panel}"
+    textColor: "{colors.dark-ink}"
+    rounded: "{rounded.tile}"
+    padding: "40px"
 ---
 
 # Design System: Splitune
@@ -259,20 +285,20 @@ Splitune is a desk the learner comes back to every day, not a console. The song,
 
 The palette is black, white and twelve greys between them, each grey named by the job it does, with no brand hue at all. The ink (the foreground) is the only accent: it is body text and notation, the one filled control per view, every selected or current mark, the focus outline and "now" in the music (playhead, loop edges, current beat). Selection is never a grey fill; it is an ink edge, an ink line, a check or an inversion. Colour is held back for meaning (unsure, success, destructive, six stems, two hands) and always arrives with a second cue. The character is quiet, exact and unhurried: sentence case, numerals with their units, no exclamation marks except for something the learner did.
 
-Density follows the job. Browsing (library, settings, add song) is generous and calm at 44 px targets; practice is large and bottom-weighted at 48 px targets with a 64 px Play, readable from a music stand at sizes chosen by viewing distance. Every practice action has one key printed on its control and runs from a two-button pedal.
+Density follows the job. Browsing (library, settings, add song) is generous and calm at 44 px targets; practice is large and bottom-weighted at 48 px targets with a 64 px Play, readable from a music stand at sizes chosen by viewing distance. Every practice action has one key, named in its tooltip and the shortcuts overlay rather than printed on the control, and runs from a two-button pedal.
 
-The signed-out front door (Home, How it works, Pricing, the legal pages, Sign in and Create account) is the same desk seen from outside: **a quiet page of type and hairlines round the product at work.** Hierarchy comes from the grey tiers (ink for the claim, grey for what explains it), structure from 1 px lines instead of filled cards, and emphasis from the one inverted pill. The pictures are the app itself, drawn with its own components from an example riff and moving together on one silent clock. Home's opening is the one exception: its centred headline stands over a piano keyboard drawn in the theme's greys, whose keys go down under the pointer.
+The signed-out front door (Home, How it works, Instruments, Pricing, Help, the legal pages, Sign in and Create account) is the same desk seen from outside: **a quiet page of type round the product at work.** Hierarchy comes from the grey tiers (ink for the claim, grey for what explains it), structure from hairlines and the ground's two greys, and emphasis from the one inverted pill. The pictures are the app itself, drawn with its own components from an example riff and moving together on one clock, silent until the visitor asks for sound. Home is built as a product page: it opens on a black stage, the same in both themes, where a centred headline stands over a grand piano's keyboard that plays the riff, and below it the chapters alternate the page and the panel ground, with everything they show in borderless, shadowless tiles. How it works and Pricing follow the same pattern without the stage: a centred headline, then centred chapters whose pictures and plans sit in tiles. Instruments and Help are the site's reference pages on the same pattern: the same headline and chapters, but what a chapter holds is rows of facts between hairlines (a comparison, a spec sheet, questions by topic), with whatever qualifies a fact as a numbered note at the foot of the page.
 
 **Key Characteristics:**
 - Two twelve-step achromatic ramps, Dark (default) and Light, tuned apart rather than mirrored; near-black and off-white grounds, no brand hue.
 - The ink is the only accent: the one filled control, selection, focus and every "now" mark.
 - Selection is shape (an ink edge, an ink line, a check or an inversion), never a grey fill.
 - Colour only for status, stems and hands, never alone.
-- Figtree at 400 and 500 only, sized by role; JetBrains Mono for key caps and reading numbers.
-- Every control is a pill; everything else is radiused by what it rounds (media 6, field 10, panel 14, dialog 20).
+- Figtree at 400 and 500, sized by role, with 600 only in the public pages' three display steps; JetBrains Mono for key caps and reading numbers.
+- Every control is a pill; everything else is radiused by what it rounds (media 6, field 10, cover 12, panel 14, dialog 20, tile 28).
 - Only floating layers cast a shadow; the docked panel is a hairline.
 - Dark, Light and Stage appearances, each with increased contrast, plus a forced-colours mapping, all contrast-tested.
-- Public pages only: two-tone statements, hairline structure, one flat bar, and the running product as the picture.
+- Public pages only: two-tone statements, hairlines and the ground's two greys for structure, one frosted bar, and the running product as the picture, shown in tiles; Home adds a black stage and a playable piano.
 
 ## Colors
 
@@ -293,17 +319,18 @@ Black, white and the greys between, with chromatic colour held back for status, 
 ### Neutral
 Twelve steps per theme, numbered by job; a step does the same job in Dark and Light.
 - **Page** (`dark-page` / `light-page`, step 1): the ground, the notation paper and the filled control's text.
-- **Panel** (`dark-panel` / `light-panel`, step 2): the one docked panel, wells and skeletons, and the public pages' product frames.
+- **Panel** (`dark-panel` / `light-panel`, step 2): the one docked panel, wells and skeletons, the public pages' footer and tiles, every other chapter's ground on Home, and Pricing's comparison ground.
 - **Raised Layer** (`dark-raised` / `light-raised`, step 3): popovers, menus, sheets, dialogs and toasts. Light's raised layer is pure white, lighter than its page.
 - **Hover and Wash** (`dark-hover` / `light-hover`, step 4): hover, and the wash under a current bar or row, which only ever sits under an ink line. **Pressed** (`dark-pressed` / `light-pressed`, step 5).
 - **Hairline** (`dark-hairline` / `light-hairline`, step 6): decorative lines with no contrast minimum (list rules, the panel's edge, card edges). **Strong Hairline** (`dark-hairline-strong` / `light-hairline-strong`, step 7): the ring of a control that also has a label or an icon.
 - **Control Edge** (`dark-edge` / `light-edge`, step 8): a control's only boundary (fields, steppers, checkboxes, switch and slider tracks), staff lines and the waveform; at least 3:1.
 - **Dimmed Text** (`dark-dimmed-text` / `light-dimmed-text`, step 9): dimmed chrome, placeholders, disabled labels. **Secondary Text** (`dark-secondary-text` / `light-secondary-text`, step 10): supporting copy and the resting colour of quiet controls.
+- **Stage** (`stage`, pure black, the same in every appearance; role `--stage`): Home's hero, the marketing bar while it is over the hero, and in Dark the page ground of Home, How it works, Instruments, Pricing, Help and the legal pages (`.stage-ground`; in Light that ground is the page grey). **Piano Felt** (`piano-felt`, a dark red, the same in every appearance; role `--piano-felt`): the strip of felt behind the hero piano's keys and nothing else. Both sit outside the two ramps.
 
 Increased contrast moves text, lines and boundaries one step further from the ground (the `-more` roles) and widens focus to 3 px. Forced colours maps surfaces to `Canvas`, text and lines to `CanvasText`, and selection, focus and "now" to `Highlight`.
 
 ### Named Rules
-**The No Hue Rule.** The interface has no brand colour. Everything that is not a status, a stem or a hand is one of the twelve greys. No amber, anywhere.
+**The No Hue Rule.** The interface has no brand colour. Everything that is not a status, a stem or a hand is one of the twelve greys. No amber, anywhere. The only literals outside the ramps are Home's stage black and its piano's felt (see The Grey Page Rule).
 
 **The Selection Is Ink Rule.** Selected, current and "on" are a 1.5 px ink edge, a 2 px ink line, a check or an inversion, each at least 7:1 against what it sits on. There is no selected-surface token: no two steps of a ramp differ by 3:1, so a grey fill can never be the state.
 
@@ -311,7 +338,7 @@ Increased contrast moves text, lines and boundaries one step further from the gr
 
 **The Never Colour Alone Rule.** Every colour carries a second cue: status is a glyph and words, confidence is shape and hatch, a stem's rule sits beside its name. Increased contrast and forced colours must still read.
 
-**The Grey Page Rule.** On the public pages everything round the product is toned only by the grey ramp, Home's drawn piano included. The product pictures keep their data hues (stem rules and waveforms, the two hands, the unsure marks) because they show the real app; nothing else there takes a hue.
+**The Grey Page Rule.** On the public pages everything round the product is toned only by the grey ramp and the stage's black. The product pictures keep their data hues (stem rules and waveforms, the two hands, the unsure marks) because they show the real app, and Home's piano counts among them: the notes that fall onto it take the two hands' colours. The felt behind its keys is the one material colour on the site; nothing else there takes a hue.
 
 ## Typography
 
@@ -319,16 +346,17 @@ Increased contrast moves text, lines and boundaries one step further from the gr
 **Body Font:** Figtree
 **Label/Mono Font:** JetBrains Mono (metric-matched fallback) for key caps and reading numbers; Atkinson Hyperlegible Next as the optional reading font for tab digits, chord names and practice readouts
 
-**Character:** One friendly geometric sans does everything, at two weights. A text role is 400 with the looser line height; a label role is 500 with the tighter one. Tracking tightens as size grows, from -0.01em at body to -0.035em at the public pages' headline. Every number that changes is `tabular-nums`.
+**Character:** One friendly geometric sans does everything, at two weights in the app. A text role is 400 with the looser line height; a label role is 500 with the tighter one. The public pages add 600 for their three display steps alone. Tracking tightens as size grows, from -0.01em at body to -0.035em at the public pages' headline. Every number that changes is `tabular-nums`.
 
 ### Hierarchy
-- **Headline** (500, clamp 40 to 72 px, 1, -0.035em; `text-headline`): the `h1` of Home, How it works and Pricing, and the closing statement of Home and How it works. Home's is plain text that never animates in (it or the lead is the LCP element).
-- **Statement** (500, clamp 30 to 48 px, 1.06, -0.03em; `text-statement`): the public pages' section headings, the How it works step titles and Pricing's prices.
+- **Headline** (600, clamp 40 to 80 px, 1.05, -0.035em; `text-headline`): the `h1` of every public page (Home, How it works, Instruments, Pricing, Help and the legal pages), and Home's closing statement. Home's is plain text that never animates in (it or the intro is the LCP element).
+- **Statement** (600, clamp 32 to 64 px, 1.07, -0.03em; `text-statement`): Home's chapter statements, How it works' claims (at most 15ch), Pricing's prices and its two section headings.
+- **Tile** (600, clamp 28 to 40 px, 1.1, -0.025em; `text-tile`): a tile's claim on Home (at most 16ch), and the session tiles' numbers in dimmed text. **Intro** (400, clamp 19 to 21 px, 1.4, -0.01em; `text-intro`): the line under Home's headline and its close, a tile's line and the stand rows' text, How it works' lead and the two sentences beside each claim, Pricing's lead and each plan's lead, in secondary text, capped between 36 and 52ch.
 - **Hero** (500, clamp 40 to 56 px, 1.05, -0.03em): defined in the tokens but used by no page; the public pages open on Headline.
-- **Display** (500, 32 px / 38, -0.02em): empty-state, onboarding and system heads, the legal pages' titles, and the auth page's Sign in / Create account title.
+- **Display** (500, 32 px / 38, -0.02em): empty-state, onboarding and system heads, and the auth page's Sign in / Create account title.
 - **Readout** (500, 28 px / 34, -0.02em): large readouts.
-- **Heading** (500, 22 px / 28, -0.01em): page and dialog headings, figures.
-- **Title** (500, 17 px / 24, -0.01em): song and panel titles, readouts, Play's label. **Lead** (400, 17 px / 26, -0.01em): long-form and marketing leads, capped between 46 and 56ch on the public pages.
+- **Heading** (500, 22 px / 28, -0.01em): page and dialog headings, figures, Pricing's plan names and its questions.
+- **Title** (500, 17 px / 24, -0.01em): song and panel titles, readouts, Play's label, the comparison table's head and the public pages' chevron links. **Lead** (400, 17 px / 26, -0.01em): long-form leads and Pricing's answers, at the reading width.
 - **Body** (400, 15 px / 22, -0.01em): running text; reading width 72ch. **Field** (400, 16 px / 22): text in fields on coarse pointers, so iOS does not zoom.
 - **Label** (500, 14 px / 20): controls, tabs, row titles. **Label small** (500, 13 px / 18): secondary labels, status words, group heads. **Body small** (400, 13 px / 18): secondary text, descriptions.
 - **Caption** (400, 12 px / 16): captions and meta lines. **Kbd** (JetBrains Mono 500, 11 px / 14): key caps only. Nothing is set below 11 px.
@@ -337,15 +365,15 @@ Increased contrast moves text, lines and boundaries one step further from the gr
 The wordmark is a logotype outside the scale: "splitune" in lowercase Figtree 500 at 17 px, -0.02em, beside its disc.
 
 ### Named Rules
-**The Two Weights Rule.** Figtree runs at 400 and 500 only; lint fails any other weight utility. There is no bold interface copy. The notation renderer, which draws its own digits, is the one place a heavier weight appears.
+**The Two Weights Rule.** Figtree runs at 400 and 500; lint fails any other weight utility. The one exception is built into the tokens: the public pages' display steps (`text-tile`, `text-statement`, `text-headline`) carry 600, so no page ever writes a weight. There is no bold interface copy. The notation renderer, which draws its own digits, is the one place a heavier weight appears.
 
 **The Mono Is Literal Rule.** JetBrains Mono appears only where characters must be literal or must not shift: key caps, tab digits and practice readouts. Every other number, including counters, prices and step numbers, is Figtree with tabular figures.
 
-**The Two-Tone Statement Rule.** A public page's heading makes one claim in ink and may finish it in secondary text; the grey half is part of the same heading, never a separate subtitle. Nothing sits above a heading: no eyebrow, kicker or tracked label introduces it.
+**The Two-Tone Statement Rule.** A public page's heading makes one claim in ink and may finish it in dimmed text (`text-faint-foreground`); the grey half is part of the same heading, never a separate subtitle. Where a two-tone heading is centred over what it introduces (Home's chapters, How it works' title, Pricing's comparison) each half holds its own line (`stacked`). Nothing sits above a heading: no eyebrow, kicker or tracked label introduces it.
 
 ## Layout
 
-A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, the Settings column 648, pricing 1040, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px).
+A 4 px grid (`--spacing: 0.25rem`). Page gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, the Settings column 648, onboarding 1120, forms 400, reading 72ch, bare system pages 480; the public pages (Home, How it works, Pricing, the legal pages, the auth header, the marketing bar and footer) share one page grid (`max-w-page`, 1200 px). The `pricing` (1040) container is still defined but no page uses it: on the page grid, How it works' tiles and close and Pricing's table hold a 960 px column, and Pricing's questions an 800 px one.
 
 **App shell** (library, settings): one column under a top bar, no sidebar: from 1024 px a 64 px bar (the wordmark, then Search, Add song and the account; inside Settings the way back takes the wordmark's place); below 1024 px a 48 px top bar and a bottom navigation bar. **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, and an 80 px transport (on phones a status row over two rows). The one panel is 340 px, closed by default, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on phones. Nothing floats on the notation except the count-in and a URL import's video.
 
@@ -353,14 +381,22 @@ Lists are hairline rows, not card grids; settings are rows, not cards. The one s
 
 Density is a shell attribute (`data-density`): browse controls are 44 px and practice controls 48 px (`--control-size`), Play 64 px and Stage 88 px. A target is the element's own border box; a smaller painted face pads out to it with a transparent border, and no face is smaller than 36 px. The only targets under 44 px are the 24 px section chips on the song map, on fine pointers only.
 
-The public pages hang from one left edge shared by the bar, the headings and the pictures. Home is the exception at its opening: the headline, lead and actions are centred over the drawn piano in a first screen of the window less the bar (at most 896 px), and the live player follows on the grid. How it works and Pricing open left-aligned on their headline. Sections are separated by whitespace alone (112 px, 160 from `sm`), each a statement on the left with its lead beside it from `lg`, then what it shows; two-column content splits 5:7 rather than into equal cards. Home and How it works close centred on a headline-size statement with the page's one action repeated; Pricing ends on its questions.
+The public pages share one grid, and Home and Pricing are centred on it, chapter by chapter: a centred heading over what it shows, which sits in tiles. How it works is set from the leading edge instead, so it can be skimmed down one side: it opens on its title, two sentences at the headline size each on its own line, with the lead and the one action beside them from `lg`; Pricing opens on a one-tone headline over its lead at Intro size (64 px above, 80 from `sm`). Both stand on the page ground, the stage's black in Dark.
 
-How it works keeps its step list beside the steps on `lg` (a 13 rem sticky column) and as one sideways-scrolling row held under the bar on narrower screens, with hairlines between steps. Pricing sets Free and Plus as two columns between hairlines, split by one more (side by side from `md`). The legal pages are a 72ch reading column with the contents in the left margin from `lg`. The auth pages centre one unframed column of at most 400 px.
+Home opens on its stage. Its hero fills the first screen (the window less the 52 px bar, at most 960 px): the headline, the intro, the actions and a line of small print centred over the piano, which takes the foot of the stage at 208 to 440 px tall. Below it the page runs in chapters with 96 px of room above and below (128 from `sm`, 160 from `lg`), alternating the page ground and the panel ground. A chapter is a centred two-tone statement over what it shows, 48 px apart (64 from `sm`), and what it shows sits in tiles 16 px apart (20 from `lg`): the live player as one tile; the practice chapter as one wide tile over two; the stand chapter as a key-caps tile over five rows, each a title beside its text (2:3 from `sm`), set apart by 32 to 40 px of space and no lines; the session chapter as four numbered tiles that share subgrid rows, four across from 1280 px, two by two from `sm` and one column on phones.
+
+Home closes centred on a headline-size statement with the page's one action repeated, then ends on a caption-size footnote on the panel ground, a hairline under it, above the footer. How it works closes from the leading edge on a headline-size two-tone statement over the page's one filled action with a chevron link to Pricing, and under them one Body-size sentence in secondary text on what happens to a song that is added, with underlined ink links to the Terms' "Your songs" and to Privacy. Instruments and Help close centred on a Statement with the page's one action and a chevron link (to Help; to the contact address where there is one), then end on their notes. Pricing ends on its questions, with no closing action.
+
+How it works is one continuous ground (the stage's black in Dark) with no alternating chapters. Each section (112 px above, 144 from `sm`, 176 from `lg`) is one row and one figure: the claim at Statement size on the leading seven twelfths, its number in faint text inside the heading, and two sentences at Intro size beside it, the first in ink, aligned to the claim's last line (under it below `lg`); then one tile as wide as the page, 40 px below (48 from `sm`, 64 from `lg`). The title's figure is the one that leaves the grid: a tape that runs off both sides of the page. Pricing sets Free and Plus as two tiles of the same grey, 16 px apart (20 from `lg`), side by side from `md` where they share their four rows by subgrid (name, price and lead, list, action); then the comparison on the panel ground, a centred stacked statement over a table of at most 960 px; then the questions on the page ground, a centred statement over one 800 px list. Hairlines remain on these pages only between rows of data: the table's rows and the question list. The legal pages open like the others (the centred headline, the last-updated date under it), hold their contents in the Section Row under the bar, and set the text in a centred 72ch reading column. The auth pages centre one unframed column of at most 400 px.
 
 ### Named Rules
 **The Music Leads Rule.** In the default practice state the notation gets at least 70 % of a 1440×900 viewport and 55 % of a 375×812 one. Anything that would take that room is summoned, not docked.
 
-**The Whitespace Divides Rule.** Space separates sections; a 1 px hairline separates rows. Boxes are for things you act on, not for grouping.
+**The Finished Picture Rule.** Nothing on a public page is driven by the scroll. How it works' figures play by themselves (`how/loop.tsx`, `how/track.ts`): each is short (five to seven seconds), quick where it moves, opens and closes on its finished picture and rests there for a third of its time or more, so a glance lands on the result and the restart is not seen. It never plays backwards: what has to be undone fades. Only opacity and transform move, only the figure moves and never the words beside it, and a loop waits while it is off the screen. Reduced motion and no JavaScript show the finished picture.
+
+**The Whitespace Divides Rule.** Space separates sections; a 1 px hairline separates rows. Boxes are for things you act on, not for grouping. Home's chapters are told apart by their ground as well as by space; How it works' by space alone. A tile holds one picture, one claim or one plan, never a group of settings; its only controls are its picture's pause and the actions it ends on, except How it works' last figure, which ends on the practice transport itself.
+
+**The Other Grey Rule.** A public page's tile is the other grey of the ground it sits on (the panel fill on the page ground, the page colour on the panel ground) at the 28 px tile radius, with no line and no shadow. In Dark, the page ground of Home, How it works and Pricing is the stage's black, so a tile there is the panel grey on black. A chapter on the panel ground swaps the two (`.ground-alt`), so its tile, and what the tile holds, change greys with it.
 
 **The Fewer Bars Rule.** A product picture that draws text (tab digits, chord names, bar numbers) shows fewer bars on narrow widths (two on a phone, four from `sm`, five from `lg` where the picture is wide) so its drawn text stays at 11 px or more; it never scales a wide drawing down past that.
 
@@ -372,14 +408,14 @@ Flat by default, with tonal layering doing the work: the page, the panel one ste
 - **Popover** (`shadow-popover`; Dark `0 2px 6px oklch(0 0 0 / 0.3), 0 16px 40px oklch(0 0 0 / 0.5)`, Light `0 2px 6px oklch(0 0 0 / 0.04), 0 12px 32px oklch(0 0 0 / 0.1)`): menus, popovers, tooltips, toasts.
 - **Dialog** (`shadow-dialog`; Dark `0 2px 6px oklch(0 0 0 / 0.3), 0 24px 64px oklch(0 0 0 / 0.6)`, Light `0 2px 6px oklch(0 0 0 / 0.05), 0 24px 64px oklch(0 0 0 / 0.14)`): dialogs and sheets, over the scrim.
 
-The public pages are as flat as the app. The frame round a product picture is the panel fill and a hairline at the dialog radius, with nothing lifted; Pricing's columns and the auth form have no frame at all. A shadow appears there only inside a picture that shows a floating layer (the fret options over Home's unsure note). The marketing bar is clear at the top of the page; once the page scrolls under it, it takes a hairline and the ground at 80 % with a medium backdrop blur, never a shadow.
+The public pages are as flat as the app. Product pictures and Pricing's plans sit in tiles, with no line and nothing lifted; the one product frame left (`FRAME`: the panel fill and a hairline at the dialog radius) is the live player's, and Home clears its line and rounds it as a tile; the auth form has no frame at all. A shadow appears there only inside a picture that shows a floating layer (the fret options over Home's unsure note). The marketing bar is frosted from the top of the page on: the ground at 80 % with the page blurred (24 px) and saturated (180 %) through it and a hairline under it, never a shadow. While it is over Home's stage it is the stage's black with no line, in both themes.
 
 ### Named Rules
-**The Only Floating Layers Rule.** Resting surfaces never cast shadows, including the docked panel and the public pages' frames. Only popovers, menus, tooltips, toasts, dialogs and sheets do.
+**The Only Floating Layers Rule.** Resting surfaces never cast shadows, including the docked panel and the public pages' frames and tiles. Only popovers, menus, tooltips, toasts, dialogs and sheets do.
 
 ## Shapes
 
-Every control is a pill (`rounded-full`). Every other radius is named by what it rounds: media 6 px (`rounded-media`: thumbnails, key caps, the wordmark's focus box), a song's cover 12 px (`rounded-cover`), fields 10 px (`rounded-field`: inputs, choice rows, chord boxes), the panel, popovers, menus and toasts 14 px (`rounded-panel`), dialogs, sheets and the public pages' frames 20 px (`rounded-dialog`). A child's radius never exceeds its parent's.
+Every control is a pill (`rounded-full`). Every other radius is named by what it rounds: media 6 px (`rounded-media`: thumbnails, key caps, the wordmark's focus box), a song's cover 12 px (`rounded-cover`), fields 10 px (`rounded-field`: inputs, choice rows, chord boxes), the panel, popovers, menus and toasts 14 px (`rounded-panel`), dialogs, sheets and the public pages' frames 20 px (`rounded-dialog`), a public page's tile 28 px (`rounded-tile`). A child's radius never exceeds its parent's.
 
 Lines come in three strengths: the decorative hairline, the strong hairline that rings a labelled control, and the control edge that is a control's only boundary. One hairline per edge. Outline controls draw their ring as an inset ring so the painted face, not the padded target, defines the shape. Focus is a 2 px solid ink outline at a 2 px offset (3 px under increased contrast, inside the edge on fields), on `:focus-visible` only; removing an outline without a replacement fails lint, except on the command palette's search field, which is focused whenever the palette is open.
 
@@ -398,7 +434,7 @@ Calm pills that grow to their target with a transparent border.
 - **Primary:** the one filled ink control per view (ink fill, page-coloured label, 14 px / 500, 18 px horizontal padding at `md`). The practice screen's is Play. On the public pages the bar keeps the site's way in (Try an example song, or Library when signed in) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close.
 - **Outline** (the everyday button): no fill, text in ink, a strong-hairline inset ring; hover fills one step and the ring moves to the control edge.
 - **Quiet:** no fill and no ring, secondary text; hover fills one step and the text turns ink. Bar links, icon buttons, close buttons.
-- **Selected:** an "on" state, the 1.5 px ink edge. **Destructive:** red text and ring, red surface on hover; **destructive solid** for confirmed deletes only. **Link:** ink text, underlined, a 2 px decoration on hover.
+- **Selected:** an "on" state, the 1.5 px ink edge. **Destructive:** red text and ring, red surface on hover; **destructive solid** for confirmed deletes only. **Link:** ink text, underlined, a 2 px decoration on hover. **Text link with a chevron** (public pages): ink at Title size with a 16 px chevron after it, underlined on hover only; it sits beside the page's filled pill as the second way on.
 - **Press / Focus:** press scales to 0.97; focus is the 2 px ink outline 2 px off the face.
 - **Disabled:** dimmed text, a **dashed** control-edge ring (a solid ring means "on"), no fill, never an opacity fade; "Unavailable" in the accessible name and the reason in words where there is room. **Loading:** keeps the label and adds a spinner after 300 ms. **Shortcut:** sets `aria-keyshortcuts`; the key is not printed.
 
@@ -423,12 +459,12 @@ Calm pills that grow to their target with a transparent border.
 ### Navigation
 - **App bar** (app, from 1024 px): 64 px on the page ground, sticky, no rule under it, on the Library's grid. Wordmark left, or a quiet "‹ Back to library" inside Settings; Search quiet, Add song outlined, the account as initials in a circle. It names the processing machine only while that is off.
 - **Top bar and bottom navigation** (app, below 1024 px): a 48 px top bar with no rule under it, sticky on the ground; a bottom navigation with a hairline above, the active item in ink.
-- **Marketing bar:** one flat, sticky bar, at least 64 px tall, its content on the page grid. It has no edge or fill at the top of the page and takes a hairline and the blurred ground once scrolled (see Elevation & Depth). Wordmark left; How it works and Pricing as quiet small pills, centred from `md`; Sign in quiet; the way in as the bar's one filled small pill. The current page reads in ink with a 2 px ink line under its name (`aria-current`), in the bar and the footer alike. On phones the way in stays beside the wordmark and the pages and Sign in sit behind a quiet Menu button, the current page marked with a check.
+- **Marketing bar:** one sticky bar of frosted glass, 52 px tall, its content on the page grid. From the top of the page on it is the ground at 80 % with the page blurred through it and a hairline under it (see Elevation & Depth); while it is over Home's stage it carries the Dark appearance and is the stage's black with no line, in both themes, changing over `--duration-base`. The stage registers itself with the bar (`stageRef`, used by Home), so the bar follows the page on screen rather than the address, which stands in only until hydration; How it works and Pricing register none, so the bar stays frosted over their black ground. Wordmark left; How it works, Instruments, Pricing and Help as quiet small pills, centred, from `lg`; Sign in quiet; the way in as the bar's one filled small pill. The current page reads in ink with a 2 px ink line under its name (`aria-current`), in the bar and the footer alike. Below `lg`, where four links, Sign in and the way in no longer fit one row, the way in stays beside the wordmark and the pages and Sign in sit behind a quiet Menu button, the current page marked with a check.
 - **Auth header:** no bar, just the wordmark top left and a quiet small pill to the example song top right.
-- **Footer:** a hairline rule on the page grid, then the mono-tone wordmark with the promise in secondary body-small beside three link columns (Product, Account, Legal). Links are secondary body-small, ink on hover and for the current page.
+- **Footer:** the panel ground with no rule, on the page grid, as the site's directory: the mono-tone wordmark with the promise in secondary caption beside four link columns (Product, Support, Account, Legal), each headed in ink caption; two columns on a phone, four from `sm`, beside the wordmark from `lg`. Product lists every public page and the example song; Support is Help and, once the owner has named an address (`lib/contact.ts`), Contact as a mail link. Without an address there is no Contact link, never a placeholder. Links are secondary caption, ink on hover and for the current page, which also takes the 2 px ink line.
 
 ### Key Caps
-`Kbd`: JetBrains Mono 11 px, 20 px tall, a flat 1 px strong-hairline edge, no fill, 6 px corners, secondary text; hidden on coarse pointers. Home's "keys that run a session" use the same flat cap enlarged (32 px tall, field radius, label size, ink). A key cap is never drawn raised or bevelled.
+`Kbd`: JetBrains Mono 11 px, 20 px tall, a flat 1 px strong-hairline edge, no fill, 6 px corners, secondary text; hidden on coarse pointers. Home's "keys that run a session" use the same flat cap enlarged: 64 px square (80 from `sm`, Space up to 224 px wide) at the panel radius, the page colour inside a strong-hairline ring, the character in mono at Title size in ink at the cap's foot, and what the key does in secondary body under it. A key cap is never drawn raised or bevelled.
 
 ### Transport and Practice Controls
 Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled ink circle. Icons are Lucide at a 1.8 stroke (20 px in controls, 16 in small ones), filled glyphs only for Play and Pause. The playhead, loop edges and the beat-now dot are the ink; the current bar and the loop band are one grey step off the ground under an ink line. The pass prompt sits in the transport, never on the notation. The pedal HUD is one quiet line on the raised layer naming the source and the action, confirming every key, tap and pedal press within 100 ms.
@@ -439,22 +475,43 @@ Quiet 48 px controls with no key printed on them (the tooltip names it); Play is
 - **SongCover:** a song as a square: the video's still cut to its middle, or its waveform wrapped round its instrument in ink as far as the learner got. Grey until the song can be played. Decorative, with words beside it.
 - **StartPoint:** the waveform as a slider for where practice starts; ink before the playhead, the clip as a bracket over its bars, the place last stopped as a dot.
 
-### Statement and Section (public pages)
-`Statement` renders the heading (Headline or Statement size, `h1` or `h2`): the claim in ink and, where it has one, its second clause in secondary text, as one heading. `Section` sets it beside its lead and above what it shows. Both live in `apps/web/app/features/marketing/page-kit.tsx` with the page grid and the product frame.
+### Statement (public pages)
+`Statement` renders the heading (Headline or Statement size, `h1` or `h2`): the claim in ink and, where it has one, its second clause in dimmed text, as one heading. It lives in `apps/web/app/features/marketing/page-kit.tsx` with the page grid, the tile, the chevron link and the product frame. `stacked` gives each half its own line, for a heading centred over what it introduces.
+
+### Tiles (public pages)
+What a chapter of Home or How it works shows, Pricing's plans, How it works' figures and its three marks of doubt, Help's browser check and the Instruments page's limits sit in tiles (`TILE`): the ground's other grey at the 28 px tile radius, clipped, with no line and no shadow (The Other Grey Rule). A tile with words opens on a claim at Tile size and a line at Intro size in secondary text, padded 28 px (40 from `sm`), with its picture at the foot. The session tiles are the compact form: a number at Tile size in dimmed text, a title at Title size and Body text in secondary, padded 28 px, sharing subgrid rows so numbers, titles and texts start on the same lines. Tiles are not pressable and take no hover.
+
+### Section Row (Instruments, Help, the legal pages)
+A long public page's sections as one centred row of links, the bar's twin (`SectionRow` in `page-kit.tsx`): the ground at 80 % with the page blurred (24 px) and saturated (180 %) through it and a hairline under it, sticky under the 52 px bar at every width, outside the chapters' grounds so it stays the bar's colour over both. Each link is a quiet pill; the section being read (`useCurrentSection`) reads in ink with the 1.5 px ink edge and `aria-current`. Instruments and Help name their sections (`aria-current="location"`). How it works does not use it: four numbered claims are its own contents. On a phone the row scrolls sideways and keeps the marked section in view. The page's scroll padding puts a section reached by its link below the row.
+
+### Spec Sheet (Instruments)
+Facts are set as rows, never as claims in cards. **Spec rows** (`Specs`): a definition list with a hairline over every row and one under the last; the name at Heading size on the leading two fifths, the value at Intro size in ink beside it and what qualifies it at Lead size in secondary text under the value; on a phone the value sits under its name. **The parts comparison:** from `lg` one table on the panel ground, the five parts across (name at Heading size, where the part stands as a `Status` under it: a check in a circle for Ready, a dashed circle for Early access, lines of music for Chords first) and their rows down, the head held under the bar and the section row with a strong hairline, a row lighting to the hover fill at once and fading off. Below `lg` the same rows become one tile per part, its name at Tile size with its `Status`, over a two-column list between hairlines. A check stands for "Included" and an em dash in faint text for "Not available", each with the words for a screen reader; no cell is ever empty.
+
+**The Footnote Rule.** Whatever qualifies a value (a switch that may be off, how a time was measured, what a link import depends on) is a numbered note at the foot of the page (`Notes`, caption size in secondary text on the panel ground, above the footer), and the value carries its number as a small raised link (`NoteMark`, named "Note 1" for a screen reader). A note states its conditions: the date, the machine, what did not run. No public page states a figure it cannot source this way.
+
+### Questions (Pricing, Help)
+One list of `<details>` between hairlines (`Questions`): each question at Heading size in a row of at least 44 px with a plus in secondary text that turns 45° when open, the answer at Lead size in secondary text at the reading width, with any link it names under it as an ink chevron link. Pricing centres one 800 px list. Help groups its lists by topic: the topic's name at Tile size on the leading two fifths (held in view from `lg` while its questions are read) and the list beside it, all on the panel ground.
+
+### Browser Check (Help)
+Help opens on the one question a visitor cannot answer anywhere else before the practice screen turns them away. One panel tile, at most 960 px: "Will it run here?" at Tile size, then the verdict for this browser as a `Status` at Title size (a check in a circle and "This browser can run Splitune.", or a warning triangle and what is missing), then the two features it needs in secondary Lead text; beside it (under it below `lg`) the browsers and the versions they need as rows between hairlines, versions in tabular figures. The verdict comes from the app's own probe (`lib/capabilities.ts`, the one that sends a browser to `/unsupported`), is feature-detected and never read from the user agent, and appears once the page has hydrated in a polite live region; the server renders the rows without it.
 
 ### Hero Piano (Home)
-The one drawing that is not the app (`HeroPiano`, decorative and hidden from assistive tech): an 88-key keyboard seen from its bass end along the foot of the first screen, its keys running away to the right, filled and outlined only with the grey roles (ivory and ebony in Dark, paper and ink in Light) and masked into the page towards the top and the far end. A key under the pointer goes down in `--duration-fast` and returns in `--duration-slower`, so a pointer drawn along the keyboard leaves a run of keys rising behind it.
+The one drawing on the site (`HeroPiano`, geometry in `piano-geometry.ts`): a grand piano's keyboard from the player's seat across the whole foot of the stage, 88 keys with the red felt behind them, the lacquer fallboard that mirrors them and the rail in front, projected into one server-rendered SVG and lit from above, so both ends run off into the stage's black. It is the same in both themes. It plays the example riff on the page's clock: the piano part's notes fall down the fallboard in the two hands' colours and the keys they land on go down. It is not an instrument for the visitor: the keys take no input and no caption stands over them. It sounds only when asked: the page is silent until the visitor uses the Sound switch, and the sound is synthesized in the browser (`piano-tone.ts`, `piano-voice.ts`), never a downloaded file. A key is a lever, so its front drops furthest, fast on the way down and slower back. The pause and the Sound switch sit beside it as icon buttons on the raised layer at 70 % with a backdrop blur. To assistive tech the keyboard is one image whose name says what it shows.
 
 ### Product Pictures (public pages)
-The other pictures are the app itself, built from the real components and the example riff in A minor, each one image with a text alternative (`Still`, or the live view's own label). They sit in product frames (panel fill, hairline, dialog radius); most carry a name on a hairline row along the top of the frame, with the pause beside it when the picture moves. They keep the app's data hues and confidence marks: the stem rules, the unsure dashed outline and question mark. Peak waveforms are drawn as bars stretched to their box and carry no text. Under the Fewer Bars Rule a drawing switches its view box rather than shrinking.
+The other pictures are the app itself, built from the real components and the example riff in A minor, each one image with a text alternative (`Still`, or the live view's own label). They sit in tiles on Home. How it works' are parts of the app enlarged rather than whole screens (`how/figures.tsx`): one song's waveform, its tracks and four bars of its tab, drawn in markup so their text keeps its size. They keep the app's data hues and confidence marks: the stem rules, the unsure dashed outline and question mark. Peak waveforms are drawn as bars stretched to their box and carry no text. Under the Fewer Bars Rule a drawing switches its view box rather than shrinking.
 
-**The One Clock Rule.** Every moving picture on a page reads one silent clock running round bars 5–8, so they agree on the bar, pause together and slow down together. Anything that moves has a pause beside it, draws only while it is on screen, and under reduced motion starts paused and steps by the bar.
+**The One Clock Rule.** Every moving picture on a page, Home's piano included, reads one clock running round bars 5–8, so they agree on the bar, pause together and slow down together. Anything that moves has a pause beside it (except How it works' figures, which by the owner's choice have none of their own and are held by the Pause of the practice controls on the same page), draws only while it is on screen, and under reduced motion starts paused and steps by the bar.
 
 ### Live Player (Home's signature)
-One product frame: a title row (the riff's name and "Example song"), then the band beside the chosen part (5:7 from `lg`, stacked below), then a transport. The band is five lanes (Vocals, Guitar, Bass, Piano, Drums), each a 4 px stem rule, a name and a peak waveform crossed by the playhead; Guitar, Bass and Piano are one radio group (click or arrow keys, focus ring round the lane), Vocals and Drums are shown but not choosable, and Piano and Drums carry "Early access". The chosen lane takes the 1.5 px ink edge, an ink name, the words "Your part" and its waveform in the stem's hue, while the rest stay the waveform grey at 60 % opacity; waveforms cross-fade over `--duration-slow`. Below `lg` the lanes become a row of three pills without waveforms. The part plays in practice's own Notes view: notes moving onto a neck for guitar and bass, falling onto a keyboard for piano. The transport's pause is a quiet box, never the filled control, beside the bar, chord and beat, the loop badge and the real speed control.
+One product frame, on Home at the tile radius with its hairline cleared: a title row (the riff's name and "Example song"), then the band beside the chosen part (5:7 from `lg`, stacked below), then a transport. The band is five lanes (Vocals, Guitar, Bass, Piano, Drums), each a 4 px stem rule, a name and a peak waveform crossed by the playhead; Guitar, Bass and Piano are one radio group (click or arrow keys, focus ring round the lane), Vocals and Drums are shown but not choosable, and Piano and Drums carry "Early access". The chosen lane takes the 1.5 px ink edge, an ink name, the words "Your part" and its waveform in the stem's hue, while the rest stay the waveform grey at 60 % opacity; waveforms cross-fade over `--duration-slow`. Below `lg` the lanes become a row of three pills without waveforms, each with its note under the name. The player itself is silent, and the caption under it says so. The part plays in practice's own Notes view: notes moving onto a neck for guitar and bass, falling onto a keyboard for piano. The transport's pause is a quiet box, never the filled control, beside the bar, chord and beat, the loop badge and the real speed control.
 
-### Pricing Columns
-Free and Plus as two open columns between hairlines, split by one more (a divider rule when stacked): no box, no fill, no lifted column. Each column: the plan's name at Heading size, the price at Statement size with its period in secondary body, a one-line lead, a hairline and a check list, then its action at the foot so both actions share a line. Plus is marked only by the page's one filled control, Get Plus, and holds the billing interval as a two-way pill switch (a bordered pill track, the chosen option filled with the ink, monthly chosen at first, no discount badge); Free's action is an outline pill. The comparison table below has a header held under the bar on the blurred ground, hairline rows that take the hover fill, and a check with the word (or a dash with "Coming soon") in each cell. Questions are hairline-divided disclosure rows with a plus that turns 45° when open.
+### Plan Tiles (Pricing)
+Free and Plus as two tiles of the same panel grey, padded 28 px (40 from `sm`), no line, no shadow, nothing lifted; stacked on a phone, side by side from `md` where they share four rows by subgrid so the prices, the lists and the actions start on the same lines. Each tile: the plan's name at Heading size (with "Your plan" as a `Status` when it is), the price at Statement size with its period in secondary body (it rises in again when the interval changes), a lead at Intro size, a check list in Body, then its full-width large action. Plus is marked only by the page's one filled control, Get Plus, with the cancel note in secondary body-small under it; Free's action is an outline pill. The billing interval sits on the Plus tile beside its name as a two-way pill switch (a hairline pill track on the page colour, the chosen option filled with the ink, monthly chosen at first). No "most popular" badge, no pre-selected yearly, no discount badge.
+
+**Comparison table:** at most 960 px on the panel ground. Its head cells (the two plan names at Title size, centred over their columns) are held under the bar on the panel fill with a strong hairline under them; each row has a hairline under it, lights to the hover fill at once and fades off. A check stands for "Included" (the word is there for a screen reader); a feature neither plan has yet is one cell across both plans, a dash and "Coming soon" in secondary text.
+
+**Questions:** one centred 800 px list (see Questions).
 
 ### Auth Page
 One column on the bare page, nothing framed, rising in once. The title at Display size and a one-line lead in secondary body; the fields, 52 px tall; the full-width filled submit, and Google as a full-width outline pill under it when configured; then a hairline, a one-line question and the way to the other mode as a full-width outline pill. Wherever an account is offered the copy says no email is needed. The terms sit at the foot of the page in secondary body-small with underlined links.
@@ -471,23 +528,23 @@ One column on the bare page, nothing framed, rising in once. The title at Displa
 - **Do** keep interactive targets at 44 px browse, 48 px practice, 64 px Play, with the painted face inside a transparent border and no face under 36 px.
 - **Do** list every practice key in the shortcuts overlay (and the transport's tooltips), never on the control, and confirm every key, tap and pedal press within 100 ms.
 - **Do** use Figtree with tabular figures for interface numbers; keep JetBrains Mono for key caps, tab digits and practice readouts.
-- **Do** separate sections with whitespace and rows with a 1 px hairline.
+- **Do** separate sections with whitespace and rows with a 1 px hairline; Home's chapters also alternate the page and the panel ground.
 - **Do** use the motion tokens: 100 / 200 / 300 / 400 ms (`--duration-fast` to `--duration-slower`), 500 ms with the glide curve (`--duration-glide`, a spring with no bounce) for something that travels to a new place, a 40 ms stagger, the standard, enter and exit curves, animating only `transform` and `opacity`, all zero under reduced motion; the playhead follows the audio clock and never eases.
 - **Do** give every moving picture on the public pages a pause beside it and run it from the page's one clock.
-- **Do** write public-page headings as statements: the claim in ink, any second clause in secondary text, in one heading.
-- **Do** show the real app on the public pages, from fixture data, in flat product frames, keeping its stem and unsure hues.
+- **Do** write public-page headings as statements: the claim in ink, any second clause in dimmed text, in one heading.
+- **Do** show the real app on the public pages, from fixture data, in tiles, keeping its stem and unsure hues.
 
 ### Don't:
 - **Don't** introduce a brand hue or any amber, orange or yellow accent; the interface is the twelve greys and the ink.
 - **Don't** show a selected or "on" state with a grey fill; selection is ink.
-- **Don't** use colour as decoration anywhere; the public pages are toned only by the grey ramp, and only the product pictures carry data hues.
-- **Don't** put a rule under a top bar, box a group of settings in a card per setting, or lay a list out as a card grid.
+- **Don't** use colour as decoration anywhere; the public pages are toned only by the grey ramp and the stage's black, only the product pictures carry data hues, and the felt behind Home's piano keys is the one material colour.
+- **Don't** put a rule under an app top bar (the public pages' frosted bar keeps its hairline except over Home's stage), box a group of settings in a card per setting, or lay a list out as a card grid (the library's shelf of covers is the one exception).
 - **Don't** round a control less than a pill, or give anything else a radius other than the one named for what it rounds.
 - **Don't** lift resting surfaces or the docked panel with shadows; only floating layers get elevation, on the public pages too.
 - **Don't** fade a disabled control with opacity; use dimmed text and a dashed control edge.
-- **Don't** use a weight other than 400 or 500, or put an eyebrow, kicker or uppercase tracked label above a heading; no label is set in uppercase or letter-spaced text.
+- **Don't** use a weight other than 400 or 500, except the 600 built into the public pages' three display steps (`text-tile`, `text-statement`, `text-headline`), or put an eyebrow, kicker or uppercase tracked label above a heading; no label is set in uppercase or letter-spaced text.
 - **Don't** dock anything new beside the notation in practice; summon it.
-- **Don't** box or fill a section, a price column or a form on the public pages; hairlines and whitespace are the structure.
+- **Don't** box a form, put a line or a shadow round a tile, or set one plan tile apart from the other; on the public pages hairlines, whitespace and the ground's two greys are the structure.
 - **Don't** add photography or further illustration to the public pages; Home's drawn piano is the only drawing, and everywhere else the product is the picture.
 - **Don't** draw a raised or bevelled key cap; use the flat `Kbd`.
-- **Don't** add decorative motion: no parallax, scroll reveals, looping decoration, celebration or full-screen beat flashes, and nothing that flashes more than three times a second.
+- **Don't** add decorative motion: a block of a public page may arrive once as it is scrolled to (a 30 px rise and fade, off under reduced motion, visible without scripts, and there at once when it takes the focus), and How it works' figures loop to show the product working (The Finished Picture Rule); nothing follows the scroll. No parallax, looping decoration, celebration or full-screen beat flashes, and nothing that flashes more than three times a second.

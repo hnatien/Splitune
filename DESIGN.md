@@ -52,19 +52,33 @@ colors:
   stem-other-light: "oklch(0.528 0.028 87)"
   hand-left: "oklch(0.59 0.11 230)"
   hand-right: "oklch(0.59 0.13 128)"
+  stage: "oklch(0 0 0)"
+  piano-felt: "oklch(0.4 0.13 25)"
 typography:
   headline:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(2.5rem, 5.6vw, 4.5rem)"
-    fontWeight: 500
-    lineHeight: 1
+    fontSize: "clamp(2.5rem, 1.1rem + 6vw, 5rem)"
+    fontWeight: 600
+    lineHeight: 1.05
     letterSpacing: "-0.035em"
   statement:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(1.875rem, 3.6vw, 3rem)"
-    fontWeight: 500
-    lineHeight: 1.06
+    fontSize: "clamp(2rem, 1rem + 4.2vw, 4rem)"
+    fontWeight: 600
+    lineHeight: 1.07
     letterSpacing: "-0.03em"
+  tile:
+    fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem)"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  intro:
+    fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem)"
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: "-0.01em"
   hero:
     fontFamily: "Figtree, 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(2.5rem, 5vw, 3.5rem)"
@@ -155,9 +169,11 @@ typography:
     lineHeight: 1.15
 rounded:
   media: "6px"
+  cover: "12px"
   field: "10px"
   panel: "14px"
   dialog: "20px"
+  tile: "28px"
   full: "9999px"
 spacing:
   unit: "4px"
@@ -243,40 +259,51 @@ components:
     textColor: "{colors.dark-ink}"
     rounded: "{rounded.dialog}"
   marketing-bar:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.dark-page}"
     textColor: "{colors.dark-ink}"
-    height: "64px"
+    height: "52px"
+  marketing-bar-over-stage:
+    backgroundColor: "{colors.stage}"
+    textColor: "{colors.dark-ink}"
+  stage:
+    backgroundColor: "{colors.stage}"
+    textColor: "{colors.dark-ink}"
+  tile:
+    backgroundColor: "{colors.dark-panel}"
+    textColor: "{colors.dark-ink}"
+    rounded: "{rounded.tile}"
+    padding: "40px"
 ---
 
 # Design System: Splitune
 
 <!-- impeccable:design-map -->
 Name: Splitune
-Colors: primary: dark-ink-hover oklch(0.885 0 0); secondary: unsure-dark oklch(0.72 0.137 255); tertiary: stem-guitar-dark oklch(0.605 0.103 193); neutral: dark-page oklch(0.168 0 0) (+46 more in the sidecar)
-Fonts: Figtree (headline, statement, hero, display, readout, heading, title, lead, field, body, label, body-sm, label-sm, caption, read-chord-current); JetBrains Mono (kbd, read-tab, read-readout)
-Type sizes: headline clamp(2.5rem, 5.6vw, 4.5rem), statement clamp(1.875rem, 3.6vw, 3rem), hero clamp(2.5rem, 5vw, 3.5rem), display 2rem, readout 1.75rem, heading 1.375rem, title 1.0625rem (+11 more in the frontmatter)
+Colors: primary: dark-ink-hover oklch(0.885 0 0); secondary: unsure-dark oklch(0.72 0.137 255); tertiary: stem-guitar-dark oklch(0.605 0.103 193); neutral: dark-page oklch(0.168 0 0) (+48 more in the sidecar)
+Fonts: Figtree (headline, statement, tile, intro, hero, display, readout, heading, title, lead, field, body, label, body-sm, label-sm, caption, read-chord-current); JetBrains Mono (kbd, read-tab, read-readout)
+Type sizes: headline clamp(2.5rem, 1.1rem + 6vw, 5rem), statement clamp(2rem, 1rem + 4.2vw, 4rem), tile clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem), intro clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem), hero clamp(2.5rem, 5vw, 3.5rem), display 2rem, readout 1.75rem (+13 more in the frontmatter)
 Spacing: unit 4px, gutter-phone 16px, gutter-tablet 24px, gutter-desktop 32px, target-min 24px, target 44px, target-practice 48px, target-play 64px, target-stand 88px, panel 340px
-Radius: media 6px, cover 12px, field 10px, panel 14px, dialog 20px, full 9999px
+Radius: media 6px, cover 12px, field 10px, panel 14px, dialog 20px, tile 28px, full 9999px
 North Star: "The Practice Desk"
 Rules:
 - The No Hue Rule. The interface has no brand colour.
-- (+13 more)
+- (+14 more)
 Elevation:
 - Popover: shadow-popover
 - (+1 more)
 Don't:
 - Don't introduce a brand hue or any amber, orange or yellow accent; the interface is the twelve greys and the ink.
 - Don't show a selected or "on" state with a grey fill; selection is ink.
-- Don't use colour as decoration anywhere; the public pages are toned only by the grey ramp, and only the product pictures carry data hues.
-- Don't put a rule under a top bar, box a group of settings in a card per setting, or lay a list out as a card grid (the library's shelf of covers is the one exception).
+- Don't use colour as decoration anywhere; the public pages are toned only by the grey ramp and the stage's black, only the product pictures carry data hues, and the felt behind Home's piano keys is the one material colour.
+- Don't put a rule under an app top bar (the public pages' frosted bar keeps its hairline except over Home's stage), box a group of settings in a card per setting, or lay a list out as a card grid (the library's shelf of covers is the one exception).
 - Don't round a control less than a pill, or give anything else a radius other than the one named for what it rounds.
 - Don't lift resting surfaces or the docked panel with shadows; only floating layers get elevation, on the public pages too.
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.
-- Don't use a weight other than 400 or 500, or put an eyebrow, kicker or uppercase tracked label above a heading; no label is set in uppercase or letter-spaced text.
+- Don't use a weight other than 400 or 500, except the 600 built into the public pages' three display steps (`text-tile`, `text-statement`, `text-headline`), or put an eyebrow, kicker or uppercase tracked label above a heading; no label is set in uppercase or letter-spaced text.
 - Don't dock anything new beside the notation in practice; summon it.
-- Don't box or fill a section, a price column or a form on the public pages; hairlines and whitespace are the structure.
+- Don't box a form, put a line or a shadow round a tile, or set one plan tile apart from the other; on the public pages hairlines, whitespace and the ground's two greys are the structure.
 - (+3 more)
-Components (18): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Hero Piano (Home), Pricing Columns, Auth Page, Primary Button, Outline Button, Quiet Button, Toggle Group, Text Field, Status, Marketing Bar, Two-Tone Statement, Product Frame, Key Cap
+Components (24): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Tiles (public pages), Section Row (Instruments, Help, the legal pages), Spec Sheet (Instruments), Questions (Pricing, Help), Browser Check (Help), Hero Piano (Home), Plan Tiles (Pricing), Auth Page, Primary Button, Outline Button, Quiet Button, Toggle Group, Text Field, Status, Marketing Bar, Two-Tone Statement, Product Frame, Tile, Key Cap
 Map: packages/ui-tokens/src/primitives.css
 Map: packages/ui-tokens/src/themes.css
 Map: apps/web/app/ui
