@@ -78,7 +78,7 @@ export function HowItWorks({ signedIn = false }: { signedIn?: boolean }) {
             so the step before it is not the one marked. */}
           <nav
             aria-label={m['how.nav']()}
-            className="sticky top-16 z-(--z-sticky) -mx-4 bg-background/85 px-4 py-2 backdrop-blur-md max-lg:border-b max-lg:border-border sm:-mx-6 sm:px-6 lg:top-28 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+            className="sticky top-13 z-(--z-sticky) -mx-4 bg-background/85 px-4 py-2 backdrop-blur-md max-lg:border-b max-lg:border-border sm:-mx-6 sm:px-6 lg:top-25 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
           >
             <ol
               ref={row}

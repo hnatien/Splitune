@@ -615,3 +615,23 @@ Asked for by the owner, with Apple's guidelines as the measure. `27` §1 has the
 The app run from this branch on a copy of the local database: Search, Add song, their keys, the account menu, Settings and the way back from it and from Practice, in both themes.
 
 **Not done:** e2e (port 3000 was in use), real devices.
+
+## 2026-12-14 — Home rebuilt as a product page, with a piano that plays (done; on `dev`)
+Asked for by the owner: Apple's product pages as the pattern for the landing page, and a hero piano better than the drawn one in every respect. `27` §1 and §3.1 and `26` §6 and §9 have the result.
+
+**Why:** the page was a column of hairline figures that all looked alike, and the piano was a grey decoration seen from one end that only answered a hover. Apple's pages put one claim over one picture per chapter, on alternating grounds, in borderless tiles, with a large 600-weight statement and a text link beside the one pill.
+
+**Built:** `home.tsx` is a black-stage hero and five chapters in tiles (`rounded-tile`, 28 px), with a footnote above the footer; `reveal.tsx` brings a chapter in as it is scrolled to. `hero-piano.tsx` with `piano-geometry.ts` draws an 88-key keyboard at real proportions from the player's seat; it plays the example riff on the page's clock (falling notes, keys in the hands' colours) and can be played by pointer, touch and the letter keys. Its sound is synthesised in a worker (`piano-tone.ts`, `piano-voice.ts`) and is off until the visitor presses a key or the Sound switch. `marketing-shell.tsx`: a 52 px frosted bar from the top of the page, and the footer on the panel ground. Tokens: `--stage`, `--piano-felt`, `rounded-tile`, `text-intro`, `text-tile`, and `text-statement` and `text-headline` larger and at 600 (How it works and Pricing use them too).
+
+**Decided against:** sampled piano audio (no audio file may be committed, and the CSP allows no other origin), Web MIDI (a permission prompt on a landing page), Apple's blue (blue already means "unsure" here) and SF or Inter in place of Figtree.
+
+**After an independent design review (same day):** the piano is taller and lit (a fallboard two keys deeper that mirrors the keys, a felt strip, a lit rail), Home's ground in Dark is the stage's black, the bar is the stage's black while it is over the hero, the loop tile gives the tab the tile's width, the stand list lost its hairlines, the session steps are compact tiles on shared rows, and the phone's part pills say "Early access". How it works: the step list sits 48 px under the shorter bar (`lg:top-25`). `page-kit.tsx`: `Peaks` rounds its bar heights, which ends a hydration mismatch that was there before.
+
+**Verification (Mac):** `pnpm check` passed (static, then every test, with the compose stack up; the `pg-dump` test ran). Chromium stories passed for Home, the public shells, the public pages, Pricing and the app shell. Looked at in both themes at 1440, 1280, 1024, 768 and 390 px in settled full-page captures; a key pressed by pointer and by letter key.
+
+**Not done:** the visual goldens (`e2e:visual`, which this change moves), WebKit stories, e2e, Lighthouse, the bundle budget, real devices; nobody has listened to the piano's sound on real speakers. `.claude/rules/web-ui.md` still says "Figtree at 400/500": the owner's file, left for the owner.
+
+## 2026-12-14 — Home's piano is no longer played by the visitor (done; on `dev`)
+Asked for by the owner: remove "Play it yourself" and the "Example song" caption over the hero piano; keep only the pause and the Sound switch. `27` §3.1 has the result.
+
+**Changed:** the keys take no pointer, touch or letter key, the letters on them are gone, and the keyboard is one labelled image instead of a `role="application"` group. `piano-voice.ts` lost what only a visitor's press used (release, sustain pedal, late notes). The piano still plays the riff, and the Sound switch still lets it be heard.

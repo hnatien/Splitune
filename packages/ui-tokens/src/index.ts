@@ -149,6 +149,8 @@ export const COMPONENT_TOKENS = [
   '--scrim',
   '--hud-bg',
   '--hud-fg',
+  '--stage',
+  '--piano-felt',
 ] as const
 
 export const READING_TOKENS = [

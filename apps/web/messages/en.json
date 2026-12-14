@@ -204,11 +204,13 @@
   "home.headline": "Bring any song. Practise just your part.",
   "home.note": "Guitar and bass today. Piano and drums are in early access.",
   "home.pricing_body": "Every practice tool is free. Plus adds more analyses each month.",
+  "home.footnote": "The piano and the previews on this page play one example song. Songs you add are split and written out the same way. Guitar and bass are ready today; piano and drums are in early access.",
   "home.pricing_link": "See pricing",
-  "home.pricing_title": "Free is a real practice app",
+  "home.pricing_title": "Free is a real practice app.",
   "home.proof_honest_body": "Unsure notes carry a dashed outline and a question mark. Tap one to see the other likely options and keep the one that's right.",
   "home.proof_honest_title": "Tab that admits when it's unsure.",
   "home.proof_isolate_body": "Turn your part up, mute it to play along, or hear the original.",
+  "home.proof_isolate_title": "Hear it your way.",
   "home.proof_loop_body": "Tap the bars you want, loop them and slow them down without changing the pitch. Speed up as it gets clean.",
   "home.session_title": "How a session goes.",
   "home.stand_beat_body": "The count-in and metronome follow the song's actual beat, so they stay with the band when it speeds up or drags.",
@@ -1297,6 +1299,8 @@
   "home.player_label": "The example song, playing",
   "home.demo_pause": "Pause the preview",
   "home.demo_play": "Play the preview",
+  "home.piano_label": "Piano keyboard playing the example song: its notes fall onto the keys, which go down as they sound.",
+  "home.piano_sound": "Sound",
   "home.demo_beat": "Beat {beat} of 4",
   "home.mix_alt": "The Mix panel: the guitar marked as your part and turned up, with bass, drums and vocals under it."
 }

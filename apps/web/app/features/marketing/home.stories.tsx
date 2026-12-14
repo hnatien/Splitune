@@ -4,6 +4,7 @@ import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { Home } from './home'
 import {
+  arrive,
   DAYLIGHT,
   DESKTOP,
   expectOneAction,
@@ -14,11 +15,11 @@ import {
   VIEWPORTS,
 } from './story-checks'
 
-// Home (27 §3.1) in the marketing shell: the promise and its one action, centred over the drawn
-// piano, then the live player (the riff's band, one part playing in practice's Notes view) and
-// the sections under it.
-// Signed out and signed in, in Dark and Light, at 1440, 768 and 375; and the player driven by
-// click and keys.
+// Home (27 §3.1) in the marketing shell: the promise and its one action on the black stage over
+// the piano that plays the example riff, then the chapters in their tiles (the live player, the
+// loop, the honest tab, the mix, the music stand, a session, the close).
+// Signed out and signed in, in Dark and Light, at 1440, 768 and 375; the player driven by click
+// and keys; and the piano's sound switch and pause.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -52,44 +53,54 @@ const playing = async (player: HTMLElement, part: string) => {
   )
 }
 
-const playSignedOut: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  const headline = await canvas.findByRole('heading', {
+/**
+ * The hero's lines rise in one after another on arrival; the checks are of the page once
+ * whatever is still entering has. Returns the headline.
+ */
+const entered = async (canvasElement: HTMLElement) => {
+  const headline = await within(canvasElement).findByRole('heading', {
     level: 1,
     name: 'Bring any song. Practise just your part.',
   })
-  // The hero's lines fade in one after another on arrival; the checks are of the page once
-  // whatever is still entering has.
   const entering = (headline.parentElement as HTMLElement).getAnimations({ subtree: true })
   await Promise.all(entering.map((animation) => animation.finished))
   await expect(headline).toBeVisible()
+  return headline
+}
+
+const playSignedOut: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const headline = await entered(canvasElement)
   // One action on the page, offered at its top and its close: the example song.
   const main = canvas.getByRole('main')
   const [primary] = await expectOneAction(canvasElement, 'Try an example song', '/start')
-  await expect(within(main).getByRole('region', { name: /^Bring any song/ })).toContainElement(
-    primary as HTMLElement,
-  )
-  // The hero is centred over its one decoration, the drawn piano, which fills the foot of the
-  // hero and is hidden from assistive tech.
   const hero = within(main).getByRole('region', { name: /^Bring any song/ })
+  await expect(hero).toContainElement(primary as HTMLElement)
+  // The hero is a black stage in both themes, its text centred over the piano along its foot.
+  await expect(hero).toHaveAttribute('data-appearance', 'dark')
   const page = canvasElement.ownerDocument.documentElement.clientWidth
-  const title = canvas.getByRole('heading', { level: 1 }).getBoundingClientRect()
+  const title = headline.getBoundingClientRect()
   await expect(Math.abs(title.left + title.width / 2 - page / 2)).toBeLessThan(1)
-  const piano = hero.querySelector('[data-slot=hero-piano]') as SVGSVGElement
-  await expect(piano).toHaveAttribute('aria-hidden', 'true')
+  const piano = hero.querySelector('[data-slot=hero-piano]') as HTMLElement
   await expect(piano.getBoundingClientRect().width).toBe(page)
-  // All 88 keys can be held down, and the part of a key that takes the pointer is not the part
-  // that moves, so a key sinking under the pointer cannot hand it to its neighbour.
-  const keys = [...piano.querySelectorAll<SVGGElement>('[data-key]')]
-  await expect(keys).toHaveLength(88)
-  for (const key of keys) {
-    await expect(key.style.getPropertyValue('--press')).toMatch(/^matrix\(/)
-    const [target, faces] = [...key.children] as [SVGElement, SVGElement]
-    await expect(getComputedStyle(target).pointerEvents).toBe('all')
-    await expect(getComputedStyle(target).transitionProperty).not.toBe('transform')
-    await expect(getComputedStyle(faces).pointerEvents).toBe('none')
-    await expect(getComputedStyle(faces).transitionProperty).toBe('transform')
-  }
+  // The keyboard is one image to assistive tech, with all 88 keys drawn. It only plays itself:
+  // nothing in it takes the focus.
+  const drawing = within(hero).getByRole('img', {
+    name: /^Piano keyboard playing the example song/,
+  })
+  await expect(drawing.querySelectorAll('[data-midi]')).toHaveLength(88)
+  await expect(piano.querySelectorAll('[tabindex]:not(button)')).toHaveLength(0)
+  // The page is silent until the visitor asks: the piano's sound is off, with its switch and the
+  // pause beside it (WCAG 1.4.2, 2.2.2).
+  await expect(within(hero).getByRole('button', { name: 'Sound' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  await expect(within(hero).getByRole('button', { name: 'Pause the preview' })).toBeVisible()
+  // The two controls are all that stands over the piano.
+  await expect(within(piano).getAllByRole('button')).toHaveLength(2)
+  await expect(piano).toHaveTextContent('')
+  await arrive(canvasElement)
   // The product is the picture: the player under the hero runs practice's own Notes view, one
   // image with a text alternative, and there is no photography.
   const player = within(main).getByRole('region', { name: 'The example song, playing' })
@@ -122,14 +133,25 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   )
   for (const name of [
     /^Your part, out of the band\. Pick it/,
-    /^Practise the bars you can't play yet\. Loop them slow/,
-    /^Tab that admits when it's unsure\./,
+    /^Practise the bars you can't play yet\.$/,
     /^Made for the music stand\. Your hands/,
     /^How a session goes\./,
     /^Free is a real practice app/,
   ]) {
     await expect(canvas.getByRole('heading', { level: 2, name })).toBeVisible()
   }
+  // Practising is three tiles, each with its own claim.
+  for (const name of [
+    'Loop them slow, then climb.',
+    "Tab that admits when it's unsure.",
+    'Hear it your way.',
+  ]) {
+    await expect(canvas.getByRole('heading', { level: 3, name })).toBeVisible()
+  }
+  // The footnote says what the pictures are and which instruments are ready.
+  await expect(
+    within(main).getByText(/^The piano and the previews on this page play one example song\./),
+  ).toBeVisible()
   // The loop's picture and the honest tab are images with text alternatives.
   await expect(
     within(main).getByRole('img', { name: /^Bars 5 to 8 of the guitar tab looped/ }),
@@ -160,6 +182,7 @@ export const PhoneDaylight: Story = {
 const playSignedIn: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const main = within(await canvas.findByRole('main'))
+  await entered(canvasElement)
   await expectOneAction(canvasElement, 'Open your library', '/library')
   await expect(
     within(canvasElement.querySelector('header') as HTMLElement).getByRole('link', {
@@ -184,6 +207,7 @@ export const SignedInPhone: Story = { render: home(true), globals: PHONE, play: 
 const playPickPart: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const player = await canvas.findByRole('region', { name: 'The example song, playing' })
+  await arrive(canvasElement)
   const group = within(player).getByRole('group', { name: 'Choose a part' })
   const parts = within(group)
   const picture = () => within(player).getByRole('img', { name: /part of bars 5 to 8/ })
@@ -219,4 +243,37 @@ export const PickYourPartPhoneDaylight: Story = {
   render: home(false),
   globals: { ...PHONE, ...DAYLIGHT },
   play: playPickPart,
+}
+
+/** The piano's two controls: the sound goes on and off, and the pause stops the riff. */
+const playPianoControls: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const drawing = await canvas.findByRole('img', { name: /^Piano keyboard/ })
+  // The piano fades in on arrival; the checks are of it once it has.
+  const piano = drawing.closest('[data-slot=hero-piano]') as HTMLElement
+  await Promise.all(piano.getAnimations().map((animation) => animation.finished))
+  const hero = within(piano)
+  const sound = hero.getByRole('button', { name: 'Sound' })
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  // Pressing a key does nothing: the piano is not an instrument to play.
+  await userEvent.click(drawing)
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(sound)
+  await expect(sound).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(sound)
+  await expect(sound).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(hero.getByRole('button', { name: 'Pause the preview' }))
+  await expect(hero.getByRole('button', { name: 'Play the preview' })).toBeVisible()
+  await noSidewaysScroll(canvasElement)
+}
+
+export const PianoControls: Story = {
+  render: home(false),
+  globals: DESKTOP,
+  play: playPianoControls,
+}
+export const PianoControlsPhoneDaylight: Story = {
+  render: home(false),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playPianoControls,
 }

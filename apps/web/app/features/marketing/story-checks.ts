@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test'
+import { expect, waitFor } from 'storybook/test'
 
 // Shared by the public pages' stories (marketing, auth, billing, system, their shells): the three
 // widths every public screen is checked at, and the checks of the s47 direction that hold on all
@@ -87,4 +87,16 @@ export async function expectReadablePictures(root: ParentNode) {
     }
   }
   await expect(checked).toBeGreaterThan(0)
+}
+
+/**
+ * A chapter arrives as it is scrolled to (reveal.tsx): each block that is still waiting is
+ * scrolled to and has arrived before the page is checked. Nothing waits under reduced motion.
+ */
+export async function arrive(canvasElement: HTMLElement) {
+  for (const block of canvasElement.querySelectorAll<HTMLElement>('[data-reveal]')) {
+    block.scrollIntoView({ block: 'center' })
+    await waitFor(() => expect(block).toHaveAttribute('data-reveal', 'in'))
+    await Promise.all(block.getAnimations().map((animation) => animation.finished))
+  }
 }

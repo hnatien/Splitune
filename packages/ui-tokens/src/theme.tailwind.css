@@ -60,8 +60,9 @@
   --font-mono:
     "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  /* Type by role (§6.2): Figtree at two weights. A text role is 400 with the looser line height, a
-     label role 500 with the tighter one; tracking tightens as the size grows. */
+  /* Type by role (§6.2): Figtree at two weights in the app. A text role is 400 with the looser line
+     height, a label role 500 with the tighter one; tracking tightens as the size grows. The public
+     pages add 600 for their display steps alone. */
   --text-kbd: 0.6875rem;
   --text-kbd--line-height: 0.875rem;
   --text-kbd--font-weight: 500;
@@ -110,14 +111,25 @@
   --text-hero--line-height: 1.05;
   --text-hero--font-weight: 500;
   --text-hero--letter-spacing: -0.03em;
-  /* The public pages (Home, How it works, Pricing): a section's statement and the page headline. */
-  --text-statement: clamp(1.875rem, 3.6vw, 3rem);
-  --text-statement--line-height: 1.06;
-  --text-statement--font-weight: 500;
+  /* The public pages (Home, How it works, Pricing), on the scale of a product page: the page
+     headline (80 px on a desktop, 64 on a tablet, 40 on a phone), a section's statement (64, 48,
+     32), a tile's title (40 to 28) and the intro under a headline (21 to 19). The three display
+     steps are the only text set at 600. */
+  --text-intro: clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem);
+  --text-intro--line-height: 1.4;
+  --text-intro--font-weight: 400;
+  --text-intro--letter-spacing: -0.01em;
+  --text-tile: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
+  --text-tile--line-height: 1.1;
+  --text-tile--font-weight: 600;
+  --text-tile--letter-spacing: -0.025em;
+  --text-statement: clamp(2rem, 1rem + 4.2vw, 4rem);
+  --text-statement--line-height: 1.07;
+  --text-statement--font-weight: 600;
   --text-statement--letter-spacing: -0.03em;
-  --text-headline: clamp(2.5rem, 5.6vw, 4.5rem);
-  --text-headline--line-height: 1;
-  --text-headline--font-weight: 500;
+  --text-headline: clamp(2.5rem, 1.1rem + 6vw, 5rem);
+  --text-headline--line-height: 1.05;
+  --text-headline--font-weight: 600;
   --text-headline--letter-spacing: -0.035em;
 
   /* Shape (§9): controls are pills (`rounded-full`); every other radius is named by what it
@@ -127,6 +139,8 @@
   --radius-field: 0.625rem;
   --radius-panel: 0.875rem;
   --radius-dialog: 1.25rem;
+  /* A tile of a public page: a picture of the app or a claim, on the page's other value. */
+  --radius-tile: 1.75rem;
 
   /* Motion (§10) */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -335,6 +349,8 @@
   --color-scrim: var(--scrim);
   --color-hud-bg: var(--hud-bg);
   --color-hud-fg: var(--hud-fg);
+  --color-stage: var(--stage);
+  --color-piano-felt: var(--piano-felt);
 }
 
 /* Static scales read by components and by readToken() (targets, durations, layers). */
