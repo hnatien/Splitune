@@ -1,8 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { CheckIcon, MenuIcon } from 'lucide-react'
 import type * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { m } from '@/lib/i18n'
+import { useHydrated } from '@/lib/use-hydrated'
 import { cn } from '@/lib/utils'
 import { Wordmark } from '@/ui/brand'
 import { Button, buttonVariants } from '@/ui/button'
@@ -15,15 +16,17 @@ import {
 import { SystemBanners } from '../system/system-banners'
 import { SkipLink } from './skip-link'
 
-// Marketing shell (27 §1): one flat bar on the page's grid, so the wordmark, the headline and the
-// pictures share a left edge. It is clear over the top of the page and takes a hairline and the
-// page blurred through it once the page has scrolled under it. How it works and Pricing are muted
-// links; the page you are on reads in ink with a 2 px ink line under its name (aria-current), in
-// the bar and the footer alike. Its right end is the way in: Sign in, quiet, then the example song
-// (or Library when signed in) as the bar's one filled control. On phones the way in stays in the
-// bar beside the wordmark and the rest sits behind the Menu button, so the bar is one row. The
-// system banners sit under the bar on the same grid, and the footer closes the page with its link
-// columns.
+// Marketing shell (27 §1): one 52 px bar of frosted glass on the page's grid, so the wordmark, the
+// headline and the pictures share a left edge. The bar is the page's ground at 80 % with the page
+// blurred and saturated through it and a hairline under it, from the top of the page on, and it
+// stays while the page scrolls; over Home's black stage it is dark in both themes. How it works
+// and Pricing are muted links, centred in the bar; the page you are on
+// reads in ink with a 2 px ink line under its name (aria-current), in the bar and the footer
+// alike. Its right end is the way in: Sign in, quiet, then the example song (or Library when
+// signed in) as the bar's one filled control. Below `lg` the way in stays in the bar beside the
+// wordmark and the rest sits behind the Menu button, so the bar is one row. The system banners
+// sit under the bar on the same grid, and the footer closes the page as a directory on the panel
+// ground, in the caption size: the product's pages, the account, the legal pages.
 
 const GRID = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8'
 
@@ -34,18 +37,68 @@ const NAV_LINK = cn(
 )
 
 const FOOTER_LINK =
-  'relative inline-flex min-h-target-min items-center py-1 text-body-sm text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
+  'relative inline-flex min-h-target-min items-center py-1 text-caption text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
 
-/** Whether the page has scrolled under the bar. */
-function useScrolled(): boolean {
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 4)
+/** The public pages the bar, the phone menu and the footer link to, in reading order. */
+const PAGES = [
+  { to: '/how-it-works', label: () => m['nav.how_it_works']() },
+  { to: '/pricing', label: () => m['nav.pricing']() },
+] as const
+
+// The stage a page has put under the bar, if any. The page says so itself (stageRef), so the bar
+// follows what is on screen and not the address, which changes as soon as a navigation starts,
+// while the page before it is still showing and before the next one has rendered.
+let stage: HTMLElement | null = null
+const watchers = new Set<() => void>()
+const setStage = (next: HTMLElement | null) => {
+  stage = next
+  for (const watcher of watchers) watcher()
+}
+const watchStage = (watcher: () => void) => {
+  watchers.add(watcher)
+  return () => {
+    watchers.delete(watcher)
+  }
+}
+
+/** The ref of a page's stage: a ground of its own colour that the page opens on, under the bar. */
+export const stageRef = (element: HTMLElement) => {
+  setStage(element)
+  return () => {
+    if (stage === element) setStage(null)
+  }
+}
+
+/**
+ * Home opens on a black stage in both themes (27 §3.1): while the bar is over it the bar is dark
+ * too, so in Light it is not a white slab on a black screen. The bar is over the stage for as long
+ * as the stage's foot is below the bar's, measured before the page is painted. Until the page has
+ * hydrated the stage has not said it is there, and the address stands in for it.
+ */
+function useOverStage(bar: React.RefObject<HTMLElement | null>): boolean {
+  const hydrated = useHydrated()
+  const home = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const under = useSyncExternalStore(
+    watchStage,
+    () => stage,
+    () => null,
+  )
+  const [past, setPast] = useState(false)
+  useLayoutEffect(() => {
+    if (!under) return
+    const update = () =>
+      setPast(
+        under.getBoundingClientRect().bottom <= (bar.current?.getBoundingClientRect().bottom ?? 0),
+      )
     update()
     window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [])
-  return scrolled
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [under, bar])
+  return hydrated ? under !== null && !past : home
 }
 
 export function MarketingShell({
@@ -55,15 +108,21 @@ export function MarketingShell({
   signedIn: boolean
   children: React.ReactNode
 }) {
-  const scrolled = useScrolled()
+  const bar = useRef<HTMLElement>(null)
+  const overStage = useOverStage(bar)
   return (
     <div data-density="browse" className="flex min-h-dvh flex-col">
       <SkipLink />
       <header
-        data-scrolled={scrolled || undefined}
-        className="sticky top-0 z-(--z-sticky) border-b border-transparent transition-[background-color,border-color] duration-(--duration-base) ease-standard [view-transition-name:app-header] data-scrolled:border-border data-scrolled:bg-background/80 data-scrolled:backdrop-blur-md"
+        ref={bar}
+        data-appearance={overStage ? 'dark' : undefined}
+        className={cn(
+          'sticky top-0 z-(--z-sticky) border-b text-foreground backdrop-blur-xl backdrop-saturate-180 transition-colors duration-(--duration-base) ease-standard [view-transition-name:app-header]',
+          // Over the stage the bar is the stage itself, with no line: the page behind it is not.
+          overStage ? 'border-transparent bg-stage' : 'border-border bg-background/80',
+        )}
       >
-        <div className={cn(GRID, 'relative flex min-h-16 items-center gap-1')}>
+        <div className={cn(GRID, 'relative flex min-h-13 items-center gap-1')}>
           <Link
             to="/"
             aria-label={m['nav.home']()}
@@ -73,17 +132,16 @@ export function MarketingShell({
           </Link>
           <nav
             aria-label={m['nav.main']()}
-            className="flex items-center gap-0.5 max-sm:hidden md:absolute md:left-1/2 md:-translate-x-1/2"
+            className="flex items-center gap-0.5 max-lg:hidden lg:absolute lg:left-1/2 lg:-translate-x-1/2"
           >
-            <Link to="/how-it-works" className={NAV_LINK}>
-              {m['nav.how_it_works']()}
-            </Link>
-            <Link to="/pricing" className={NAV_LINK}>
-              {m['nav.pricing']()}
-            </Link>
+            {PAGES.map((page) => (
+              <Link key={page.to} to={page.to} className={NAV_LINK}>
+                {page.label()}
+              </Link>
+            ))}
           </nav>
           {!signedIn && (
-            <Link to="/auth/sign-in" className={cn(NAV_LINK, 'max-sm:hidden')}>
+            <Link to="/auth/sign-in" className={cn(NAV_LINK, 'max-lg:hidden')}>
               {m['nav.sign_in']()}
             </Link>
           )}
@@ -102,7 +160,7 @@ export function MarketingShell({
 
 /** The bar's one way into the app: the example song, or the library once signed in. */
 function WayIn({ signedIn }: { signedIn: boolean }) {
-  const className = cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'sm:ml-1')
+  const className = cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'lg:ml-1')
   return signedIn ? (
     <Link to="/library" className={className}>
       {m['nav.library']()}
@@ -114,19 +172,18 @@ function WayIn({ signedIn }: { signedIn: boolean }) {
   )
 }
 
-/** Below `sm`: the pages and Sign in, the current page marked with a check. */
+/** Below `lg`: the pages and Sign in, the current page marked with a check. */
 function PhoneMenu({ signedIn }: { signedIn: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const items = [
-    { to: '/how-it-works', label: m['nav.how_it_works']() },
-    { to: '/pricing', label: m['nav.pricing']() },
-    ...(signedIn ? [] : [{ to: '/auth/sign-in', label: m['nav.sign_in']() }]),
-  ] as const
+    ...PAGES.map((page) => ({ to: page.to, label: page.label() })),
+    ...(signedIn ? [] : [{ to: '/auth/sign-in' as const, label: m['nav.sign_in']() }]),
+  ]
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="quiet" size="icon" aria-label={m['nav.menu']()} className="sm:hidden" />
+          <Button variant="quiet" size="icon" aria-label={m['nav.menu']()} className="lg:hidden" />
         }
       >
         <MenuIcon aria-hidden />
@@ -143,18 +200,22 @@ function PhoneMenu({ signedIn }: { signedIn: boolean }) {
   )
 }
 
-/** The footer: the wordmark and the promise, then the pages in three columns. */
+/**
+ * The footer: the wordmark and the promise, then the site as a directory in three columns (the
+ * product's pages, the account, the legal pages), on the panel ground.
+ */
 export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
+  const page = (to: (typeof PAGES)[number]['to'], label: string) => (
+    <Link key={to} to={to} className={FOOTER_LINK}>
+      {label}
+    </Link>
+  )
   const columns = [
     {
       title: m['footer.product'](),
       links: [
-        <Link key="how" to="/how-it-works" className={FOOTER_LINK}>
-          {m['nav.how_it_works']()}
-        </Link>,
-        <Link key="pricing" to="/pricing" className={FOOTER_LINK}>
-          {m['nav.pricing']()}
-        </Link>,
+        page('/how-it-works', m['nav.how_it_works']()),
+        page('/pricing', m['nav.pricing']()),
         <Link key="example" to="/start" className={FOOTER_LINK}>
           {m['home.cta_example']()}
         </Link>,
@@ -190,20 +251,23 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
     },
   ]
   return (
-    <footer className={GRID}>
+    <footer className="bg-panel">
       <nav
         aria-label={m['footer.nav']()}
-        className="grid gap-10 border-t border-border pt-12 pb-16 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
+        className={cn(
+          GRID,
+          'grid grid-cols-2 gap-x-10 gap-y-8 pt-10 pb-14 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]',
+        )}
       >
-        <div className="flex flex-col items-start gap-3">
+        <div className="col-span-full flex flex-col items-start gap-3 lg:col-span-1">
           <Wordmark tone="mono" className="text-body" />
-          <p className="max-w-[28ch] text-body-sm text-pretty text-muted-foreground">
+          <p className="max-w-[28ch] text-caption text-pretty text-muted-foreground">
             {m['home.headline']()}
           </p>
         </div>
         {columns.map((column) => (
-          <div key={column.title} className="flex flex-col gap-2">
-            <h2 className="text-label-sm">{column.title}</h2>
+          <div key={column.title} className="flex flex-col gap-1">
+            <h2 className="text-caption text-foreground">{column.title}</h2>
             <ul className="flex flex-col">
               {column.links.map((link) => (
                 <li key={link.key}>{link}</li>

@@ -1,20 +1,28 @@
-import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// The public pages' kit (Home, How it works, Pricing, auth): a quiet page of type and hairlines
-// round the product at work. Hierarchy comes from the grey tiers (ink for the claim, grey for
-// what explains it), structure from 1 px lines instead of filled cards, and emphasis from the one
-// inverted pill. The only things that move are the product's own pictures, on the page's clock.
+// The public pages' kit (Home, How it works, Pricing, auth): a quiet
+// page of type round the product at work. Hierarchy comes from the grey tiers (ink for the claim, grey for what explains
+// it), structure from the ground's two greys (a chapter's ground, and the tiles on it; hairlines
+// only between rows of data), and emphasis from the one inverted pill. The only things that move
+// are the product's own pictures, on the page's clock.
 
 /** The public pages' content grid. */
 export const GRID = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8'
+
+/** What a chapter shows: a surface a grey away from its ground, with no line round it. */
+export const TILE = 'min-w-0 overflow-hidden rounded-tile'
+
+/** A link in the text: ink, with the chevron that says it goes somewhere. */
+export const MORE =
+  'inline-flex min-h-target-min items-center gap-0.5 rounded-media text-title underline-offset-4 hover:underline'
 
 /** The frame round a picture of the app: a hairline and the panel surface, nothing lifted. */
 export const FRAME = 'overflow-hidden rounded-dialog border border-border bg-panel'
 
 /**
  * A two-tone statement heading: the claim in ink, its second clause in grey, one heading for
- * assistive tech. `as` sets the level, `size` the step (`headline` for a page's title).
+ * assistive tech. `as` sets the level, `size` the step (`headline` for a page's title). `stacked`
+ * puts the second clause on its own line, for a heading centred over what it introduces.
  */
 export function Statement({
   as: Heading = 'h2',
@@ -22,6 +30,7 @@ export function Statement({
   claim,
   tail,
   size = 'statement',
+  stacked = false,
   className,
 }: {
   as?: 'h1' | 'h2'
@@ -29,6 +38,7 @@ export function Statement({
   claim: string
   tail?: string | undefined
   size?: 'statement' | 'headline'
+  stacked?: boolean
   className?: string
 }) {
   return (
@@ -40,47 +50,16 @@ export function Statement({
         className,
       )}
     >
-      {claim}
+      {stacked ? <span className="block text-balance">{claim}</span> : claim}
       {tail && (
         <>
           {' '}
-          <span className="text-muted-foreground">{tail}</span>
+          <span className={cn('text-faint-foreground', stacked && 'block text-balance')}>
+            {tail}
+          </span>
         </>
       )}
     </Heading>
-  )
-}
-
-/**
- * A section of a public page: its statement on the left and the lead beside it on wide screens,
- * then what it shows. The space above a section is the page's rhythm.
- */
-export function Section({
-  id,
-  claim,
-  tail,
-  lead,
-  children,
-  className,
-}: {
-  id: string
-  claim: string
-  tail?: string
-  lead?: string
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className={cn(GRID, 'flex flex-col gap-10 pt-28 sm:gap-14 sm:pt-40', className)}
-    >
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-end lg:gap-16">
-        <Statement id={id} claim={claim} tail={tail} className="max-w-[18ch]" />
-        {lead && <p className="max-w-[46ch] text-lead text-pretty text-muted-foreground">{lead}</p>}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -114,7 +93,8 @@ export function Peaks({
       className={cn('block h-10 w-full', className)}
     >
       {Array.from({ length: bins }, (_, i) => {
-        const h = Math.max(2, shape(i) * 36)
+        // To a hundredth: sin and cos differ in their last digits between the server and a browser.
+        const h = Math.round(Math.max(2, shape(i) * 36) * 100) / 100
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: bins are positional and never reorder
           <rect key={i} x={i + 0.2} y={20 - h / 2} width={0.6} height={h} />

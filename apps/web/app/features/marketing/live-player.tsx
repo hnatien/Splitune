@@ -92,11 +92,9 @@ function LaneName({
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span aria-hidden className={cn('h-8 w-1 shrink-0 rounded-full max-lg:hidden', rule)} />
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-col max-lg:items-center">
         <span className={cn('truncate text-label', muted && 'text-muted-foreground')}>{name}</span>
-        {note && (
-          <span className="truncate text-caption text-muted-foreground max-lg:hidden">{note}</span>
-        )}
+        {note && <span className="truncate text-caption text-muted-foreground">{note}</span>}
       </span>
     </span>
   )

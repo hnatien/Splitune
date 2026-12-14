@@ -53,6 +53,11 @@ const playDesktop: Play = async ({ canvasElement }) => {
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
   await expectCurrent(nav.getByRole('link', { name: 'Pricing' }))
   await expect(nav.getByRole('link', { name: 'How it works' })).not.toHaveAttribute('aria-current')
+  // The public pages, in reading order.
+  await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+    '/how-it-works',
+    '/pricing',
+  ])
   await expect(bar.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in')
   // The bar's one filled control is the way in, the example song.
   const banner = canvas.getByRole('banner')
@@ -60,18 +65,19 @@ const playDesktop: Play = async ({ canvasElement }) => {
   await expect(others).toHaveLength(0)
   await expect(wayIn).toHaveAccessibleName('Try an example song')
   await expect(wayIn).toHaveAttribute('href', '/start')
-  // The bar is flat and stays at the top of the window: one row on the page's grid, so the
-  // wordmark shares the content's left edge, with the page links centred in it. Over the top of
-  // the page it draws no line of its own.
+  // The bar stays at the top of the window: one 52 px row of frosted glass on the page's grid,
+  // so the wordmark shares the content's left edge, with the page links centred in it. It draws
+  // its hairline and blurs the page through it from the top of the page on.
   await expect(getComputedStyle(banner).position).toBe('sticky')
   const shell = banner.parentElement as HTMLElement
   await expect(
     banner.getBoundingClientRect().top - shell.getBoundingClientRect().top,
   ).toBeLessThanOrEqual(1)
-  await expect(banner).not.toHaveAttribute('data-scrolled')
+  await expect(Math.round(banner.getBoundingClientRect().height)).toBe(53)
+  await expect(getComputedStyle(banner).backdropFilter).toMatch(/blur\(/)
   await expect(
     sameColour(getComputedStyle(banner).borderBottomColor, tokenColour('--border', banner)),
-  ).toBe(false)
+  ).toBe(true)
   const row = (wayIn as HTMLElement).parentElement as HTMLElement
   const home = bar.getByRole('link', { name: 'Splitune home' })
   const content = canvas.getByText('Page content')
@@ -86,12 +92,18 @@ const playDesktop: Play = async ({ canvasElement }) => {
   const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
   await expect(Math.abs(links.left + links.width / 2 - middle)).toBeLessThanOrEqual(1)
   await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()
-  await expectCurrent(
-    within(canvas.getByRole('navigation', { name: 'Footer' })).getByRole('link', {
-      name: 'Pricing',
-    }),
-  )
+  await expectFooter(canvasElement)
   await noSidewaysScroll(canvasElement)
+}
+
+/** The footer is the site's directory: the public pages, the account and the
+ * legal pages, with the page you are on marked. */
+async function expectFooter(canvasElement: HTMLElement) {
+  const footer = within(within(canvasElement).getByRole('navigation', { name: 'Footer' }))
+  await expectCurrent(footer.getByRole('link', { name: 'Pricing' }))
+  await expect(
+    footer.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+  ).toEqual(['Product', 'Account', 'Legal'])
 }
 
 export const MarketingDesktop: Story = {
@@ -102,11 +114,6 @@ export const MarketingDesktop: Story = {
 export const MarketingDesktopDaylight: Story = {
   render: marketing(false),
   globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playDesktop,
-}
-export const MarketingTablet: Story = {
-  render: marketing(false),
-  globals: TABLET,
   play: playDesktop,
 }
 export const MarketingSignedIn: Story = {
@@ -123,8 +130,9 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// On phones the way in stays in the bar beside the wordmark; the rest is behind Menu, with the
-// current page checked. The pinned bar stays one row.
+// Below 1024 px the way in stays in the
+// bar beside the wordmark and the rest is behind Menu, with the current page checked. The pinned
+// bar stays one row.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const banner = await canvas.findByRole('banner')
@@ -148,7 +156,13 @@ const playPhoneMenu: Play = async ({ canvasElement }) => {
   await expect(menu.queryByRole('menuitem', { name: 'Try an example song' })).toBeNull()
   await userEvent.keyboard('{Escape}')
   await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
+  await expectFooter(canvasElement)
   await noSidewaysScroll(canvasElement)
+}
+export const MarketingTablet: Story = {
+  render: marketing(false),
+  globals: TABLET,
+  play: playPhoneMenu,
 }
 export const MarketingPhoneMenuOpen: Story = {
   render: marketing(false),

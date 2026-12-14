@@ -1,72 +1,54 @@
 import { Link } from '@tanstack/react-router'
-import {
-  ArrowRightIcon,
-  CheckIcon,
-  CloudOffIcon,
-  type LucideIcon,
-  TrendingUpIcon,
-} from 'lucide-react'
+import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import type * as React from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
-import { CountInIcon, DistanceStandIcon, TwoPedalsIcon } from '@/ui/icons'
-import { Kbd } from '@/ui/kbd'
+import { stageRef } from '../shell/marketing-shell'
 import { DemoClockProvider, MotionToggle } from './demo-clock'
 import { HeroPiano } from './hero-piano'
-import { LivePlayer, LiveView } from './live-player'
-import { FRAME, GRID, Section, Statement } from './page-kit'
+import { LivePlayer } from './live-player'
+import { GRID, MORE, Statement, TILE } from './page-kit'
 import { MixStill, ReadingTab } from './practice-still'
 import { Still, TabStill } from './product-still'
+import { Reveal } from './reveal'
 
-// Home (27 §3.1): the promise first, then the practice desk already running. The hero fills the
-// first screen: the two-tone headline, the lead and the example song as the one filled control,
-// centred over a drawn piano (hero-piano.tsx) along its foot. The headline and the lead never
+// Home (27 §3.1): a product page in chapters, each one claim wide and one picture deep.
+//
+// The hero is a black stage in both themes: the two-tone headline, the intro, the example song as
+// the one filled control beside a text link, and along its foot a grand piano's keyboard that
+// plays the example riff (hero-piano.tsx). The headline and the intro never
 // animate in, since one of them is the LCP element (budget ≤ 2.5 s, 10 §9); the lines under them
-// fade in one after another on arrival. Under it the live player: the riff's band, one part chosen, playing in practice's own
-// Notes view on the page's clock (silently; the frame says it is the example song). Then your part
-// out of the band (the mix, and the piano falling onto its keys), the loop with its playhead and
-// passes, the honest tab, the music stand with the keys that run a session, how a session goes,
-// and the close. Every moving picture reads one clock and has a pause beside it. Signed-in
-// visitors get the way back to their library instead of the guest pitch. Honesty gates (27 §3.1):
-// no claim of a step that hasn't shipped (Stand view, the speed ladder, beat lights, a fader for
-// every stem); drums and piano are named as early access.
+// rise in on arrival.
+//
+// Under it the chapters alternate between the page and the panel ground, and everything they
+// show sits in a tile: a 28 px corner, no line and no shadow, the ground's other grey. Your part
+// out of the band (the live player: the riff's band, one part chosen, playing in practice's own
+// Notes view), practising (the loop with its playhead and passes, the honest tab, the mix), the
+// music stand (the keys that run a session, and what it does for a player whose hands are full),
+// how a session goes, and the close. A chapter arrives as it is scrolled to (reveal.tsx). Every
+// moving picture reads one clock and has a pause beside it, and the page is silent until the
+// visitor switches the piano's sound on.
+//
+// Signed-in visitors get the way back to their library instead of the guest pitch. Honesty gates
+// (27 §3.1): no claim of a step that hasn't shipped (Stand view, the speed ladder, beat lights, a
+// fader for every stem); drums and piano are named as early access, and the footnote says what
+// the pictures are.
 
 /** The headline's sentences, so each can hold its own line. */
 const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [text]
 
-const STAND: { icon: LucideIcon | React.ComponentType; title: () => string; body: () => string }[] =
-  [
-    {
-      icon: TwoPedalsIcon,
-      title: () => m['home.stand_pedal_title'](),
-      body: () => m['home.stand_pedal_body'](),
-    },
-    {
-      icon: DistanceStandIcon,
-      title: () => m['home.stand_read_title'](),
-      body: () => m['home.stand_read_body'](),
-    },
-    {
-      icon: CountInIcon,
-      title: () => m['home.stand_beat_title'](),
-      body: () => m['home.stand_beat_body'](),
-    },
-    {
-      icon: CloudOffIcon,
-      title: () => m['home.stand_offline_title'](),
-      body: () => m['home.stand_offline_body'](),
-    },
-    {
-      icon: TrendingUpIcon,
-      title: () => m['home.stand_progress_title'](),
-      body: () => m['home.stand_progress_body'](),
-    },
-  ]
+const STAND: { title: () => string; body: () => string }[] = [
+  { title: () => m['home.stand_read_title'](), body: () => m['home.stand_read_body']() },
+  { title: () => m['home.stand_beat_title'](), body: () => m['home.stand_beat_body']() },
+  { title: () => m['home.stand_pedal_title'](), body: () => m['home.stand_pedal_body']() },
+  { title: () => m['home.stand_offline_title'](), body: () => m['home.stand_offline_body']() },
+  { title: () => m['home.stand_progress_title'](), body: () => m['home.stand_progress_body']() },
+]
 
-/** The keys that run a session, as practice prints them on its controls. */
-const KEYS: { cap: () => string; does: () => string }[] = [
-  { cap: () => m['practice.key_space'](), does: () => m['shortcuts.play_pause']() },
+/** The keys that run a session in practice. */
+const KEYS: { cap: () => string; does: () => string; wide?: boolean }[] = [
+  { cap: () => m['practice.key_space'](), does: () => m['shortcuts.play_pause'](), wide: true },
   { cap: () => 'L', does: () => m['practice.loop']() },
   { cap: () => ',', does: () => m['shortcuts.slower']() },
   { cap: () => '.', does: () => m['shortcuts.faster']() },
@@ -81,6 +63,9 @@ const PASSES: [number, number, boolean | null][] = [
   [3, 65, true],
   [4, 70, null],
 ]
+
+/** A chapter's vertical room: the page's rhythm. */
+const CHAPTER = 'py-24 sm:py-32 lg:py-40'
 
 function WayIn({ signedIn }: { signedIn: boolean }) {
   return signedIn ? (
@@ -97,92 +82,88 @@ function WayIn({ signedIn }: { signedIn: boolean }) {
 function Hero({ signedIn }: { signedIn: boolean }) {
   const [claim, ...rest] = sentences(m['home.headline']())
   return (
-    <section aria-labelledby="home-title">
-      <div className="relative isolate flex min-h-[min(calc(100svh-4rem),56rem)] flex-col overflow-hidden">
-        <HeroPiano className="absolute inset-x-0 bottom-0 -z-10 h-[46%] w-full" />
-        <div
-          className={cn(
-            GRID,
-            'hero-enter pointer-events-none flex flex-1 flex-col items-center justify-center gap-6 pt-14 pb-[28svh] text-center *:pointer-events-auto',
-          )}
-        >
-          <h1 id="home-title" className="text-headline">
-            <span className="block text-balance">{claim}</span>{' '}
-            <span className="block text-balance text-muted-foreground">{rest.join(' ')}</span>
-          </h1>
-          <p className="max-w-[56ch] text-lead text-pretty text-muted-foreground">
-            {m['home.subhead']()}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
-            <WayIn signedIn={signedIn} />
-            <Link to="/how-it-works" className={buttonVariants({ variant: 'quiet', size: 'lg' })}>
-              {m['nav.how_it_works']()}
-              <ArrowRightIcon aria-hidden />
-            </Link>
-          </div>
-          <p className="text-body-sm text-pretty text-muted-foreground">
-            {signedIn ? m['home.note']() : `${m['home.badge']()} · ${m['home.note']()}`}
-          </p>
+    <section
+      aria-labelledby="home-title"
+      ref={stageRef}
+      data-appearance="dark"
+      className="flex min-h-[min(calc(100svh-3.25rem),60rem)] flex-col overflow-hidden bg-stage text-foreground"
+    >
+      <div
+        className={cn(
+          GRID,
+          'hero-enter flex flex-1 flex-col items-center justify-center gap-5 pt-10 pb-6 text-center sm:pb-8',
+        )}
+      >
+        <Statement
+          as="h1"
+          id="home-title"
+          size="headline"
+          stacked
+          claim={claim ?? ''}
+          tail={rest.join(' ')}
+        />
+        <p className="max-w-[50ch] text-intro text-pretty text-muted-foreground">
+          {m['home.subhead']()}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2">
+          <WayIn signedIn={signedIn} />
+          <Link to="/how-it-works" className={MORE}>
+            {m['nav.how_it_works']()}
+            <ChevronRightIcon aria-hidden className="size-4" />
+          </Link>
         </div>
+        <p className="text-caption text-pretty text-muted-foreground">
+          {signedIn ? m['home.note']() : `${m['home.badge']()} · ${m['home.note']()}`}
+        </p>
       </div>
-      <div className={cn(GRID, 'flex flex-col gap-4 pt-12 sm:pt-16')}>
-        <LivePlayer className="demo-enter" />
-        <p className="text-body-sm text-pretty text-muted-foreground">{m['home.parts_note']()}</p>
-      </div>
+      {/* As tall as the screen leaves under the text (about 32rem with the bar, 33rem where a phone
+          wraps the text), within its limits. */}
+      <HeroPiano className="h-[clamp(13rem,calc(100svh-33rem),27.5rem)] shrink-0 sm:h-[clamp(13rem,calc(100svh-32rem),27.5rem)]" />
     </section>
   )
 }
 
-/** A picture of the app in its frame: what it is on a line above it, with the pause for one that moves. */
-function Figure({
-  title,
-  note,
-  moving = false,
-  className,
-  children,
-}: {
-  title: string
-  note?: string
-  moving?: boolean
-  className?: string
-  children: React.ReactNode
-}) {
+/** A chapter's claim, centred over what it shows: the claim in ink, its second clause in grey under it. */
+function Claim({ id, claim, tail }: { id: string; claim: string; tail?: string }) {
   return (
-    <figure className={cn(FRAME, 'flex min-w-0 flex-col', className)}>
-      <figcaption className="flex min-h-12 items-center gap-3 border-b border-border py-1 pr-2 pl-4">
-        <span className="text-label">{title}</span>
-        {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
-        {moving && <MotionToggle className="ml-auto" />}
-      </figcaption>
-      {children}
-    </figure>
+    <Reveal className="text-center">
+      <Statement id={id} stacked claim={claim} tail={tail} />
+    </Reveal>
   )
 }
 
-function LoopFigure() {
+/** A tile's words: what it shows, in a heading and a line under it. */
+function TileText({ title, body, className }: { title: string; body: string; className?: string }) {
   return (
-    <Figure title={m['practice.loop_badge']({ bars: '5–8' })} note="70 %" moving>
-      <Still label={m['home.loop_alt']()}>
-        <div className="bg-background px-2 py-4 sm:px-6 sm:py-8">
-          <ReadingTab live wide />
-        </div>
-        <ol className="grid grid-cols-2 border-t border-border lg:grid-cols-4">
+    <div className={cn('flex flex-col gap-3 p-7 sm:p-10', className)}>
+      <h3 className="max-w-[16ch] text-tile text-balance">{title}</h3>
+      <p className="max-w-[38ch] text-intro text-pretty text-muted-foreground">{body}</p>
+    </div>
+  )
+}
+
+function LoopTile() {
+  return (
+    <Reveal as="article" className={cn(TILE, 'flex flex-col bg-background lg:col-span-2')}>
+      <div className="grid lg:grid-cols-2 lg:items-end">
+        <TileText title={m['home.practise_tail']()} body={m['home.proof_loop_body']()} />
+        <ol className="flex flex-col px-7 pb-7 sm:px-10 sm:pb-10">
           {PASSES.map(([pass, speed, clean]) => (
             <li
               key={pass}
-              className="flex flex-col gap-1 border-border px-4 py-4 max-lg:even:border-l max-lg:[&:nth-child(n+3)]:border-t sm:px-6 lg:not-first:border-l"
+              className="flex items-baseline gap-4 border-t border-border py-3 text-body last:border-b"
             >
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="text-label">{m['home.pass_row']({ pass: String(pass) })}</span>
-                <span className="text-label tabular-nums">{`${speed} %`}</span>
+              <span className="w-16 shrink-0 text-muted-foreground">
+                {m['home.pass_row']({ pass: String(pass) })}
               </span>
+              <span className="w-14 shrink-0 tabular-nums">{`${speed} %`}</span>
               <span
                 className={cn(
-                  'flex items-center gap-1.5 text-body-sm',
+                  'ml-auto flex items-center gap-1.5',
                   clean ? 'text-foreground' : 'text-muted-foreground',
                 )}
               >
-                {clean && <CheckIcon aria-hidden className="size-4" />}
+                {clean && <CheckIcon aria-hidden className="size-4 self-center" />}
                 {clean === null
                   ? m['home.pass_now']()
                   : clean
@@ -192,37 +173,91 @@ function LoopFigure() {
             </li>
           ))}
         </ol>
-      </Still>
-    </Figure>
+      </div>
+      <div className="flex flex-col gap-3 px-4 pb-6 sm:px-10 sm:pb-10">
+        <div className="flex items-center gap-3">
+          <span className="text-label">{m['practice.loop_badge']({ bars: '5–8' })}</span>
+          <span className="text-body-sm text-muted-foreground tabular-nums">70 %</span>
+          <MotionToggle className="ml-auto" />
+        </div>
+        <Still label={m['home.loop_alt']()}>
+          <ReadingTab live wide />
+        </Still>
+      </div>
+    </Reveal>
   )
 }
 
-function FixPicture() {
+function HonestTile() {
   return (
-    <Still label={m['home.fix_alt']()} className={FRAME}>
-      <div className="relative bg-background p-3 pb-24 sm:p-8 sm:pb-24">
-        <TabStill bars={{ from: 7, to: 8 }} loop={false} playhead={null} />
-        <div className="absolute right-4 bottom-4 flex flex-col gap-2 rounded-panel border border-border-strong bg-raised p-3 shadow-(--elevation-popover) sm:right-8 sm:bottom-6">
-          <span className="text-caption text-muted-foreground">{m['home.fix_options']()}</span>
-          <span className="flex gap-1.5">
-            {['3', '2', '5'].map((fret, i) => (
-              <span
-                key={fret}
-                className={cn(
-                  'grid size-9 place-items-center rounded-field font-mono text-label tabular-nums',
-                  i === 0
-                    ? 'inset-ring-[1.5px] inset-ring-selected'
-                    : 'inset-ring inset-ring-border',
-                )}
-              >
-                {fret}
-              </span>
-            ))}
-          </span>
+    <Reveal as="article" order={1} className={cn(TILE, 'flex flex-col bg-background')}>
+      <TileText title={m['home.proof_honest_title']()} body={m['home.proof_honest_body']()} />
+      <Still label={m['home.fix_alt']()} className="mt-auto">
+        <div className="relative px-4 pb-28 sm:px-10">
+          <TabStill bars={{ from: 7, to: 8 }} loop={false} playhead={null} />
+          <div className="absolute right-6 bottom-7 flex flex-col gap-2 rounded-panel border border-border-strong bg-raised p-3 shadow-(--elevation-popover) sm:right-12 sm:bottom-9">
+            <span className="text-caption text-muted-foreground">{m['home.fix_options']()}</span>
+            <span className="flex gap-1.5">
+              {['3', '2', '5'].map((fret, i) => (
+                <span
+                  key={fret}
+                  className={cn(
+                    'grid size-9 place-items-center rounded-field font-mono text-label tabular-nums',
+                    i === 0
+                      ? 'inset-ring-[1.5px] inset-ring-selected'
+                      : 'inset-ring inset-ring-border',
+                  )}
+                >
+                  {fret}
+                </span>
+              ))}
+            </span>
+          </div>
         </div>
-      </div>
-    </Still>
+      </Still>
+    </Reveal>
   )
+}
+
+function MixTile() {
+  return (
+    <Reveal as="article" order={2} className={cn(TILE, 'flex flex-col bg-background')}>
+      <TileText title={m['home.proof_isolate_title']()} body={m['home.proof_isolate_body']()} />
+      <MixStill className="mt-auto px-2 pb-5 sm:px-7 sm:pb-8" />
+    </Reveal>
+  )
+}
+
+function KeysTile() {
+  return (
+    <Reveal className={cn(TILE, 'bg-panel p-7 sm:p-10')}>
+      <ul
+        aria-label={m['home.keys_label']()}
+        className="grid grid-cols-3 gap-x-4 gap-y-8 lg:flex lg:justify-between"
+      >
+        {KEYS.map(({ cap, does, wide }) => (
+          <li
+            key={cap()}
+            className={cn('flex flex-col gap-3', wide && 'max-lg:col-span-3 lg:w-56')}
+          >
+            <kbd
+              className={cn(
+                'flex h-16 items-end rounded-panel bg-background px-4 pb-2.5 font-mono text-title text-foreground inset-ring inset-ring-border-strong sm:h-20',
+                wide ? 'w-full max-w-56' : 'w-16 sm:w-20',
+              )}
+            >
+              {cap()}
+            </kbd>
+            <span className="text-body text-pretty text-muted-foreground">{does()}</span>
+          </li>
+        ))}
+      </ul>
+    </Reveal>
+  )
+}
+
+function Tiles({ children }: { children: React.ReactNode }) {
+  return <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">{children}</div>
 }
 
 export function Home({ signedIn }: { signedIn: boolean }) {
@@ -234,115 +269,110 @@ export function Home({ signedIn }: { signedIn: boolean }) {
   ]
   return (
     <DemoClockProvider>
-      <div className="flex flex-col pb-24">
+      <div className="stage-ground bg-background">
         <Hero signedIn={signedIn} />
 
-        <Section
-          id="parts"
-          claim={m['home.parts_title']()}
-          tail={m['home.parts_tail']()}
-          lead={m['home.proof_isolate_body']()}
-        >
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <Figure title={m['practice.tab_mix']()}>
-              <MixStill className="my-auto" />
-            </Figure>
-            <Figure title={m['instrument.piano']()} note={m['home.parts_early']()} moving>
-              <LiveView part="piano" className="min-h-72 flex-1 sm:min-h-80" />
-            </Figure>
+        <section aria-labelledby="parts" className={CHAPTER}>
+          <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
+            <Claim id="parts" claim={m['home.parts_title']()} tail={m['home.parts_tail']()} />
+            <Reveal order={1} className="flex flex-col gap-5">
+              <LivePlayer className="rounded-tile border-transparent" />
+              <p className="text-center text-caption text-pretty text-muted-foreground">
+                {m['home.parts_note']()}
+              </p>
+            </Reveal>
           </div>
-        </Section>
+        </section>
 
-        <Section
-          id="practise"
-          claim={m['home.practise_title']()}
-          tail={m['home.practise_tail']()}
-          lead={m['home.proof_loop_body']()}
-        >
-          <LoopFigure />
-        </Section>
+        <section aria-labelledby="practise" className={cn(CHAPTER, 'bg-panel')}>
+          <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
+            <Claim id="practise" claim={m['home.practise_title']()} />
+            <Tiles>
+              <LoopTile />
+              <HonestTile />
+              <MixTile />
+            </Tiles>
+          </div>
+        </section>
 
-        <section
-          aria-labelledby="honest"
-          className={cn(
-            GRID,
-            'grid gap-10 pt-28 sm:pt-40 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16',
-          )}
-        >
-          <div className="flex flex-col gap-5">
-            <Statement id="honest" claim={m['home.proof_honest_title']()} />
-            <p className="max-w-[46ch] text-lead text-pretty text-muted-foreground">
-              {m['home.proof_honest_body']()}
+        <section aria-labelledby="stand" className={CHAPTER}>
+          <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
+            <Claim id="stand" claim={m['home.stand_title']()} tail={m['home.stand_tail']()} />
+            <KeysTile />
+            <ul className="flex flex-col gap-8 sm:gap-10">
+              {STAND.map(({ title, body }, i) => (
+                <Reveal
+                  as="li"
+                  key={title()}
+                  order={i % 3}
+                  className="grid gap-x-10 gap-y-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+                >
+                  <h3 className="text-heading text-balance">{title()}</h3>
+                  <p className="max-w-[52ch] text-intro text-pretty text-muted-foreground">
+                    {body()}
+                  </p>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="session" className={cn(CHAPTER, 'bg-panel')}>
+          <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
+            <Claim id="session" claim={m['home.session_title']()} tail={m['home.session_tail']()} />
+            {/* Four across only where every title holds one line (from 1280 px), two by two under
+              that. Each step shares its rows with the others beside it (number, title, text), so
+              titles and texts start on the same lines even where a title does wrap. */}
+            <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+              {steps.map((step, i) => (
+                <Reveal
+                  as="li"
+                  key={step.title}
+                  order={i}
+                  className={cn(
+                    TILE,
+                    'row-span-3 grid grid-rows-subgrid gap-y-0 bg-background p-7',
+                  )}
+                >
+                  <span aria-hidden className="text-tile text-faint-foreground tabular-nums">
+                    {i + 1}
+                  </span>
+                  <h3 className="pt-6 text-title text-balance">{step.title}</h3>
+                  <p className="pt-1.5 text-body text-balance text-muted-foreground">{step.body}</p>
+                </Reveal>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section aria-labelledby="free" className={CHAPTER}>
+          <Reveal className={cn(GRID, 'flex flex-col items-center gap-5 text-center')}>
+            <Statement
+              id="free"
+              size="headline"
+              claim={m['home.pricing_title']()}
+              className="max-w-[14ch]"
+            />
+            <p className="max-w-[40ch] text-intro text-pretty text-muted-foreground">
+              {m['home.pricing_body']()}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2">
+              <WayIn signedIn={signedIn} />
+              <Link to="/pricing" className={MORE}>
+                {m['home.pricing_link']()}
+                <ChevronRightIcon aria-hidden className="size-4" />
+              </Link>
+            </div>
+          </Reveal>
+        </section>
+
+        <aside className="bg-panel">
+          <div className={cn(GRID, 'pt-10')}>
+            <p className="border-b border-border pb-5 text-caption text-pretty text-muted-foreground">
+              {m['home.footnote']()}
             </p>
           </div>
-          <FixPicture />
-        </section>
-
-        <Section id="stand" claim={m['home.stand_title']()} tail={m['home.stand_tail']()}>
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-            <ul aria-label={m['home.keys_label']()} className="flex flex-col self-start">
-              {KEYS.map(({ cap, does }) => (
-                <li key={cap()} className="flex items-center gap-4 border-t border-border py-3">
-                  <span className="flex w-16 shrink-0">
-                    <Kbd className="h-8 min-w-8 rounded-field px-2.5 text-label text-foreground">
-                      {cap()}
-                    </Kbd>
-                  </span>
-                  <span className="text-body text-pretty text-muted-foreground">{does()}</span>
-                </li>
-              ))}
-            </ul>
-            <ul className="grid gap-x-10 sm:grid-cols-2">
-              {STAND.map(({ icon: Icon, title, body }) => (
-                <li key={title()} className="flex gap-4 border-t border-border py-5">
-                  <Icon aria-hidden className="mt-0.5 size-6 shrink-0 text-muted-foreground" />
-                  <div className="flex flex-col gap-1">
-                    <h3 className="text-title text-balance">{title()}</h3>
-                    <p className="text-body text-pretty text-muted-foreground">{body()}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Section>
-
-        <Section id="session" claim={m['home.session_title']()} tail={m['home.session_tail']()}>
-          <ol className="grid border-t border-border sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((step, i) => (
-              <li
-                key={step.title}
-                className="flex flex-col gap-3 border-border py-6 max-sm:not-last:border-b sm:px-6 sm:first:pl-0 sm:max-lg:odd:pl-0 sm:max-lg:even:border-l sm:max-lg:[&:nth-child(-n+2)]:border-b lg:not-first:border-l"
-              >
-                <span aria-hidden className="text-heading text-faint-foreground tabular-nums">
-                  {i + 1}
-                </span>
-                <h3 className="text-heading text-balance">{step.title}</h3>
-                <p className="text-body text-pretty text-muted-foreground">{step.body}</p>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        <section
-          aria-labelledby="free"
-          className={cn(GRID, 'flex flex-col items-center gap-6 pt-32 text-center sm:pt-48')}
-        >
-          <Statement
-            id="free"
-            size="headline"
-            claim={m['home.pricing_title']()}
-            className="max-w-[14ch]"
-          />
-          <p className="max-w-[46ch] text-lead text-pretty text-muted-foreground">
-            {m['home.pricing_body']()}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
-            <WayIn signedIn={signedIn} />
-            <Link to="/pricing" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-              {m['home.pricing_link']()}
-            </Link>
-          </div>
-        </section>
+        </aside>
       </div>
     </DemoClockProvider>
   )

@@ -26,7 +26,7 @@ Code cites this document by section ("26 §4.6", "26 §12.1"). The section numbe
 - **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an
   inversion. There is no selected-surface token, so a grey fill cannot stand for a state.
 - **One filled control per view**, plus Play on the practice screen.
-- **Figtree at 400 and 500**, sized by role. Controls are pills. Only floating layers cast a
+- **Figtree at 400 and 500**, sized by role (600 only in the public pages' display steps, §6.2). Controls are pills. Only floating layers cast a
   shadow.
 - **Every practice action has a key**, shown on the control, and a two-button pedal runs a
   session.
@@ -210,6 +210,7 @@ The test pins these to one decimal; a value change must update this table.
 | `--beat-now`, `--beat-done`, `--beat-slot` | `--signal`, dimmed text, `--edge` | the beat readout |
 | `--hatch` | `--unsure` | the unsure hatch on the song map |
 | `--key-*` | literals | the keyboard diagram: keys and the two hands |
+| `--stage`, `--piano-felt` | literals | Home's hero: the black stage (the same in both themes) and the red felt behind the piano's keys. In Dark, the page ground of Home, How it works and Pricing is `--stage` too (`.stage-ground`; `.ground-alt` swaps the page's two greys for a chapter on the other ground, so a tile stays a grey away from it), and the marketing bar is `--stage` while it is over the hero |
 | `--fret-guitar`, `--fret-bass`, `--melody-vocals` | stems | sustain tails and the sung note |
 | `--hud-bg`, `--hud-fg` | `--raised`, `--foreground` | the key and pedal HUD |
 | `--scrim` | literal | behind a modal dialog |
@@ -250,7 +251,7 @@ in 3"). `CONFIDENCE` in `@splitune/ui-tokens` is the same table for code.
 
 ### 6.1 Families
 
-Figtree for everything, at weights 400 and 500 only; JetBrains Mono for key caps (it has ⌘ ⇧ ⌥ ↵)
+Figtree for everything, at weights 400 and 500; the public pages' three display steps (`text-tile`, `text-statement`, `text-headline`, §6.2) are set at 600, and nothing else is. JetBrains Mono for key caps (it has ⌘ ⇧ ⌥ ↵)
 and for reading numbers; Atkinson Hyperlegible Next as the optional reading font. Each face has a
 metric-matched fallback so a font swap never reflows the transport. Lint fails on any other
 weight utility.
@@ -274,8 +275,12 @@ A text role is 400 with the looser line height; a label role is 500 with the tig
 | `text-readout` | 28 / 34 | 500 | large readouts |
 | `text-display` | 32 / 38 | 500 | marketing and empty-state heads |
 | `text-hero` | clamp(40, 5vw, 56) / 1.05 | 500 | the Home hero |
+| `text-intro` | clamp(19, 21) / 1.4 | 400 | the public pages' intro under a headline, a tile's line |
+| `text-tile` | clamp(28, 40) / 1.1 | 600 | a tile's claim on the public pages |
+| `text-statement` | clamp(32, 64) / 1.07 | 600 | a chapter's statement on the public pages |
+| `text-headline` | clamp(40, 80) / 1.05 | 600 | a public page's title, Home's close |
 
-Nothing is set below 11 px. Tracking tightens with size from −0.01em to −0.03em. Every number
+Nothing is set below 11 px. Tracking tightens with size from −0.01em to −0.035em. Every number
 that changes is `tabular-nums`. Fields are 16 px on coarse pointers so iOS does not zoom.
 Sentence case; no uppercase or letter-spaced eyebrows.
 
@@ -317,8 +322,8 @@ out to it with a transparent border; no face is smaller than 36 px.
 
 - **Radii by what they round:** controls are pills (`rounded-full`); media 6 px
   (`rounded-media`); a song's cover 12 px (`rounded-cover`); fields 10 px (`rounded-field`); the panel, popovers, menus and toasts 14 px
-  (`rounded-panel`); dialogs and sheets 20 px (`rounded-dialog`). A child's radius never exceeds
-  its parent's.
+  (`rounded-panel`); dialogs and sheets 20 px (`rounded-dialog`); a public page's tile 28 px
+  (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
 - **Lines:** `--border` is decorative and has no minimum. `--border-strong` rings a control that
   also has a label or an icon. `--edge` is a control's only boundary (fields, steppers,
   checkboxes, switch and slider tracks) and is at least 3:1. One hairline per edge.
@@ -351,11 +356,12 @@ waveform lands on an empty box in the focus layout (`song-wave-place`). Press sc
 Nothing flashes more than three times a second. Every key, tap and pedal press is confirmed
 within 100 ms.
 
-The public pages (`27` §3.1–§3.2) stay still themselves: no scroll reveals, and one entrance (the
-live player on Home, the auth column) of at most two `--duration-slower`. Home's hero is the
-exception (`27` §3.1): its lines under the headline and the lead enter in a stagger of three
-`--stagger` each, its drawn piano fades in over four `--duration-slower`, and a piano key under
-the pointer goes down in `--duration-fast` and returns in `--duration-slower`. Otherwise what moves is inside
+The public pages (`27` §3.1–§3.2) have one entrance each (the auth column, a page's title) of at
+most two `--duration-slower`. Home (`27` §3.1) adds three: the hero's lines under the headline and
+the intro rise in, three `--stagger` apart, and its piano fades in over four `--duration-slower`; a
+chapter arrives once as it is scrolled to, rising 30 px as it fades in over two
+`--duration-slower`; and a piano key goes down in about 20 ms and returns in about 55 ms, written
+to its paths once a frame. Otherwise what moves is inside
 the pictures of the app, on one clock for the page; each picture has a pause, plays only while it
 is on screen, and steps by bar under reduced motion.
 

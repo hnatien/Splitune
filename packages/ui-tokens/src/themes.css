@@ -13,7 +13,8 @@
  * and tokens.test.ts holds the two copies equal. The filled control, selection, focus and "now"
  * (playhead, loop edges, current beat) are all the ink, step 12. Nothing is selected by a grey
  * fill: --wash only ever sits under an ink line. Colour is kept for meaning (status, stems, the
- * two hands) and never carries it alone.
+ * two hands) and never carries it alone. --stage and --piano-felt are Home's hero: the black the
+ * piano is lit on and the felt behind its keys, the same in every appearance.
  *
  * Roles point at ramp steps, primitives or other roles. Component tokens point at a role, or carry
  * their own tuned literal (never a primitive, so retuning a ramp can't silently move a
@@ -121,6 +122,8 @@
   --scrim: oklch(0 0 0 / 0.7);
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
+  --stage: oklch(0 0 0);
+  --piano-felt: oklch(0.4 0.13 25);
 }
 
 /* Stage: Dark's colours, reading sizes one step up (§2, §6.3) */
@@ -225,6 +228,8 @@
   --scrim: oklch(0 0 0 / 0.5);
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
+  --stage: oklch(0 0 0);
+  --piano-felt: oklch(0.4 0.13 25);
 }
 
 /* Roles shared by every appearance: aliases of the roles above. */
@@ -327,5 +332,7 @@
     --hud-bg: Canvas;
     --hud-fg: CanvasText;
     --scrim: transparent;
+    --stage: Canvas;
+    --piano-felt: CanvasText;
   }
 }

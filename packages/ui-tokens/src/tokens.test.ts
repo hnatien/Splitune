@@ -472,13 +472,16 @@ describe('static scales', () => {
 
   it('radii are named by what they round (§9)', () => {
     const px = (name: string) => Number.parseFloat(theme(`--radius-${name}`) ?? 'NaN') * 16
-    expect(['media', 'cover', 'field', 'panel', 'dialog'].map(px)).toEqual([6, 12, 10, 14, 20])
+    expect(['media', 'cover', 'field', 'panel', 'dialog', 'tile'].map(px)).toEqual([
+      6, 12, 10, 14, 20, 28,
+    ])
     expect([...css.matchAll(/--radius-([a-z0-9]+):/g)].map((m) => m[1])).toEqual([
       'media',
       'cover',
       'field',
       'panel',
       'dialog',
+      'tile',
     ])
   })
 
@@ -507,9 +510,12 @@ describe('static scales', () => {
       ]).toEqual([step, size, line, weight])
     }
     expect(theme('--text-hero')).toBe('clamp(2.5rem, 5vw, 3.5rem)')
-    // The public pages' two display steps: a section's statement and the page headline.
-    expect(theme('--text-statement')).toBe('clamp(1.875rem, 3.6vw, 3rem)')
-    expect(theme('--text-headline')).toBe('clamp(2.5rem, 5.6vw, 4.5rem)')
+    // The public pages' steps: the intro under a headline, a tile's title, a section's statement
+    // and the page headline, which is 40 px on a phone and 80 px from 1068 px.
+    expect(theme('--text-intro')).toBe('clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem)')
+    expect(theme('--text-tile')).toBe('clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem)')
+    expect(theme('--text-statement')).toBe('clamp(2rem, 1rem + 4.2vw, 4rem)')
+    expect(theme('--text-headline')).toBe('clamp(2.5rem, 1.1rem + 6vw, 5rem)')
     // Tracking tightens with size and never passes −0.035em.
     expect(
       [
@@ -521,6 +527,8 @@ describe('static scales', () => {
         'readout',
         'display',
         'hero',
+        'intro',
+        'tile',
         'statement',
         'headline',
       ].map((step) => theme(`--text-${step}--letter-spacing`)),
@@ -533,18 +541,27 @@ describe('static scales', () => {
       '-0.02em',
       '-0.02em',
       '-0.03em',
+      '-0.01em',
+      '-0.025em',
       '-0.03em',
       '-0.035em',
     ])
   })
 
-  it('nothing is set below 11 px and no size carries a weight other than 400 or 500 (§6.1)', () => {
+  it('nothing is set below 11 px, and only the public display steps are set at 600 (§6.1)', () => {
     const sizes = [...css.matchAll(/--text-[a-z-]+: (\d*\.?\d+)rem;/g)].map(
       (m) => Number(m[1]) * 16,
     )
     expect(Math.min(...sizes)).toBe(11)
-    const weights = [...css.matchAll(/--text-[a-z-]+--font-weight: (\d+);/g)].map((m) => m[1])
-    expect([...new Set(weights)].sort()).toEqual(['400', '500'])
+    const weights = [...css.matchAll(/--text-([a-z-]+)--font-weight: (\d+);/g)].map(
+      (m) => [m[1], m[2]] as const,
+    )
+    expect([...new Set(weights.map(([, weight]) => weight))].sort()).toEqual(['400', '500', '600'])
+    expect(weights.filter(([, weight]) => weight === '600').map(([step]) => step)).toEqual([
+      'tile',
+      'statement',
+      'headline',
+    ])
   })
 
   it('families (§6.1)', () => {
