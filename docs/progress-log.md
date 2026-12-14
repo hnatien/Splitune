@@ -631,6 +631,15 @@ Asked for by the owner: Apple's product pages as the pattern for the landing pag
 
 **Not done:** the visual goldens (`e2e:visual`, which this change moves), WebKit stories, e2e, Lighthouse, the bundle budget, real devices; nobody has listened to the piano's sound on real speakers. `.claude/rules/web-ui.md` still says "Figtree at 400/500": the owner's file, left for the owner.
 
+## 2026-12-14 — How it works rebuilt on Home's product-page pattern (done; on `dev`)
+Asked for by the owner: the same Apple pattern as Home. `27` §3.2 has the result.
+
+**Built:** `how-it-works.tsx` is a centred headline, the four step links as one centred row that stays under the bar as frosted glass (it was a side column from 1024 px), four chapters (claim and intro centred over one tile, at most 960 px wide) and a closing tile with the accuracy note, the example song and See pricing. `how-scenes.tsx`: `HowStage` is a tile (`rounded-tile`, no line) with the picture on the tile's own surface at its whole width; the uploaded file's card moved to the page colour so it still reads on the tile. In Dark the page uses `.stage-ground`, as Home does. `page-kit.tsx` now holds `TILE` and `MORE` for both pages; `story-checks.ts` holds `arrive` (it was in Home's stories).
+
+**Tried and dropped:** the picture as a screen set into the tile with a margin. It narrowed the tab below its 11 px text floor on phones (the story check caught it).
+
+**After two Opus reviews (design and code):** the chapters alternate grounds as Home's do (`.ground-alt` swaps the two greys for everything in a chapter); the step row is the bar's twin and stands outside the chapters' grounds; the closing tile is on the 960 px column; a phone's chord row shows the chords of the tab's two bars (it showed bars 7–8 over a tab on 5–6 for half of each pass, from before this change); the transport's words start on the tile's edge. `marketing-shell.tsx`: the bar's stage state is measured before paint and is never true off Home (it showed the other page's bar for a frame after going to or from Home). `reveal.tsx`: a block that takes the focus arrives at once. `styles.css`: on How it works the page's scroll padding clears the step row too. The tile checks in the stories no longer use a class name or a literal radius.
+
 ## 2026-12-14 — Home's piano is no longer played by the visitor (done; on `dev`)
 Asked for by the owner: remove "Play it yourself" and the "Example song" caption over the hero piano; keep only the pause and the Sound switch. `27` §3.1 has the result.
 
@@ -646,3 +655,27 @@ Asked for by the owner: the public site could not answer "will it work for my in
 **Open:** no contact address exists in the repo, so `lib/contact.ts` is `null` and the footer's Contact link and Help's contact section stay out until the owner names one. `system.offline` ("Songs you've opened keep working") and `home.proof_honest_body` ("Tap one") still say more than the code does. The pages depend on `styles.css` hunks (`.stage-ground`, `.ground-alt`, the step-row scroll padding) that Home and How it works use too.
 
 **Verified:** web typecheck; story tests (Chromium) for the support pages, shells, pricing, home, pages and system stories; `/instruments`, `/help`, `/how-it-works`, `/legal/*` in the running app at 1440 and 375. Not run: WebKit stories, e2e, visual goldens, Lighthouse, real devices and pedals.
+
+## 2026-12-14 — How it works' first three steps became one film (done; on `dev`)
+Asked for by the owner: each step should look like a screen recording of someone using Splitune on a Mac, with the scroll as the playhead. `27` §3.2 has the result.
+
+**Built:** `features/marketing/film/`. `script.ts` holds the take in seconds (34 s) with two framings: the Mac's desktop, and under 56rem only the app's window in its phone layout. `engine.ts` compiles it to keyframes; `film.css` runs them on a view timeline, or stops them at one second for the stills. `mac.tsx`, `screens.tsx`, `stems.tsx`, `tab.tsx` and `practice.tsx` draw it from the app's tokens and messages. The Mac's colours are `--mac-*` (`packages/ui-tokens/src/mac.css`). `HowStage`, `.how-track` and `.scrub` are gone; the live practice controls keep their behaviour and stand in the film's last window.
+
+**Why copies and not the live components:** theirs follow the viewport's width, not the window's in the picture, and would load the practice screen's code on a public page. A change to the import dialog, the analysis list or the practice controls has to be repeated in `film/`.
+
+**Learned:** Chrome drops the page behind a rounded clip when an opaque layer fills it, which left see-through corners in Light; the frame's corners are painted instead. Slow crossfades do not work with a scroll playhead, as it can stop in the middle of one.
+
+**Verified:** `pnpm check static`; web unit tests; stories for pages, pictures, Home and the public shells in Chromium and WebKit (with axe); the production build in Chromium and WebKit at 1440 and 390: the pointer on its target at every click, the same frame forwards and backwards, no sideways scroll, 60 fps in Chromium at 4× CPU throttling. Not run: Firefox, real devices, e2e, visual goldens, Lighthouse, a screen reader.
+
+## 2026-12-14 — How it works redesigned: self-running loops, nothing driven by the scroll (done; on `dev`)
+Asked for by the owner: a page a learner can skim in a minute, with no scroll-driven animation and loops that show the product working. `27` §3.2 has the result. It replaces the film of the entry above.
+
+**Built:** `features/marketing/how/`: `track.ts` (a track is seconds and poses, opacity and transform only, closed on its first pose), `loop.tsx` (Web Animations, one start time per figure, waits off screen), `waves.ts`, `tab.tsx` (tab in markup) and `figures.tsx` (the tape and the four figures). `DemoClockProvider` takes `initialSpeed`; `Transport` takes a `className`.
+
+**Removed:** `film/`, `how-scenes.tsx`, `how-score.tsx`, `mac.css` and its `--mac-*` tokens, and their copy.
+
+**Owner's calls during the work:** the loops are short and quick (4.8 to 6.6 s), and the figures have no pause button. WCAG 2.2.2 asks for a way to pause motion that starts by itself and runs over 5 s: here that is the practice transport's Pause at the foot of the page, which holds every loop, but it is far from the first one and says "Pause the preview".
+
+**Verified:** `pnpm check`; the marketing and shell stories in Chromium and WebKit (115 each, with axe); the production build, the CSS floor and the practice bundle budget (313.3 of 320 KB). In the running app at 390, 820 and 1440 px, in Dark, Light and reduced motion: every loop sampled frame by frame for more than two cycles in Chromium (60 fps, no difference across the restart), no sideways scroll. Not run: Firefox, real devices, e2e, visual goldens (this page's will move), Lighthouse, a screen reader.
+
+**Open:** the full story run is not green every time, in practice stories this change does not touch. `fix` › Long Chord Names (WebKit) compares 1172.0001 with 1172; `loop` › Docked (WebKit) asks for its heading while the panel is still fading in; seven more failed once in Chromium under load and passed on their own.

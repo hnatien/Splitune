@@ -24,6 +24,7 @@ export const LAPTOP = { viewport: { value: 'laptop1024', isRotated: false } }
 export const TABLET = { viewport: { value: 'tablet768', isRotated: false } }
 export const PHONE = { viewport: { value: 'phone375', isRotated: false } }
 export const DAYLIGHT = { appearance: 'light' }
+export const STILL = { motion: 'reduce' }
 
 /** Nothing on the page scrolls sideways. */
 export async function noSidewaysScroll(canvasElement: HTMLElement) {
@@ -106,3 +107,64 @@ export async function arrive(canvasElement: HTMLElement) {
     await Promise.all(block.getAnimations().map((animation) => animation.finished))
   }
 }
+
+/** Every fret number of the tab drawn in markup (how/tab.tsx) is type at 14 px or more. */
+export async function expectReadableTab(root: ParentNode) {
+  const digits = [...root.querySelectorAll('.font-reading')].filter((digit) =>
+    digit.checkVisibility(),
+  )
+  await expect(digits.length).toBeGreaterThan(0)
+  for (const digit of digits) {
+    await expect(Number.parseFloat(getComputedStyle(digit).fontSize)).toBeGreaterThanOrEqual(14)
+  }
+}
+
+/** How it works' loops (how/loop.tsx), in the order they stand on the page. */
+export const loopsIn = (root: ParentNode) => [
+  ...root.querySelectorAll<HTMLElement>('[data-slot=loop]'),
+]
+const movesOf = (loop: HTMLElement) =>
+  loop.getAnimations({ subtree: true }).filter((animation) => {
+    const { iterations } = animation.effect?.getTiming() ?? {}
+    return iterations === Number.POSITIVE_INFINITY
+  })
+
+/** Holds a loop at `second`, so its picture can be read. */
+export function loopAt(loop: HTMLElement, second: number) {
+  for (const animation of movesOf(loop)) {
+    animation.pause()
+    animation.currentTime = second * 1000
+  }
+}
+
+/**
+ * A loop is made of transforms and opacity on the page's own time, never the scroll's; all of it
+ * takes the same time; and it ends on the picture it starts with, so its restart is not seen.
+ * (`travels` is for a tape, which ends one whole period along instead.)
+ */
+export async function expectSeamless(loop: HTMLElement, { travels = false } = {}) {
+  const moves = movesOf(loop)
+  await expect(moves.length).toBeGreaterThan(0)
+  const lengths = new Set(moves.map((animation) => animation.effect?.getTiming().duration))
+  await expect(lengths.size).toBe(1)
+  for (const animation of moves) {
+    await expect(animation.timeline).toBe(loop.ownerDocument.timeline)
+    const frames = (animation.effect as KeyframeEffect).getKeyframes()
+    const pose = ({ opacity, transform }: Keyframe = {}) => [opacity, transform]
+    for (const frame of frames) {
+      const moved = Object.keys(frame).filter(
+        (key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+      )
+      for (const property of moved) await expect(['opacity', 'transform']).toContain(property)
+    }
+    if (!travels) await expect(pose(frames.at(-1))).toEqual(pose(frames[0]))
+  }
+}
+
+/** The words a figure shows now: there, and not faded out by anything they are in. */
+export const wordsIn = (figure: HTMLElement, words: string) =>
+  [...figure.querySelectorAll('span, p')].some(
+    (element) => element.textContent === words && shown(element) && opacityOf(element) > 0.5,
+  )
+const opacityOf = (element: Element | null): number =>
+  element ? Number(getComputedStyle(element).opacity) * opacityOf(element.parentElement) : 1

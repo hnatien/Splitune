@@ -49,22 +49,24 @@ export function useDemoClock(): DemoClock {
 
 /**
  * `at` is where the riff starts (seconds); `autoplay` false keeps it there until Play is pressed
- * (stories and tests that need a still picture).
+ * (stories and tests that need a still picture). `initialSpeed` is the speed it opens at, in percent.
  */
 export function DemoClockProvider({
   children,
   at = LOOP.t0,
   autoplay = true,
+  initialSpeed = 100,
 }: {
   children: ReactNode
   at?: number
   autoplay?: boolean
+  initialSpeed?: number
 }) {
   const motion = useDisplay((s) => s.motion)
   const systemReduce = useMediaQuery('(prefers-reduced-motion: reduce)', false)
   const reduced = motion === 'reduce' || (motion === 'system' && systemReduce)
   const [playing, setPlaying] = useState(false)
-  const [speed, setSpeedState] = useState(100)
+  const [speed, setSpeedState] = useState(initialSpeed)
   // Where the riff was (`at`) when its rate last changed (`since`, performance.now); rate 0 = paused.
   const anchor = useRef({ at: wrap(at), since: 0, rate: 0 })
 
@@ -88,9 +90,9 @@ export function DemoClockProvider({
       (!root.hasAttribute('data-motion') &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     if (reduce) return
-    run(1)
+    run(initialSpeed / 100)
     setPlaying(true)
-  }, [autoplay, run])
+  }, [autoplay, run, initialSpeed])
 
   const clock = useMemo<DemoClock>(
     () => ({

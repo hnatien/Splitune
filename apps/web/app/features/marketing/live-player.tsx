@@ -182,10 +182,15 @@ function Position() {
   )
 }
 
-function Transport() {
+export function Transport({ className }: { className?: string }) {
   const clock = useDemoClock()
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border px-2 py-2 sm:px-3">
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border px-2 py-2 sm:px-3',
+        className,
+      )}
+    >
       <TransportButton
         tone="box"
         icon={clock.playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
