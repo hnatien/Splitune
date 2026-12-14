@@ -9,11 +9,15 @@ import {
   DAYLIGHT,
   DESKTOP,
   expectOneAction,
-  expectReadablePictures,
+  expectReadableTab,
+  expectSeamless,
+  loopsIn,
   noSidewaysScroll,
   PHONE,
+  STILL,
   TABLET,
   VIEWPORTS,
+  wordsIn,
 } from './story-checks'
 
 // How it works and the legal pages (27 §3.2) in the marketing shell, in Dark and Light, at 1440,
@@ -34,79 +38,125 @@ const howItWorks = () => (
   </AppStory>
 )
 
-const playHowItWorks: Play = async ({ canvasElement }) => {
+const CLAIMS = [
+  'Bring the song you want to play.',
+  'Every instrument gets its own track.',
+  'Your part is written out for you.',
+  'Practise the hard bars, slowly.',
+]
+
+/** What the page says, whether or not it moves. */
+const expectWords = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await expect(
-    await canvas.findByRole('heading', { level: 1, name: /^How it works\. Four steps/ }),
+    await canvas.findByRole('heading', {
+      level: 1,
+      name: /^A song goes in\.\s*Your part comes out\.$/,
+    }),
   ).toBeVisible()
   const main = within(canvas.getByRole('main'))
-  await expect(main.getAllByRole('heading', { level: 2 })).toHaveLength(5)
-  const steps = within(canvas.getByRole('navigation', { name: 'Steps' })).getAllByRole('link')
-  await expect(steps).toHaveLength(4)
-  await expect(steps[1]).toHaveAccessibleName('Isolate')
-  await expect(steps[1]).toHaveAttribute('href', '#how-step-2')
-  await expect(canvasElement.querySelector('#how-step-2 h2')).toHaveTextContent(
-    'We isolate your part',
-  )
-  // Every picture is one image with a text alternative.
-  await expect(canvas.getAllByRole('img')).toHaveLength(4)
-  await expect(canvas.getByRole('img', { name: /guitar marked as your part/ })).toBeInTheDocument()
-  // A playhead crosses the pictures on one clock; each has the pause beside it, and pausing one
-  // pauses them all (WCAG 2.2.2).
-  const pauses = main.getAllByRole('button', { name: 'Pause the preview' })
-  await expect(pauses).toHaveLength(4)
-  await userEvent.click(pauses[2] as HTMLElement)
-  await expect(main.queryByRole('button', { name: 'Pause the preview' })).toBeNull()
-  await expect(main.getAllByRole('button', { name: 'Play the preview' })).toHaveLength(4)
-  // Uncertainty in frequencies, never a percentage (27 §5.3).
-  await expect(canvas.getByText(/about 1 in 8 is marked unsure/)).toBeVisible()
+  // Four numbered claims in order, with the doubts before the last and the close after it.
+  await expect(main.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    ...CLAIMS.slice(0, 3).map((claim, i) => `${i + 1}. ${claim}`),
+    "It shows you where it isn't sure.",
+    `4. ${CLAIMS[3]}`,
+    expect.stringMatching(/^Your turn\./),
+  ])
+  for (const [i, claim] of CLAIMS.entries()) {
+    const step = canvasElement.ownerDocument.getElementById(`how-step-${i + 1}`) as HTMLElement
+    await expect(within(step).getByRole('heading', { level: 2 })).toHaveTextContent(claim)
+  }
+  // The marks of doubt are told in words and drawn as shapes, never as colour alone.
+  await expect(main.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Sure',
+    'Probably',
+    'Unsure',
+  ])
+  // One picture for the title and one for each step, each with a text alternative. (The
+  // transport's beat pulse is an image of its own, inside the controls.)
+  const pictures = main
+    .getAllByRole('img')
+    .filter((image) => !image.closest('[data-slot=beat-pulse]'))
+  await expect(pictures).toHaveLength(5)
+  await expectReadableTab(canvasElement)
+  await noSidewaysScroll(canvasElement)
+}
+
+const playHowItWorks: Play = async ({ canvasElement }) => {
+  await expectWords(canvasElement)
+  const canvas = within(canvasElement)
+  const main = within(canvas.getByRole('main'))
+  // The words are all there at once: nothing waits for the scroll, and nothing follows it.
+  await expect(canvasElement.querySelector('main [data-reveal]')).toBeNull()
+  const loops = loopsIn(canvasElement)
+  await expect(loops).toHaveLength(4)
+  for (const [i, loop] of loops.entries()) {
+    await expectSeamless(loop, { travels: i === 0 })
+    // It plays by itself while it is on screen, and waits while it is not.
+    loop.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await waitFor(() => expect(loop).toHaveAttribute('data-running', 'true'))
+    const [move] = loop.getAnimations({ subtree: true })
+    const before = Number(move?.currentTime)
+    await waitFor(() => expect(Number(move?.currentTime)).toBeGreaterThan(before))
+  }
+  await expect(loops[0]).toHaveAttribute('data-running', 'false')
+  // The figures have no controls. The practice controls' Pause holds the page's one clock, and the
+  // loops with it (WCAG 2.2.2), and is never the filled control.
+  for (const loop of loops) await expect(within(loop).queryAllByRole('button')).toHaveLength(0)
+  const practise = within(main.getByRole('region', { name: 'The example song, playing' }))
+  const pause = practise.getByRole('button', { name: 'Pause the preview' })
+  await expect(pause).not.toHaveClass('bg-primary')
+  await userEvent.click(pause)
+  await expect(practise.getByRole('button', { name: 'Play the preview' })).toBeVisible()
+  for (const loop of loops) {
+    loop.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await expect(loop).toHaveAttribute('data-running', 'false')
+  }
+  // The last step is slowed to begin with, and the speed is the real control.
+  await userEvent.click(practise.getByRole('button', { name: /^Slower by 5/ }))
+  await expect(practise.getByRole('button', { name: /^Speed: 65/ })).toBeVisible()
+  // No figure for accuracy is claimed here: the count of unsure notes is each song's own
+  // (27 §5.3), so the page says what is marked and that the song tells you how often.
+  await expect(main.getByText(/^No transcription is perfect/)).toBeVisible()
+  await expect(main.queryByText(/1 in \d/)).toBeNull()
+  // What happens to a song that is added, with where the Terms and Privacy say it.
+  await expect(main.getByText(/^Songs you add stay private to your account/)).toBeVisible()
+  for (const [name, href] of [
+    ['Your songs, in the Terms', '/legal/terms#your-songs'],
+    ['Privacy', '/legal/privacy'],
+    ['See what works for your instrument', '/instruments'],
+    ['See pricing', '/pricing'],
+  ] as const) {
+    await expect(main.getByRole('link', { name })).toHaveAttribute('href', href)
+  }
   await expectOneAction(canvasElement, 'Try an example song', '/start')
   // The page you are on is marked in the footer (and the bar, from `sm`).
   const here = within(canvas.getByRole('navigation', { name: 'Footer' })).getByRole('link', {
     name: 'How it works',
   })
   await expect(here).toHaveAttribute('aria-current', 'page')
-  await expectReadablePictures(canvasElement)
-  await noSidewaysScroll(canvasElement)
 }
 
-/** Reading a step draws the ink edge round its name in the step links (and marks it current). The
- * links stay under the bar, uncovered and in view, and a step reached by its link starts below
- * the bar (and, where the links are a row above the steps, below them too). */
-const playCurrentStep: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  const steps = await canvas.findByRole('navigation', { name: 'Steps' })
-  const nav = within(steps)
-  const step = canvasElement.ownerDocument.getElementById('how-step-3') as HTMLElement
-  step.scrollIntoView({ block: 'start' })
-  await waitFor(() =>
-    expect(nav.getByRole('link', { name: 'Transcribe' })).toHaveAttribute('aria-current', 'step'),
-  )
-  const transcribe = nav.getByRole('link', { name: 'Transcribe' })
-  const isolate = nav.getByRole('link', { name: 'Isolate' })
-  await expect(isolate).not.toHaveAttribute('aria-current')
-  await expect(steps.querySelectorAll('[aria-current=step]')).toHaveLength(1)
-  // The mark is a shape, not a colour: the current step has the 1.5 px ink edge, the others none.
-  await waitFor(() =>
-    expect(getComputedStyle(transcribe).boxShadow).not.toBe(getComputedStyle(isolate).boxShadow),
-  )
-  const bar = (canvasElement.querySelector('header') as HTMLElement).getBoundingClientRect()
-  const held = steps.getBoundingClientRect()
-  await expect(held.top).toBeGreaterThanOrEqual(bar.bottom - 1)
-  await expect(held.top).toBeLessThanOrEqual(bar.bottom + 48)
-  // Where the links are one row scrolling sideways, the row brings the marked step into view.
-  await waitFor(() => {
-    const mark = transcribe.getBoundingClientRect()
-    expect(mark.left).toBeGreaterThanOrEqual(0)
-    expect(mark.right).toBeLessThanOrEqual(window.innerWidth)
-    expect(mark.bottom).toBeLessThanOrEqual(window.innerHeight)
-  })
-  const heading = (step.querySelector('h2') as HTMLElement).getBoundingClientRect()
-  await expect(heading.top).toBeGreaterThanOrEqual(bar.bottom)
-  if (held.right > heading.left) await expect(heading.top).toBeGreaterThanOrEqual(held.bottom)
-  // A jump back above the first step leaves no step marked.
-  window.scrollTo(0, 0)
-  await waitFor(() => expect(steps.querySelectorAll('[aria-current=step]')).toHaveLength(0))
+/** Under reduced motion every figure stands on its finished picture. */
+const playStill: Play = async ({ canvasElement }) => {
+  await expectWords(canvasElement)
+  const loops = loopsIn(canvasElement)
+  await expect(loops).toHaveLength(4)
+  for (const [i, words] of [
+    'Your part, written out',
+    'Riff in A minor',
+    'Your guitar, alone',
+    'The tab you play',
+  ].entries()) {
+    const loop = loops[i] as HTMLElement
+    loop.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await expect(wordsIn(loop, words)).toBe(true)
+    await expect(loop).toHaveAttribute('data-running', 'false')
+    const moving = loop
+      .getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === 'running')
+    await expect(moving).toHaveLength(0)
+  }
 }
 
 export const HowItWorksPage: Story = { render: howItWorks, globals: DESKTOP, play: playHowItWorks }
@@ -126,22 +176,16 @@ export const HowItWorksPhoneDaylight: Story = {
   globals: { ...PHONE, ...DAYLIGHT },
   play: playHowItWorks,
 }
-export const HowItWorksCurrentStep: Story = {
+export const HowItWorksStill: Story = {
   render: howItWorks,
-  globals: DESKTOP,
-  play: playCurrentStep,
+  globals: { ...DESKTOP, ...STILL },
+  play: playStill,
 }
-export const HowItWorksCurrentStepDaylight: Story = {
+export const HowItWorksStillPhone: Story = {
   render: howItWorks,
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playCurrentStep,
+  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
+  play: playStill,
 }
-export const HowItWorksCurrentStepPhone: Story = {
-  render: howItWorks,
-  globals: PHONE,
-  play: playCurrentStep,
-}
-
 const legal = (page: 'terms' | 'privacy') => () => (
   <AppStory path={`/legal/${page}`}>
     <MarketingShell signedIn={false}>

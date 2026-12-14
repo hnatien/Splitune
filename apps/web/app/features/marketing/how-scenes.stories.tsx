@@ -1,80 +1,180 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type * as React from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { DemoClockProvider } from './demo-clock'
-import { HowStage } from './how-scenes'
+import { BringFigure, PractiseFigure, SplitFigure, Tape, WriteFigure } from './how/figures'
 import type { LivePartName } from './live-part'
 import { LivePlayer } from './live-player'
 import { barStart } from './riff'
-import { DAYLIGHT, expectReadablePictures, PHONE, VIEWPORTS } from './story-checks'
+import {
+  DAYLIGHT,
+  expectReadableTab,
+  expectSeamless,
+  loopAt,
+  loopsIn,
+  noSidewaysScroll,
+  PHONE,
+  STILL,
+  VIEWPORTS,
+  wordsIn,
+} from './story-checks'
 
-// The public pages' pictures of the app (27 §3.1–§3.2): How it works' four scenes, each one image
-// with a text alternative, and Home's live player, in both themes and on a phone. The scenes hold
-// the clock still in bar 7 (the pause is pressed to start it); the player stories run it.
+// The public pages' pictures of the app (27 §3.1–§3.2): How it works' figures and Home's live
+// player, in both themes and on a phone. A figure's story holds its loop on the page's clock and
+// poses it second by second; the page's own stories let the loops run.
 const meta = {
   title: 'Screens/Marketing/Pictures',
   parameters: { viewport: { options: VIEWPORTS } },
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
+type Play = NonNullable<Story['play']>
 
 const IN_BAR_7 = barStart(7) + 0.7
 
-const scene = (step: number) => () => (
-  <DemoClockProvider at={IN_BAR_7} autoplay={false}>
-    <div className="max-w-2xl">
-      <HowStage step={step} />
-    </div>
+const held = (Figure: () => React.ReactNode) => () => (
+  <DemoClockProvider at={IN_BAR_7} autoplay={false} initialSpeed={70}>
+    <Figure />
   </DemoClockProvider>
 )
 
-export const Import: Story = {
-  render: scene(0),
-  play: async ({ canvasElement }) => {
-    const picture = within(canvasElement).getByRole('img', { name: /^The import screen/ })
-    await expect(within(picture).getByText('Ready to analyse')).toBeInTheDocument()
-  },
-}
-export const ImportDaylight: Story = { render: scene(0), globals: DAYLIGHT }
-export const Separate: Story = {
-  render: scene(1),
-  play: async ({ canvasElement }) => {
-    // Every stem is named in words beside its hue; your part is the one with the ink edge.
-    const picture = within(canvasElement).getByRole('img', { name: /guitar marked/ })
-    for (const name of ['Guitar', 'Bass', 'Drums', 'Vocals']) {
-      await expect(within(picture).getByText(name)).toBeInTheDocument()
+/** What the figure says at each second of its loop, and what it no longer (or not yet) says. */
+const playLoop =
+  (
+    moments: readonly { at: number; shows: readonly string[]; not?: readonly string[] }[],
+    { travels = false } = {},
+  ): Play =>
+  async ({ canvasElement }) => {
+    const [loop] = loopsIn(canvasElement)
+    if (!loop) throw new Error('no loop in the figure')
+    await expect(loop).toHaveAttribute('data-running', 'false')
+    // One picture with a text alternative, and nothing to operate.
+    await expect(within(loop).getAllByRole('img')).toHaveLength(1)
+    await expect(within(loop).queryAllByRole('button')).toHaveLength(0)
+    await expectSeamless(loop, { travels })
+    for (const { at, shows, not = [] } of moments) {
+      loopAt(loop, at)
+      for (const words of shows) await expect(wordsIn(loop, words), `${words} at ${at}`).toBe(true)
+      for (const words of not) await expect(wordsIn(loop, words), `${words} at ${at}`).toBe(false)
     }
-    await expect(within(picture).getByText('Your part')).toBeInTheDocument()
-  },
+    loopAt(loop, 0)
+    await noSidewaysScroll(canvasElement)
+  }
+
+const playTape: Play = async (context) => {
+  await playLoop([{ at: 0, shows: ['The song', 'Your part, written out'] }], { travels: true })(
+    context,
+  )
+  // The tape ends exactly where it began: the same notes stand at the same places.
+  const [loop] = loopsIn(context.canvasElement)
+  if (!loop) throw new Error('no tape')
+  const notes = () => {
+    // (Only the notes in the tape's window: the strip behind it is longer.)
+    const tape = loop.querySelector('.font-reading')?.closest('.overflow-hidden')
+    const { left, right } = (tape ?? loop).getBoundingClientRect()
+    return [...loop.querySelectorAll('.font-reading')]
+      .map((digit) => ({ x: digit.getBoundingClientRect().x, fret: digit.textContent }))
+      .filter(({ x }) => x >= left && x <= right)
+      .map(({ x, fret }) => `${fret} at ${Math.round(x)}`)
+  }
+  const first = notes()
+  await expect(first.length).toBeGreaterThan(4)
+  loopAt(loop, 19.9999)
+  await expect(notes()).toEqual(first)
+  loopAt(loop, 10)
+  await expect(notes()).not.toEqual(first)
+  loopAt(loop, 0)
+  await expectReadableTab(loop)
 }
-export const SeparatePhone: Story = { render: scene(1), globals: { ...PHONE, ...DAYLIGHT } }
-export const Transcribe: Story = {
-  render: scene(2),
-  play: async ({ canvasElement }) => expectReadablePictures(canvasElement),
+export const SongTape: Story = { render: held(Tape), globals: STILL, play: playTape }
+export const SongTapeDaylight: Story = { render: held(Tape), globals: { ...DAYLIGHT, ...STILL } }
+export const SongTapePhone: Story = {
+  render: held(Tape),
+  globals: { ...PHONE, ...STILL },
+  play: playTape,
 }
-export const TranscribeDaylight: Story = { render: scene(2), globals: DAYLIGHT }
-export const TranscribePhone: Story = {
-  render: scene(2),
-  globals: PHONE,
-  play: async ({ canvasElement }) => expectReadablePictures(canvasElement),
+
+// The three ways in are always named; the song's title comes back once the file has opened out.
+const playBring = playLoop([
+  { at: 0, shows: ['File', 'Link', 'Recording', 'Riff in A minor', '3:12'] },
+  { at: 2, shows: ['File', 'Link', 'Recording'], not: ['Riff in A minor'] },
+  { at: 4, shows: ['Riff in A minor', '3:12'] },
+])
+export const Bring: Story = { render: held(BringFigure), globals: STILL, play: playBring }
+export const BringDaylight: Story = {
+  render: held(BringFigure),
+  globals: { ...DAYLIGHT, ...STILL },
+}
+export const BringPhone: Story = {
+  render: held(BringFigure),
+  globals: { ...PHONE, ...STILL },
+  play: playBring,
+}
+
+// Every track is named in words beside its hue, and yours is also named as yours.
+const TRACKS = ['Vocals', 'Guitar', 'Your part', 'Bass', 'Piano', 'Drums']
+const playSplit = playLoop([
+  { at: 0, shows: [...TRACKS, 'Your guitar, alone'], not: ['The band, without your guitar'] },
+  { at: 2.2, shows: [...TRACKS, 'The band, without your guitar'], not: ['Your guitar, alone'] },
+  { at: 3.4, shows: ['The song'], not: TRACKS },
+  { at: 5.5, shows: [...TRACKS, 'Your guitar, alone'] },
+])
+export const Split: Story = { render: held(SplitFigure), globals: STILL, play: playSplit }
+export const SplitDaylight: Story = {
+  render: held(SplitFigure),
+  globals: { ...DAYLIGHT, ...STILL },
+}
+export const SplitPhone: Story = {
+  render: held(SplitFigure),
+  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
+  play: playSplit,
+}
+
+// A doubt is a shape and a question mark, never a colour alone, and is marked last.
+const playWrite: Play = async (context) => {
+  await playLoop([
+    { at: 0, shows: ['The tab you play', '?'], not: ['The guitar you hear'] },
+    { at: 3, shows: ['The guitar you hear'], not: ['The tab you play', '?'] },
+    { at: 5, shows: ['The tab you play', '?'] },
+  ])(context)
+  await expectReadableTab(context.canvasElement)
+}
+export const Write: Story = { render: held(WriteFigure), globals: STILL, play: playWrite }
+export const WriteDaylight: Story = {
+  render: held(WriteFigure),
+  globals: { ...DAYLIGHT, ...STILL },
+}
+export const WritePhone: Story = {
+  render: held(WriteFigure),
+  globals: { ...PHONE, ...STILL },
+  play: playWrite,
+}
+
+const playPractise: Play = async ({ canvasElement }) => {
+  const region = within(
+    within(canvasElement).getByRole('region', { name: 'The example song, playing' }),
+  )
+  await expectReadableTab(region.getByRole('img', { name: /^Bars 5 to 8 of the tab, looped/ }))
+  // The transport is the app's own: held, it offers Play, and no key is printed on it.
+  await expect(region.getByRole('button', { name: 'Play the preview' })).toBeVisible()
+  await expect(region.getByText('Bar 7')).toBeVisible()
+  await expect(canvasElement.querySelector('[data-slot=kbd]')).toBeNull()
+  await userEvent.click(region.getByRole('button', { name: /^Slower by 5/ }))
+  await expect(region.getByRole('button', { name: /^Speed: 65/ })).toBeVisible()
 }
 export const Practise: Story = {
-  render: scene(3),
-  play: async ({ canvasElement }) => {
-    const picture = within(canvasElement).getByRole('img', { name: /^Bars 5 to 8 looped/ })
-    // The pass prompt sits in the transport beside Play, with no key printed on its answers.
-    await expect(within(picture).getByText(/Best clean pass: 70/)).toBeInTheDocument()
-    await expect(
-      picture.querySelector('[data-slot=transport-button][data-tone=primary]'),
-    ).not.toBeNull()
-    await expect(picture.querySelector('[data-slot=kbd]')).toBeNull()
-    await expectReadablePictures(canvasElement)
-  },
+  render: held(PractiseFigure),
+  globals: STILL,
+  play: playPractise,
 }
-export const PractiseDaylight: Story = { render: scene(3), globals: DAYLIGHT }
+export const PractiseDaylight: Story = {
+  render: held(PractiseFigure),
+  globals: { ...DAYLIGHT, ...STILL },
+}
 export const PractisePhone: Story = {
-  render: scene(3),
-  globals: PHONE,
-  play: async ({ canvasElement }) => expectReadablePictures(canvasElement),
+  render: held(PractiseFigure),
+  globals: { ...PHONE, ...STILL },
+  play: playPractise,
 }
 
 const player =
