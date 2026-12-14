@@ -141,6 +141,13 @@
       "when": 1796577935954,
       "tag": "0019_pinned_host_and_protocol",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797233179303,
+      "tag": "0020_ultra_plan",
+      "breakpoints": true
     }
   ]
 }

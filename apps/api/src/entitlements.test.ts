@@ -63,7 +63,13 @@ describe('planOf', () => {
 
 describe('entitlementsFor', () => {
   it('never gates the embed or core practice', () => {
-    for (const plan of ['free', 'paid_monthly', 'paid_yearly'] as const) {
+    for (const plan of [
+      'free',
+      'paid_monthly',
+      'paid_yearly',
+      'ultra_monthly',
+      'ultra_yearly',
+    ] as const) {
       expect(entitlementsFor(plan)).toEqual(expect.arrayContaining(['practice.core', 'embed.view']))
     }
     expect(entitlementsFor('free')).not.toContain('analysis.full')
@@ -171,6 +177,29 @@ describe('entitlements', () => {
       },
     },
     {
+      name: 'Ultra, no monthly limit on full or Lite, no Welcome',
+      sub: subscription({ plan: 'ultra_monthly' }),
+      ledger: [
+        units('full_analysis', '2026-10-05', 40),
+        units('lite_analysis', '2026-10-05', 300),
+        units('full_analysis', '2026-09-05', 90),
+      ],
+      usage: {
+        welcome_available: false,
+        full: { used: 40, cap: null },
+        lite: { used: 300, cap: null },
+      },
+    },
+    {
+      name: 'Ultra that ended: back to Free',
+      sub: subscription({
+        plan: 'ultra_yearly',
+        currentPeriodEnd: new Date('2026-10-10T00:00:00Z'),
+      }),
+      ledger: [units('full_analysis', '2026-10-05', 40)],
+      usage: { welcome_available: true, full: { used: 0, cap: 0 }, lite: { used: 0, cap: 5 } },
+    },
+    {
       name: 'Plus past due keeps its allowance',
       sub: subscription({ status: 'past_due' }),
       ledger: [units('full_analysis', '2026-10-05', 2)],
@@ -190,6 +219,13 @@ describe('entitlements', () => {
   it('bounds Plus Lite by fair use while showing it as unlimited', () => {
     expect(ent(subscription(), []).liteCap).toBe(200)
     expect(ent(undefined, []).liteCap).toBe(5)
+  })
+
+  it('bounds Ultra by fair use on both kinds while showing them as unlimited', () => {
+    const ultra = ent(subscription({ plan: 'ultra_yearly' }), [])
+    expect(ultra).toMatchObject({ fullCap: 1000, liteCap: 1000 })
+    expect(ent(subscription(), [])).toMatchObject({ fullCap: 15 })
+    expect(ent(undefined, [])).toMatchObject({ fullCap: 0 })
   })
 
   it('reports reset dates of the period', () => {
@@ -235,26 +271,55 @@ describe('admit', () => {
       subscription(),
       'full',
       'full',
-      PRIORITY.paid,
+      PRIORITY.plus,
       {
         kind: 'full_analysis',
         periodStart: '2026-10-05',
         counts: ['full_analysis', 'extra_instrument'],
         cap: 15,
       },
-      { type: 'full', resets_at: '2026-11-05T00:00:00.000Z', upgrade_available: false },
+      // Ultra is the way to more.
+      { type: 'full', resets_at: '2026-11-05T00:00:00.000Z', upgrade_available: true },
     ],
     [
       'Plus lite → fair use 200 this period',
       subscription({ plan: 'paid_yearly' }),
       'lite',
       'lite',
-      PRIORITY.paid,
+      PRIORITY.plus,
       {
         kind: 'lite_analysis',
         periodStart: '2026-10-05',
         counts: ['lite_analysis'],
         cap: 200,
+      },
+      { type: 'lite', resets_at: '2026-11-05T00:00:00.000Z', upgrade_available: true },
+    ],
+    [
+      'Ultra full → fair use 1000 this period, ahead of Plus in the queue',
+      subscription({ plan: 'ultra_monthly' }),
+      'full',
+      'full',
+      PRIORITY.ultra,
+      {
+        kind: 'full_analysis',
+        periodStart: '2026-10-05',
+        counts: ['full_analysis', 'extra_instrument'],
+        cap: 1000,
+      },
+      { type: 'full', resets_at: '2026-11-05T00:00:00.000Z', upgrade_available: false },
+    ],
+    [
+      'Ultra lite → fair use 1000 this period',
+      subscription({ plan: 'ultra_yearly' }),
+      'lite',
+      'lite',
+      PRIORITY.ultra,
+      {
+        kind: 'lite_analysis',
+        periodStart: '2026-10-05',
+        counts: ['lite_analysis'],
+        cap: 1000,
       },
       { type: 'lite', resets_at: '2026-11-05T00:00:00.000Z', upgrade_available: false },
     ],
@@ -266,6 +331,10 @@ describe('admit', () => {
     const limits = { ...DEFAULT_LIMITS, freeLitePerPeriod: 3, plusFullPerPeriod: 20 }
     expect(admit(ent(undefined, [], limits), 'lite', limits).charge?.cap).toBe(3)
     expect(admit(ent(subscription(), [], limits), 'full', limits).charge?.cap).toBe(20)
+    const ultra = limitsFrom([{ key: 'plan.ultra.fair_use', enabled: true, value: 400 }])
+    const sub = subscription({ plan: 'ultra_monthly' })
+    expect(admit(ent(sub, [], ultra), 'full', ultra).charge?.cap).toBe(400)
+    expect(admit(ent(sub, [], ultra), 'lite', ultra).charge?.cap).toBe(400)
   })
 
   it('never charges a re-run after a model upgrade', () => {

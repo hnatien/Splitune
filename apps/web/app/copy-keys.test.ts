@@ -52,7 +52,7 @@ const CATALOGUE: Record<string, string> = {
   'plan.allowance': '{left} of {limit} Lite left · resets {date}',
   'billing.declined': 'The (simulated) payment was declined. Nothing was charged.',
   'billing.cancelled_at_period_end':
-    "Plus stays active until {date}. Then you'll be on Free — nothing you've made is removed.",
+    "{plan} stays active until {date}. Then you'll be on Free — nothing you've made is removed.",
   'auth.wrong_credentials': "That username and password don't match.",
   'auth.username_taken': 'That username is taken. Try another.',
   'system.offline': "You're offline. Songs you've opened keep working.",

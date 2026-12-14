@@ -5,6 +5,7 @@ import { meQuery } from '@/lib/session'
 import { contrastRatio, sameColour, tokenColour } from '@/ui/fixtures'
 import { AppStory } from '../../../.storybook/app.tsx'
 import {
+  arrive,
   DAYLIGHT,
   DESKTOP,
   expectOneAction,
@@ -14,13 +15,13 @@ import {
   VIEWPORTS,
 } from '../marketing/story-checks'
 import { MarketingShell } from '../shell/marketing-shell'
-import { ME, ME_PLUS, PLANS } from '../story-fixtures'
+import { ME, ME_PLUS, ME_ULTRA, PLANS } from '../story-fixtures'
 import { plansQuery } from './plans'
 import { PricingPage, PricingUnavailable } from './pricing-page'
 
-// Pricing (27 §3.2; 23 §5): Free and Plus side by side between hairlines, the billing period as a
-// two-way switch on Plus, then the comparison and the questions before paying.
-// Signed out (Dark, Light, tablet, phone), on Free and on Plus, and prices that failed to load. No
+// Pricing (27 §3.2; 23 §5): the billing period as one two-way switch, Free, Plus and Ultra as
+// three tiles side by side, then the comparison and the questions before paying.
+// Signed out (Dark, Light, tablet, phone), on Free, Plus and Ultra, and prices that failed to load. No
 // card fields anywhere (25 §2).
 const meta = {
   title: 'Screens/Pricing',
@@ -54,21 +55,27 @@ const playSignedOut: Play = async ({ canvasElement }) => {
     await canvas.findByRole('heading', { level: 1, name: 'Every practice tool is free.' }),
   ).toBeVisible()
   await expect(canvas.getByRole('region', { name: 'Free' })).toBeVisible()
+  // The comparison and the questions arrive as they are scrolled to (reveal.tsx).
+  await arrive(canvasElement)
   const plus = within(canvas.getByRole('region', { name: 'Plus' }))
-  // Monthly or yearly on Plus, monthly chosen (23 §5); the price follows the choice, rising in
-  // when it changes. The chosen
+  const ultra = within(canvas.getByRole('region', { name: 'Ultra' }))
+  // Monthly or yearly for both paid plans, monthly chosen (23 §5); the prices follow the choice,
+  // rising in when it changes. The chosen
   // half is filled with ink, its words in the paper colour at 4.5:1 or more; the other is bare.
-  const period = within(plus.getByRole('group', { name: 'Billing' }))
+  const period = within(canvas.getByRole('group', { name: 'Billing' }))
   const monthly = period.getByRole('radio', { name: 'Monthly' })
   const yearly = period.getByRole('radio', { name: 'Yearly' })
   await expect(monthly).toBeChecked()
   await waitFor(() => expect(plus.getByText('$9.99')).toBeVisible())
   await expect(plus.getByText('a month')).toBeVisible()
+  await expect(ultra.getByText('$19.99')).toBeVisible()
   await userEvent.click(yearly)
   await expect(yearly).toBeChecked()
   await waitFor(() => expect(plus.getByText('$79.99')).toBeVisible())
   await expect(plus.getByText('a year')).toBeVisible()
   await expect(plus.queryByText('$9.99')).toBeNull()
+  await expect(ultra.getByText('$159.99')).toBeVisible()
+  await expect(ultra.queryByText('$19.99')).toBeNull()
   const half = (radio: HTMLElement) => getComputedStyle(radio.closest('label') as HTMLElement)
   const ink = tokenColour('--primary', yearly)
   await waitFor(() => expect(sameColour(half(yearly).backgroundColor, ink)).toBe(true))
@@ -79,22 +86,45 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   await waitFor(() => expect(monthly).toBeChecked())
   await waitFor(() => expect(plus.getByText('$9.99')).toBeVisible())
   await expect(canvas.getByRole('rowheader', { name: /Slow down to 50/ })).toBeVisible()
-  // One action on the page: Get Plus; Free's way in is an outline pill.
+  // One action on the page: Get Plus, the next plan up; Free's way in and Get Ultra are outline
+  // pills.
   await expectOneAction(canvasElement, 'Get Plus')
+  await expect(ultra.getByRole('link', { name: 'Get Ultra' })).toBeVisible()
+  await expect(ultra.getByText('Every instrument on a song')).toBeVisible()
   const main = within(canvas.getByRole('main'))
   const free = main.getByRole('link', { name: 'Try an example song' })
   await expect(free).toBeVisible()
-  // Side by side, both columns end on their action, on one line; Plus is marked by nothing but
-  // its filled control (no lifted surface).
-  if (window.innerWidth >= 768) {
-    const getPlus = plus.getByRole('link', { name: 'Get Plus' })
-    await expect(
-      Math.abs(free.getBoundingClientRect().top - getPlus.getBoundingClientRect().top),
-    ).toBeLessThanOrEqual(1)
+  // Side by side, the three tiles end on their action, on one line; Plus is marked by nothing but
+  // its filled control: the tiles are one grey, with no line and no shadow.
+  if (window.innerWidth >= 1024) {
+    for (const action of [
+      plus.getByRole('link', { name: 'Get Plus' }),
+      ultra.getByRole('link', { name: 'Get Ultra' }),
+    ]) {
+      await expect(
+        Math.abs(free.getBoundingClientRect().top - action.getBoundingClientRect().top),
+      ).toBeLessThanOrEqual(1)
+    }
   }
   const surface = (name: string) =>
     getComputedStyle(canvas.getByRole('region', { name })).backgroundColor
   await expect(surface('Plus')).toBe(surface('Free'))
+  await expect(surface('Ultra')).toBe(surface('Free'))
+  for (const name of ['Free', 'Plus', 'Ultra']) {
+    const tile = getComputedStyle(canvas.getByRole('region', { name }))
+    await expect(tile.borderWidth).toBe('0px')
+    await expect(tile.boxShadow).toBe('none')
+  }
+  // The comparison's head names the three plans and is held under the bar while its rows scroll:
+  // with a row scrolled to, the table's top is above the bar and the head is still at its foot.
+  await expect(canvas.getByRole('columnheader', { name: 'Ultra' })).toBeVisible()
+  const head = canvas.getByRole('columnheader', { name: 'Plus' })
+  canvas.getByRole('rowheader', { name: /^Keyboard/ }).scrollIntoView({ block: 'start' })
+  const bar = (canvasElement.querySelector('header') as HTMLElement).getBoundingClientRect()
+  const table = head.closest('table') as HTMLElement
+  await waitFor(() => expect(table.getBoundingClientRect().top).toBeLessThan(bar.bottom - 1))
+  await expect(Math.abs(head.getBoundingClientRect().top - bar.bottom)).toBeLessThanOrEqual(1)
+  await expect(head).toBeVisible()
   // The questions before paying open in place, one at a time as asked.
   const question = main.getByText('Will I be charged?')
   const answer = question.closest('details') as HTMLDetailsElement
@@ -139,6 +169,7 @@ export const OnFreeDaylight: Story = {
   globals: { ...PHONE, ...DAYLIGHT },
   play: playOnFree,
 }
+/** On Plus: Plus is managed, and the one filled control is the way up to Ultra. */
 export const OnPlus: Story = {
   render: pricing(ME_PLUS),
   globals: DESKTOP,
@@ -148,7 +179,37 @@ export const OnPlus: Story = {
     await expect(
       within(canvas.getByRole('region', { name: /^Plus/ })).getByText('Your plan'),
     ).toBeVisible()
+    await expectOneAction(canvasElement, 'Get Ultra')
+    await expect(
+      within(canvas.getByRole('region', { name: 'Ultra' })).getByText(
+        'Ultra starts today on a new billing period, in place of Plus.',
+      ),
+    ).toBeVisible()
   },
+}
+
+/** On Ultra: Ultra is managed, Plus says it is part of it, and nothing is left to buy. */
+const playOnUltra: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const ultra = within(await canvas.findByRole('region', { name: /^Ultra/ }))
+  await expect(ultra.getByText('Your plan')).toBeVisible()
+  await expect(ultra.getByRole('link', { name: 'Manage your plan' })).toHaveAttribute(
+    'href',
+    '/settings/plan',
+  )
+  await expect(
+    within(canvas.getByRole('region', { name: 'Plus' })).getByText(
+      'Everything in Plus is part of Ultra.',
+    ),
+  ).toBeVisible()
+  await expect(canvas.queryByRole('button', { name: /^Get / })).toBeNull()
+  await noSidewaysScroll(canvasElement)
+}
+export const OnUltra: Story = { render: pricing(ME_ULTRA), globals: DESKTOP, play: playOnUltra }
+export const OnUltraDaylight: Story = {
+  render: pricing(ME_ULTRA),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playOnUltra,
 }
 
 const retry = fn()

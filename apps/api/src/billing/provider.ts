@@ -1,4 +1,4 @@
-import type { BillingEvent, PaidPlan } from '@splitune/contracts'
+import { type BillingEvent, intervalOf, type PaidPlan } from '@splitune/contracts'
 import type { z } from 'zod'
 
 // The provider-agnostic payment interface of 14 §3. Personal mode has one implementation,
@@ -34,7 +34,7 @@ const DAY_MS = 86_400_000
 // One billing interval later, in UTC; the day is clamped to the target month's length
 // (31 Jan + 1 month = 28/29 Feb).
 export function addInterval(date: Date, plan: PaidPlanName): Date {
-  const months = plan === 'paid_yearly' ? 12 : 1
+  const months = intervalOf(plan) === 'year' ? 12 : 1
   const y = date.getUTCFullYear()
   const m = date.getUTCMonth() + months
   const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()

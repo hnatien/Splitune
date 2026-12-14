@@ -6,7 +6,7 @@ import { AppStory } from '../../../.storybook/app.tsx'
 import { PlanSettings } from '../billing/billing-settings'
 import { plansQuery } from '../billing/plans'
 import { AppShell } from '../shell/app-shell'
-import { ME, ME_CAPPED, ME_PLUS, ME_PLUS_CANCELLING, PLANS } from '../story-fixtures'
+import { ME, ME_CAPPED, ME_PLUS, ME_PLUS_CANCELLING, ME_ULTRA, PLANS } from '../story-fixtures'
 import { SettingsLayout } from './settings-layout'
 import { UsageSettings } from './usage-settings'
 
@@ -73,9 +73,35 @@ export const Plus: Story = {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await expect(canvas.getByText('12 of 15')).toBeVisible()
+    // The way up to Ultra sits between them, an outline like Manage.
+    await expect(canvas.getByRole('button', { name: 'See Ultra' })).toHaveAttribute(
+      'data-variant',
+      'outline',
+    )
   },
 }
 export const PlusDaylight: Story = { render: settings(ME_PLUS), globals: { appearance: 'light' } }
+/** Ultra: no limit on either kind, Ultra named on its actions, and nothing further to buy. */
+const playUltra: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  await expect(
+    await canvas.findByText("You're on Ultra. Full and Lite analyses have no monthly limit."),
+  ).toBeVisible()
+  await expect(canvas.getByText('Splitune Ultra, monthly')).toBeVisible()
+  await expect(canvas.getAllByText('No limit')).toHaveLength(2)
+  await expect(canvas.getByText('Full analyses: no monthly limit')).toBeVisible()
+  await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toHaveAttribute(
+    'data-variant',
+    'quiet',
+  )
+  await expect(canvas.queryByRole('button', { name: /^See / })).toBeNull()
+}
+export const Ultra: Story = { render: settings(ME_ULTRA, 'success'), play: playUltra }
+export const UltraDaylight: Story = {
+  render: settings(ME_ULTRA, 'success'),
+  globals: { appearance: 'light' },
+  play: playUltra,
+}
 export const Cancelling: Story = {
   render: settings(ME_PLUS_CANCELLING),
   play: async ({ canvasElement }) => {
@@ -151,6 +177,20 @@ export const UsagePlus: Story = {
   },
 }
 export const UsagePlusDaylight: Story = { render: usage(ME_PLUS), globals: { appearance: 'light' } }
+/** Ultra: Full and Lite both say what's used with no limit, and neither has a bar. */
+const playUsageUltra: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  await expect(await canvas.findByText('41 used · no monthly limit')).toBeVisible()
+  await expect(canvas.getByText('12 used · no monthly limit')).toBeVisible()
+  await expect(canvas.queryAllByRole('meter')).toHaveLength(0)
+  await expect(canvas.getByText('Splitune Ultra, monthly')).toBeVisible()
+}
+export const UsageUltra: Story = { render: usage(ME_ULTRA), play: playUsageUltra }
+export const UsageUltraDaylight: Story = {
+  render: usage(ME_ULTRA),
+  globals: { appearance: 'light' },
+  play: playUsageUltra,
+}
 export const UsagePhone: Story = {
   render: usage(ME),
   globals: { viewport: { value: 'mobile2', isRotated: false } },

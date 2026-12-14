@@ -640,6 +640,44 @@ Asked for by the owner: the same Apple pattern as Home. `27` §3.2 has the resul
 
 **After two Opus reviews (design and code):** the chapters alternate grounds as Home's do (`.ground-alt` swaps the two greys for everything in a chapter); the step row is the bar's twin and stands outside the chapters' grounds; the closing tile is on the 960 px column; a phone's chord row shows the chords of the tab's two bars (it showed bars 7–8 over a tab on 5–6 for half of each pass, from before this change); the transport's words start on the tile's edge. `marketing-shell.tsx`: the bar's stage state is measured before paint and is never true off Home (it showed the other page's bar for a frame after going to or from Home). `reveal.tsx`: a block that takes the focus arrives at once. `styles.css`: on How it works the page's scroll padding clears the step row too. The tile checks in the stories no longer use a class name or a literal radius.
 
+## 2026-12-14 — Pricing rebuilt on Home's product-page pattern (done; on `dev`)
+Asked for by the owner: decide how Apple would lay out a pricing page on this spec, and build it. `27` §3.2 has the result.
+
+**Decided:** Apple sells plans as tiles side by side, then compares them in one table whose head stays in view, then answers questions in a plain list. So: a centred headline and lead; Free and Plus as two tiles of one grey (Plus is still marked only by the one filled control: no badge, no lifted card, no pre-selected yearly); the comparison on the panel ground with the plan names centred over their columns; the questions as one centred 800 px list. The table and the list keep their hairlines, since they are rows of data. No closing call to action was added: the page's one action stays Get Plus (26 §1.2).
+
+**Built:** `pricing-page.tsx` (`PlanTile`, the comparison chapter, the question list, `PricingUnavailable` centred); the table is `border-separate` so the held head keeps its line, and the head is solid so rows do not show through it. No copy changed and no key was added.
+
+**After two Opus reviews (design and code):** both plan actions are above the fold at 1440 × 900; side by side the tiles share their rows (subgrid), which replaced a minimum height that a third line of the note or an error would have broken; a check stands for "Included" at every width (the word stays for a screen reader); "Coming soon" is said once across both plans; the head is held cell by cell, which every engine does; the failed-prices page paints its ground to the screen's edges. Not taken: a light thumb for the Monthly / Yearly switch in place of ink (the thumb would not reach 3:1 against its track; the switch got its rim back instead). `page-kit.tsx`: `Statement` takes `stacked`, and Home, How it works and Pricing use it for every centred two-tone heading. `marketing-shell.tsx`: Home's stage now tells the bar it is there (`stageRef`), since the router's address changes before the page does: the bar was wrong while Pricing's loader ran, and could stay wrong after coming back to Home. `styles.css`: `.ground-alt` names `--paper` and `--score-loop-fill` again so the tab keeps an edge on its tile in Light. `reveal.tsx`: a block that takes the focus is there at once, without the rise (its stagger left a focused control invisible for a moment).
+
+**Verification (Mac), for Home, How it works and Pricing as they stand:**
+- `pnpm check` passed (exit 0) with both pages rebuilt and the How it works review applied, before the Pricing review's changes.
+- After the Pricing review's changes `pnpm check` fails, in files this work did not touch: while it ran, an Ultra plan was being added in the same checkout (`packages/contracts/src/api/plan.ts`, `packages/db`, `apps/api`), which breaks `@splitune/web` typecheck in the billing and settings story fixtures and three `@splitune/api` billing tests, and leaves six Biome findings outside these pages. `@splitune/web` unit tests passed in that run (54 files, 445 tests). The files of this work pass Biome and `check-ui-tokens` on their own, and `tsc` on `apps/web` was clean before the contract changed. Run `pnpm check` again when the Ultra plan is finished.
+- Stories in Chromium, final state: `pages`, `home`, `how-scenes`, `pricing`, `public-shells`, `shell`: 6 files, 99 tests passed.
+- The real pages at 1440, 768 and 390 px in Dark and Light: no sideways scroll, no block left waiting, console clean. In Light, Home → Pricing → How it works → Home by the bar's links: the bar is stage-black only over Home's stage, on every hop. On How it works, 20 tab stops: none under the step row, none invisible.
+- Not run: WebKit stories, e2e, the visual goldens (they will move), Lighthouse, the bundle budget, a real phone. Pricing was looked at signed out only; the signed-in states are covered by their stories.
+
+
+## 2026-12-14 — Ultra plan (done; on `dev`)
+Asked for by the owner: a third subscription, Ultra, with unlimited analyses, every instrument on a song and the best queue priority, plus whatever else is worth adding. `23` §7 has the decision; `14` the enforcement.
+
+**Decided:**
+- Plan ids `ultra_monthly` / `ultra_yearly` beside `paid_monthly` / `paid_yearly`, which stay Plus' (no data migration). $19.99 a month, $159.99 a year, from config.
+- "Unlimited" follows Plus Lite's precedent: no published monthly limit, a fair-use bound at admission (1,000 of each kind a period, flag `plan.ultra.fair_use`), and the pricing questions say so.
+- Queue priority 10, ahead of Plus (50) and Free (100).
+- Added on my recommendation: stems of an Ultra account are never swept for being unopened. It is the one limit left that a heavy user meets (180 days).
+- "Every instrument on a song" is on the card as asked, but gates nothing: since doc 29 every Full analysis gives every part on any plan.
+- Checkout sells only a plan above the current one, so Plus can buy Ultra (a new period starts at once; no proration in mock billing). No in-place move down: cancel, then buy Plus.
+
+**Built:** contracts (`plan.ts`: `PaidTier`, `tierOf`, `intervalOf`, `planFor`, `tierRank`; `BillingPlan.tier`); migration `0020_ultra_plan` (the plan check); `entitlements.ts` (`fullCap`, `ultraFairUse`, `PRIORITY.ultra`, `upgrade_available` true on Plus); billing routes, mock provider, yearly reminders and emails for four plans; `stemsToSweep` leaves live Ultra accounts out. Web: Pricing has three tiles under one Monthly / Yearly switch, a three-plan comparison with queue and stems rows, and two new questions; the upgrade sheet sells the plan above the account's own; Settings → Plan and Usage, mock checkout and portal name the plan; a Plus account at its limit is offered See Ultra. Copy that said "Plus" for any paid plan takes `{plan}` (`billing.cancel_plus` → `billing.cancel_plan`, `billing.resume_plus` → `billing.resume_plan`).
+
+**Verification (Mac):**
+- `pnpm check` passed (static, then every test). New tests: Ultra entitlements, admission and remote limit; checkout Free → Ultra and Plus → Ultra with priority 10, the 409s, the portal switch inside Ultra and the cancellation email; the sweep keeping live Ultra stems and taking lapsed Ultra and Plus ones.
+- Stories in Chromium: `billing`, `pricing`, `settings`, `import`, `library`, `shell`: all passed, with new stories for Ultra on Pricing, the sheet, checkout, portal, Plan and Usage in both themes.
+- In the running app against the local stack (migration 0020 applied locally): a new account bought Plus, then Ultra from Settings → See Ultra; Plan, Usage and Pricing showed Ultra; Pricing looked at signed out at 1280 and 375 px in Dark.
+- Not run: e2e (`billing.spec.ts` is updated for the shared switch but port 3000 was in use by the dev server), WebKit stories, the visual goldens (Pricing changed, they will move), Lighthouse, the bundle budget. Light theme only through stories.
+
+**Open:** production needs migration 0020 (applied on start by the next deploy). Ultra's kept stems count toward R2's 10 GB.
+
 ## 2026-12-14 — Home's piano is no longer played by the visitor (done; on `dev`)
 Asked for by the owner: remove "Play it yourself" and the "Example song" caption over the hero piano; keep only the pause and the Sound switch. `27` §3.1 has the result.
 

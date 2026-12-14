@@ -1,4 +1,4 @@
-import type { BillingEvent } from '@splitune/contracts'
+import { type BillingEvent, intervalOf, PaidPlan } from '@splitune/contracts'
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { type Database, withUser } from '../client.ts'
@@ -16,6 +16,7 @@ export interface AppliedBillingEvent {
 
 // Statuses with a period still running: renewals, expiry and reminders apply to these.
 const LIVE_STATUSES = ['active', 'trialing', 'past_due'] as const
+const YEARLY_PLANS = PaidPlan.options.filter((plan) => intervalOf(plan) === 'year')
 
 // The subscriptions cache (14 §3: the provider is the source of truth; its normalised webhook
 // events are the only writer).
@@ -149,7 +150,7 @@ export async function dueSubscriptions(
         or(
           lte(subscriptions.currentPeriodEnd, now),
           and(
-            eq(subscriptions.plan, 'paid_yearly'),
+            inArray(subscriptions.plan, YEARLY_PLANS),
             eq(subscriptions.cancelAtPeriodEnd, false),
             lte(subscriptions.currentPeriodEnd, remindFrom),
             or(

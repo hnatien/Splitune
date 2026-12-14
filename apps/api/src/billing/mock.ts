@@ -1,5 +1,11 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { BillingEvent, type MockPortalAction } from '@splitune/contracts'
+import {
+  BillingEvent,
+  intervalOf,
+  type MockPortalAction,
+  planFor,
+  tierOf,
+} from '@splitune/contracts'
 import type { Subscription } from '@splitune/db'
 import type { z } from 'zod'
 import type { Clock } from '../clock.ts'
@@ -98,7 +104,7 @@ export function createMockProvider({
   })
 
   const paidPlan = (subscription: Subscription): PaidPlanName =>
-    subscription.plan === 'paid_yearly' ? 'paid_yearly' : 'paid_monthly'
+    subscription.plan === 'free' ? 'paid_monthly' : subscription.plan
 
   return {
     name: 'mock',
@@ -190,11 +196,11 @@ export function createMockProvider({
           return periodEvent('subscription.updated', id, { ...period, cancel: true })
         case 'resume':
           return periodEvent('subscription.updated', id, { ...period, cancel: false })
-        // The new interval applies from the next renewal; this period keeps its dates.
+        // The same tier on the other interval, from the next renewal; this period keeps its dates.
         case 'switch':
           return periodEvent('subscription.updated', id, {
             ...period,
-            plan: plan === 'paid_yearly' ? 'paid_monthly' : 'paid_yearly',
+            plan: planFor(tierOf(plan), intervalOf(plan) === 'year' ? 'month' : 'year'),
           })
         case 'payment_failed':
           return { type: 'payment.failed', id, user_id: userId, at: iso(clock.now()) }

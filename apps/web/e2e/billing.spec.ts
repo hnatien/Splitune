@@ -97,18 +97,23 @@ test.afterAll(async () => {
   await page.context().close()
 })
 
-test('billing: pricing shows Free and Plus without card fields or dark patterns', async () => {
+test('billing: pricing shows Free, Plus and Ultra without card fields or dark patterns', async () => {
   await page.goto('/pricing')
-  // The billing period is a two-way switch on Plus, monthly chosen (23 §5); the price follows it.
+  // The billing period is one two-way switch for both paid plans, monthly chosen (23 §5); the
+  // prices follow it.
+  const period = page.getByRole('group', { name: 'Billing' })
   const plus = page.getByRole('region', { name: 'Plus' })
-  await expect(plus.getByRole('radio', { name: 'Monthly' })).toBeChecked()
-  await expect(plus.getByRole('radio', { name: 'Yearly' })).not.toBeChecked()
+  const ultra = page.getByRole('region', { name: 'Ultra' })
+  await expect(period.getByRole('radio', { name: 'Monthly' })).toBeChecked()
+  await expect(period.getByRole('radio', { name: 'Yearly' })).not.toBeChecked()
   await expect(plus.getByText('$9.99', { exact: true })).toBeVisible()
   await expect(plus.getByText('a month', { exact: true })).toBeVisible()
-  await plus.getByText('Yearly', { exact: true }).click()
-  await expect(plus.getByRole('radio', { name: 'Yearly' })).toBeChecked()
+  await expect(ultra.getByText('$19.99', { exact: true })).toBeVisible()
+  await period.getByText('Yearly', { exact: true }).click()
+  await expect(period.getByRole('radio', { name: 'Yearly' })).toBeChecked()
   await expect(plus.getByText('$79.99', { exact: true })).toBeVisible()
   await expect(plus.getByText('a year', { exact: true })).toBeVisible()
+  await expect(ultra.getByText('$159.99', { exact: true })).toBeVisible()
   await expect(page.getByText(/most popular/i)).toHaveCount(0)
   await checkBillingPage()
 })

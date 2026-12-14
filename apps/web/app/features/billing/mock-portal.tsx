@@ -1,3 +1,4 @@
+import { intervalOf } from '@splitune/contracts'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -16,12 +17,14 @@ import {
   type PortalAction,
   periodLine,
   planName,
+  tierName,
+  tierOfMe,
   useRefreshMe,
 } from './plans'
 
-// Mock portal (27 §3.10, 25 §2), laid out like mock checkout: the plan and its renewal date; cancel
-// at period end in one tap with a confirmation line (no "are you sure" loop), resume, switch
-// monthly ↔ yearly, then the simulations apart from them under their own heading. Every button
+// Mock portal (27 §3.10, 25 §2), laid out like mock checkout: the plan (Plus or Ultra) and its
+// renewal date; cancel at period end in one tap with a confirmation line (no "are you sure" loop),
+// resume, switch monthly ↔ yearly inside the plan, then the simulations apart from them under their own heading. Every button
 // goes through the provider's webhook. Cancelling is an outline button, not the page's filled
 // one: only Resume, the action a cancelling subscriber came for, is filled. A failed payment is
 // shown with the warning glyph, never the success one, and the confirmation line takes focus so
@@ -30,11 +33,13 @@ import {
 function confirmation(action: PortalAction, me: MeData): { tone: StatusTone; text: string } {
   const end = me.subscription?.current_period_end
   const date = end ? formatDate(new Date(end)) : ''
+  const tier = tierOfMe(me)
+  const plan = tier === 'free' ? '' : tierName(tier)
   switch (action) {
     case 'cancel':
-      return { tone: 'info', text: m['billing.cancelled_at_period_end']({ date }) }
+      return { tone: 'info', text: m['billing.cancelled_at_period_end']({ plan, date }) }
     case 'resume':
-      return { tone: 'success', text: m['billing.resumed']({ date }) }
+      return { tone: 'success', text: m['billing.resumed']({ plan, date }) }
     case 'switch':
       return {
         tone: 'success',
@@ -44,7 +49,7 @@ function confirmation(action: PortalAction, me: MeData): { tone: StatusTone; tex
         }),
       }
     case 'payment_failed':
-      return { tone: 'warning', text: m['billing.payment_failed']() }
+      return { tone: 'warning', text: m['billing.payment_failed']({ plan }) }
     case 'refund':
       return { tone: 'success', text: m['billing.refunded']() }
   }
@@ -100,6 +105,8 @@ export function MockPortal({ session }: { session: string }) {
   const subscription = me?.subscription ?? null
   const plus = me != null && me.plan !== 'free' && subscription !== null
   const outcome = done && me ? confirmation(done, me) : undefined
+  const tier = tierOfMe(me)
+  const plan = tier === 'free' ? '' : tierName(tier)
   return (
     <>
       <h1 className="text-display text-balance">{m['billing.portal_title']()}</h1>
@@ -118,7 +125,7 @@ export function MockPortal({ session }: { session: string }) {
             note={plus ? periodLine(me, zone) : undefined}
           >
             {plus && subscription.status === 'past_due' && (
-              <InlineError tone="warning" title={m['billing.status_past_due']()} />
+              <InlineError tone="warning" title={m['billing.status_past_due']({ plan })} />
             )}
             {outcome && (
               <div ref={outcomeLine} tabIndex={-1} className="rounded-field">
@@ -126,21 +133,21 @@ export function MockPortal({ session }: { session: string }) {
               </div>
             )}
             {failed && <InlineError title={m['billing.action_failed']()} />}
-            {/* Resume leads when Plus is ending; otherwise switching comes first and
+            {/* Resume leads when the plan is ending; otherwise switching comes first and
                 cancelling last. */}
             {plus && (
               <div className="flex flex-col gap-2">
                 {subscription.cancel_at_period_end &&
-                  button('resume', m['billing.resume_plus'](), 'primary')}
+                  button('resume', m['billing.resume_plan']({ plan }), 'primary')}
                 {button(
                   'switch',
-                  subscription.plan === 'paid_yearly'
+                  intervalOf(subscription.plan) === 'year'
                     ? m['billing.switch_monthly']()
                     : m['billing.switch_yearly'](),
                   'outline',
                 )}
                 {!subscription.cancel_at_period_end &&
-                  button('cancel', m['billing.cancel_plus'](), 'outline')}
+                  button('cancel', m['billing.cancel_plan']({ plan }), 'outline')}
               </div>
             )}
           </BillingCard>

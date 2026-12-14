@@ -1,11 +1,12 @@
-import { type Database, dueSubscriptions, type Repositories } from '@splitune/db'
+import { intervalOf } from '@splitune/contracts'
+import { type Database, dueSubscriptions, type Repositories, type Subscription } from '@splitune/db'
 import type { Clock } from '../clock.ts'
 import type { ApiConfig } from '../config.ts'
 import type { Logger } from '../logger.ts'
 import type { Mail, Mailer } from '../mailer.ts'
 import { cancellationConfirmed, paymentFailed, price, renewalReminder } from './emails.ts'
 import type { MockBillingProvider } from './mock.ts'
-import { daysBetween, type NormalisedEvent } from './provider.ts'
+import { daysBetween, type NormalisedEvent, type PaidPlanName } from './provider.ts'
 
 // Billing for the API (14 §3–§4): applies verified provider events to the subscription cache with
 // their side effects (emails, analytics), and settles what is due on the billing clock: the
@@ -14,6 +15,10 @@ import { daysBetween, type NormalisedEvent } from './provider.ts'
 // Yearly renewal reminder lead time (14 §4.3: 7–14 days).
 export const REMINDER_DAYS = 7
 const DAY_MS = 86_400_000
+
+// The paid plan a cached subscription names (a row is written only by paid-plan events).
+const paidPlan = (subscription: Subscription | undefined): PaidPlanName =>
+  !subscription || subscription.plan === 'free' ? 'paid_monthly' : subscription.plan
 
 export interface Billing {
   provider: MockBillingProvider
@@ -100,6 +105,7 @@ export function createBilling({
         await mail(userId, (to) =>
           cancellationConfirmed({
             to,
+            plan: paidPlan(after ?? before),
             activeUntil:
               event.type === 'subscription.updated'
                 ? (after?.currentPeriodEnd ?? undefined)
@@ -109,7 +115,7 @@ export function createBilling({
         )
       }
       if (event.type === 'payment.failed') {
-        await mail(userId, (to) => paymentFailed({ to, billingUrl }))
+        await mail(userId, (to) => paymentFailed({ to, plan: paidPlan(after), billingUrl }))
       }
       return true
     },
@@ -125,8 +131,9 @@ export function createBilling({
       for (const subscription of due) {
         for (const event of provider.due(subscription, now)) await emit(event)
         const end = subscription.currentPeriodEnd
+        const plan = paidPlan(subscription)
         if (
-          subscription.plan === 'paid_yearly' &&
+          intervalOf(plan) === 'year' &&
           !subscription.cancelAtPeriodEnd &&
           end &&
           end > now &&
@@ -136,9 +143,9 @@ export function createBilling({
           await mail(subscription.userId, (to) =>
             renewalReminder({
               to,
-              plan: 'paid_yearly',
+              plan,
               renewsAt: end,
-              amount: price(config.billing.priceMinor.paid_yearly, config.billing.currency),
+              amount: price(config.billing.priceMinor[plan], config.billing.currency),
               billingUrl,
             }),
           )

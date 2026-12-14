@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import { PaidPlan } from './plan.ts'
+import { BillingInterval, PaidPlan, PaidTier } from './plan.ts'
 
 export const BillingPlan = z.object({
   plan: PaidPlan,
-  interval: z.enum(['month', 'year']),
+  tier: PaidTier,
+  interval: BillingInterval,
   price_minor: z.number().int().nonnegative(), // e.g. 999 = 9.99 in `currency`
   currency: z.string().regex(/^[A-Z]{3}$/),
 })

@@ -87,14 +87,16 @@ async function ledger(userId: string) {
   return rows as { kind: string; analysis_id: string | null }[]
 }
 
-async function checkout(user: User, plan: 'paid_monthly' | 'paid_yearly') {
+type PaidPlanName = 'paid_monthly' | 'paid_yearly' | 'ultra_monthly' | 'ultra_yearly'
+
+async function checkout(user: User, plan: PaidPlanName) {
   const res = await user.call.request('POST', '/v1/billing/checkout', { plan })
   expect(res.status).toBe(200)
   const { url } = await json<{ url: string }>(res)
   return new URL(url, 'http://localhost').searchParams.get('session') as string
 }
 
-async function subscribe(user: User, plan: 'paid_monthly' | 'paid_yearly' = 'paid_monthly') {
+async function subscribe(user: User, plan: PaidPlanName = 'paid_monthly') {
   const session = await checkout(user, plan)
   const res = await user.call.request('POST', '/v1/billing/mock/checkout', {
     session,
@@ -149,8 +151,28 @@ describe('plans', () => {
     expect(await json(res)).toEqual({
       provider: 'mock',
       plans: [
-        { plan: 'paid_monthly', interval: 'month', price_minor: 999, currency: 'USD' },
-        { plan: 'paid_yearly', interval: 'year', price_minor: 7999, currency: 'USD' },
+        {
+          plan: 'paid_monthly',
+          tier: 'plus',
+          interval: 'month',
+          price_minor: 999,
+          currency: 'USD',
+        },
+        { plan: 'paid_yearly', tier: 'plus', interval: 'year', price_minor: 7999, currency: 'USD' },
+        {
+          plan: 'ultra_monthly',
+          tier: 'ultra',
+          interval: 'month',
+          price_minor: 1999,
+          currency: 'USD',
+        },
+        {
+          plan: 'ultra_yearly',
+          tier: 'ultra',
+          interval: 'year',
+          price_minor: 15999,
+          currency: 'USD',
+        },
       ],
       allowances: { welcome: 1, free_lite_per_month: 5, plus_full_per_period: 15 },
     })
@@ -340,6 +362,43 @@ describe('checkout and Plus', () => {
       [userHasher(api.config.analyticsSalt)(user.id)],
     )
     expect(events).toEqual([{ name: 'checkout_completed', props: { plan: 'paid_monthly' } }])
+  })
+
+  it('sells Ultra to Free and to Plus, and nothing at or below the current tier', async () => {
+    const user = await signedIn()
+    await subscribe(user, 'paid_yearly')
+    const before = await me(user)
+
+    // From Plus, Ultra starts at once on a new period; the monthly limits go.
+    await subscribe(user, 'ultra_monthly')
+    const ultra = await me(user)
+    expect(ultra).toMatchObject({
+      plan: 'ultra_monthly',
+      subscription: { plan: 'ultra_monthly', status: 'active', cancel_at_period_end: false },
+      usage: { welcome_available: false, full: { cap: null }, lite: { cap: null } },
+    })
+    expect(ultra.subscription?.current_period_end).not.toBe(before.subscription?.current_period_end)
+    for (const plan of ['paid_monthly', 'ultra_yearly']) {
+      expect((await user.call.request('POST', '/v1/billing/checkout', { plan })).status).toBe(409)
+    }
+
+    // Ultra's analyses run ahead of Plus' (50) and Free's (100).
+    const id = await analysed(user, 'full')
+    const jobs = await sql('select distinct priority from jobs where analysis_id = $1', [id])
+    expect(jobs.rows).toEqual([{ priority: 10 }])
+
+    // The portal switches the interval inside the tier.
+    expect((await portal(user, 'switch')).status).toBe(200)
+    expect((await me(user)).plan).toBe('ultra_yearly')
+
+    // The emails name the plan that is ending.
+    expect((await portal(user, 'cancel')).status).toBe(200)
+    const [confirmation] = await mails(user.email, 'Splitune Ultra is cancelled')
+    expect(confirmation).toContain('Ultra stays active until')
+
+    const direct = await signedIn()
+    await subscribe(direct, 'ultra_yearly')
+    expect((await me(direct)).plan).toBe('ultra_yearly')
   })
 
   it('binds checkout and portal sessions to the user who opened them', async () => {

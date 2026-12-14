@@ -32,6 +32,8 @@ Implements D10 (freemium subscription, published analysis cap, no tickets) and M
 ## 2. Plans and entitlements
 The feature split and its rationale are decided in `23-plans-free-and-paid.md`; this section only covers enforcement.
 
+Ultra (`23` §7, 2026-12-14) has every key of Plus, with `analysis.full` and `analysis.lite` at no monthly limit (fair use 1,000 each) and queue priority 10.
+
 | Entitlement key | Free | Plus |
 |---|---|---|
 | `practice.core` (loop, slow-down, count-in, metronome, mixer, chords, tab, edits, level, pedals) | ✓ | ✓ |
@@ -96,6 +98,7 @@ On the wire (`/internal/billing/webhook`, incl. the mock checkout and portal) th
 - Settling runs every 10 min while the app is awake (not under `NODE_ENV=test`), after each dev-clock move, and for the caller before `GET /v1/me` and admission.
 - Dev clock: in-memory offset per API process (a restart returns to real time); only billing logic reads it.
 - Config: `BILLING_PROVIDER=mock`, `BILLING_WEBHOOK_SECRET` (required, ≥ 16 chars), `BILLING_CURRENCY`, `BILLING_PRICE_MONTHLY_MINOR` (999), `BILLING_PRICE_YEARLY_MINOR` (7999), `ENABLE_DEV_CLOCK`.
+- **Ultra (2026-12-14):** plan ids `ultra_monthly` / `ultra_yearly` beside `paid_monthly` / `paid_yearly` (Plus); `tierOf`, `intervalOf`, `planFor`, `tierRank` in `packages/contracts/src/api/plan.ts`; migration `0020_ultra_plan` widens `subscriptions_plan_check`. `entitlements()` also returns `fullCap`; limit `ultraFairUse` (1,000; flag `plan.ultra.fair_use`); `PRIORITY = { free: 100, plus: 50, ultra: 10 }`. `GET /v1/billing/plans` lists four plans with a `tier`. `POST /v1/billing/checkout` answers 409 `already_subscribed` unless the plan's tier is above the current one, so a Plus account can buy Ultra (a new `subscription.activated` replaces the period). The portal's switch stays inside the tier. Emails name the plan. Config: `BILLING_PRICE_ULTRA_MONTHLY_MINOR` (1999), `BILLING_PRICE_ULTRA_YEARLY_MINOR` (15999).
 - Not built: classifying a second instrument on the same song as `extra_instrument` (Plus full requests are always `full_analysis`; both count against the same cap); trials (none in personal mode).
 
 ## Open questions

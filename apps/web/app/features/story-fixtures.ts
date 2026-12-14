@@ -1,5 +1,6 @@
 import type {
   Analysis,
+  BillingPlan,
   LibrarySong,
   SongDetail,
   SystemStats,
@@ -96,17 +97,30 @@ export const ME_PLUS_CAPPED: MeData = {
   usage: { ...ME_PLUS.usage, full: { used: 15, cap: 15, resets_at: '2026-11-22T10:00:00Z' } },
 }
 
+export const ME_ULTRA: MeData = {
+  ...ME_PLUS,
+  plan: 'ultra_monthly',
+  subscription: {
+    plan: 'ultra_monthly',
+    status: 'active',
+    current_period_end: '2026-11-22T10:00:00Z',
+    cancel_at_period_end: false,
+  },
+  usage: {
+    welcome_available: false,
+    full: { used: 41, cap: null, resets_at: '2026-11-22T10:00:00Z' },
+    lite: { used: 12, cap: null, resets_at: '2026-11-22T10:00:00Z' },
+  },
+}
+
 export const PLANS = {
   provider: 'mock' as const,
   plans: [
-    {
-      plan: 'paid_monthly' as const,
-      interval: 'month' as const,
-      price_minor: 999,
-      currency: 'USD',
-    },
-    { plan: 'paid_yearly' as const, interval: 'year' as const, price_minor: 7999, currency: 'USD' },
-  ],
+    { plan: 'paid_monthly', tier: 'plus', interval: 'month', price_minor: 999, currency: 'USD' },
+    { plan: 'paid_yearly', tier: 'plus', interval: 'year', price_minor: 7999, currency: 'USD' },
+    { plan: 'ultra_monthly', tier: 'ultra', interval: 'month', price_minor: 1999, currency: 'USD' },
+    { plan: 'ultra_yearly', tier: 'ultra', interval: 'year', price_minor: 15999, currency: 'USD' },
+  ] satisfies z.infer<typeof BillingPlan>[],
   allowances: { welcome: 1, free_lite_per_month: 5, plus_full_per_period: 15 },
 }
 

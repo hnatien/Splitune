@@ -1,4 +1,4 @@
-import type { MockSession } from '@splitune/contracts'
+import { intervalOf, type MockSession, PaidPlan, tierOf, tierRank } from '@splitune/contracts'
 import type { z } from 'zod'
 import { type MockSessionData, MockSessionInvalid } from '../billing/mock.ts'
 import { limitsFrom, planOf } from '../entitlements.ts'
@@ -34,20 +34,13 @@ export const billing = {
     const limits = limitsFrom(await context.deps.repos.flags.list())
     return {
       provider: billing.provider,
-      plans: [
-        {
-          plan: 'paid_monthly' as const,
-          interval: 'month' as const,
-          price_minor: billing.priceMinor.paid_monthly,
-          currency: billing.currency,
-        },
-        {
-          plan: 'paid_yearly' as const,
-          interval: 'year' as const,
-          price_minor: billing.priceMinor.paid_yearly,
-          currency: billing.currency,
-        },
-      ],
+      plans: PaidPlan.options.map((plan) => ({
+        plan,
+        tier: tierOf(plan),
+        interval: intervalOf(plan),
+        price_minor: billing.priceMinor[plan],
+        currency: billing.currency,
+      })),
       allowances: {
         welcome: limits.welcomeLifetime,
         free_lite_per_month: limits.freeLitePerPeriod,
@@ -58,10 +51,12 @@ export const billing = {
 
   checkout: authed.billing.checkout.handler(async ({ context, input }) => {
     const { deps, userId } = context
+    // Checkout sells a tier above the current one: Free buys Plus or Ultra, Plus buys Ultra (a new
+    // period starts at once). Other changes go through the portal.
     const subscription = await deps.repos.billing.subscription(userId)
-    if (planOf(subscription, deps.billing.clock.now()) !== 'free') {
+    if (tierRank(planOf(subscription, deps.billing.clock.now())) >= tierRank(input.plan)) {
       throw apiError('conflict', {
-        message: 'Already on Plus.',
+        message: 'Already on this plan.',
         details: { reason: 'already_subscribed' },
       })
     }
@@ -90,14 +85,15 @@ export const billing = {
     switch (input.outcome) {
       case 'success': {
         const event = deps.billing.provider.checkout(input.session, session)
-        // The same session again activates nothing new; another one can't buy Plus twice.
+        // The same session again activates nothing new; another one can't buy the tier twice.
         const subscription = await deps.repos.billing.subscription(userId)
         if (
-          planOf(subscription, deps.billing.clock.now()) !== 'free' &&
+          session.plan !== null &&
+          tierRank(planOf(subscription, deps.billing.clock.now())) >= tierRank(session.plan) &&
           !(await deps.repos.billing.hasEvent(userId, event.id))
         ) {
           throw apiError('conflict', {
-            message: 'Already on Plus.',
+            message: 'Already on this plan.',
             details: { reason: 'already_subscribed' },
           })
         }

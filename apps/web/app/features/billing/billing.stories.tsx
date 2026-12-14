@@ -20,6 +20,7 @@ import {
   ME_PLUS,
   ME_PLUS_CANCELLING,
   ME_PLUS_PAST_DUE,
+  ME_ULTRA,
   PLANS,
 } from '../story-fixtures'
 import { MockCheckout } from './mock-checkout'
@@ -27,8 +28,9 @@ import { MockPortal } from './mock-portal'
 import { billingOrpc, plansQuery } from './plans'
 import { UpgradeSheet } from './upgrade-sheet'
 
-// Billing (27 §3.10; 23 §5): the upgrade sheet (a dialog on wide screens, a sheet on phones); mock
-// checkout (ready, expired link) and portal (active, cancelling, past due), in Dark and Light at
+// Billing (27 §3.10; 23 §5): the upgrade sheet for Plus and for Ultra (a dialog on wide screens, a
+// sheet on phones); mock checkout (ready, Ultra bought from Plus, expired link) and portal (active
+// on Plus and Ultra, cancelling, past due), in Dark and Light at
 // 1440, 768 and 375. Pricing is in pricing.stories.tsx and Settings → Plan in
 // settings/plan.stories.tsx. No card fields anywhere (25 §2): every story checks there is no text
 // input at all.
@@ -43,13 +45,17 @@ type Play = NonNullable<Story['play']>
 const SESSION = 'story-session'
 
 const seed =
-  (me: typeof ME | null, kind: 'checkout' | 'portal' = 'checkout') =>
+  (
+    me: typeof ME | null,
+    kind: 'checkout' | 'portal' = 'checkout',
+    plan: 'paid_monthly' | 'ultra_monthly' = 'paid_monthly',
+  ) =>
   (client: QueryClient) => {
     client.setQueryData(meQuery.queryKey, me)
     client.setQueryData(plansQuery.queryKey, PLANS)
     client.setQueryData(billingOrpc.billing.mockSession.queryKey({ input: { session: SESSION } }), {
       kind,
-      plan: kind === 'checkout' ? 'paid_monthly' : null,
+      plan: kind === 'checkout' ? plan : null,
       return_url: '/settings/billing',
     })
   }
@@ -59,13 +65,21 @@ async function noCardFields(canvasElement: HTMLElement) {
   await expect(root.querySelectorAll('input:not([type=radio]):not([type=hidden])')).toHaveLength(0)
 }
 
-const sheet = (seedWith: (client: QueryClient) => void) => () => (
-  <AppStory path="/import" seed={seedWith}>
-    <AppShell me={ME_CAPPED}>
-      <UpgradeSheet open onClose={() => undefined} trigger="cap_full" returnPath="/import" />
-    </AppShell>
-  </AppStory>
-)
+const sheet =
+  (seedWith: (client: QueryClient) => void, tier: 'plus' | 'ultra' = 'plus') =>
+  () => (
+    <AppStory path="/import" seed={seedWith}>
+      <AppShell me={tier === 'ultra' ? ME_PLUS : ME_CAPPED}>
+        <UpgradeSheet
+          open
+          onClose={() => undefined}
+          trigger="cap_full"
+          tier={tier}
+          returnPath="/import"
+        />
+      </AppShell>
+    </AppStory>
+  )
 
 /** What Plus adds, the two prices as equal rows, then Continue with Not now after it. */
 const playUpgrade =
@@ -81,6 +95,12 @@ const playUpgrade =
     await expect(inside.getByRole('radio', { name: /Monthly/ })).toBeChecked()
     await expect(inside.getByRole('radio', { name: /Yearly/ })).not.toBeChecked()
     await expect(inside.getByText('Cancel anytime in one tap.')).toBeVisible()
+    // Only Plus' prices are offered here; Ultra is a link away.
+    await expect(inside.getAllByRole('radio')).toHaveLength(2)
+    await expect(inside.getByRole('link', { name: /Compare with Ultra/ })).toHaveAttribute(
+      'href',
+      '/pricing',
+    )
     // A visible way to close, and the choice is followed by the action, then Not now.
     await expect(inside.getByRole('button', { name: 'Close' })).toBeVisible()
     const order = inside
@@ -106,6 +126,32 @@ export const UpgradePhone: Story = {
   render: sheet(seed(ME_CAPPED)),
   globals: PHONE,
   play: playUpgrade('drawer-popup'),
+}
+/** From Plus the sheet sells Ultra: what it gives, its two prices, and that it replaces Plus. */
+const playUpgradeUltra: Play = async ({ canvasElement }) => {
+  const body = within(canvasElement.ownerDocument.body)
+  const dialog = await body.findByRole('dialog', { name: 'Ultra gives you' })
+  await waitFor(() => expect(dialog).toBeVisible(), { timeout: 10_000 })
+  const inside = within(dialog)
+  await expect(
+    inside.getByText('Ultra starts today on a new billing period, in place of Plus.'),
+  ).toBeVisible()
+  await expect(inside.getByText('Every instrument on a song')).toBeVisible()
+  await expect(inside.getByRole('radio', { name: /Monthly.*\$19\.99 a month/ })).toBeChecked()
+  await expect(inside.getByRole('radio', { name: /Yearly.*\$159\.99 a year/ })).not.toBeChecked()
+  await expect(inside.queryByRole('link', { name: /Compare with Ultra/ })).toBeNull()
+  await expect(filledControls(dialog)).toHaveLength(1)
+  await noCardFields(canvasElement)
+}
+export const UpgradeUltra: Story = {
+  render: sheet(seed(ME_PLUS), 'ultra'),
+  globals: DESKTOP,
+  play: playUpgradeUltra,
+}
+export const UpgradeUltraPhoneDaylight: Story = {
+  render: sheet(seed(ME_PLUS), 'ultra'),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playUpgradeUltra,
 }
 export const UpgradePricesFailed: Story = {
   // Plans left unseeded: the request fails against Storybook's own server.
@@ -169,6 +215,29 @@ export const CheckoutPhone: Story = {
   render: bare(<MockCheckout session={SESSION} />, seed(ME)),
   globals: PHONE,
   play: playCheckout,
+}
+/** Ultra bought from Plus: its own name and price, and that it replaces Plus today. */
+const playCheckoutUltra: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  await expect(await canvas.findByText('Splitune Ultra, monthly')).toBeVisible()
+  await expect(canvas.getByText('$19.99 a month')).toBeVisible()
+  await expect(canvas.getByText(/^Ultra renews automatically/)).toBeVisible()
+  await expect(
+    canvas.getByText('Ultra starts today on a new billing period, in place of Plus.'),
+  ).toBeVisible()
+  await expect(filledControls(canvasElement)).toHaveLength(1)
+  await noCardFields(canvasElement)
+  await noSidewaysScroll(canvasElement)
+}
+export const CheckoutUltra: Story = {
+  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'checkout', 'ultra_monthly')),
+  globals: DESKTOP,
+  play: playCheckoutUltra,
+}
+export const CheckoutUltraPhoneDaylight: Story = {
+  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'checkout', 'ultra_monthly')),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playCheckoutUltra,
 }
 
 const playExpired =
@@ -243,6 +312,26 @@ export const PortalDaylight: Story = {
   play: playPortal,
 }
 export const PortalPhone: Story = { render: portal(ME_PLUS), globals: PHONE, play: playPortal }
+/** On Ultra the portal names Ultra: its plan, its cancel, and the switch inside the plan. */
+const playPortalUltra: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  await expect(await canvas.findByText('Splitune Ultra, monthly')).toBeVisible()
+  await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
+  await expect(canvas.getByRole('button', { name: 'Switch to yearly' })).toBeVisible()
+  await expect(canvas.queryByText(/Plus/)).toBeNull()
+  await expect(filledControls(canvasElement)).toHaveLength(0)
+  await noSidewaysScroll(canvasElement)
+}
+export const PortalUltra: Story = {
+  render: portal(ME_ULTRA),
+  globals: DESKTOP,
+  play: playPortalUltra,
+}
+export const PortalUltraPhoneDaylight: Story = {
+  render: portal(ME_ULTRA),
+  globals: { ...PHONE, ...DAYLIGHT },
+  play: playPortalUltra,
+}
 export const PortalCancelling: Story = {
   render: portal(ME_PLUS_CANCELLING),
   globals: DESKTOP,
