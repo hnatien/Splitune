@@ -635,3 +635,14 @@ Asked for by the owner: Apple's product pages as the pattern for the landing pag
 Asked for by the owner: remove "Play it yourself" and the "Example song" caption over the hero piano; keep only the pause and the Sound switch. `27` §3.1 has the result.
 
 **Changed:** the keys take no pointer, touch or letter key, the letters on them are gone, and the keyboard is one labelled image instead of a `role="application"` group. `piano-voice.ts` lost what only a visitor's press used (release, sustain pedal, late notes). The piano still plays the riff, and the Sound switch still lets it be heard.
+
+## 2026-12-14 — Instruments and Help pages; legal pages joined to the public pattern (done; on `dev`)
+Asked for by the owner: the public site could not answer "will it work for my instrument and my song?" or how the product behaves. `27` §3.2 has the result.
+
+**Added:** `/instruments` (what each part gets as a comparison table from `lg` and a sheet per part below it, what early access means, sources and limits, where analysis struggles) and `/help` (a live browser check with the app's own probe, then questions by topic: devices, analysis time, offline, pedals, export, account). Both state only what the code does: no export or print, no MIDI pedals, no offline for a user's own songs, bass tab in standard tuning only. Qualifiers are numbered notes at the foot of the page; the analysis time cites the 2026-11-29 measurement with its conditions.
+
+**Changed:** the bar and footer list the four public pages from one list (full bar from `lg`, the menu below it); the footer is a four-column directory. How it works gained the accuracy example (bars 7 and 8 of the illustration riff) and the sentence on what happens to added songs, linked to Terms "Your songs" and Privacy. The legal pages take the shared ground, headline and section row. Pricing's questions use the shared `Questions` list. The still draws "probably" notes dotted, as the app does. Copy corrected where it claimed more than the code: `how.accuracy_body` (the unsourced "1 in 8"), `home.stand_offline_*`.
+
+**Open:** no contact address exists in the repo, so `lib/contact.ts` is `null` and the footer's Contact link and Help's contact section stay out until the owner names one. `system.offline` ("Songs you've opened keep working") and `home.proof_honest_body` ("Tap one") still say more than the code does. The pages depend on `styles.css` hunks (`.stage-ground`, `.ground-alt`, the step-row scroll padding) that Home and How it works use too.
+
+**Verified:** web typecheck; story tests (Chromium) for the support pages, shells, pricing, home, pages and system stories; `/instruments`, `/help`, `/how-it-works`, `/legal/*` in the running app at 1440 and 375. Not run: WebKit stories, e2e, visual goldens, Lighthouse, real devices and pedals.

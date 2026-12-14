@@ -14,6 +14,12 @@ html {
   scroll-padding-top: calc(var(--spacing) * 18 + env(safe-area-inset-top));
 }
 
+/* Pages with a section row hold it under the bar too (27 §3.2): a focused control or a section
+   reached by its link clears both. Engines without :has keep the bar's padding. */
+html:has([data-slot="step-row"]) {
+  scroll-padding-top: calc(var(--spacing) * 30 + env(safe-area-inset-top));
+}
+
 /* Phone bottom tab bar (app shell): focused content scrolls clear of it (WCAG 2.4.11) and toasts
    sit above it (--bottom-bar). The bar is 76 px tall; :has is used here only, and engines
    without it just keep the default. */

@@ -10,11 +10,17 @@ export const VIEWPORTS = {
     styles: { width: '1440px', height: '900px' },
     type: 'desktop',
   },
+  laptop1024: {
+    name: 'Laptop 1024',
+    styles: { width: '1024px', height: '768px' },
+    type: 'desktop',
+  },
   tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
 }
 
 export const DESKTOP = { viewport: { value: 'desktop1440', isRotated: false } }
+export const LAPTOP = { viewport: { value: 'laptop1024', isRotated: false } }
 export const TABLET = { viewport: { value: 'tablet768', isRotated: false } }
 export const PHONE = { viewport: { value: 'phone375', isRotated: false } }
 export const DAYLIGHT = { appearance: 'light' }
