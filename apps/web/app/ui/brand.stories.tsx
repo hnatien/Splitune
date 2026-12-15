@@ -5,7 +5,7 @@ import { CUSTOM_ICONS } from './icons/index.tsx'
 import { BOTH_THEMES, contrast, surfaceOf, themeFrames } from './story-kit.tsx'
 
 // Doc 26 §11, s47 direction §5: the lowercase wordmark (a logotype at 500, outside the type scale)
-// and the ink disc crossed by a wave in the page colour; the custom icons on Lucide's grid at
+// and the disc split by an S-shaped cut, in the text colour; the custom icons on Lucide's grid at
 // 1.8 px in currentColor. The PWA icons and favicon below draw the same mark.
 const meta = { title: 'Brand/Marks and icons' } satisfies Meta
 export default meta
@@ -15,10 +15,10 @@ const Marks = () => (
   <div className="flex flex-col gap-8">
     <div className="flex flex-wrap items-center gap-8">
       <Wordmark />
-      <Wordmark tone="mono" />
+      <Wordmark className="text-body" />
       <BrandMark />
       <BrandMark className="size-16" />
-      <BrandMark tone="mono" className="size-16" />
+      <BrandMark className="size-4" />
     </div>
     <div className="flex flex-wrap items-end gap-6">
       {[
@@ -66,13 +66,14 @@ const checkMarks: Story['play'] = async ({ canvasElement }) => {
       span.textContent?.endsWith('splitune'),
     ) as HTMLElement
     await expect(getComputedStyle(word).fontWeight).toBe('500')
-    // The disc is the ink (≥ 3:1 on the page) and the wave the page colour on it.
-    const disc = frame.querySelector('svg circle') as SVGCircleElement
-    const wave = frame.querySelector('svg path') as SVGPathElement
-    await expect(contrast(getComputedStyle(disc).fill, surfaceOf(frame))).toBeGreaterThanOrEqual(3)
-    await expect(
-      contrast(getComputedStyle(wave).stroke, getComputedStyle(disc).fill),
-    ).toBeGreaterThanOrEqual(3)
+    // Both halves of the split disc are the ink, ≥ 3:1 on the page.
+    const halves = word.querySelectorAll('svg path')
+    await expect(halves).toHaveLength(2)
+    for (const half of halves) {
+      await expect(contrast(getComputedStyle(half).fill, surfaceOf(frame))).toBeGreaterThanOrEqual(
+        3,
+      )
+    }
   }
 }
 
