@@ -389,6 +389,13 @@ Lucide at a 1.8 stroke, 20 px in controls and 16 px in small ones, plus the cust
 `apps/web/app/ui/icons`. Icons take `currentColor`. The wordmark is a logotype and sits outside
 the type scale.
 
+The mark is a disc split in two by one S-shaped cut: a song coming apart into parts, and the
+spine of the "s". It is one colour by construction (the current text colour, never a second
+colour inside it), the two halves are the same shape turned 180°, and the cut stays at least
+1.5 px wide at 16 px. The favicon, PWA icons and apple-touch-icon draw the same paths
+(`MARK_PATHS` in `apps/web/app/ui/brand.tsx`; `pnpm --filter @splitune/web icons` renders the
+PNGs).
+
 ## 12. Components
 
 All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).

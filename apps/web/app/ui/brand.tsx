@@ -1,39 +1,27 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// Wordmark and mark (doc 26 §11): a 28 px --primary disc crossed by a 2.4 px --primary-foreground
-// wave, and "splitune" in lowercase. The disc is the ink (white on black, black on white), and the
-// PWA icons and favicon in public/ draw the same mark.
+// Wordmark and mark (doc 26 §11): a 28 px disc split in two by one S-shaped cut, and "splitune" in
+// lowercase. The cut is a song coming apart into parts and traces the spine of the "s". The two
+// halves are one shape turned 180° about the centre, filled in the current text colour, so the mark
+// is one colour wherever it sits. The PWA icons and favicon in public/ draw the same paths.
 
 export const MARK_PATHS = {
-  disc: { cx: 14, cy: 14, r: 13 },
-  wave: 'M3 14c3.2-4.6 5.8 4.6 11 0s7.8 4.6 11 0',
+  /** The upper half; the lower half is the same path rotated 180° about (14, 14). */
+  half: 'M2.33 8.27C7.11 7.16 9.87 9.1 14 12.4C18.45 15.96 21.31 17.93 26.81 16.22A13 13 0 0 0 2.33 8.27Z',
 } as const
 
-type MarkProps = React.ComponentProps<'svg'> & {
-  /** `mono` draws the disc's outline and the wave in the current text colour (one-colour contexts). */
-  tone?: 'colour' | 'mono'
-}
-
-function BrandMark({ tone = 'colour', className, ...props }: MarkProps) {
-  const mono = tone === 'mono'
+function BrandMark({ className, ...props }: React.ComponentProps<'svg'>) {
   return (
     <svg
       viewBox="0 0 28 28"
-      fill="none"
-      strokeWidth={2.4}
-      strokeLinecap="round"
+      fill="currentColor"
       aria-hidden
       className={cn('size-7 shrink-0', className)}
       {...props}
     >
-      <circle
-        {...MARK_PATHS.disc}
-        r={mono ? MARK_PATHS.disc.r - 1 : MARK_PATHS.disc.r}
-        strokeWidth={mono ? 2 : 0}
-        className={mono ? 'stroke-current' : 'fill-primary'}
-      />
-      <path d={MARK_PATHS.wave} className={mono ? 'stroke-current' : 'stroke-primary-foreground'} />
+      <path d={MARK_PATHS.half} />
+      <path d={MARK_PATHS.half} transform="rotate(180 14 14)" />
     </svg>
   )
 }
@@ -42,11 +30,7 @@ function BrandMark({ tone = 'colour', className, ...props }: MarkProps) {
  * "splitune" in Figtree 500, −0.02em, with the mark: a logotype outside the type scale (s47
  * direction §5). The name is real text, so it is the label.
  */
-function Wordmark({
-  tone = 'colour',
-  className,
-  ...props
-}: React.ComponentProps<'span'> & { tone?: MarkProps['tone'] }) {
+function Wordmark({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       className={cn(
@@ -55,7 +39,7 @@ function Wordmark({
       )}
       {...props}
     >
-      <BrandMark tone={tone} />
+      <BrandMark />
       splitune
     </span>
   )

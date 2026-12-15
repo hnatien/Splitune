@@ -288,7 +288,7 @@ export function SiteFooter({
         )}
       >
         <div className="col-span-full flex flex-col items-start gap-3 lg:col-span-1">
-          <Wordmark tone="mono" className="text-body" />
+          <Wordmark className="text-body" />
           <p className="max-w-[28ch] text-caption text-pretty text-muted-foreground">
             {m['home.headline']()}
           </p>
