@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   BookOpenIcon,
@@ -16,7 +17,7 @@ import { useRef, useState } from 'react'
 import { appearanceLabel } from '@/lib/appearance'
 import { useDisplay } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
-import type { MeData } from '@/lib/session'
+import { type MeData, meQuery } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import type { DisplayPreferences } from '@/ui/display'
@@ -31,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
+import { tierName, tierOfMe } from '../billing/plans'
 import { UsagePopover } from './usage-popover'
 import { useSignOut } from './use-sign-out'
 
@@ -70,11 +72,11 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 
 const ICON = 'text-muted-foreground'
 
-// Account menu (27 §1): the initials in a circle, at the end of the top bar. The menu leads with the account (initials, name and the username it signs
+// Account menu (27 §1): the initials in a circle, at the end of the top bar. The menu leads with the account (initials, name · plan and the username it signs
 // in with) and the appearance as a row of three icons, then Settings · Usage (its popover, from this
 // control) · Keyboard & pedal, the help pages and Sign out: every row led by its icon, groups split by hairlines rather than headings.
 export function AccountMenu({
-  me,
+  me: initial,
   name,
   username,
 }: {
@@ -82,6 +84,9 @@ export function AccountMenu({
   name: string
   username?: string | null | undefined
 }) {
+  // The live account, so the plan follows an upgrade or a cancellation without a reload.
+  const me = useQuery({ ...meQuery, initialData: initial }).data ?? initial
+  const tier = tierOfMe(me)
   const appearance = useDisplay((s) => s.appearance)
   const update = useDisplay((s) => s.update)
   const signOut = useSignOut()
@@ -112,7 +117,15 @@ export function AccountMenu({
             <DropdownMenuLabel className="flex items-center gap-3 pt-3 pb-2">
               <Avatar name={name} className="size-8" />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-label text-foreground">{name}</span>
+                <span className="flex min-w-0 items-baseline gap-1.5 text-label">
+                  <span className="truncate text-foreground">{name}</span>
+                  <span aria-hidden className="text-muted-foreground">
+                    ·
+                  </span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {tier === 'free' ? m['billing.plan_free']() : tierName(tier)}
+                  </span>
+                </span>
                 {username && username !== name && (
                   <span className="truncate text-caption text-muted-foreground">{username}</span>
                 )}
