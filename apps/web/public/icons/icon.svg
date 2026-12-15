@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Splitune</title>
   <rect width="512" height="512" rx="112" fill="#000"/>
-  <g transform="translate(116 116) scale(10)">
-    <circle cx="14" cy="14" r="13" fill="#fff"/>
-    <path d="M3 14c3.2-4.6 5.8 4.6 11 0s7.8 4.6 11 0" fill="none" stroke="#000" stroke-linecap="round" stroke-width="2.4"/>
+  <g fill="#fff" transform="translate(116 116) scale(10)">
+    <path d="M2.33 8.27C7.11 7.16 9.87 9.1 14 12.4C18.45 15.96 21.31 17.93 26.81 16.22A13 13 0 0 0 2.33 8.27Z"/>
+    <path d="M2.33 8.27C7.11 7.16 9.87 9.1 14 12.4C18.45 15.96 21.31 17.93 26.81 16.22A13 13 0 0 0 2.33 8.27Z" transform="rotate(180 14 14)"/>
   </g>
 </svg>
