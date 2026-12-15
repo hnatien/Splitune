@@ -8,7 +8,7 @@ import { expectTargets, isClear } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { libraryQuery, workerStatusQuery } from '../library/queries'
 import { useKeys } from '../practice/keys-store'
-import { LIBRARY, ME, ME_PLUS, WORKER_OFFLINE, WORKER_ONLINE } from '../story-fixtures'
+import { LIBRARY, ME, ME_PLUS, ME_ULTRA, WORKER_OFFLINE, WORKER_ONLINE } from '../story-fixtures'
 import { AppShell } from './app-shell'
 import { FocusShell } from './focus-shell'
 import { MarketingShell } from './marketing-shell'
@@ -332,13 +332,17 @@ export const AppTabletDaylight: Story = {
   globals: { ...TABLET, ...DAYLIGHT },
 }
 
-// The account menu (27 §1): the name and the username, the three appearances (D2) as a row of icons
+// The account menu (27 §1): the name · the plan and the username, the three appearances (D2) as a row of icons
 // named for the screen reader, then Settings, Usage, Keyboard & pedal, the help pages and Sign out, each
 // led by its icon.
-const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
+const openAccountMenu = async (canvasElement: HTMLElement) => {
   await userEvent.click(await within(canvasElement).findByRole('button', { name: /^Account/ }))
   const menu = within(await within(document.body).findByRole('menu'))
   await waitFor(() => expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible())
+  return menu
+}
+const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
+  const menu = await openAccountMenu(canvasElement)
   await expect(menu.getByRole('group', { name: 'Appearance' })).toBeVisible()
   await expect(
     menu
@@ -348,6 +352,7 @@ const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
   // The name, never the placeholder email.
   await expect(menu.getByText('Ana', { exact: true })).toBeVisible()
   await expect(menu.queryByText(/splitune\.invalid/)).toBeNull()
+  await expect(menu.getByText('Free', { exact: true })).toBeVisible()
   await expect(menu.getAllByRole('menuitemradio').map((item) => item.textContent?.trim())).toEqual([
     'Dark',
     'Light',
@@ -383,6 +388,23 @@ export const AccountMenuOpenPhone: Story = {
   render: appShell('/library'),
   play: playAccountMenu,
   globals: PHONE,
+}
+// The plan beside the name names the tier, never the billing interval.
+const playAccountMenuPlan =
+  (plan: string): NonNullable<Story['play']> =>
+  async ({ canvasElement }) => {
+    const menu = await openAccountMenu(canvasElement)
+    await expect(menu.getByText(plan, { exact: true })).toBeVisible()
+    await expect(menu.queryByText('Free', { exact: true })).toBeNull()
+  }
+export const AccountMenuPlus: Story = {
+  render: appShellAs(ME_PLUS),
+  play: playAccountMenuPlan('Plus'),
+}
+export const AccountMenuUltraDaylight: Story = {
+  render: appShellAs(ME_ULTRA),
+  play: playAccountMenuPlan('Ultra'),
+  globals: DAYLIGHT,
 }
 
 // A file dragged over the app turns the whole window into the drop target, with what it takes.
