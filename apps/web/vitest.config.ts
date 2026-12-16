@@ -55,6 +55,8 @@ const stories = (
   test: {
     name,
     sequence: { groupOrder: order },
+    // The wait mode story follows a 100-stop part through ten seconds of real playback.
+    testTimeout: 40_000,
     ...apiPort(browser === 'webkit' ? 1 : 0),
     ...(maxWorkers ? { maxWorkers } : {}),
     ...(browser === 'webkit' ? { globalSetup: ['./scripts/stories-webkit.mjs'] } : {}),
@@ -64,7 +66,12 @@ const stories = (
       provider: playwright(
         browser === 'webkit' && webkitEndpoint
           ? { connectOptions: { wsEndpoint: webkitEndpoint, exposeNetwork: '<loopback>' } }
-          : {},
+          : browser === 'chromium'
+            ? // Stories click with synthetic events, which are no user gesture: without this the
+              // AudioContext never starts and nothing that plays can be checked (the wait mode
+              // story follows the song through 100 stops). WebKit has no such switch.
+              { launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } }
+            : {},
       ),
       instances: [{ browser, name: `storybook (${browser})` }],
     },

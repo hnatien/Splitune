@@ -93,7 +93,12 @@ const BuildPianoInput = z.object({
   corrections: z
     .object({ notes: Ops.optional(), beats: Ops.optional(), chords: Ops.optional() })
     .optional(),
-  options: z.object({ title: z.string().optional() }).optional(),
+  options: z
+    .object({
+      level: z.enum(['simplified', 'as_transcribed']).optional(),
+      title: z.string().optional(),
+    })
+    .optional(),
 })
 
 const BuildDrumsInput = z.object({
@@ -245,9 +250,10 @@ export function runBuildPiano(raw: unknown): unknown {
     input.notes,
     input.beats,
     defined({ notes: c.notes, beats: c.beats, chords: c.chords }),
-    defined({ chords: input.chords, title: input.options?.title }),
+    defined({ chords: input.chords, level: input.options?.level, title: input.options?.title }),
   )
   return {
+    level: result.level,
     notes: result.notes.map((n) => ({
       note_id: n.id,
       pitch: n.pitch,
@@ -255,6 +261,7 @@ export function runBuildPiano(raw: unknown): unknown {
       on_tick: n.onTick,
       off_tick: n.offTick,
       residual_flagged: n.residualFlagged,
+      generated: n.generated,
     })),
     swing_bars: result.swingBars,
     alphatex: result.alphaTex,

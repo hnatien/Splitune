@@ -41,12 +41,12 @@ The owner's list across steps; tick items off here. The "Still open" cells below
 | s16 | Compatibility, accessibility, hardening (MVP gate) | Partial | Real devices | Step 16 |
 | s17 | Deploy (Railway, R2, workers) | Partial | Signed-in device smoke test, real sleep/wake | Step 17 |
 | s18 | v1 practice depth: transpose/capo, fingerings, tuning presets, record-and-compare, metronome | Not started | Groundwork only: `suggestCapo`, manual capo input, `alt_fingerings`. The speed trainer shipped in s37; sections are s41a/s41b | — |
-| s19 | v1 piano | Partial | Wait mode, levels | Step 17d; Step 18 (piano notes); Step 18a |
+| s19 | v1 piano (wait mode, piano level; `v1.midi_wait_mode` on by default since 2026-12-17) | Done | A hardware MIDI keyboard was never tried (none here) | Step 17d; Step 18 (piano notes); Step 18a; W2: piano complete |
 | s20 | v1 mic, offline, export, native | Not started | — | — |
 | s21 | Guitar/bass Notes view | Done | E2E run; real devices; tuning option in the Worker | Step 18b (Phase 1 design, Phase 2 build) |
 | s22 | Guitar accuracy | Done | Owner's own songs (public data only so far); end-to-end check in the app; `chain_sw_becruily` separator (GPU crashed) | Step 22 |
 | s23 | Vocal accuracy | Not started | Needs the owner's OK on plan and time budget | — |
-| s24 | Piano accuracy | Partial | Owner's songs end to end; Notes/Staff screenshots | Step 24 |
+| s24 | Piano accuracy | Done | The owner's own songs (public recordings only: seven checked end to end) | Step 24; W2: piano complete |
 | s25 | Drums end to end (`notes.drums`; `v1.drums` on by default since 2026-12-17) | Done | Production gets it with the next push of `dev`. DrumSep kit split is s30 | Step 25; W1: drums released |
 | s28 | Separation evaluation on real-song conditions | Partial | Listening ratings (owner) | Step 28 |
 | s29 | Separation improvements | Partial | Vocals head (Leap v1) and SW shift averaging proposed, pending the owner's listening session; Phase 7 (DrumSep 5- vs 6-stem) left to s30 | Step 29 |

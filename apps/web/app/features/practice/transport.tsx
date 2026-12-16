@@ -31,7 +31,12 @@ import { barRange } from './model/loops'
 import { presetOf } from './model/mixer'
 import { usePractice } from './practice-context'
 import { openTab, showHud, usePracticeUi } from './practice-store'
+import { useWaitAvailability } from './wait-availability'
 
+// Piano's wait mode loads only where it is offered (12 §10 route budget).
+const WaitForMe = lazy(() =>
+  import('./wait-for-me').then((module) => ({ default: module.WaitForMe })),
+)
 // The volume's fields load on first open (12 §10 route budget).
 const VolumePanel = lazy(() =>
   import('./volume-panel').then((module) => ({ default: module.VolumePanel })),
@@ -459,6 +464,13 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const pass = usePass()
   const loopLine = useLoopPill()
   const speedOpen = usePracticeUi((s) => s.speedOpen)
+  const waitAvailability = useWaitAvailability()
+  // "Wait for me" (21 V5): piano with a MIDI keyboard's browser only; absent everywhere else.
+  const wait = waitAvailability !== 'none' && (
+    <Suspense fallback={null}>
+      <WaitForMe availability={waitAvailability} />
+    </Suspense>
+  )
 
   const restart = (
     <TransportButton
@@ -609,6 +621,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2 pt-1 pb-2">
           <ToolsButton compact />
           {!phone && click}
+          {wait}
           {previous}
           {play}
           {next}
@@ -660,6 +673,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
           >
             {countIn}
             {click}
+            {wait}
           </fieldset>
           <ToolsButton compact={false} />
           <VolumeControl />

@@ -6,12 +6,13 @@ import {
 } from '../corrections/apply.ts'
 import { type PedalSpan, type PianoNoteRef, toPianoAlphaTex } from '../export/alphatex-piano.ts'
 import { createBeatGrid, PPQ, tickToTime, timeToTick } from '../grid/beatgrid.ts'
+import { type PianoLevel, pianoAtLevel } from '../level/piano.ts'
 import { type QuantizeOptions, quantizeNotes } from '../quantize/quantize.ts'
 import type { Beats, Chords, CorrectionOp, Notes } from '../types.ts'
 import { type Hand, type HandSplitOptions, splitHands } from './hands.ts'
 
 // The piano counterpart of buildTab (21 V4), called by the web Worker: effective artefacts
-// (corrections) → quantize → one sounding note per key at a time → hand split. The result is
+// (corrections) → quantize → one sounding note per key at a time → hand split → level. The result is
 // renderer-independent: a falling-notes roll reads the times, the grand staff its alphaTex.
 
 export interface PianoCorrections {
@@ -25,6 +26,8 @@ export interface BuildPianoOptions {
   bands?: BandThresholds
   quantize?: QuantizeOptions
   hands?: HandSplitOptions
+  /** The notes shown (level/piano.ts): everything, or the melody over block chords. */
+  level?: PianoLevel
   title?: string
 }
 
@@ -39,10 +42,12 @@ export interface PianoNote {
   confidence: number
   band: 'high' | 'medium' | 'low'
   residualFlagged: boolean // onset far from the grid (> 60 ms)
+  generated?: true // a block-chord note of the simplified level: not in notes.piano
 }
 
 export interface PianoScore {
-  notes: PianoNote[] // by onset, then pitch
+  level: PianoLevel
+  notes: PianoNote[] // by onset, then pitch; at the level asked for
   sustain: PedalSpan[] // sustain-pedal down spans on the 16th grid (notes.piano `sustain`)
   swingBars: number[]
   alphaTex: string // the grand staff (export/alphatex-piano.ts)
@@ -62,6 +67,7 @@ export function buildPianoScore(
     throw new RangeError(`buildPianoScore supports piano, not ${notes.instrument}`)
   }
   const bands = options.bands ?? DEFAULT_BANDS
+  const level = options.level ?? 'as_transcribed'
   const effBeats = applyBeatCorrections(beats, corrections.beats ?? [])
   const grid = createBeatGrid(effBeats.value)
   const effChords =
@@ -104,7 +110,7 @@ export function buildPianoScore(
         })),
         options.hands,
       )
-  const out = order.map((i): PianoNote => {
+  const transcribed = order.map((i): PianoNote => {
     const note = source[i] as Notes['notes'][number]
     const q = quantized.notes[i] as (typeof quantized.notes)[number]
     const offTick = offTicks[i] as number
@@ -122,12 +128,32 @@ export function buildPianoScore(
     }
   })
 
-  // The pedal snaps to the 16th grid like the notes; spans shorter than a 16th are dropped.
+  const out = pianoAtLevel(transcribed, level, grid, effChords?.value.segments).map(
+    (n): PianoNote =>
+      n.generated
+        ? {
+            ...n,
+            t0: tickToTime(grid, n.onTick),
+            t1: tickToTime(grid, n.offTick),
+            band: confidenceBand(n.confidence, bands),
+            residualFlagged: false,
+          }
+        : {
+            ...n,
+            t0: tickToTime(grid, n.onTick),
+            t1: tickToTime(grid, n.offTick),
+            // Moved to a beat on purpose: the distance from the grid is no longer a doubt.
+            residualFlagged: level === 'as_transcribed' && n.residualFlagged,
+          },
+  )
+
+  // The pedal snaps to the 16th grid like the notes; spans shorter than a 16th are dropped. The
+  // simplified level spells its durations out, so it carries no pedal.
   const sixteenth = PPQ / 4
   const snap = (t: number) => Math.round(timeToTick(grid, t) / sixteenth) * sixteenth
   const sustain = (effNotes.value.sustain ?? [])
     .map((p) => ({ onTick: snap(p.on_s), offTick: snap(p.off_s) }))
-    .filter((p) => p.offTick > p.onTick)
+    .filter((p) => level === 'as_transcribed' && p.offTick > p.onTick)
 
   const tex = toPianoAlphaTex({
     grid,
@@ -149,6 +175,7 @@ export function buildPianoScore(
   const effective: PianoScore['effective'] = { notes: effNotes.value, beats: effBeats.value }
   if (effChords !== undefined) effective.chords = effChords.value
   return {
+    level,
     notes: out,
     sustain,
     swingBars: quantized.swingBars,

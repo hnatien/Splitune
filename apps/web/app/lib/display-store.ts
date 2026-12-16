@@ -56,6 +56,8 @@ export type PracticeDefaults = {
   pianoVoicing: 'smooth' | 'root'
   /** Piano: the hand shown at full strength (the other at 45 %), or both. */
   pianoHands: PianoHands
+  /** Piano wait mode (21 V5): any octave of the right note counts (the beginner option). */
+  waitAnyOctave: boolean
   /** Vocal Melody: what the notes say (note names, scale degrees or nothing). */
   melodyLabels: 'names' | 'degrees' | 'off'
   /** Vocal Melody: the pitch window follows what's on screen, or holds the whole song. */
@@ -79,6 +81,7 @@ export const DEFAULT_PRACTICE: PracticeDefaults = {
   volumePct: 100,
   pianoVoicing: 'smooth',
   pianoHands: 'both',
+  waitAnyOctave: false,
   melodyLabels: 'names',
   melodyWindow: 'follow',
 }
@@ -120,6 +123,7 @@ export function sanitizePractice(stored: unknown): Partial<PracticeDefaults> {
   number('volumePct', 0, 100)
   choice('pianoVoicing', ['smooth', 'root'] as const)
   choice('pianoHands', PIANO_HANDS)
+  flag('waitAnyOctave')
   choice('melodyLabels', ['names', 'degrees', 'off'] as const)
   choice('melodyWindow', ['follow', 'whole'] as const)
   return out

@@ -66,10 +66,13 @@ async function signUp(page, label) {
 
 /** The analysis rows of a song, through the session's own API. */
 async function analysisOf(page, songId) {
-  return page.evaluate(async (id) => {
-    const song = await fetch(`/v1/songs/${id}`).then((r) => r.json())
-    return song
-  }, songId)
+  // The dev server reloads the page when a source file changes: ask again on the next round.
+  return page
+    .evaluate(async (id) => {
+      const song = await fetch(`/v1/songs/${id}`).then((r) => r.json())
+      return song
+    }, songId)
+    .catch(() => null)
 }
 
 async function upload({ out, instrument = 'guitar', files, id: idPrefix }) {
@@ -184,7 +187,9 @@ async function shots({ out, only }) {
         const base = `${run.id}--${size}-${theme}`
         await page.screenshot({ path: join(out, 'all', `${base}--open.png`) })
         const seen = { run: run.id, size, theme, views: viewNames, banner, shots: [], errors }
-        const levelButton = page.getByRole('button', { name: /^Level( and capo)?: / })
+        const levelButton = page.getByRole('button', {
+          name: /^(Level( and capo)?|Piano options): /,
+        })
         const levelGroup = page.getByRole('group', { name: 'Level', exact: true })
         for (const view of viewNames) {
           await views.filter({ hasText: view }).first().click()
@@ -219,7 +224,11 @@ async function shots({ out, only }) {
       }
     }
   }
-  writeFileSync(join(out, 'shots.json'), JSON.stringify(report, null, 2))
+  // A run of one song (--only) keeps the other songs' entries.
+  const reportPath = join(out, 'shots.json')
+  const before = only && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : []
+  const merged = [...before.filter((entry) => entry.run !== only), ...report]
+  writeFileSync(reportPath, JSON.stringify(merged, null, 2))
   for (const r of report)
     console.log(
       `${r.run} ${r.size} ${r.theme}: views ${r.views.join('/')} · ${r.shots.length} shots · ${r.errors.length} errors`,

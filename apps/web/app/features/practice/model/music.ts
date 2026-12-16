@@ -155,7 +155,13 @@ export function computeMusic(input: MusicInput): MusicOutput {
       : undefined
   const piano =
     notes && instrument === 'piano'
-      ? buildPianoScore(notes, input.beats, corrections, { ...extra, bands })
+      ? buildPianoScore(notes, input.beats, corrections, {
+          ...extra,
+          bands,
+          // Piano's "Simple" (V13): the right hand's melody over block chords, on quarter and half
+          // notes. The falling notes, the staff and the chart all read this one level.
+          level: input.options.level === 'simplified' ? 'simplified' : 'as_transcribed',
+        })
       : undefined
   const effective = piano?.effective ?? melody?.effective
   const beats = effective?.beats ?? applyBeatCorrections(input.beats, input.ops.beats).value
@@ -165,7 +171,8 @@ export function computeMusic(input: MusicInput): MusicOutput {
   return {
     beats,
     chords,
-    // Without a tab the level only simplifies the chords (piano's "Simple": triads).
+    // Without a tab the level simplifies the chords to triads (piano's "Simple" does the same to
+    // its notes above).
     displayChords: chords
       ? simplifyChords(
           chords.segments,
