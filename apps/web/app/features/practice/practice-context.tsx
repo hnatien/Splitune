@@ -522,7 +522,8 @@ export function PracticeSession({
     chords: (view?.chords.length ?? 0) > 0,
     tab: data.entry.tab !== undefined && music?.tab !== undefined,
     roll: (music?.piano?.notes.length ?? 0) > 0,
-    melody: (music?.melody?.notes.length ?? 0) > 0,
+    // The sung notes, whatever the level shows: at Chords the melody page stays, without notes.
+    melody: (music?.melody?.sung ?? 0) > 0,
     drums: (music?.drums?.hits.length ?? 0) > 0,
   }
   const busy = BUSY.includes(state)

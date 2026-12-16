@@ -11,6 +11,49 @@ export interface MelodyRollNote {
   band: MelodyBand
 }
 
+/** The measured pitch of the voice, drawn behind the notes. */
+export interface MelodyRollCurve {
+  /** Frame i is at i * hop seconds. */
+  hop: number
+  /** Fractional MIDI pitch per frame; 0 where the voice is not there. */
+  pitch: Float32Array
+  /** 1 where the tracker is sure of the voice. */
+  sure: Uint8Array
+}
+
+/** A stretch of the curve to stroke in one style: frames [from, to) are voiced and alike in
+ * sureness. */
+export interface CurveRun {
+  from: number
+  to: number
+  sure: boolean
+}
+
+/** The curve's runs between two times, in order. A run breaks where the voice stops, where the
+ * sureness changes, and where the pitch jumps by more than `leap` semitones between two frames (a
+ * new note, not a glide). */
+export function curveRuns(curve: MelodyRollCurve, t0: number, t1: number, leap = 3): CurveRun[] {
+  const n = curve.pitch.length
+  const first = Math.max(0, Math.floor(t0 / curve.hop) - 1)
+  const last = Math.min(n, Math.ceil(t1 / curve.hop) + 1)
+  const runs: CurveRun[] = []
+  let from = -1
+  for (let i = first; i <= last; i++) {
+    const pitch = i < last ? (curve.pitch[i] as number) : 0
+    const breaks =
+      from >= 0 &&
+      (pitch === 0 ||
+        curve.sure[i] !== curve.sure[from] ||
+        Math.abs(pitch - (curve.pitch[i - 1] as number)) > leap)
+    if (breaks) {
+      runs.push({ from, to: i, sure: curve.sure[from] === 1 })
+      from = -1
+    }
+    if (pitch > 0 && from < 0) from = i
+  }
+  return runs
+}
+
 export interface MelodyRollPhrase {
   t0: number
   t1: number

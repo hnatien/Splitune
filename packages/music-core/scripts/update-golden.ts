@@ -55,6 +55,29 @@ const pianoPickup = pianoNotes([
   [40, 3, 5],
 ])
 
+// A sung line as [pitch, onset_s, offset_s] at 120 BPM (a beat is 0.5 s): a phrase, a rest, then
+// the phrase again with a scoop into its first note (58), an ornament trailing its fourth (66)
+// and a syllable repeated on one pitch (64, 64).
+const sungLine = makeNotes(
+  (
+    [
+      [60, 0.5, 0.95],
+      [62, 1, 1.45],
+      [64, 1.5, 1.95],
+      [65, 2, 2.9],
+      [58, 4.4, 4.5],
+      [60, 4.5, 4.95],
+      [62, 5, 5.45],
+      [64, 5.5, 5.95],
+      [65, 6, 6.5],
+      [66, 6.5, 6.58],
+      [64, 7, 7.3],
+      [64, 7.33, 7.8],
+    ] as [number, number, number][]
+  ).map(([pitch_midi, onset_s, offset_s]) => ({ pitch_midi, onset_s, offset_s })),
+  'vocals',
+)
+
 // Sections fallback songs (beats + chords only; `downbeats` is a test aid).
 const sectionsInput = (song: ReturnType<typeof songForm>) => ({
   beats: song.beats,
@@ -151,6 +174,20 @@ const CASES: Record<string, { command: string; input: unknown }> = {
       },
       options: { level: 'simplified', title: 'Two hands, simplified' },
     },
+  },
+  // A sung line (step 23): two phrases, the second a repeat with a scoop into its first note, a
+  // trailing ornament and a syllable repeated on one pitch.
+  'build-melody.as-sung': {
+    command: 'build-melody',
+    input: { notes: sungLine, beats: makeBeats({ bars: 4 }) },
+  },
+  'build-melody.simplified': {
+    command: 'build-melody',
+    input: { notes: sungLine, beats: makeBeats({ bars: 4 }), options: { level: 'simplified' } },
+  },
+  'build-melody.chords-only': {
+    command: 'build-melody',
+    input: { notes: sungLine, beats: makeBeats({ bars: 4 }), options: { level: 'chords_only' } },
   },
   // A pickup and bars of three: a chord that starts on the pickup, half then quarter in a bar.
   'build-piano.simplified-pickup-three': {

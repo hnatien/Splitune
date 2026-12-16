@@ -12,10 +12,10 @@ import { usePractice } from './practice-context'
 // and, for guitar, the capo field open in a popover. Bass and drums have levels but no capo.
 // Stage keeps the chrome out.
 export function ScoreTools({ capo }: { capo: boolean }) {
-  const { options } = usePractice()
+  const { options, data } = usePractice()
   const title = capo ? m['practice.level_and_capo']() : m['practice.level']()
   const summary = [
-    levelLabel(options.level),
+    levelLabel(options.level, data.instrument),
     options.capo > 0 ? m['practice.capo_fret']({ fret: String(options.capo) }) : '',
   ]
     .filter(Boolean)

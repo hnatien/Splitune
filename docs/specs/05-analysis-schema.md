@@ -390,3 +390,8 @@ Schema `1.6.0` (additive; `pnpm contracts:gen` regenerated the JSON Schemas and 
 
 ## Sources
 Cross-linked research docs: `research/ml/pipeline-overview.md` (§5 confidence contract), `research/ml/chords-beats-key-structure.md`, `research/ml/transcription-guitar-and-bass-tabs.md`, `research/ml/transcription-drums.md`, `research/ml/transcription-vocals-melody.md`, `research/ux/music-display-ui.md`, `research/product/recommendations-and-decisions.md` (D4, D7, D11, D13).
+
+## Implementation notes (step 23, 2026-12-17)
+- **`Notes.f0` is written** by `notes.vocals` (the `sung` transcriber): RMVPE's curve for the whole song at `hop_s` 0.01, `hz` to one decimal and `voicing_prob` to two, one value per frame whether or not the frame is voiced. A reader takes a frame as sung from the thresholds in `params` (`voicing_on` 0.5 to start a run, `voicing_off` 0.3 to stay in it; music-core `melodyCurve`). Size: 1.2 KB per second of audio as JSON (0.29 MB for four minutes), so the binary-format question above stays open and unneeded. Analyses from before this step have no `f0`.
+- **`models`** of `notes.vocals` lists `rmvpe` first and `game-small` second; the calibration table is the first one's (`rmvpe@rvc-20230718.vocals.json`, bands 0.7 / 0.5).
+- **Rule 2** now passes vocals (`notation_supported`), so a vocal part's default is `f0` (the Melody view). **Rule 4b:** `min_confidence_mean.vocals` 0.55.

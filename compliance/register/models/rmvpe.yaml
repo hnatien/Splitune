@@ -1,0 +1,26 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: rmvpe
+kind: model
+name: "RMVPE vocal pitch estimation (deep U-Net + BiGRU, 360 bins of 20 cents)"
+version: "rvc-20230718"
+repo_url: https://github.com/Dream-High/RMVPE
+code_spdx: Apache-2.0
+weights:
+  licence: "unstated for the checkpoint (hosted in the MIT-licensed lj1995/VoiceConversionWebUI repo)"
+  url: https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256)
+  sha256: "e28a55833bc8fa674b7e14b9d235726099ed58590a86fb55e137479dac15f03c"
+  files:
+    - { name: rmvpe.pt, sha256: "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193", bytes: 181184272 }
+training_data:
+  - { name: "unstated for this checkpoint (the paper trains on MIR-1K, MDB-stem-synth, Cmedia, MIR_ST500)", licence: unknown, commercial_ok: false }
+tier: amber
+tier_reason: "Apache-2.0 code; checkpoint licence and training data unstated"
+used_in: [notes.vocals]
+profiles: [personal]
+notes: >-
+  The network is re-implemented in services/ml/packages/stage_notes (rmvpe_net.py, f0.py) after
+  the RVC project's infer/rmvpe.py (MIT); only the checkpoint is fetched, by
+  services/ml/scripts/fetch_models.py, and loaded with torch.load(weights_only=True).
+reviewer: owner
+reviewed: 2026-12-17

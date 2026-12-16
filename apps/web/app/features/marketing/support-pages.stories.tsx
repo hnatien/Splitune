@@ -72,7 +72,7 @@ const playInstruments: Play = async ({ canvasElement }) => {
       'Bass Ready',
       'Piano Ready',
       'Drums Ready',
-      'Vocals Chords first',
+      'Vocals Ready',
     ]) {
       await expect(main.getByRole('heading', { level: 3, name: sheet })).toBeVisible()
     }

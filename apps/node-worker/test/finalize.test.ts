@@ -132,7 +132,17 @@ describe('finalize', () => {
       views,
     )
     expect(result.tabs).toEqual([])
-    expect(result.summary.per_instrument[0]).toMatchObject({
+    // Vocals are written out as the melody over the pitch curve (step 23).
+    expect(result.summary.per_instrument[0]).toMatchObject({ recommended_view: 'f0', reasons: [] })
+    const other = { ...guitarNotes(), artefact: 'notes.other', instrument: 'other' as const }
+    const unsupported = finalize(
+      ANALYSIS_ID,
+      { beats: beats(), chords: chords(), stems: stems(), notes: { other } },
+      { instruments: ['other'] },
+      views,
+    )
+    expect(unsupported.tabs).toEqual([])
+    expect(unsupported.summary.per_instrument[0]).toMatchObject({
       recommended_view: 'chords_only',
       reasons: ['notation_not_supported'],
     })

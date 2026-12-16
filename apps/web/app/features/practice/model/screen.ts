@@ -96,8 +96,12 @@ export function resolveScreen(input: ScreenInput): Screen {
   const compactNotes = layout === 'phone-landscape' && view === 'notes'
   // Notes rather than a tab: piano's roll, vocals' melody, drums' grid.
   const notes = layers.roll || layers.melody || layers.drums
-  // Levels exist for the tab and the drum hits; the capo only fits guitar's chord shapes.
-  const scoreTools = layers.tab || layers.drums ? { capo: instrument === 'guitar' } : null
+  // Levels exist for the tab, the drum hits and the sung melody (only while the melody is on
+  // screen: "As sung" says nothing over the chord sheet); the capo only fits guitar's chord shapes.
+  const scoreTools =
+    layers.tab || layers.drums || (layers.melody && shown === 'tab')
+      ? { capo: instrument === 'guitar' }
+      : null
   const pianoOptions =
     instrumentProfile(instrument).score !== 'piano'
       ? null

@@ -41,7 +41,7 @@ const STANDING: Record<Part, { kind: StatusKind; label: () => string }> = {
   bass: { kind: 'ready', label: () => m['instruments.status_ready']() },
   piano: { kind: 'ready', label: () => m['instruments.status_ready']() },
   drums: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  vocals: { kind: 'partial', label: () => m['instruments.status_chords_first']() },
+  vocals: { kind: 'ready', label: () => m['instruments.status_ready']() },
 }
 
 /** A row of the comparison and what each part has of it. */

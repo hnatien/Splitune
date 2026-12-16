@@ -33,6 +33,8 @@ const phrase = (index: number, t0: number, t1: number, bar: number): MelodyPhras
 })
 // Three one-bar phrases on the downbeats of bars 1, 3 and 5.
 const melody = {
+  level: 'as_transcribed' as const,
+  sung: 3,
   notes: [note(64, start(1)), note(67, start(3)), note(60, start(5))],
   phrases: [
     phrase(0, start(1), start(1) + 2, 1),
@@ -41,6 +43,7 @@ const melody = {
   ],
   range: null,
   scale: [],
+  curve: null,
 }
 const music: MusicOutput = {
   beats: beats as Beats,

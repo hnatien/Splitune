@@ -18,6 +18,9 @@ import {
   keyNoteNames,
   keyScale,
   type Melody,
+  type MelodyCurve,
+  type MelodyLevel,
+  melodyCurve,
   type Notes,
   type PianoNote,
   type PianoScore,
@@ -89,7 +92,13 @@ export interface MusicOutput {
       }
     | undefined
   /** Vocals: the sung notes on their own timing, their phrases and the singer's range (step 18c). */
-  melody?: (Pick<Melody, 'notes' | 'phrases' | 'range'> & { scale: number[] }) | undefined
+  melody?:
+    | (Pick<Melody, 'level' | 'notes' | 'sung' | 'phrases' | 'range'> & {
+        scale: number[]
+        /** The measured pitch curve (step 23); null for analyses made before it. */
+        curve: MelodyCurve | null
+      })
+    | undefined
   bands: BandThresholds
   /** Every pitch class's name in the song's key (C major's without one): E♭, not D#. */
   noteNames: string[]
@@ -98,6 +107,12 @@ export interface MusicOutput {
 // Spelled here, in the Worker, so the key speller stays out of the route's JS (12 §10).
 const namesFor = (chords: Chords | undefined) =>
   keyNoteNames(chords?.key ?? { tonic: 'C', mode: 'major' })
+
+// Vocals' level (step 23): one of the profile's three, or its default.
+function melodyLevel(input: MusicInput): MelodyLevel {
+  const { levels, defaultLevel } = instrumentProfile('vocals')
+  return (levels.includes(input.options.level) ? input.options.level : defaultLevel) as MelodyLevel
+}
 
 export function computeMusic(input: MusicInput): MusicOutput {
   const bands = recordedBands(input.notes)
@@ -151,7 +166,7 @@ export function computeMusic(input: MusicInput): MusicOutput {
   const extra = input.chords ? { chords: input.chords } : {}
   const melody =
     notes && instrument === 'vocals'
-      ? buildMelody(notes, input.beats, corrections, { ...extra, bands })
+      ? buildMelody(notes, input.beats, corrections, { ...extra, bands, level: melodyLevel(input) })
       : undefined
   const piano =
     notes && instrument === 'piano'
@@ -194,10 +209,13 @@ export function computeMusic(input: MusicInput): MusicOutput {
     ...(melody
       ? {
           melody: {
+            level: melody.level,
+            sung: melody.sung,
             notes: melody.notes,
             phrases: melody.phrases,
             range: melody.range,
             scale: keyScale(chords?.key ?? { tonic: 'C', mode: 'major' }),
+            curve: notes && 'notes' in notes ? melodyCurve(notes) : null,
           },
         }
       : {}),

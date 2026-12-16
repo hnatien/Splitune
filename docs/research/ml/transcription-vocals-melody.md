@@ -283,6 +283,60 @@ A 30 % ceiling is therefore about **+17 s** per song.
 | 5 | `htdemucs_ft` extras for chords / mixer | ≈ +20 s, about +40 %: needs the owner's yes |
 | 5 | Leap Xe / Resurrection instead of Kim | +5–10 s |
 
+## 2026-12 result (step 23, 2026-12-17)
+
+The owner handed step 23 over with the decisions (2026-12-17): no plan review, the 30 % time ceiling of the October plan kept as the budget. Reports: `services/ml/eval/results/p2v/2026-12-17.md` (held-out split, every chain) and `2026-12-17-trackers.md` (pitch trackers). Harness: `services/ml/eval/p2v.py`.
+
+### Re-check of the field (December 2026)
+Nothing newer than the October list runs on the stack and beats it: RMVPE is still the tracker the singing tools ship, and GAME (openvpi, 1.0.3) is the only maintained sung-note model with exported ONNX graphs. GAME's weights are CC BY-NC-SA 4.0 (register tier red; personal mode allows it, 25 §3). No public set labels rap or spoken delivery with voicing, so that case is covered by a real song in the app, not by a number.
+
+### Test set
+| Tier | What | Items | References |
+|---|---|---|---|
+| `solo-band` | Vocadito (40 solo singers) over a MUSDB18-HQ test band at an even level or 6 LU under it; conditions clean / separated stem / mixture | 40 × 30 s | f0 and notes (annotator 1); annotator 2 is the ceiling |
+| `real-pop` | MIR-ST500 test songs that still download (61 of 100), the 30 s window with the most reference notes; stem / mixture | 61 × 30 s | notes |
+
+Odd ids are the `fit` split (every choice below was made on it), even ids the `report` split. MIR-ST500's labels lead the audio YouTube serves today: on the fit split every chain, Basic Pitch included, scored its best onset F1 with its notes 50–70 ms earlier, against 10–20 ms on Vocadito, so the real-pop references are moved 50 ms later (`ST500_LEAD_S`). Without the move the ranking is the same and the real-pop onset F1 is 0.10 (curve notes) to 0.25 (GAME) lower. Not built: MDB-melody-synth (Vocadito already gives f0 with a band), the karaoke lead/backing tag, the owner-library tier.
+
+### Pitch curve (Vocadito, 20 fit excerpts, each tracker at its best threshold)
+| Tracker | RPA stem | OA stem | OA clean | RPA mixture | OA mixture | s / 30 s |
+|---|---:|---:|---:|---:|---:|---:|
+| **RMVPE** (lj1995 `rmvpe.pt`, CUDA) | 0.976 | **0.935** | **0.939** | **0.908** | **0.843** | 0.2–0.5 |
+| PESTO | 0.977 | 0.931 | 0.877 | 0.732 | 0.585 | 0.9 (CPU) |
+| SwiftF0 | 0.970 | 0.925 | 0.927 | 0.817 | 0.743 | 0.2 (CPU) |
+| FCPE (torchfcpe) | 0.977 | 0.922 | 0.931 | 0.678 | 0.574 | 4.5 (CPU) |
+| CREPE full (torchcrepe) | 0.978 | 0.902 | 0.915 | 0.834 | 0.710 | 31 (CPU) |
+| pYIN | 0.958 | 0.852 | 0.885 | 0.183 | 0.379 | 0.9 (CPU) |
+
+On a separated stem the neural trackers are within 0.002 raw pitch accuracy of each other; RMVPE has the fewest false voicings (0.075 against 0.11–0.15) and is the only one that still reads the voice in a full mix, which is what runs when separation fails. **Shipped: RMVPE**, 10 ms hop, voicing on at 0.5 and off at 0.3 (0.7 gives +0.007 overall accuracy and loses 2 points of voicing recall: a singer misses a dropped phrase end more than a few extra frames).
+
+### Notes (fit split, separated stem; F1 of onset / onset+pitch / onset+pitch+offset)
+| Chain | solo-band | real-pop | s / 30 s |
+|---|---|---|---:|
+| Basic Pitch (shipped before) | 0.544 / 0.468 / 0.286 | 0.478 / 0.374 / 0.204 | 0.4 |
+| Basic Pitch, melodia off + one note at a time | 0.542 / 0.468 / 0.283 | 0.510 / 0.405 / 0.222 | 0.3 |
+| Notes from the curve alone (`notes: curve`) | **0.779 / 0.638 / 0.516** | 0.589 / 0.397 / 0.226 | 0.3–0.5 |
+| GAME boundaries, curve pitch | 0.753 / 0.611 / 0.458 | 0.799 / 0.656 / 0.487 | 2.0–2.3 |
+| **GAME boundaries, GAME pitch (shipped)** | 0.756 / 0.592 / 0.439 | **0.800 / 0.707 / 0.531** | 2.0–2.3 |
+| second annotator | 0.809 / 0.714 / 0.613 | | |
+
+- **Shipped: `sung` with `notes: game`, `pitch: game`.** Real separated pop is what the product gets, and there GAME's boundaries take onset F1 from 0.48 to 0.80; the curve alone cannot find the syllables of a legato pop line (0.59). On a solo singer the curve alone is a little better, so it stays in the code as `notes: curve`.
+- GAME's own pitch beats the curve's median inside its notes on real pop (+0.05 onset+pitch) and loses 0.02 on the solo singer; a blend of the two sat between them on both.
+- GAME notes end at the next boundary: ending each where the curve's voicing ends took onset+pitch+offset from 0.30 to 0.37 on the solo tier, and moving each note 20 ms earlier (GAME places it about two frames late) to 0.46.
+- Losers: Basic Pitch's monophony pass (no gain on stems), a tuning offset before rounding and "late" / "mode" pitch read-outs for the curve notes (no gain), four GAME refinement steps instead of eight (same scores, no time saved under load), GAME on a solo singer's unseparated mixture (0.54 onset F1 against the curve's 0.71; real-pop mixtures 0.68).
+- Not measured: YourMT3+ vocals (30–60 s a song, over the budget), GAME medium, ROSVOT, SwiftF0's own note segmentation.
+
+**Held out** (`report` split, stem): real-pop 0.730 / 0.646 / 0.437 (Basic Pitch 0.454 / 0.367 / 0.173), solo-band 0.768 / 0.600 / 0.457 (0.582 / 0.507 / 0.334); no overlapping notes (Basic Pitch: 15 % of sounding frames on real pop).
+
+### Confidence
+The first score (mean voicing × voiced share × pitch agreement) did not separate right notes from wrong ones (AUROC 0.51). The shipped one is a logistic over four signals read from the curve under the note: share of frames within half a semitone of its pitch, distance of the curve's median from its pitch, how quiet the voice was in the 50 ms before it, and the share of its frames that are voiced (`sung.boundary_confidence`; held-out AUROC 0.68: solo 0.75, real pop 0.65). Isotonic calibration on the fit split (`config/calibration/rmvpe@rvc-20230718.vocals.json`), bands 0.7 / 0.5. Held-out ECE 0.04 (solo) and 0.10 (real pop) against Basic Pitch's 0.11 and 0.29. A song whose mean confidence is under 0.55 opens on its chords (`views.yaml`).
+
+### Separation
+BS-Roformer-SW's vocals (the song-level run) against the Kim Mel-Band head (the part-level run), same notes chain: 0.725 / 0.644 / 0.443 against 0.730 / 0.646 / 0.437 on real pop, 0.765 / 0.583 / 0.433 against 0.768 / 0.600 / 0.457 on the solo tier. A tie, so nothing in separation changes and no karaoke pass is added.
+
+### Time and size
+`notes.vocals` takes about 2.1 s per 30 s of audio on the RTX 3060 (RMVPE on CUDA, GAME's ONNX graphs on four CPU threads), about 16 s for the 222 s song of the October plan against 3 s before: +13 s, inside the +17 s ceiling. The artefact with the curve is 1.2 KB per second of audio as JSON (0.29 MB for four minutes before gzip), under the 1 MB at which 05 would move it to a binary format.
+
 ## Sources
 - [RMVPE (arXiv HTML)](https://arxiv.org/html/2306.15412v1) — tier 1, accessed 2026-10-20
 - [Dream-High/RMVPE (GitHub)](https://github.com/Dream-High/RMVPE) — tier 1, accessed 2026-10-20

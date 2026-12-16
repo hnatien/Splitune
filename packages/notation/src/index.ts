@@ -56,9 +56,12 @@ export {
   keyboardKeys,
 } from './keyboard-diagram.tsx'
 export {
+  type CurveRun,
+  curveRuns,
   degreeName,
   followWindow,
   type MelodyBand,
+  type MelodyRollCurve,
   type MelodyRollNote,
   type MelodyRollPhrase,
   MIN_SPAN,

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { chordParts, PART_STYLES, rollStretches, type Stretch } from './guitar-roll.tsx'
 import {
+  curveRuns,
   degreeName,
   followWindow,
   lowerOnset,
+  type MelodyRollCurve,
   type MelodyRollNote,
   type MelodyRollPhrase,
   NOW_SHARE,
@@ -64,6 +66,9 @@ export interface MelodyRollProps {
   labels: 'names' | 'degrees' | 'off'
   window: 'follow' | 'whole'
   showUncertainty: boolean
+  /** The measured pitch curve, drawn behind the notes; without one the notes are joined by
+   * straight lines. */
+  curve?: MelodyRollCurve | null | undefined
   theme: MelodyRollTheme
   /** A click on the notes: the time under the pointer. */
   onTimeActivate?: (t: number) => void
@@ -347,12 +352,37 @@ function drawStretch(
   context.rect(style.railW, g.top, g.w - style.railW, height)
   context.clip()
   const first = lowerOnset(notes, a - longest)
-  // Joins between consecutive notes of a phrase (low-confidence ones skipped).
+  const curve = props.curve
+  if (curve) {
+    // The voice as it was sung: a solid line where the tracker is sure, a thinner dashed one
+    // where the voice is only probably there (weight and dash, never colour alone).
+    context.lineJoin = 'round'
+    context.lineCap = 'round'
+    for (const run of curveRuns(curve, a, Math.min(b, clip))) {
+      context.beginPath()
+      for (let i = run.from; i < run.to; i++) {
+        const x = X(i * curve.hop)
+        const y = Y(curve.pitch[i] as number) + g.rowH / 2
+        if (i === run.from) context.moveTo(x, y)
+        else context.lineTo(x, y)
+      }
+      if (run.to - run.from === 1)
+        context.lineTo(X(run.to * curve.hop), Y(curve.pitch[run.from] as number) + g.rowH / 2)
+      context.setLineDash(run.sure ? SOLID : DASH)
+      context.lineWidth = run.sure ? 2 : 1.25
+      context.strokeStyle = run.sure ? theme.medium : theme.low
+      context.stroke()
+    }
+    context.setLineDash(SOLID)
+    context.lineCap = 'butt'
+  }
+  // Joins between consecutive notes of a phrase (low-confidence ones skipped); the curve, when
+  // there is one, already shows how the voice moved between them.
   context.strokeStyle = theme.staff
   context.lineWidth = 1.5
   context.beginPath()
   let previous = -1
-  for (let i = Math.max(0, first - 1); i < notes.length; i++) {
+  for (let i = curve ? notes.length : Math.max(0, first - 1); i < notes.length; i++) {
     const note = notes[i] as MelodyRollNote
     if (note.t0 >= b) break
     if (note.band === 'low') continue
@@ -651,6 +681,8 @@ export function MelodyRoll(props: MelodyRollProps) {
       aria-hidden
       data-slot="melody-roll"
       data-phrases={props.phrases.length}
+      data-notes={props.notes.length}
+      data-curve={props.curve ? 'measured' : 'none'}
       data-labels={props.labels}
       data-medium={props.showUncertainty ? countBand(props.notes, 'medium') : 0}
       data-low={props.showUncertainty ? countBand(props.notes, 'low') : 0}

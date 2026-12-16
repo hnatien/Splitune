@@ -43,6 +43,8 @@ import {
   storyLadder,
   tone,
   VOCAL_LINE,
+  VOCAL_LINE_MEASURED,
+  VOCAL_PHRASE_COUNT,
   VOCAL_STEMS,
   VOCAL_SUMMARY,
   WAIT_STOPS,
@@ -2369,6 +2371,72 @@ export const VocalMelodyOptions: Story = {
     await userEvent.click(body.getByRole('button', { name: 'Follow the phrase' }))
     await waitFor(() => expect(roll).toHaveAttribute('data-labels', 'names'))
     await userEvent.keyboard('{Escape}')
+  },
+}
+
+const VOCALS_MEASURED: Patch = { ...VOCALS, notes: VOCAL_LINE_MEASURED }
+
+/** The sung chain's melody (step 23): the measured voice is drawn behind the notes, solid where
+ * the tracker is sure and dashed where it is not, and the level control sits at the strip's end. */
+export const VocalMelodyMeasured: Story = {
+  render: screen(VOCAL_KINDS, VOCALS_MEASURED),
+  play: async ({ canvasElement }) => {
+    const { canvas, roll } = await vocalMelody(canvasElement)
+    await expect(roll).toHaveAttribute('data-curve', 'measured')
+    await expect(roll).toHaveAttribute('data-notes', String(VOCAL_LINE.notes.length))
+    await expect(await canvas.findByRole('button', { name: 'Level: As sung' })).toBeVisible()
+  },
+}
+
+export const VocalMelodyMeasuredDaylight: Story = {
+  render: screen(VOCAL_KINDS, VOCALS_MEASURED),
+  globals: { appearance: 'light' },
+  play: async ({ canvasElement }) => {
+    const { roll } = await vocalMelody(canvasElement)
+    await expect(roll).toHaveAttribute('data-curve', 'measured')
+  },
+}
+
+/** An analysis from before the sung chain has no curve: the notes are joined by straight lines. */
+export const VocalMelodyWithoutCurve: Story = {
+  render: screen(VOCAL_KINDS, VOCALS),
+  play: async ({ canvasElement }) => {
+    const { roll } = await vocalMelody(canvasElement)
+    await expect(roll).toHaveAttribute('data-curve', 'none')
+  },
+}
+
+/** Vocals' levels (step 23): As sung, Simplified (ornaments join their notes, a repeated
+ * syllable is one note) and Chords only (no notes: the chords, the phrases and the measured
+ * voice stay). The level is the song's, so it is put back at the end. */
+export const VocalMelodyLevels: Story = {
+  render: screen(VOCAL_KINDS, VOCALS_MEASURED),
+  play: async ({ canvasElement }) => {
+    const { canvas, roll, strip } = await vocalMelody(canvasElement)
+    const all = String(VOCAL_LINE.notes.length)
+    await expect(roll).toHaveAttribute('data-notes', all)
+    const body = within(canvasElement.ownerDocument.body)
+    const choose = async (from: string, level: string) => {
+      await userEvent.click(await canvas.findByRole('button', { name: `Level: ${from}` }))
+      const group = await body.findByRole('group', { name: 'Level' })
+      await expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Chords only', 'Simplified', 'As sung'])
+      await userEvent.click(within(group).getByRole('button', { name: level }))
+      await userEvent.keyboard('{Escape}')
+    }
+    await choose('As sung', 'Chords only')
+    await waitFor(() => expect(roll).toHaveAttribute('data-notes', '0'))
+    // The page is still the melody's: its phrases and the measured voice, without notes.
+    await expect(roll).toHaveAttribute('data-curve', 'measured')
+    await expect(roll).toHaveAttribute('data-phrases', String(VOCAL_PHRASE_COUNT))
+    await expect(strip).toBeVisible()
+    await choose('Chords only', 'Simplified')
+    await waitFor(() => expect(roll).not.toHaveAttribute('data-notes', '0'))
+    await choose('Simplified', 'As sung')
+    await waitFor(() => expect(roll).toHaveAttribute('data-notes', all))
   },
 }
 
