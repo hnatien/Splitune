@@ -616,6 +616,32 @@ The app run from this branch on a copy of the local database: Search, Add song, 
 
 **Not done:** e2e (port 3000 was in use), real devices.
 
+## 2026-12-13 — Step 54: a song arrives, and the learner chooses a part (done; on `dev`)
+Asked for by the owner, no step prompt: redesign the analysing screen with Apple's guidelines as the measure, and show the instruments a song has, to choose from, once the analysis has finished. Branch `impl/54-analysis-reveal` from `dev` (`a3946a7`), worktree `.claude/worktrees/54-analysis-reveal`. `27` §3.7.3 and §3.7.8 describe the result; `29` has the implementation notes.
+
+**Why:** the wait showed the pipeline (a ten-row checklist of "Waiting", a bar labelled "Analysing your song") and nothing of the song; and a song with five parts opened on one without saying what else it had. Apple's guidance for waits (HIG "Progress indicators", "Loading") is one honest determinate bar, the step in words, and content shown as soon as it exists.
+
+**Built**
+- `arrival-screen.tsx` (presentational) and `arrival-route.tsx` (data) replace `waiting-screen.tsx` and `waiting-route.tsx`; `model/arrival.ts` holds the rules (lane states, the four phases, where an instrument plays, the part chosen already, when the picker shows), with table tests.
+- **Waiting:** the song (cover, title at hero size, and the facts found so far: length, tempo, metre, key), the step in words with the time left over the one bar, and the lanes: one ink line that comes apart into a lane per instrument in its stem's colour when separation starts; each lane then draws where its instrument plays and says Transcribing, Ready or Not in this song. The ten steps are behind "Show every step".
+- **Part picker:** the same lanes as radio rows once a song-level analysis with two or more parts has finished and the song has never been practised (`player_state` is `{}`): what each part opens on, how sure its notes are, Listen (the stem on its own, 15 s), the learner's instrument chosen already, "Practise guitar". Starting saves `instrument` and a first `player_state` through `songs.update`; no schema or API change.
+- **Part switcher:** the instrument's drawing on the trigger and on each menu row, as on the picker. It was already there (top bar; the ⋯ panel on phones; `B`).
+- `StageList`'s overall bar is optional (the screen has its own). Copy: `practice.arrival_*` added, `practice.waiting_lead` and `practice.waiting_lead_lite` removed.
+
+**Decisions and findings**
+- The waiting screen now reads the beats, chords and presence documents (small JSON) to say something about the song; `29` had it ask for no artefact at all. It still asks for no audio.
+- "Never practised" is an empty `player_state`, so the picker also shows for a song analysed earlier and never opened, and never again after the first start. Existing songs that have been opened are untouched.
+- The radio of a picker row lay under its lane, so a click in the middle of a row chose nothing; found by the e2e, fixed, and guarded in the `Choose` story.
+- e2e: `signIn` starts the part chosen already whenever the picker is in a spec's way (`addLocatorHandler`); `waiting.spec.ts` takes that away and checks the picker itself. The link-import journey read the download step from the old list; it reads the step heading now.
+- Visual rows: `practice-waiting` now shows the lanes in each state (`waiting-writing`), and `practice-part-picker` is new.
+- Run in the app (`pnpm dev:web`, a new account, a 20 s file, the processing machine off), the queued song kept five lanes' room for one faint rule. A song that is still one line now takes one line's room and is drawn as a still ink line until the analysis is listening, and no line moves while the machine is off (story `WaitingQueued`).
+
+**Verification (Windows PC, compose stack up, the shared ML venv through `UV_PROJECT_ENVIRONMENT`):** `pnpm check` → passed (static, then every test: pytest 447 passed and 1 skipped, the node-worker `pg-dump` test skipped, web unit 447 passed with the 24 new ones of `arrival.test.ts`). Stories: Chromium 967 of 968 in the full run; the one that failed, `loop.stories.tsx` › Docked (its heading checked while the Tools panel is still fading in; a file this step does not touch), failed once more alone and then passed twice. The 37 of `parts.stories.tsx` passed in Chromium and WebKit. e2e on the built app with the mock workers, Chromium: 89 passed, 6 skipped. `pnpm build` and `budget --enforce` → practice route 314.5 of 320 KB. Visual: the `practice-waiting` and `practice-part-menu` baselines retaken and `practice-part-picker` added (32 screenshots, Chromium and WebKit).
+
+After those runs the single-line and offline states changed (the last finding above), with Docker then stopped: the 40 stories of `parts.stories.tsx` passed in Chromium, `pnpm check static` passed and the web unit tests passed; the full tests, the e2e and the WebKit stories were not run again, and the queued state has no visual row yet (its baselines need Docker).
+
+**Not done:** e2e in Firefox, WebKit and the phone and tablet projects; a real device; reduced motion was checked by rule (every duration is a token) and not by eye; Listen was heard only in stories (a silent fixture), not with a real stem.
+
 ## 2026-12-14 — Home rebuilt as a product page, with a piano that plays (done; on `dev`)
 Asked for by the owner: Apple's product pages as the pattern for the landing page, and a hero piano better than the drawn one in every respect. `27` §1 and §3.1 and `26` §6 and §9 have the result.
 

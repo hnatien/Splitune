@@ -14,11 +14,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
+import { INSTRUMENT_ICON } from '../library/instrument-icon'
 import { hasSwitcher, type PartList } from './model/parts'
 
 // The part switcher (27 §3.7.7, 29 §6): the song's present parts in the top bar, beside the views
-// they lead to. The trigger names the part being practised; the menu lists every part with a check
-// on the current one and "Chords only" in words where a part opens on its chords, then one quiet
+// they lead to. The trigger names the part being practised, with the instrument's mark as on the
+// part picker (§3.7.8); the menu lists every part the same way, with a check on the current one and "Chords only" in words where a part opens on its chords, then one quiet
 // line for the parts the song doesn't have. An older song, analysed for one part, lists that part
 // and offers to find the others. A song with one part and nothing to find shows no switcher.
 
@@ -47,6 +48,7 @@ export function PartSwitcher({
 }: PartSwitcherProps) {
   if (!hasSwitcher(list)) return null
   const part = instrumentLabel(current)
+  const CurrentIcon = INSTRUMENT_ICON[current]
   return (
     <div data-slot="part-switcher" className="flex items-center gap-1.5">
       <DropdownMenu>
@@ -60,6 +62,7 @@ export function PartSwitcher({
             />
           }
         >
+          <CurrentIcon aria-hidden />
           {part}
           <ChevronDownIcon aria-hidden />
         </DropdownMenuTrigger>
@@ -79,18 +82,26 @@ export function PartSwitcher({
                 if (chosen) onChoose(chosen.instrument)
               }}
             >
-              {list.parts.map((entry) => (
-                <DropdownMenuRadioItem key={entry.instrument} value={entry.instrument} closeOnClick>
-                  <span className="flex flex-col">
-                    {instrumentLabel(entry.instrument)}
-                    {entry.chordsOnly && (
-                      <span className="text-caption text-muted-foreground">
-                        {m['practice.part_chords_only']()}
-                      </span>
-                    )}
-                  </span>
-                </DropdownMenuRadioItem>
-              ))}
+              {list.parts.map((entry) => {
+                const Icon = INSTRUMENT_ICON[entry.instrument]
+                return (
+                  <DropdownMenuRadioItem
+                    key={entry.instrument}
+                    value={entry.instrument}
+                    closeOnClick
+                  >
+                    <Icon aria-hidden className="text-muted-foreground" />
+                    <span className="flex flex-col">
+                      {instrumentLabel(entry.instrument)}
+                      {entry.chordsOnly && (
+                        <span className="text-caption text-muted-foreground">
+                          {m['practice.part_chords_only']()}
+                        </span>
+                      )}
+                    </span>
+                  </DropdownMenuRadioItem>
+                )
+              })}
             </DropdownMenuRadioGroup>
           </DropdownMenuGroup>
           {list.absent.length > 0 && (

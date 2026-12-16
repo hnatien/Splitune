@@ -429,7 +429,9 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2).
 | **PedalHud** | One quiet line naming the source and the action, on `--raised`, outside the music. |
 | **StageList, WorkerStatus, EmptyState, Skeleton, Progress, Banner, InlineError** | §13. |
 
-The part switcher and the waiting screen (s51, `27` §3.7.7, §3.7.3) add no component: the switcher is a `DropdownMenu` of radio items on a quiet `Button` (on phones `ChoiceRow`s in their list form inside the ⋯ `Popover`), and the waiting screen is a `StageList` with `WorkerStatus`, `Status` and an outline `Button`. They live in `features/practice`.
+The part switcher and the waiting screen (s51, `27` §3.7.7, §3.7.3) add no component: the switcher is a `DropdownMenu` of radio items on a quiet `Button` (on phones `ChoiceRow`s in their list form inside the ⋯ `Popover`), and the waiting screen was a `StageList` with `WorkerStatus`, `Status` and an outline `Button`. They live in `features/practice`.
+
+Step 54 rebuilt the waiting screen as the arrival screen and added the part picker (`27` §3.7.3, §3.7.8; `features/practice/arrival-screen.tsx`). It adds no shared component and no token: the lanes are the stems' own colours (§4.4) on hairlines, with the instrument's drawing and name beside each (never colour alone); the picker's rows follow `ChoiceRow`'s selection (the 1.5 px ink edge and a check) around native radios; the `StageList` is behind "Show every step". Its motion is in `styles.css` ("A song arrives") on the duration, ease and stagger tokens of §7.
 
 ### 12.3 State matrix (every interactive component, both themes, both contrast levels)
 
