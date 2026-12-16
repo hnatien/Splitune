@@ -6,8 +6,8 @@ import { CircleCheckDrawIcon } from '@/ui/icons/check-draw'
 import { Progress, ProgressLabel } from '@/ui/progress'
 import { ProgressRing } from '@/ui/status'
 
-// Doc 26 §12.2, §13, 27 §3.7.3: the overall bar with "Analysing your song" and the ETA beside it,
-// then the stages in order. Each stage is a Status-style glyph (done: a circled check in --success;
+// Doc 26 §12.2, §13, 27 §3.7.3: the overall bar with "Analysing your song" and the ETA beside it
+// (left out where the caller draws its own, as the waiting screen does), then the stages in order. Each stage is a Status-style glyph (done: a circled check in --success;
 // running: the ring that fills; waiting: a dashed circle; a fallback: a triangle; failed: a crossed
 // circle in --destructive), no filled dots, then the stage's name (faint while waiting), a detail
 // line naming the artefact it leaves ("84 BPM in 4/4, starts on a pickup bar") and its status in
@@ -48,9 +48,9 @@ const GLYPH: Record<StageStatus, React.ReactNode> = {
 
 type StageListProps = {
   stages: Stage[]
-  /** Overall progress 0–100 and its label ("Analysing your song"). */
-  progress: number
-  progressLabel: string
+  /** Overall progress 0–100 and its label ("Analysing your song"); without them, the steps alone. */
+  progress?: number | undefined
+  progressLabel?: string | undefined
   /** "about 4 min left", beside the label; omitted when no honest estimate exists. */
   eta?: string | undefined
   /** The running stage in words for the bar (`aria-valuetext`). */
@@ -65,16 +65,18 @@ function StageList({ stages, progress, progressLabel, eta, valueText, className 
   const seen = first.current
   return (
     <div data-slot="stage-list" className={cn('flex flex-col gap-4', className)}>
-      <Progress
-        value={progress}
-        {...(valueText ? { getAriaValueText: () => valueText } : {})}
-        className="gap-y-1.5"
-      >
-        <ProgressLabel className="text-body-sm text-muted-foreground">
-          {progressLabel}
-        </ProgressLabel>
-        {eta && <span className="ml-auto text-body-sm tabular-nums">{eta}</span>}
-      </Progress>
+      {progress !== undefined && progressLabel !== undefined && (
+        <Progress
+          value={progress}
+          {...(valueText ? { getAriaValueText: () => valueText } : {})}
+          className="gap-y-1.5"
+        >
+          <ProgressLabel className="text-body-sm text-muted-foreground">
+            {progressLabel}
+          </ProgressLabel>
+          {eta && <span className="ml-auto text-body-sm tabular-nums">{eta}</span>}
+        </Progress>
+      )}
       <ol className="flex flex-col">
         {stages.map((stage) => {
           const arrived = seen.get(stage.id) !== stage.status

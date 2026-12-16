@@ -1,10 +1,10 @@
 import { expect, type Page, type Route, test } from '@playwright/test'
-import { collectErrors, projectContext, signIn, wav } from './helpers'
+import { collectErrors, keepPartPicker, projectContext, signIn, wav } from './helpers'
 
-// Step s51 (29 §6, §9): until a song's analysis has finished its route is the waiting screen: the
-// title and the progress, no practice region, and no request for a stem, the source audio or an
-// artefact. When the analysis has finished the practice screen opens once, complete, without a
-// reload. The mock workers finish within seconds, so the page is shown the analysis as still
+// Step s51 (29 §6, §9), step 54 (27 §3.7.3, §3.7.8): until a song's analysis has finished its
+// route is the waiting screen: the song and its progress, no practice region, and no request for
+// a stem or the source audio. When the analysis has finished the learner chooses a part, once,
+// and the practice screen opens on it, complete, without a reload. The mock workers finish within seconds, so the page is shown the analysis as still
 // running (its last stage open, no artefacts) until the test lets the real answers through.
 
 test.describe.configure({ mode: 'serial' })
@@ -16,6 +16,7 @@ test.beforeAll(async ({ browser }) => {
   const context = await projectContext(browser, { serviceWorkers: 'block' })
   page = await context.newPage()
   await signIn(page, 'waiting')
+  await keepPartPicker(page)
   errors = collectErrors(page)
 })
 
@@ -29,7 +30,7 @@ interface AnalysisBody {
   artefacts: unknown[]
 }
 
-test('a song shows only its progress until the analysis has finished, then opens once', async () => {
+test('a song shows only its progress until the analysis has finished, then asks for a part and opens once', async () => {
   let released = false
   const running = (analysis: AnalysisBody) => {
     analysis.status = 'running'
@@ -120,9 +121,23 @@ test('a song shows only its progress until the analysis has finished, then opens
   })
 
   released = true
+  // The parts the song has, the learner's own chosen already; still nothing of practice.
+  const picker = page.locator('[data-slot=part-picker]')
+  await expect(picker.getByRole('heading', { level: 2, name: 'Choose your part' })).toBeVisible({
+    timeout: 90_000,
+  })
+  await expect(picker.getByRole('heading', { level: 1, name: 'Waiting riff' })).toBeVisible()
+  expect(await picker.getByRole('radio').count()).toBeGreaterThan(1)
+  await expect(picker.getByRole('radio', { name: 'Guitar' })).toBeChecked()
+  await expect(page.getByRole('toolbar', { name: 'Playback' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0)
+  await picker.getByRole('radio', { name: 'Bass' }).check()
+  await picker.getByRole('button', { name: 'Practise bass' }).click()
+
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
     timeout: 90_000,
   })
+  await expect(picker).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
     timeout: 60_000,
   })
@@ -136,11 +151,16 @@ test('a song shows only its progress until the analysis has finished, then opens
   expect(errors).toEqual([])
 })
 
-test('a finished song never shows the waiting screen again', async () => {
+test('a song that has been started opens on its part, with no wait and no question', async () => {
   await page.reload()
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
     timeout: 90_000,
   })
-  await expect(page.locator('[data-slot=waiting-screen]')).toHaveCount(0)
+  await expect(page.locator('[data-slot=waiting-screen], [data-slot=part-picker]')).toHaveCount(0)
+  // The part chosen on the picker was saved with the song.
+  const song = (await (
+    await page.request.get(`/v1/songs/${new URL(page.url()).pathname.split('/')[2]}`)
+  ).json()) as { instrument: string }
+  expect(song.instrument).toBe('bass')
   expect(errors).toEqual([])
 })

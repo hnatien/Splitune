@@ -412,3 +412,91 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
 .play-mark[data-playing] > span:last-child {
   clip-path: polygon(57% 20%, 73% 20%, 73% 80%, 57% 80%);
 }
+
+/* A song arrives (27 §3.7.3, §3.7.8; arrival-screen.tsx). While the song is one line every lane's
+   track lies on the middle of the stack (--shift lanes away, each --lane-h tall), in the ink, so
+   the stack reads as a single line. When separation starts the tracks glide to their own rows,
+   one after another, each taking its stem's colour, and the names appear once they have landed.
+   Every duration is a token: under reduced motion the lanes are simply apart and the lines still. */
+[data-slot="lanes"] {
+  --lane-status: 9.5rem;
+  --lane-h: calc(var(--spacing) * 15);
+}
+@media (width >= 40rem) {
+  [data-slot="lanes"] {
+    --lane-h: calc(var(--spacing) * 14);
+  }
+}
+/* One line needs one line's room: the stack is as tall as its tracks until it comes apart. */
+[data-slot="lanes"][data-merged] {
+  --lane-h: calc(var(--spacing) * 6);
+}
+@media (width < 40rem) {
+  [data-merged] .lane-label {
+    display: none;
+  }
+  [data-merged] > * > .lane {
+    row-gap: 0rem;
+  }
+}
+[data-slot="lanes"][data-quiet] {
+  --lane-status: 0rem;
+}
+@media (width >= 40rem) {
+  /* One line, the whole width: the name and the status columns open as the lanes come apart. */
+  [data-merged] > * > .lane {
+    grid-template-columns: 0rem 0rem minmax(0, 1fr) 0rem;
+    column-gap: 0rem;
+  }
+}
+.lane-track {
+  transition:
+    transform var(--duration-glide) var(--ease-glide),
+    color var(--duration-slower) var(--ease-standard);
+  transition-delay: calc(var(--stagger) * var(--lane, 0));
+}
+[data-merged] .lane-track {
+  transform: translateY(calc(var(--shift, 0) * var(--lane-h)));
+}
+.lane-label {
+  transition: opacity var(--duration-slow) var(--ease-standard) var(--duration-slower);
+}
+[data-merged] .lane-label {
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* The line as sound: a travelling wave that settles flat when it is turned off. The whole song,
+   before it is taken apart, swings wider than a part does. */
+.lane-wave {
+  opacity: 0;
+  transform: scaleY(0);
+  transition:
+    opacity var(--duration-slower) var(--ease-standard),
+    transform var(--duration-glide) var(--ease-glide);
+}
+.lane-wave[data-on] {
+  opacity: 1;
+  transform: scaleY(1);
+}
+[data-merged] .lane-wave[data-on] {
+  transform: scaleY(2.4);
+}
+.lane-wave > svg {
+  animation: lane-wave calc(var(--duration-slower) * 6) linear infinite;
+}
+@keyframes lane-wave {
+  to {
+    transform: translateX(-80px);
+  }
+}
+
+/* Where an instrument plays draws in along its lane, once, when its stem is known. */
+.lane-draw {
+  animation: lane-draw calc(var(--duration-slower) * 2) var(--ease-standard) backwards;
+}
+@keyframes lane-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}

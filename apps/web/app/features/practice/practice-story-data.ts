@@ -2,6 +2,7 @@ import type { Analysis, CorrectionOp, LoopClip, SongDetail } from '@splitune/con
 import beats from '@splitune/contracts/fixtures/beats.json'
 import chords from '@splitune/contracts/fixtures/chords.json'
 import notes from '@splitune/contracts/fixtures/notes.guitar.json'
+import presence from '@splitune/contracts/fixtures/presence.json'
 import stems from '@splitune/contracts/fixtures/stems.json'
 import summary from '@splitune/contracts/fixtures/summary.json'
 import type { QueryClient } from '@tanstack/react-query'
@@ -28,11 +29,20 @@ export type Kind =
   | 'tab.bass'
   | 'notes.vocals'
   | 'notes.drums'
+  | 'presence'
 /** Every artefact of the guitar song. */
 export const ALL: Kind[] = ['beats', 'stems', 'chords', 'notes.guitar', 'tab.guitar', 'summary']
 /** Every artefact of the song as a bass part. */
 export const ALL_BASS: Kind[] = ['beats', 'stems', 'chords', 'notes.bass', 'tab.bass', 'summary']
-const IDS: Kind[] = [...ALL, 'notes.piano', 'notes.bass', 'tab.bass', 'notes.vocals', 'notes.drums']
+const IDS: Kind[] = [
+  ...ALL,
+  'notes.piano',
+  'notes.bass',
+  'tab.bass',
+  'notes.vocals',
+  'notes.drums',
+  'presence',
+]
 export const artefactId = (kind: Kind) =>
   `00000000-0000-4000-9000-${String(IDS.indexOf(kind) + 1).padStart(12, '0')}`
 
@@ -65,6 +75,9 @@ export type Patch = {
     string,
     { status: 'done' | 'skipped' | 'running' | 'pending'; error_code?: string }
   >
+  /** The song has never been practised: nothing is saved in its player state, so a song with
+   * several parts asks which one the learner plays before it opens (27 §3.7.8). */
+  fresh?: boolean
   /** The whole analysis failed (27 §3.11 failure card). */
   analysisFailed?: boolean
   /** The processing machine is offline while the analysis waits (27 §3.7.3). */
@@ -470,6 +483,18 @@ export const VOCAL_SUMMARY = {
   ],
 }
 
+// How long each step usually takes, with the four other transcriptions a song-level run has: a
+// time left is only said when every step still to run has one.
+const SONG_STATS: typeof STATS = {
+  stages: [
+    ...STATS.stages,
+    { stage: 'notes.bass', median_s: 4, runs: 20 },
+    { stage: 'notes.piano', median_s: 6, runs: 20 },
+    { stage: 'notes.drums', median_s: 3, runs: 20 },
+    { stage: 'notes.vocals', median_s: 5, runs: 20 },
+  ],
+}
+
 // A drum part on the same 8 bars, as notes.drums from a 5-class transcriber: kick on 1 and 3, snare
 // on 2 and 4, closed hi-hat eighths, a crash on bar 1, a fill (snare, then toms down the kit) in
 // bars 4 and 8, a snare flam in bar 6. Hi-hat, tom and cymbal pieces are guesses (`approximate`);
@@ -560,6 +585,39 @@ export const BAND_KINDS: Kind[] = [
   'notes.vocals',
   'summary',
 ]
+// Where each instrument of the band song plays (stem_post's presence): the guitar all through,
+// the bass from the second bar with a rest, the voice in two phrases; no piano, no drums.
+export const BAND_PRESENCE = {
+  ...presence,
+  instruments: [
+    {
+      instrument: 'guitar',
+      present_prob: 0.97,
+      activity: [{ t0: 0.4, t1: 19.8, energy_ratio: 0.58 }],
+      bleed_suspected: false,
+    },
+    {
+      instrument: 'bass',
+      present_prob: 0.94,
+      activity: [
+        { t0: 2.6, t1: 9.4, energy_ratio: 0.4 },
+        { t0: 11.2, t1: 19.6, energy_ratio: 0.42 },
+      ],
+      bleed_suspected: false,
+    },
+    {
+      instrument: 'vocals',
+      present_prob: 0.9,
+      activity: [
+        { t0: 5.1, t1: 8.9, energy_ratio: 0.3 },
+        { t0: 13.4, t1: 17.2, energy_ratio: 0.33 },
+      ],
+      bleed_suspected: false,
+    },
+    { instrument: 'piano', present_prob: 0.05, activity: [], bleed_suspected: false },
+    { instrument: 'drums', present_prob: 0.04, activity: [], bleed_suspected: false },
+  ],
+}
 const bandPart = (instrument: string, view: string) => ({
   instrument,
   note_confidence_mean: 0.82,
@@ -624,6 +682,7 @@ export const DOCS: Partial<Record<Kind, unknown>> = {
   summary,
   'notes.piano': PIANO_NOTES,
   'notes.drums': DRUM_NOTES,
+  presence: BAND_PRESENCE,
 }
 
 export const PIANO_CHORDS = {
@@ -682,6 +741,8 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       ...detail(1, withArtefacts),
       ...(patch.video ? { source_kind: 'url' as const } : {}),
       ...(patch.instrument ? { instrument: patch.instrument } : {}),
+      // A song that has been practised before, unless the story is about its first opening.
+      player_state: patch.fresh ? {} : { position_s: 0 },
       ...(patch.savedView ? { player_state: { view: patch.savedView } } : {}),
       ...(patch.clips?.[0] ? { player_state: { selected_loop_id: patch.clips[0].id } } : {}),
       duration_s: 20.5,
@@ -707,7 +768,7 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
     client.setQueryData(orpc.loops.list.queryKey({ input: { id: song.id } }), {
       items: patch.clips ?? [],
     })
-    client.setQueryData(statsQuery.queryKey, STATS)
+    client.setQueryData(statsQuery.queryKey, SONG_STATS)
     client.setQueryData(
       workerStatusQuery.queryKey,
       patch.workerOffline ? { ...WORKER_ONLINE, online: false } : WORKER_ONLINE,

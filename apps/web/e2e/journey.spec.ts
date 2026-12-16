@@ -144,17 +144,17 @@ test('a link import shows its download and analysis progress', async () => {
   await page
     .getByLabel('Link to a video or song')
     .fill('https://www.youtube.com/watch?v=h_N0-H49R6I')
-  // The mock workers finish a Lite run in about a second, so the stage list is on screen for
-  // moments: watch for its download row from before the client-side navigation to practice.
+  // The mock workers finish a Lite run in about a second, so the waiting screen is up for
+  // moments: watch for its download step (the step in words over the bar, with what it does
+  // under it: 27 §3.7.3) from before the client-side navigation to practice.
   await page.evaluate(() => {
     const seen = window as unknown as { downloadRow?: string }
     const observer = new MutationObserver(() => {
-      const row = [...document.querySelectorAll('li')].find(
-        (li) =>
-          li.textContent?.includes('Downloading') &&
-          li.textContent.includes('From the link you added'),
+      const step = [...document.querySelectorAll('[data-slot=waiting-screen] h2')].find((h2) =>
+        h2.textContent?.includes('Downloading'),
       )
-      if (!row) return
+      const row = step?.parentElement?.parentElement
+      if (!row?.textContent?.includes('From the link you added')) return
       seen.downloadRow = row.textContent ?? ''
       observer.disconnect()
     })
@@ -163,7 +163,7 @@ test('a link import shows its download and analysis progress', async () => {
   await page.getByRole('button', { name: 'Add and analyse' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
   await expect(finished()).toBeVisible({ timeout: 90_000 })
-  // "Downloading · From the link you added", then its state, in Getting ready's stage list.
+  // "Downloading" with "From the link you added" under it, as the waiting screen's step.
   const row = await page.evaluate(() => (window as unknown as { downloadRow?: string }).downloadRow)
   expect(row).toMatch(/Downloading.*From the link you added/)
 })

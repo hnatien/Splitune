@@ -221,6 +221,7 @@ The screens are specified in `27` §3.7.3 (waiting screen), §3.7.7 (parts), §3
 - **`SongDetail.finished_analysis`** (§5) is the one API addition: without it a reload during "Find the other parts" (or Analyse again) could not tell that the song has a finished analysis, and would show the waiting screen. `repo.songs.open` reads it only when the latest analysis has not finished.
 - **Failed and cancelled** keep the practice screen of before s51 (the failure message in the notation's place, the song's own audio playing), as §6 says "as today"; only queued and running analyses show the waiting screen.
 - **The waiting screen asks for no artefact at all** (not only no stem, source audio or notes): its detail lines are fixed texts, so the result lines of the old stage list ("84 BPM in 4/4") are gone.
+  - *Changed in step 54 (2026-12-13):* the screen reads the beats, chords and presence documents as they appear, to say the tempo, metre and key and to draw where each instrument plays (`27` §3.7.3). It still asks for no stem, source audio or notes.
 - **Phones** have the parts in the ⋯ panel: the 48 px bar has no room for a fifth control at 375 px.
 - **The top-level `player_state.view` and `mix`** are the fallback for the part a song opens on only; another part without an entry starts on its defaults (a mix saved on guitar is not a bass player's mix).
 - **A part with notes but no stem** (the mock workers' fixture, or stems that came out empty after the notes ran) keeps the loaded stems playing on a switch; its mixer then has no "Your part".
@@ -230,6 +231,11 @@ The screens are specified in `27` §3.7.3 (waiting screen), §3.7.7 (parts), §3
 - **A switch is prepared** before it is shown, so the notation of the part before stays until the next part's is there (`12`, step s51 notes, with the measurements).
 - **Add song's Hand toggle** went with the part rows; handedness is the profile's setting.
 - **Not built:** "Look for keys" and "Find the parts" on a Lite song (open questions below); the examples are still part-level analyses with one part each. An example song has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher until the examples are rebuilt song-level (`pnpm examples:build`).
+
+## Implementation notes (step 54, 2026-12-13)
+The screens are specified in `27` §3.7.3 (a song arrives) and §3.7.8 (the part picker).
+- **The switch from waiting is no longer always to practice** (§6): a song-level song with two or more present parts that has never been practised opens on the part picker first. "Never practised" is an empty `player_state` (the column's default); starting a part writes `instrument` and a first `player_state` through `songs.update`, so no schema or API changed.
+- **The picker plays one stem** on "Listen" (`artefacts.url`, the stem's AAC), the only audio request before practice, and only on that press.
 
 ## Open questions
 - **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening (the s29 session already holds SW, Kim and Leap v1 on three clips). Still open after s49, which ships SW's vocals: it is part of the owner's gate.
