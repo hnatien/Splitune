@@ -51,6 +51,7 @@ const FRAME_MS = 100
 // Postgres and S3, forwarded to the same ports on the remote host's 127.0.0.1.
 const TUNNEL_PORTS = [5432, 8333]
 const TUNNEL_TIMEOUT_MS = 30_000
+const DOCKER_START_TIMEOUT_MS = 180_000
 
 const PROD_WORKERS = [
   {
@@ -74,6 +75,7 @@ const SERVICES = [
     id: 'stack',
     label: 'stack',
     kind: 'task',
+    prepare: ensureDocker,
     // --wait: migrations need Postgres healthy. Migrating here keeps the local schema in step with
     // the workers, which otherwise log failed claims against tables that don't exist yet.
     commands: [
@@ -225,6 +227,10 @@ async function start(service) {
   service.startedAt = Date.now()
   if (service.kind === 'tunnel') return openTunnel(service)
   if (!service.commands) return run(service, service.command)
+  if (service.prepare && !(await service.prepare(service))) {
+    service.status = 'failed'
+    return false
+  }
   // A task's commands run in order and stop at the first failure.
   for (const command of service.commands) {
     if (state.quitting || !(await run(service, command))) return false
@@ -232,6 +238,57 @@ async function start(service) {
   service.status = 'ready'
   service.detail = service.readyDetail
   return true
+}
+
+const dockerRuns = () =>
+  new Promise((resolve) => execFile('docker', ['info'], { timeout: 10_000 }, (e) => resolve(!e)))
+
+// Docker Desktop launchers; elsewhere (Linux) the daemon is a system service we don't start.
+function dockerDesktop() {
+  if (process.platform === 'darwin') return ['open', ['-a', 'Docker']]
+  // Docker Desktop's installer always uses this path.
+  if (process.platform === 'win32')
+    return ['C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe', []]
+  return undefined
+}
+
+// compose fails at once without a daemon, so start Docker Desktop if it isn't running and wait for
+// the engine to answer; a cold start takes 20–60 s.
+async function ensureDocker(service) {
+  if (await dockerRuns()) return true
+  const launcher = dockerDesktop()
+  if (!launcher) {
+    log(service.id, 'Docker is not running: start the Docker daemon, then try again')
+    return false
+  }
+  log(service.id, 'Docker is not running: starting Docker Desktop')
+  const started = await new Promise((resolve) => {
+    const child = spawn(launcher[0], launcher[1], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+    child.once('error', (error) => {
+      log(service.id, `could not start Docker Desktop: ${error.message}`)
+      resolve(false)
+    })
+    child.once('spawn', () => {
+      child.unref()
+      resolve(true)
+    })
+  })
+  if (!started) return false
+  const deadline = Date.now() + DOCKER_START_TIMEOUT_MS
+  while (!state.quitting && Date.now() < deadline) {
+    if (await dockerRuns()) {
+      log(service.id, 'Docker is up')
+      return true
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
+  if (!state.quitting)
+    log(service.id, `Docker did not start within ${DOCKER_START_TIMEOUT_MS / 1000} s`)
+  return false
 }
 
 function accepts(port) {
