@@ -15,11 +15,13 @@ import { OnboardingPage, type StartSearch } from './onboarding-page'
 import { SaveSheet } from './save-sheet'
 import { SavedPage } from './saved-page'
 
-// Onboarding (27 §3.3, s47 direction): /start as one page (what you play and how long, with
-// defaults; the example songs as rows; a song of one's own; the one primary action in the bar at
-// the bottom), the guide's quiet line over the example's practice screen, the "Save your
-// progress?" dialog (a sheet on phones) and the page it lands on once signed in. Each in Dark and
-// Light, on a phone and a wide screen. Nothing reaches the network.
+// Onboarding (27 §3.3): /start as one configure page (what you play as tiles, how long as a
+// segmented control, both with defaults; the chosen song as a card on the dark stage with the
+// other songs under it; a song of one's own; the one primary action in a floating glass capsule;
+// all of it on one screen that doesn't scroll, from a 375 px phone to a wide screen),
+// the guide's coach card over the example's practice screen (only once the part is ready to play),
+// the "Save your progress?" dialog (a sheet on phones) and the page it lands on once signed in.
+// Each in Dark and Light, on a phone and a wide screen. Nothing reaches the network.
 const meta = { title: 'Screens/Onboarding', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
@@ -27,6 +29,33 @@ type Story = StoryObj<typeof meta>
 const noop = () => undefined
 const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
 const TABLET = { viewport: { value: 'tablet', isRotated: false } }
+
+/**
+ * /start is one screen: the page doesn't scroll either way, and every answer, the song's picture
+ * and the action are in view without scrolling the middle either.
+ */
+async function expectOneScreen(canvasElement: HTMLElement) {
+  const root = canvasElement.ownerDocument.documentElement
+  await waitFor(() => expect(canvasElement.querySelector('[data-slot=song-split]')).not.toBeNull())
+  await expect(root.scrollHeight).toBeLessThanOrEqual(root.clientHeight)
+  await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+  const inView = [
+    ...within(canvasElement).getAllByRole('radio'),
+    ...within(canvasElement).getAllByRole('link', {
+      name: /^(Upload a file|Paste a link|Record yourself)/,
+    }),
+    canvasElement.querySelector('[data-slot=song-split]') as HTMLElement,
+    bar(canvasElement).getByRole('button', { name: 'Start practising' }),
+  ]
+  // Measured once the entrances (the action rises into place) have settled.
+  for (const element of inView) {
+    await waitFor(() => {
+      const box = element.getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(0)
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight)
+    })
+  }
+}
 const LIGHT = { appearance: 'light' } as const
 
 /** The examples as GET /v1/examples gives them: the practice fixture as three ready songs. */
@@ -86,6 +115,9 @@ const filled = (root: Element) =>
       el.getAttribute('data-variant') === 'primary' || /(^|\s)bg-primary(\s|$)/.test(el.className),
   )
 
+/** Visible once its entrance (a rise or a fade) has played. */
+const expectVisible = (element: HTMLElement) => waitFor(() => expect(element).toBeVisible())
+
 const bar = (root: HTMLElement) =>
   within(root.querySelector<HTMLElement>('[data-slot=start-bar]') as HTMLElement)
 
@@ -94,7 +126,9 @@ export const Setup: Story = {
   render: start(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('heading', { level: 1, name: 'Your first song' })).toBeVisible()
+    await waitFor(() =>
+      expect(canvas.getByRole('heading', { level: 1, name: 'Your first song' })).toBeVisible(),
+    )
     // Defaults: guitar, just started, and the beginner's guitar rhythm part.
     const guitar = canvas.getByRole('radio', { name: /^Guitar/ })
     await expect(guitar).toBeChecked()
@@ -102,7 +136,24 @@ export const Setup: Story = {
     await expect(canvas.getByRole('radio', { name: /^Just started/ })).toBeChecked()
     const stitchUp = canvas.getByRole('radio', { name: /^Stitch Up.*Suggested.*guitar rhythm/ })
     await expect(stitchUp).toBeChecked()
-    await expect(bar(canvasElement).getByText('guitar rhythm · bars 3–6 at 70 %')).toBeVisible()
+    await waitFor(() =>
+      expect(bar(canvasElement).getByText('guitar rhythm · bars 3–6 at 70 %')).toBeVisible(),
+    )
+    // The song card says what practice opens on, in large numbers, under the song coming apart.
+    const card = within(
+      canvasElement.querySelector<HTMLElement>('[data-slot=song-card]') as HTMLElement,
+    )
+    await waitFor(() =>
+      expect(card.getByRole('heading', { level: 3, name: 'Stitch Up' })).toBeVisible(),
+    )
+    await waitFor(() => expect(card.getByText('3–6')).toBeVisible())
+    await waitFor(() => expect(card.getByText('70 %')).toBeVisible())
+    await expect(canvasElement.querySelector('[data-slot=song-split]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    // How long: one segmented control, the hint under it follows the answer.
+    await waitFor(() => expect(canvas.getByText('A simpler part, slowed down')).toBeVisible())
     // Piano is listed, can't be chosen, and says so in its name.
     const piano = canvas.getByRole('radio', { name: /^Piano/ })
     await expect(piano).toHaveAttribute('aria-disabled', 'true')
@@ -126,15 +177,33 @@ export const Setup: Story = {
       '/auth/sign-up?next=%2Flibrary%3Fadd%3Drecord',
     )
     await expect(canvas.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/')
+    await expectOneScreen(canvasElement)
   },
 }
 export const SetupDaylight: Story = { ...Setup, globals: LIGHT }
 
+/**
+ * Reduced motion: no entrance and no gliding. The page, the song card's picture and the floating
+ * action are all in their resting place at once.
+ */
+export const SetupReducedMotion: Story = {
+  render: start(),
+  globals: { motion: 'reduce' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Your first song' })).toBeVisible()
+    await expect(bar(canvasElement).getByRole('button', { name: 'Start practising' })).toBeVisible()
+    for (const lane of canvasElement.querySelectorAll<HTMLElement>('.song-split-lane')) {
+      await expect(getComputedStyle(lane).animationDuration).toBe('0s')
+    }
+  },
+}
+
 /** The songs offered are the chosen instrument's own: each listed once, none for another part. */
 const songRows = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole('radiogroup', { name: 'Choose a song' })).getAllByRole(
-    'radio',
-  )
+  within(
+    within(canvasElement).getByRole('radiogroup', { name: 'Pick one to start with.' }),
+  ).getAllByRole('radio')
 
 /** Changing an answer changes the suggestion, the songs offered and what the bar says. */
 export const SetupAnswers: Story = {
@@ -151,30 +220,30 @@ export const SetupAnswers: Story = {
     await expect(songRows(canvasElement)).toHaveLength(1)
     await expect(canvas.getByRole('radio', { name: /^Guitar/ })).not.toBeChecked()
     await userEvent.click(canvas.getByRole('radio', { name: /^A few songs/ }))
-    await expect(bar(canvasElement).getByText('bass line · bars 3–6 at 80 %')).toBeVisible()
+    await waitFor(() =>
+      expect(bar(canvasElement).getByText('bass line · bars 3–6 at 80 %')).toBeVisible(),
+    )
+    await waitFor(() =>
+      expect(canvas.getByText('The part as played, a little slower')).toBeVisible(),
+    )
     // Back on guitar, a song picked by hand stays picked, and the keyboard moves through the rows.
     await userEvent.click(canvas.getByRole('radio', { name: /^Guitar/ }))
     await expect(songRows(canvasElement)).toHaveLength(2)
     const stitchUp = canvas.getByRole('radio', { name: /^Stitch Up.*guitar rhythm/ })
     await userEvent.click(stitchUp)
     await expect(stitchUp).toBeChecked()
-    await expect(bar(canvasElement).getByText('Stitch Up')).toBeVisible()
+    await waitFor(() => expect(bar(canvasElement).getByText('Stitch Up')).toBeVisible())
     await userEvent.keyboard('{ArrowUp}')
     await expect(canvas.getByRole('radio', { name: /^Ill Fate.*Suggested/ })).toBeChecked()
   },
 }
 
-/** At 375 px the primary action stays on screen above the fold, with no sideways scroll. */
+/** On a phone it is still one screen: the questions, the song and the action, nothing to scroll. */
 export const SetupPhone: Story = {
   render: start(),
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    const root = canvasElement.ownerDocument.documentElement
-    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
-    const action = bar(canvasElement).getByRole('button', { name: 'Start practising' })
-    const box = action.getBoundingClientRect()
-    await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight)
-    await expect(box.top).toBeGreaterThanOrEqual(0)
+    await expectOneScreen(canvasElement)
     // What it will do wraps beside the action rather than being cut off.
     const plan = bar(canvasElement).getByText('guitar rhythm · bars 3–6 at 70 %')
     await expect(plan.scrollWidth).toBeLessThanOrEqual(plan.clientWidth)
@@ -182,7 +251,11 @@ export const SetupPhone: Story = {
   },
 }
 export const SetupPhoneDaylight: Story = { ...SetupPhone, globals: { ...PHONE, ...LIGHT } }
-export const SetupTablet: Story = { render: start(), globals: TABLET }
+export const SetupTablet: Story = {
+  render: start(),
+  globals: TABLET,
+  play: async ({ canvasElement }) => expectOneScreen(canvasElement),
+}
 
 /** Signed in: Exit is the way back to the library, and a song of one's own opens Add song. */
 export const SetupSignedIn: Story = {
@@ -200,11 +273,11 @@ export const SetupSignedIn: Story = {
     await expect(canvas.getByRole('radio', { name: /^Ill Fate.*Suggested/ })).toBeChecked()
     // Claiming the example fails here (no API): say so beside the songs, keep the choice.
     await userEvent.click(bar(canvasElement).getByRole('button', { name: 'Start practising' }))
-    await expect(
+    await expectVisible(
       await canvas.findByText('Something went wrong on this screen.', undefined, {
         timeout: 10_000,
       }),
-    ).toBeVisible()
+    )
   },
 }
 
@@ -214,14 +287,14 @@ export const ExamplesFailed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     // The failed request settles after the query's retries; the 1 s default flakes in WebKit.
-    await expect(
+    await expectVisible(
       await canvas.findByText("We couldn't load the example songs.", undefined, {
         timeout: 10_000,
       }),
-    ).toBeVisible()
-    await expect(canvas.getByText(/bring a song of your own/)).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeVisible()
-    await expect(canvas.getByRole('link', { name: /^Upload a file/ })).toBeVisible()
+    )
+    await waitFor(() => expect(canvas.getByText(/bring a song of your own/)).toBeVisible())
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Retry' })).toBeVisible())
+    await waitFor(() => expect(canvas.getByRole('link', { name: /^Upload a file/ })).toBeVisible())
     // No song, so no start bar to press.
     await expect(canvasElement.querySelector('[data-slot=start-bar]')).toBeNull()
   },
@@ -258,7 +331,9 @@ export const Guide: Story = {
       undefined,
       { timeout: 20_000 },
     )
-    await expect(first).toBeVisible()
+    await waitFor(() => expect(first).toBeVisible())
+    // It shows only once everything it names is ready: Play already works.
+    await expect(body.getByRole('button', { name: 'Play' })).toBeEnabled()
     await expect(body.getByRole('link', { name: 'Change song' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/start\?(.+&)?song=ill-fate$/),
@@ -288,6 +363,33 @@ export const GuideDaylight: Story = { ...Guide, globals: LIGHT }
 export const GuidePhone: Story = { render: guide, globals: PHONE }
 export const GuidePhoneDaylight: Story = { render: guide, globals: { ...PHONE, ...LIGHT } }
 
+/**
+ * While the part loads the screen is the practice screen as it opens for any song: the transport
+ * waits on the audio, and no guide card shows until there is something to play.
+ */
+export const GuideLoading: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={withExamples}>
+      <PracticePage
+        songId={SONG_ID}
+        search={{ loop: '3-6', speed: 70, mix: 'your-part', level: 'simplified' }}
+        guest
+        fetchAudio={() => new Promise<never>(() => undefined)}
+      >
+        <OnboardingGuide />
+      </PracticePage>
+    </AppStory>
+  ),
+  play: async () => {
+    const body = within(document.body)
+    const play = await body.findByRole('button', { name: 'Play' }, { timeout: 20_000 })
+    await expect(play).toBeDisabled()
+    await expect(document.querySelector('[data-slot=onboarding-guide]')).toBeNull()
+    await expect(body.queryByRole('button', { name: /^Got it/ })).toBeNull()
+  },
+}
+export const GuideLoadingDaylight: Story = { ...GuideLoading, globals: LIGHT }
+
 /** "Got it" dismisses the line too, and the next one never comes back over the music. */
 export const GuideGotIt: Story = {
   render: guide,
@@ -300,9 +402,11 @@ export const GuideGotIt: Story = {
   },
 }
 
+const SUMMARY = { title: 'Ill Fate', bars: '3–6', speed: '70 %', passes: 2 }
+
 const saveSheet = () => (
   <AppStory path={`/songs/${SONG_ID}/practice`}>
-    <SaveSheet open onClose={noop} />
+    <SaveSheet open onClose={noop} summary={SUMMARY} />
   </AppStory>
 )
 
@@ -312,6 +416,11 @@ export const SaveProgress: Story = {
   play: async () => {
     const sheet = await within(document.body).findByRole('dialog', { name: 'Save your progress?' })
     await expect(sheet).toHaveAttribute('data-slot', 'dialog-content')
+    // What is at stake comes first: the song, its loop, speed and passes.
+    const summary = within(within(sheet).getByRole('region', { name: 'Ill Fate' }))
+    await waitFor(() => expect(summary.getByText('3–6')).toBeVisible())
+    await waitFor(() => expect(summary.getByText('70 %')).toBeVisible())
+    await waitFor(() => expect(summary.getByText('2')).toBeVisible())
     await userEvent.type(within(sheet).getByLabelText('Username'), 'ab')
     await userEvent.click(within(sheet).getByRole('button', { name: 'Create account' }))
     await expect(within(sheet).getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true')
@@ -329,7 +438,9 @@ export const SaveProgress: Story = {
       'autocomplete',
       'current-password',
     )
-    await expect(within(sheet).getByRole('button', { name: 'Create an account' })).toBeVisible()
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: 'Create an account' })).toBeVisible(),
+    )
   },
 }
 export const SaveProgressDaylight: Story = { render: saveSheet, globals: LIGHT }
@@ -341,7 +452,9 @@ export const SaveProgressPhone: Story = {
   play: async () => {
     const sheet = await within(document.body).findByRole('dialog', { name: 'Save your progress?' })
     await expect(sheet).toHaveAttribute('data-slot', 'drawer-popup')
-    await expect(within(sheet).getByRole('button', { name: 'Not now' })).toBeVisible()
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: 'Not now' })).toBeVisible(),
+    )
   },
 }
 export const SaveProgressPhoneDaylight: Story = {
@@ -371,7 +484,9 @@ export const Saved: Story = {
   render: saved(claimed),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('heading', { name: 'Your progress is saved' })).toBeVisible()
+    await waitFor(() =>
+      expect(canvas.getByRole('heading', { name: 'Your progress is saved' })).toBeVisible(),
+    )
     await expect(canvas.getByRole('link', { name: 'Keep practising' })).toHaveAttribute(
       'href',
       `/songs/${SONG_ID}/practice`,
@@ -387,8 +502,12 @@ export const SavedNothing: Story = {
   render: saved(claimedNothing),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('heading', { name: "You're signed in" })).toBeVisible()
-    await expect(canvas.getByText('There was no practice on this device to save.')).toBeVisible()
+    await waitFor(() =>
+      expect(canvas.getByRole('heading', { name: "You're signed in" })).toBeVisible(),
+    )
+    await waitFor(() =>
+      expect(canvas.getByText('There was no practice on this device to save.')).toBeVisible(),
+    )
     await expect(canvas.queryByRole('link', { name: 'Keep practising' })).toBeNull()
   },
 }
@@ -399,13 +518,13 @@ export const SaveFailed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     // The failure is Storybook's server answering; under load that takes longer than the 1 s default.
-    await expect(
+    await expectVisible(
       await canvas.findByText(
         "We couldn't save your progress. It's still on this device.",
         undefined,
         { timeout: 10_000 },
       ),
-    ).toBeVisible()
+    )
     await expect(filled(canvasElement)).toEqual([canvas.getByRole('button', { name: 'Try again' })])
   },
 }
