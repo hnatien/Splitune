@@ -30,8 +30,7 @@
 </p>
 
 <p align="center">
-  <img alt="Guitar and bass: ready" src="https://img.shields.io/badge/guitar%20%26%20bass-ready-1a7031?style=flat-square&labelColor=141414">
-  <img alt="Piano and drums: early access" src="https://img.shields.io/badge/piano%20%26%20drums-early%20access-215fbc?style=flat-square&labelColor=141414">
+  <img alt="Guitar, bass, piano and drums: ready" src="https://img.shields.io/badge/guitar%2C%20bass%2C%20piano%20%26%20drums-ready-1a7031?style=flat-square&labelColor=141414">
   <img alt="Practice tools: free" src="https://img.shields.io/badge/practice%20tools-free-484848?style=flat-square&labelColor=141414">
 </p>
 
@@ -165,8 +164,8 @@ Your hands stay on the instrument.
 | :-- | :-- | :-- |
 | **Guitar** | Tab, chords and the Notes view | Ready |
 | **Bass** | Tab and the Notes view | Ready |
-| **Piano** | Notes falling onto the keys, a grand staff or a chord chart | Early access |
-| **Drums** | Its stem and the song's chords; the hits as a grid or drum staff once switched on | Early access |
+| **Piano** | Notes falling onto the keys, a grand staff or a chord chart | Ready |
+| **Drums** | Its stem and the song's chords; the hits as a grid or drum staff once switched on | Ready |
 | **Vocals** | The sung melody line, shown when you ask; it opens on the chords | Melody view |
 
 Every part gets its own stem, the song's beat and its chords.

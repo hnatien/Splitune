@@ -115,12 +115,13 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   await expect(within(player).getByText('Example song')).toBeVisible()
   await expect(within(main).getByText(/^A silent preview of the example song/)).toBeVisible()
   // The band: three parts to choose from, guitar first; vocals and drums are in it on wide
-  // screens but not choices, and piano says it is early access.
+  // screens but not choices, and no lane is marked as unfinished.
   const parts = within(within(player).getByRole('group', { name: 'Choose a part' }))
   await expect(parts.getAllByRole('radio')).toHaveLength(3)
   await expect(parts.getByRole('radio', { name: /^Guitar/ })).toBeChecked()
   await expect(parts.queryByRole('radio', { name: /^Drums/ })).toBeNull()
   await expect(parts.getByRole('radio', { name: /^Piano/ })).toBeInTheDocument()
+  await expect(within(player).queryByText('Early access')).toBeNull()
   // Whatever moves can be paused (WCAG 2.2.2), from the player and from each moving picture, and
   // pausing one pauses them all: they share a clock.
   const pauses = within(main).getAllByRole('button', { name: 'Pause the preview' })

@@ -154,10 +154,19 @@ export const Setup: Story = {
     )
     // How long: one segmented control, the hint under it follows the answer.
     await waitFor(() => expect(canvas.getByText('A simpler part, slowed down')).toBeVisible())
-    // Piano is listed, can't be chosen, and says so in its name.
-    const piano = canvas.getByRole('radio', { name: /^Piano/ })
-    await expect(piano).toHaveAttribute('aria-disabled', 'true')
-    await expect(piano).toHaveAccessibleName(expect.stringContaining('Unavailable'))
+    // Every part is a choice: none is held back as coming soon.
+    const tiles = canvas
+      .getAllByRole('radio')
+      .filter((tile) => tile.getAttribute('data-slot') === 'instrument-tile')
+    await expect(tiles.map((tile) => tile.textContent)).toEqual([
+      'Guitar',
+      'Bass',
+      'Piano',
+      'Drums',
+      'Vocals',
+      'Something else',
+    ])
+    for (const tile of tiles) await expect(tile).not.toHaveAttribute('aria-disabled', 'true')
     // One filled action on the page.
     const primaries = filled(canvasElement)
     await expect(primaries).toHaveLength(1)
@@ -235,6 +244,27 @@ export const SetupAnswers: Story = {
     await waitFor(() => expect(bar(canvasElement).getByText('Stitch Up')).toBeVisible())
     await userEvent.keyboard('{ArrowUp}')
     await expect(canvas.getByRole('radio', { name: /^Ill Fate.*Suggested/ })).toBeChecked()
+  },
+}
+
+/** Piano, drums and vocals have no example songs of their own: each is offered the guitar ones,
+ * as "Something else" is, and can start practising straight away. */
+export const SetupWithoutOwnExamples: Story = {
+  render: start(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    for (const name of [/^Piano/, /^Drums/, /^Vocals/]) {
+      const tile = canvas.getByRole('radio', { name })
+      await userEvent.click(tile)
+      await expect(tile).toBeChecked()
+      await waitFor(() => expect(songRows(canvasElement)).toHaveLength(2))
+      await expect(
+        canvas.getByRole('radio', { name: /^Stitch Up.*Suggested.*guitar rhythm/ }),
+      ).toBeChecked()
+      await expect(
+        bar(canvasElement).getByRole('button', { name: /Start practising/ }),
+      ).toBeEnabled()
+    }
   },
 }
 
