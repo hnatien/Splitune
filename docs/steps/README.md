@@ -21,10 +21,10 @@ The agent works on a new branch `impl/NN-<name>` from the latest `dev`. When it 
 | s16 | `s16-compat-a11y-hardening.md` — only real devices are left (owner) | — | — |
 | s17 | `s17-deploy-railway-and-mac.md` — only the signed-in device smoke test and real sleep/wake are left (owner; **asks before spending**) | — | — |
 | s18 | `s18-v1-practice-depth.md` — transpose/capo, fingerings, tuning presets, record-and-compare, metronome (the speed trainer shipped in s37, sections in s41a/s41b) | — | the redesign steps s41b–s43 (practice screen) |
-| s19 | `s19-v1-piano-and-drums.md` — finish piano practice: wait mode, levels | — | — |
+| s19 | `s19-v1-piano-and-drums.md` — built 2026-12-17 (wait mode, piano level); kept for its acceptance list | — | — |
 | s20 | `s20-v1-mic-offline-export-native.md` — P5, tuner, mic scoring, offline, export, lyrics, sideload | s18 recommended | — |
 | s23 | `s23-vocal-accuracy.md` — vocal test set, f0 curve, calibrated notes, curve in the Melody view (**stops for the owner's OK on plan and time budget**) | — | — |
-| s24 | `s24-piano-accuracy.md` — built; the owner's songs end to end and screenshots are left | — | — |
+| s24 | `s24-piano-accuracy.md` — built; seven real recordings checked end to end 2026-12-17 | — | — |
 | s25 | `s25-drums.md` — done (2026-12-17: end-to-end check, `v1.drums` on by default); kept for s30's reference | — | — |
 | s28 | `s28-separation-evaluation.md` — built; listening ratings are left (owner) | — | — |
 | s29 | `s29-separation-improvements.md` — built; the owner's listening session decides the vocals head and SW shift averaging | — | — |

@@ -237,6 +237,7 @@
     }
   },
   "expected": {
+    "level": "as_transcribed",
     "notes": [
       {
         "note_id": "n000006",

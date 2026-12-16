@@ -1,10 +1,11 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { chordText } from '@/ui/chord-chip'
 import { barText } from './bar-text'
 import { barAt } from './model/grid'
+import { barsPerSystem } from './model/screen'
 import { chordsInBar, staffMarks } from './model/view-model'
 import { useLoopLabel, useNotationMotion } from './notation-motion'
 import { usePractice } from './practice-context'
@@ -38,6 +39,15 @@ export function StaffView({
   const selection = usePracticeUi((s) => s.selection)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const theme = useScoreTheme(host)
+  // As many bars a system as the pane holds legibly, like the tab (27 §3.7.1): one on a phone,
+  // where four were drawn on top of each other.
+  const [paneWidth, setPaneWidth] = useState(0)
+  useEffect(() => {
+    if (!host) return
+    const observer = new ResizeObserver(([entry]) => setPaneWidth(entry?.contentRect.width ?? 0))
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [host])
   const piano = kind === 'piano' ? music?.piano : undefined
   const score = kind === 'piano' ? piano : music?.drums
 
@@ -68,7 +78,7 @@ export function StaffView({
     )
   }, [grid, view, piano, music?.noteNames])
 
-  if (!score || !grid || !theme) {
+  if (!score || !grid || !theme || paneWidth === 0) {
     return (
       <div ref={setHost} className={cn('min-h-0 flex-1 bg-paper', className)} aria-busy="true" />
     )
@@ -88,6 +98,7 @@ export function StaffView({
           times={grid.times}
           theme={theme}
           layout={motion.layout}
+          barsPerRow={barsPerSystem(paneWidth, theme.tabPx)}
           playhead={motion.playhead}
           stepped={motion.stepped}
           loopLabel={loopLabel}

@@ -136,6 +136,47 @@ const CASES: Record<string, { command: string; input: unknown }> = {
       },
     },
   },
+  // The simplified level (V13): the melody on the beats over block chords from the labels.
+  'build-piano.simplified': {
+    command: 'build-piano',
+    input: {
+      notes: twoHands,
+      beats: makeBeats({ bars: 2 }),
+      chords: {
+        ...makeChords([
+          { t0: 0.5, t1: 2.5, label: 'D#:maj7' },
+          { t0: 2.5, t1: 4.5, label: 'G#:maj/3' },
+        ]),
+        key: { tonic: 'D#', mode: 'major', confidence: 0.8 },
+      },
+      options: { level: 'simplified', title: 'Two hands, simplified' },
+    },
+  },
+  // A pickup and bars of three: a chord that starts on the pickup, half then quarter in a bar.
+  'build-piano.simplified-pickup-three': {
+    command: 'build-piano',
+    input: {
+      notes: pianoPickup,
+      beats: makeBeats({ bars: 3, pickup: 1, numerator: 3 }),
+      chords: {
+        ...makeChords([
+          { t0: 0.5, t1: 2.5, label: 'A:min' },
+          { t0: 2.5, t1: 5.5, label: 'E:7' },
+        ]),
+        key: { tonic: 'A', mode: 'minor', confidence: 0.8 },
+      },
+      options: { level: 'simplified' },
+    },
+  },
+  // No chord labels: the left hand keeps its lowest note on each beat.
+  'build-piano.simplified-no-chords': {
+    command: 'build-piano',
+    input: {
+      notes: twoHands,
+      beats: makeBeats({ bars: 2 }),
+      options: { level: 'simplified' },
+    },
+  },
   'quantize-drums.fixture': {
     command: 'quantize-drums',
     input: { drums: fixtures.drums(), beats: fixtures.beats() },

@@ -8,7 +8,7 @@ import summary from '@splitune/contracts/fixtures/summary.json'
 import type { QueryClient } from '@tanstack/react-query'
 import type { z } from 'zod'
 import { orpc } from '@/lib/api'
-import { meQuery } from '@/lib/session'
+import { type MeData, meQuery } from '@/lib/session'
 import { statsQuery, workerStatusQuery } from '../library/queries'
 import { analysis, detail, ME, STATS, WORKER_ONLINE } from '../story-fixtures'
 import type { FetchAudio } from './practice-context'
@@ -62,6 +62,8 @@ export type Patch = {
   stems?: unknown
   /** The part's notes, instead of the fixture's guitar riff (or piano part). */
   notes?: unknown
+  /** The account, when not the Free one (a paid plan's entitlements). */
+  me?: MeData
   /** The learner plays left-handed (Settings → Profile). */
   leftHanded?: boolean
   /** The view saved on the last visit (resume, 13 §5). */
@@ -198,6 +200,27 @@ export const PIANO_NOTES = {
     on_s: BAR(bar) + 0.1,
     off_s: BAR(bar + 1),
   })),
+}
+// A hundred stops for piano's wait mode (21 V5), a sixteenth apart (notes are drawn on the sixteenth grid): single notes, and a triad on
+// every fourth. No two neighbours share a key, so each stop needs its own keys.
+export const WAIT_STOPS: number[][] = Array.from({ length: 100 }, (_, i) =>
+  i % 4 === 0 ? [48 + (i % 12), 52 + (i % 12), 55 + (i % 12)] : [62 + ((i * 7) % 24)],
+)
+export const PIANO_WAIT_NOTES = {
+  ...PIANO_NOTES,
+  sustain: [],
+  notes: WAIT_STOPS.flatMap((pitches, i) =>
+    pitches.map((pitch_midi, k) => ({
+      id: `w${String(i * 8 + k).padStart(6, '0')}`,
+      onset_s: Math.round((0.5 + i * 0.15) * 1000) / 1000,
+      offset_s: Math.round((0.5 + i * 0.15 + 0.1) * 1000) / 1000,
+      pitch_midi,
+      velocity: 72,
+      confidence: 0.92,
+      confidence_raw: 1,
+      stem_id: 'piano',
+    })),
+  ),
 }
 // Guitar and bass parts for Notes (step 18b) on the same grid, as notes.guitar / notes.bass: the
 // fixture's chords strummed (a strum's strings 6 ms apart, low to high), a line that climbs to the
@@ -774,7 +797,7 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       patch.workerOffline ? { ...WORKER_ONLINE, online: false } : WORKER_ONLINE,
     )
     client.setQueryData(meQuery.queryKey, {
-      ...ME,
+      ...(patch.me ?? ME),
       ...(patch.leftHanded ? { handedness: 'left' as const } : {}),
       ...(patch.ladderFlagOff ? { flags: { 'v1.speed_trainer': false } } : {}),
     })

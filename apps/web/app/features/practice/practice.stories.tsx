@@ -10,6 +10,7 @@ import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { ME_PLUS } from '../story-fixtures'
 import { EditPage } from './edit-page'
 import { GlanceView } from './glance-view'
 import { useKeys } from './keys-store'
@@ -34,6 +35,7 @@ import {
   PIANO_CHORDS,
   PIANO_SUMMARY,
   PIANO_SUMMARY_BELOW_GATE,
+  PIANO_WAIT_NOTES,
   SONG_ID,
   type StoryClip,
   seed,
@@ -43,6 +45,7 @@ import {
   VOCAL_LINE,
   VOCAL_STEMS,
   VOCAL_SUMMARY,
+  WAIT_STOPS,
 } from './practice-story-data'
 
 // The practice screen (27 §3.7) on the contracts' 8-bar Am–F–C–G fixture: the desktop regions at
@@ -575,7 +578,8 @@ export const StemsUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     const line = await canvas.findByText(m['practice.stems_unavailable']())
-    await expect(line).toBeVisible()
+    // The banner fades in (200 ms, 27 §3.7.3): WebKit finds the line before it can be seen.
+    await waitFor(() => expect(line).toBeVisible())
     await expect(canvas.queryByText(/didn't use an analysis/)).toBeNull()
     const banner = line.closest('[data-slot=banner]') as HTMLElement
     await expect(
@@ -1308,7 +1312,7 @@ export const PianoLoop: Story = {
   },
 }
 
-/** Piano options: chords as played or as triads, the voicing and the hands. */
+/** Piano options: the level (as played, or simple: triads on the chart), the voicing and the hands. */
 export const PianoOptions: Story = {
   render: screen(PIANO_KINDS, PIANO),
   globals: { viewport: { value: 'desktop1440' } },
@@ -1320,7 +1324,7 @@ export const PianoOptions: Story = {
     const body = within(canvasElement.ownerDocument.body)
     const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
     // Piano's levels in its profile's order, simplest first like every instrument's.
-    const level = within(popup).getByRole('group', { name: m['practice.chords_level']() })
+    const level = within(popup).getByRole('group', { name: m['practice.level']() })
     await expect(
       within(level)
         .getAllByRole('button')
@@ -1416,8 +1420,8 @@ export const PianoNotesBelowGate: Story = {
   },
 }
 
-/** Piano notes without chords: no chords to show, so the strip holds only Piano options, and only
- * the hands they show (the voicing and the chords' level need chords). */
+/** Piano notes without chords: no chords to show, so the strip holds only Piano options: the level
+ * of the notes and the hands they show (the voicing needs chords). */
 export const PianoNotesWithoutChords: Story = {
   // Hands are a device default, which the Piano options story changes.
   beforeEach: () => usePracticeDefaults.getState().update({ pianoHands: 'both' }),
@@ -1427,20 +1431,175 @@ export const PianoNotesWithoutChords: Story = {
     await userEvent.click(
       await canvas.findByRole(
         'button',
-        { name: 'Piano options: Show hands: Both' },
+        { name: 'Piano options: Show hands: Both · As played' },
         { timeout: 10_000 },
       ),
     )
     const body = within(canvasElement.ownerDocument.body)
     const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
     await expect(within(popup).queryByRole('button', { name: 'Root position' })).toBeNull()
-    await expect(within(popup).queryByRole('button', { name: 'Simple (triads)' })).toBeNull()
+    await expect(within(popup).getByRole('button', { name: 'Simple (triads)' })).toBeInTheDocument()
     await userEvent.click(within(popup).getByRole('button', { name: 'Right' }))
     await waitFor(() =>
       expect(
-        canvas.getByRole('button', { name: 'Piano options: Show hands: Right' }),
+        canvas.getByRole('button', { name: 'Piano options: Show hands: Right · As played' }),
       ).toBeVisible(),
     )
+  },
+}
+
+// "Simple" on the notes (21 V13): the melody over block chords, so other notes fall than as played
+// (not always fewer: sparse comping becomes a steady chord every two beats).
+const pianoSimple = async (canvasElement: HTMLElement) => {
+  const { canvas, element } = await pianoNotes(canvasElement)
+  const played = Number(element.getAttribute('data-notes'))
+  await userEvent.click(
+    await canvas.findByRole('button', { name: /^Piano options/ }, { timeout: 10_000 }),
+  )
+  const body = within(canvasElement.ownerDocument.body)
+  const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
+  await userEvent.click(within(popup).getByRole('button', { name: 'Simple (triads)' }))
+  await waitFor(() => {
+    const simple = Number(element.getAttribute('data-notes'))
+    expect(simple).toBeGreaterThan(0)
+    expect(simple).not.toBe(played)
+  })
+  await userEvent.keyboard('{Escape}')
+  return { canvas, element, played }
+}
+
+/** Piano's level on the falling notes: "Simple" keeps the right hand's melody on quarter and half
+ * notes over block chords from the chord names; "As played" brings every note back. */
+export const PianoNotesSimple: Story = {
+  render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const { canvas, element, played } = await pianoSimple(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: /^Piano options/ }))
+    const body = within(canvasElement.ownerDocument.body)
+    const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
+    await userEvent.click(within(popup).getByRole('button', { name: 'As played' }))
+    await waitFor(() => expect(Number(element.getAttribute('data-notes'))).toBe(played))
+  },
+}
+
+export const PianoNotesSimpleDaylight: Story = {
+  render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    await pianoSimple(canvasElement)
+  },
+}
+
+// A MIDI keyboard for the stories: `requestMIDIAccess` answers with one input, and `press` and
+// `lift` send its note-on and note-off messages. Chromium has no virtual MIDI device to drive
+// (docs/research/web-midi-wait-mode.md), so the browser's own entry point is replaced.
+function storyKeyboard() {
+  const input = Object.assign(new EventTarget(), { name: 'Story keys', state: 'connected' })
+  const access = Object.assign(new EventTarget(), { inputs: new Map([['story', input]]) })
+  const original = Object.getOwnPropertyDescriptor(Navigator.prototype, 'requestMIDIAccess')
+  Object.defineProperty(navigator, 'requestMIDIAccess', {
+    configurable: true,
+    value: async () => access,
+  })
+  const send = (bytes: number[]) =>
+    input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) }))
+  return {
+    press: (pitch: number) => send([0x90, pitch, 80]),
+    // A note-on at velocity 0 and a note-off both lift a key: keyboards send either.
+    lift: (pitch: number) => send(pitch % 2 === 0 ? [0x80, pitch, 0] : [0x90, pitch, 0]),
+    restore: () => {
+      delete (navigator as { requestMIDIAccess?: unknown }).requestMIDIAccess
+      if (original) Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', original)
+    },
+  }
+}
+let keyboard: ReturnType<typeof storyKeyboard> | undefined
+
+const waitStatus = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('[data-slot=wait-status]') as HTMLElement
+
+/** Piano's wait mode (21 V5) on a paid plan, with a MIDI keyboard: "Wait for me" stops the song
+ * at each of the part's 100 stops until its keys are held. The scripted player tries wrong keys
+ * and a chord short of a key first; none of those moves the song on. The 21 V5 acceptance: 100
+ * advances, no false one, each key press restarting the song in under 30 ms. */
+export const PianoWaitMode: Story = {
+  beforeEach: () => {
+    keyboard = storyKeyboard()
+    usePracticeDefaults.getState().update({ pianoHands: 'both', waitAnyOctave: false })
+    return () => keyboard?.restore()
+  },
+  render: screen(PIANO_NOTES_KINDS, { ...PIANO_NOTES, me: ME_PLUS, notes: PIANO_WAIT_NOTES }),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await pianoNotes(canvasElement)
+    const keys = keyboard as NonNullable<typeof keyboard>
+    const { waitStats } = await import('./wait-for-me')
+    Object.assign(waitStats, { advances: 0, lastMs: 0, maxMs: 0 })
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Wait for me' }, { timeout: 10_000 }),
+    )
+    const status = waitStatus(canvasElement)
+    await waitFor(() => expect(status).toHaveTextContent('Listening to Story keys'))
+    // Following the song needs audio that starts without a user gesture: the story runner's
+    // Chromium allows it (vitest.config.ts); WebKit does not, and has no Web MIDI to offer anyway.
+    const probe = new AudioContext()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const audible = probe.state === 'running'
+    await probe.close()
+    if (!audible) return
+    await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
+    const at = () => Number(status.getAttribute('data-next'))
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    for (const [index, pitches] of WAIT_STOPS.entries()) {
+      // The song stops at the next stop and names its keys.
+      await waitFor(() => expect(status.getAttribute('data-expected')).toBe(pitches.join(' ')), {
+        timeout: 10_000,
+        interval: 5,
+      })
+      await expect(at()).toBe(index)
+      // A wrong key, the right keys an octave up, and a chord short of a key: the song stays.
+      const wrong = (pitches[0] ?? 0) + 1
+      keys.press(wrong)
+      keys.lift(wrong)
+      for (const pitch of pitches) keys.press(pitch + 12)
+      for (const pitch of pitches) keys.lift(pitch + 12)
+      for (const pitch of pitches.slice(1)) keys.press(pitch)
+      await frame()
+      for (const pitch of pitches.slice(1)) keys.lift(pitch)
+      await expect(at()).toBe(index)
+      // Its own keys: the song goes on.
+      for (const pitch of pitches) keys.press(pitch)
+      await waitFor(() => expect(at()).toBe(index + 1), { interval: 5 })
+      for (const pitch of pitches) keys.lift(pitch)
+    }
+    await expect(waitStats.advances).toBe(100)
+    await expect(waitStats.maxMs).toBeLessThan(30)
+    // The measurement, for the run's report (21 V5).
+    status.setAttribute('data-slowest-ms', waitStats.maxMs.toFixed(2))
+  },
+}
+
+/** On Free the button is there, locked: it opens the upgrade sheet. */
+export const PianoWaitModeLocked: Story = {
+  beforeEach: () => {
+    keyboard = storyKeyboard()
+    return () => keyboard?.restore()
+  },
+  render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await pianoNotes(canvasElement)
+    await userEvent.click(
+      await canvas.findByRole(
+        'button',
+        { name: 'Wait for me · on Plus and Ultra' },
+        { timeout: 10_000 },
+      ),
+    )
+    const body = within(canvasElement.ownerDocument.body)
+    const sheet = await body.findByRole('dialog', undefined, { timeout: 10_000 })
+    await waitFor(() => expect(sheet).toBeVisible())
   },
 }
 
@@ -1552,6 +1711,41 @@ export const PianoStaffBelowGate: Story = {
     await waitFor(() => expect(region).toBeVisible())
     await expect(canvas.queryByText(m['practice.chords_only_piano']())).toBeNull()
   },
+}
+
+// Bars of the staff never share room: each bar's box ends before the next one in its row starts.
+const barsApart = (region: HTMLElement) => {
+  const boxes = Array.from(region.querySelectorAll<HTMLElement>('[data-slot=bar-target]')).map(
+    (bar) => bar.getBoundingClientRect(),
+  )
+  for (const [i, box] of boxes.entries()) {
+    const next = boxes[i + 1]
+    if (next && Math.abs(next.top - box.top) < 4)
+      expect(next.left).toBeGreaterThanOrEqual(box.right - 1)
+  }
+  return boxes
+}
+
+/** On a phone the staff gives each bar a system of its own, like the tab (27 §3.7.1): four bars a
+ * row were drawn on top of each other at this width. */
+export const PianoStaffPhone: Story = {
+  beforeEach: phone,
+  render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  globals: { ...PHONE_375 },
+  play: async ({ canvasElement }) => {
+    const { region } = await pianoStaff(canvasElement)
+    const boxes = barsApart(region)
+    // One bar a system: every bar starts its own row and is wide enough to read.
+    const rows = new Set(boxes.map((box) => Math.round(box.top)))
+    await expect(rows.size).toBe(boxes.length)
+    // The first bar's box starts after the clef and the key signature.
+    for (const box of boxes) await expect(box.width).toBeGreaterThan(140)
+  },
+}
+
+export const PianoStaffPhoneDaylight: Story = {
+  ...PianoStaffPhone,
+  globals: { appearance: 'light', ...PHONE_375 },
 }
 
 export const PianoStaffDaylight: Story = {

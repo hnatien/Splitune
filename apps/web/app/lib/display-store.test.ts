@@ -90,13 +90,17 @@ describe('stored practice defaults from earlier shapes', () => {
       melodyLabels: 'degrees',
       melodyWindow: 'whole',
     }
-    // What that shape never stored takes today's defaults: Line, and the speed ladder's (s37).
+    // What that shape never stored takes today's defaults: Line, the speed ladder's (s37) and
+    // wait mode's exact keys (step 19).
     expect({ ...DEFAULT_PRACTICE, ...sanitizePractice(before) }).toEqual({
       ...before,
       playhead: 'line',
       ladderNewLoops: false,
       ladderCleanPasses: 3,
+      waitAnyOctave: false,
     })
+    expect(sanitizePractice({ waitAnyOctave: true })).toEqual({ waitAnyOctave: true })
+    expect(sanitizePractice({ waitAnyOctave: 'yes' })).toEqual({})
     expect(sanitizePractice({ ladderNewLoops: true, ladderCleanPasses: 40 })).toEqual({
       ladderNewLoops: true,
       ladderCleanPasses: 20,

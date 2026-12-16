@@ -129,6 +129,8 @@ export function PianoNotes({
       ref={setHost}
       aria-label={m['practice.view_notes']()}
       data-slot="piano-notes"
+      // How many notes the chosen level leaves on the roll (a canvas, so nothing else counts them).
+      data-notes={all.length}
       className={cn(
         'flex min-h-0 flex-1 flex-col overflow-hidden bg-paper px-4 pt-2 pb-3 font-reading text-read-bar-number text-ink motion-safe:animate-in motion-safe:fade-in motion-safe:duration-(--duration-base) motion-safe:ease-enter md:px-8',
         className,
