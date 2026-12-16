@@ -25,8 +25,8 @@ The owner's list across steps; tick items off here. The "Still open" cells below
 - **Visual baselines:** regenerated in s52 from the current screens; look through the changed PNGs once.
 - **s52 deploy:** pushed to `dev` 2026-12-07, which ships migration `0019`; update both worker machines now (old workers ignore host pinning). Decide whether raw uploads and URL videos should expire (R2's 10 GB), and whether an always-on alert for "every worker down" is worth a paid monitor.
 - **Listening by ear:** s07 P1, s28, s29 (Leap v1 vocals head, SW shift averaging), s40a session `s40a-g3-2026-11-20`, s49 (SW vocals).
-- **Owner's songs:** s08 P2/P6 re-run, s22, s24, s25 excerpts on the Mac; s49's timing and the solo pre-run's cost on the Mac.
-- **Decisions:** s23 plan and time budget; s44 VAPID keys (deferred); s25 `v1.drums` in production; s47's open questions (Home photos, song-row music strip, near-black grounds, one bar a system on phones).
+- **Owner's songs:** s08 P2/P6 re-run, s22, s24; s49's timing and the solo pre-run's cost on the Mac.
+- **Decisions:** s23 plan and time budget; s44 VAPID keys (deferred); s47's open questions (Home photos, song-row music strip, near-black grounds, one bar a system on phones).
 
 ## Steps
 | Step | What | State | Still open | Progress-log heading |
@@ -47,7 +47,7 @@ The owner's list across steps; tick items off here. The "Still open" cells below
 | s22 | Guitar accuracy | Done | Owner's own songs (public data only so far); end-to-end check in the app; `chain_sw_becruily` separator (GPU crashed) | Step 22 |
 | s23 | Vocal accuracy | Not started | Needs the owner's OK on plan and time budget | — |
 | s24 | Piano accuracy | Partial | Owner's songs end to end; Notes/Staff screenshots | Step 24 |
-| s25 | Drums end to end (`notes.drums` behind `v1.drums`) | Partial | Owner's excerpts on the Mac; grid/staff screenshots; `v1.drums` on in production; DrumSep kit split (moved to s30) | Step 25 |
+| s25 | Drums end to end (`notes.drums`; `v1.drums` on by default since 2026-12-17) | Done | Production gets it with the next push of `dev`. DrumSep kit split is s30 | Step 25; W1: drums released |
 | s28 | Separation evaluation on real-song conditions | Partial | Listening ratings (owner) | Step 28 |
 | s29 | Separation improvements | Partial | Vocals head (Leap v1) and SW shift averaging proposed, pending the owner's listening session; Phase 7 (DrumSep 5- vs 6-stem) left to s30 | Step 29 |
 | s30 | Drum-kit pieces: kick/snare/toms/cymbals stems, piece channels, lane focus | Not started | Phase 4 (UI) needs a doc 27 design first | — |

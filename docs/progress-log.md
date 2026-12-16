@@ -744,7 +744,7 @@ Asked for by the owner: a page a learner can skim in a minute, with no scroll-dr
 
 **Open:** the full story run is not green every time, in practice stories this change does not touch. `fix` › Long Chord Names (WebKit) compares 1172.0001 with 1172; `loop` › Docked (WebKit) asks for its heading while the panel is still fading in; seven more failed once in Chromium under load and passed on their own.
 
-## 2026-12-17 — Every instrument opens in onboarding; "Early access" retired (done, not merged)
+## 2026-12-17 — Every instrument opens in onboarding; "Early access" retired (done, on `dev` as `07f8156`)
 Branch `impl/onboarding-all-instruments` from `dev` (`50bc2eb`), worktree `.claude/worktrees/onboarding-all-instruments`. Asked for by the owner after an audit of each instrument end to end.
 
 **Built**
@@ -754,4 +754,26 @@ Branch `impl/onboarding-all-instruments` from `dev` (`50bc2eb`), worktree `.clau
 
 **Kept on purpose:** drums' detail text and note 1 still say the drum grid and staff are behind a switch: `v1.drums` defaults off and is not on in production yet (status s25).
 
-**Verified:** `pnpm check static`; web unit tests (472); Chromium stories for onboarding, Home and the support pages (60, a new `SetupWithoutOwnExamples`); looked at /start at 1440 px and 375 px and /instruments at 1440 px. Not run: the test half of `pnpm check` (Docker was not running), WebKit stories.
+**Verified:** `pnpm check static`; web unit tests (472); Chromium stories for onboarding, Home and the support pages (60, a new `SetupWithoutOwnExamples`); looked at /start at 1440 px and 375 px and /instruments at 1440 px. On `dev` (2026-12-17): the full `pnpm check` passed with the compose stack up (the `pg-dump` test skipped: no PostgreSQL 18 client on PATH); the worktree and its branch are removed. Not run: WebKit stories.
+
+## 2026-12-17 — W1: drums released (`v1.drums` on by default)
+First workstream of "finish every instrument". On `dev`, no worktree (the owner waived the rule for this task).
+
+**Decision:** `FLAGS['v1.drums'].default` is `true`, so a deploy turns drums on with no database row; a `feature_flags` row set to false is the kill switch. Rejected: a production `feature_flags` row (needs the production database, which this task may not touch). Basis: s25's P2d gate (0.838 item-mean onset F1, gate 0.80) plus the end-to-end check below.
+
+**End-to-end check** (s25's open item), on this PC's workers (RTX 3060, `pnpm dev:all`), each file through the app's own Add song dialog with a fresh account (`apps/web/scripts/real-songs.mjs`, new: `upload`, `shots`, `stats`). Six excerpts: three MUSDB18-HQ test windows (rock, electronic, metal) and three MDB Drums full mixes (cool jazz with brushes, disco, reggae). All six finished `done`, all opened on `drum_grid` with Grid / Staff / Chords, none fell to chords, no page error in 24 screenshot passes (Dark and Light, 1440 px and 390 px; Grid, Staff and Chords at Main groove, Simplified and As played on desktop). Numbers: `docs/research/evidence/2026-12-17-drums/stats.md` (mean confidence 0.817–0.921, low share ≤ 1 %, 96–1054 hits; analysis 10–55 s, the 55 s one with nothing cached). Ten screenshots are tracked beside it; the full set stays local in `all/`.
+
+**Fixed:** on a phone a short pickup bar's "Pickup" label ran into bar 1's number in the drum grid; a bar label now gives way when it would reach the next bar's (`barLabelFits`, `packages/notation`).
+
+**Seen, not changed**
+- The cool-jazz excerpt (56 BPM, brushes) gets bars of 2/4, 3/4 and 4/4: the beat tracker's reading of swing at that tempo, not a drum fault. The hits themselves pass the gate (0.842).
+- Phones have no level control in any score view (guitar and bass too): it lives in the strip the phone layout leaves out, and the phone Tools sheet is s43.
+- The hi-hat, cymbal and tom pieces are guesses by design (5 classes): 36–75 % of hits are `approximate` and drawn dashed. s30 (kit pieces) is the way out.
+
+**Copy made true in the same change:** Instruments (`instruments.detail_drums`, note 1 now says the five groups and the guessed pieces), `how.step_3_body` names the drum grid, README's drums row. Help already said drums are ready.
+
+**Verified:** `pnpm check` (the `pg-dump` test skipped: no PostgreSQL 18 client on PATH); the API tests that pinned the off default now expect the drums stage (`song-level`, `analyses`, `pipeline`: one more job, `notes.drums` with a soft edge on beats, `drum_grid` in `part_views`); `pytest -m models -k drums` (2 passed, CUDA); the support-pages stories in Chromium (20); the production build and the practice budget (314.9 of 320 KB). Not run: WebKit stories, e2e.
+
+**Tooling:** the story runner's port (63315) sat in a range Windows reserved when Docker started (`listen EACCES`); `STORIES_BROWSER_PORT=<free port>` moves it (`apps/web/vitest.config.ts`).
+
+**Owner, after the push:** update the workers (`git pull`, `pnpm workers restart`); no migration, no new weights.

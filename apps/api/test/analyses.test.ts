@@ -183,6 +183,7 @@ describe('POST /v1/analyses', () => {
       'notes.guitar',
       'notes.bass',
       'notes.piano',
+      'notes.drums',
       'notes.vocals',
       'sections',
       'finalize',
@@ -197,6 +198,8 @@ describe('POST /v1/analyses', () => {
       'notes.guitar': { hard: ['decode'], soft: ['stem_post'] },
       'notes.bass': { hard: ['decode'], soft: ['stem_post'] },
       'notes.piano': { hard: ['decode'], soft: ['stem_post'] },
+      // Drums also wait for the beats: their kit choices read the bar starts.
+      'notes.drums': { hard: ['decode'], soft: ['stem_post', 'beats'] },
       'notes.vocals': { hard: ['decode'], soft: ['stem_post'] },
       sections: { hard: ['decode', 'beats'], soft: ['stem_post'] },
       finalize: {
@@ -211,6 +214,7 @@ describe('POST /v1/analyses', () => {
           'notes.guitar',
           'notes.bass',
           'notes.piano',
+          'notes.drums',
           'notes.vocals',
           'sections',
         ],
@@ -257,6 +261,7 @@ describe('POST /v1/analyses', () => {
         'notes.guitar': key('notes.guitar.json'),
         'notes.bass': key('notes.bass.json'),
         'notes.piano': key('notes.piano.json'),
+        'notes.drums': key('notes.drums.json'),
         'notes.vocals': key('notes.vocals.json'),
         sections: key('sections.json'),
       },
@@ -269,7 +274,7 @@ describe('POST /v1/analyses', () => {
         'render.bass': `u/${aliceId}/a/${id}/v1/render/bass.alphatex`,
       },
       params: {
-        instruments: ['guitar', 'bass', 'piano', 'vocals'],
+        instruments: ['guitar', 'bass', 'piano', 'drums', 'vocals'],
         profile: 'full',
         scope: 'song',
       },
@@ -286,7 +291,7 @@ describe('POST /v1/analyses', () => {
 
     const again = await analyse(songId, 'full')
     expect(again.analysis_id).toBe(id)
-    expect(await jobsOf(id)).toHaveLength(12)
+    expect(await jobsOf(id)).toHaveLength(13)
 
     const detail = await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))
     expect(detail).toMatchObject({
@@ -300,7 +305,7 @@ describe('POST /v1/analyses', () => {
       artefacts: [],
       finished_at: null,
     })
-    expect(Object.values(detail.stages)).toHaveLength(12)
+    expect(Object.values(detail.stages)).toHaveLength(13)
     expect(new Set(Object.values(detail.stages).map((s) => s.status))).toEqual(new Set(['pending']))
     const song = await json(await alice.request('GET', `/v1/songs/${songId}`))
     expect(song).toMatchObject({ status: 'analysing', latest_analysis: { id } })
@@ -346,6 +351,7 @@ describe('POST /v1/analyses', () => {
       'notes.guitar',
       'notes.bass',
       'notes.piano',
+      'notes.drums',
       'notes.vocals',
       'sections',
       'finalize',
@@ -663,7 +669,7 @@ describe('DELETE /v1/songs/{id}', () => {
   it('takes the queued jobs with it and cleans up now and again later', async () => {
     const { songId } = await uploadedSong()
     const { analysis_id: id } = await analyse(songId, 'full')
-    expect(await jobsOf(id)).toHaveLength(12)
+    expect(await jobsOf(id)).toHaveLength(13)
     expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
     expect(await jobsOf(id)).toEqual([])
     const { rows } = await sql(

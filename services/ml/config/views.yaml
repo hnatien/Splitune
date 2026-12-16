@@ -4,8 +4,8 @@
 version: 1
 
 # D11: instruments with note-exact notation in the current release (MVP: guitar, bass; V4 piano;
-# step 25 drums). Drums are behind `v1.drums`: without it the API plans no notes.drums, so drums stay
-# chords_only (notes_unavailable) whatever this list says.
+# step 25 drums). `v1.drums` is on by default since 2026-12-17; a `feature_flags` row that turns it off
+# makes the API plan no notes.drums, and drums are then chords_only (notes_unavailable).
 notation_supported: [guitar, bass, piano, drums]
 
 # Rule 3: rough stem and more than this share of low-band notes → chords_only.

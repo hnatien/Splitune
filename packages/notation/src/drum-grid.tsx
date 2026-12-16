@@ -82,6 +82,10 @@ const PIECE_LETTER: Readonly<Record<number, string>> = {
 /** The playhead's share of the width from the left (scrolling mode). */
 export const PLAYHEAD_AT = 0.25
 
+/** Whether a bar's label, drawn 3 px after its line, ends clear of the next bar's label, which
+ * starts `room` px further on. */
+export const barLabelFits = (labelWidth: number, room: number) => 3 + labelWidth + 6 <= room
+
 /** The seconds in view: `span` around the playhead, or a page with reduced motion. */
 export function gridWindow(
   now: number,
@@ -147,14 +151,18 @@ function draw(
   context.globalAlpha = 1
   context.font = `${theme.barNumberPx}px ${theme.family}`
   context.textBaseline = 'top'
-  for (const bar of bars) {
-    if (bar.t < start || bar.t > end) continue
+  const shown = bars.filter((bar) => bar.t >= start && bar.t <= end)
+  shown.forEach((bar, i) => {
     const at = Math.round(x(bar.t))
     context.fillStyle = theme.staff
     context.fillRect(at - 1, top, 2, h - top)
+    // A label that would run into the next bar's (a short pickup on a phone) gives way to it.
+    const next = shown[i + 1]
+    const room = next ? Math.round(x(next.t)) - at : Number.POSITIVE_INFINITY
+    if (!barLabelFits(context.measureText(bar.label).width, room)) return
     context.fillStyle = theme.barLabel
     context.fillText(bar.label, at + 3, 2)
-  }
+  })
 
   const size = Math.max(8, Math.min(22, laneH * 0.55, (w / span) * 0.09))
   const letterPx = Math.max(9, Math.min(14, size * 0.7))

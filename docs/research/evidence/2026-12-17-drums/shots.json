@@ -1,0 +1,530 @@
+[
+  {
+    "run": "musdb-angels-rock",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-angels-rock--desktop-dark--grid--main-groove.png",
+      "musdb-angels-rock--desktop-dark--grid--simplified.png",
+      "musdb-angels-rock--desktop-dark--grid--as-played.png",
+      "musdb-angels-rock--desktop-dark--staff--main-groove.png",
+      "musdb-angels-rock--desktop-dark--staff--simplified.png",
+      "musdb-angels-rock--desktop-dark--staff--as-played.png",
+      "musdb-angels-rock--desktop-dark--chords--main-groove.png",
+      "musdb-angels-rock--desktop-dark--chords--simplified.png",
+      "musdb-angels-rock--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-angels-rock",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-angels-rock--desktop-light--grid--main-groove.png",
+      "musdb-angels-rock--desktop-light--grid--simplified.png",
+      "musdb-angels-rock--desktop-light--grid--as-played.png",
+      "musdb-angels-rock--desktop-light--staff--main-groove.png",
+      "musdb-angels-rock--desktop-light--staff--simplified.png",
+      "musdb-angels-rock--desktop-light--staff--as-played.png",
+      "musdb-angels-rock--desktop-light--chords--main-groove.png",
+      "musdb-angels-rock--desktop-light--chords--simplified.png",
+      "musdb-angels-rock--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-angels-rock",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-angels-rock--phone-dark--grid.png",
+      "musdb-angels-rock--phone-dark--staff.png",
+      "musdb-angels-rock--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-angels-rock",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-angels-rock--phone-light--grid.png",
+      "musdb-angels-rock--phone-light--staff.png",
+      "musdb-angels-rock--phone-light--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-am-contra-electronic",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-am-contra-electronic--desktop-dark--grid--main-groove.png",
+      "musdb-am-contra-electronic--desktop-dark--grid--simplified.png",
+      "musdb-am-contra-electronic--desktop-dark--grid--as-played.png",
+      "musdb-am-contra-electronic--desktop-dark--staff--main-groove.png",
+      "musdb-am-contra-electronic--desktop-dark--staff--simplified.png",
+      "musdb-am-contra-electronic--desktop-dark--staff--as-played.png",
+      "musdb-am-contra-electronic--desktop-dark--chords--main-groove.png",
+      "musdb-am-contra-electronic--desktop-dark--chords--simplified.png",
+      "musdb-am-contra-electronic--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-am-contra-electronic",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-am-contra-electronic--desktop-light--grid--main-groove.png",
+      "musdb-am-contra-electronic--desktop-light--grid--simplified.png",
+      "musdb-am-contra-electronic--desktop-light--grid--as-played.png",
+      "musdb-am-contra-electronic--desktop-light--staff--main-groove.png",
+      "musdb-am-contra-electronic--desktop-light--staff--simplified.png",
+      "musdb-am-contra-electronic--desktop-light--staff--as-played.png",
+      "musdb-am-contra-electronic--desktop-light--chords--main-groove.png",
+      "musdb-am-contra-electronic--desktop-light--chords--simplified.png",
+      "musdb-am-contra-electronic--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-am-contra-electronic",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-am-contra-electronic--phone-dark--grid.png",
+      "musdb-am-contra-electronic--phone-dark--staff.png",
+      "musdb-am-contra-electronic--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-am-contra-electronic",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-am-contra-electronic--phone-light--grid.png",
+      "musdb-am-contra-electronic--phone-light--staff.png",
+      "musdb-am-contra-electronic--phone-light--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-hollow-ground-metal",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-hollow-ground-metal--desktop-dark--grid--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-dark--grid--simplified.png",
+      "musdb-hollow-ground-metal--desktop-dark--grid--as-played.png",
+      "musdb-hollow-ground-metal--desktop-dark--staff--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-dark--staff--simplified.png",
+      "musdb-hollow-ground-metal--desktop-dark--staff--as-played.png",
+      "musdb-hollow-ground-metal--desktop-dark--chords--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-dark--chords--simplified.png",
+      "musdb-hollow-ground-metal--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-hollow-ground-metal",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-hollow-ground-metal--desktop-light--grid--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-light--grid--simplified.png",
+      "musdb-hollow-ground-metal--desktop-light--grid--as-played.png",
+      "musdb-hollow-ground-metal--desktop-light--staff--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-light--staff--simplified.png",
+      "musdb-hollow-ground-metal--desktop-light--staff--as-played.png",
+      "musdb-hollow-ground-metal--desktop-light--chords--main-groove.png",
+      "musdb-hollow-ground-metal--desktop-light--chords--simplified.png",
+      "musdb-hollow-ground-metal--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-hollow-ground-metal",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-hollow-ground-metal--phone-dark--grid.png",
+      "musdb-hollow-ground-metal--phone-dark--staff.png",
+      "musdb-hollow-ground-metal--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "musdb-hollow-ground-metal",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "musdb-hollow-ground-metal--phone-light--grid.png",
+      "musdb-hollow-ground-metal--phone-light--staff.png",
+      "musdb-hollow-ground-metal--phone-light--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-cooljazz-brushes",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-cooljazz-brushes--desktop-dark--grid--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-dark--grid--simplified.png",
+      "mdb-cooljazz-brushes--desktop-dark--grid--as-played.png",
+      "mdb-cooljazz-brushes--desktop-dark--staff--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-dark--staff--simplified.png",
+      "mdb-cooljazz-brushes--desktop-dark--staff--as-played.png",
+      "mdb-cooljazz-brushes--desktop-dark--chords--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-dark--chords--simplified.png",
+      "mdb-cooljazz-brushes--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-cooljazz-brushes",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-cooljazz-brushes--desktop-light--grid--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-light--grid--simplified.png",
+      "mdb-cooljazz-brushes--desktop-light--grid--as-played.png",
+      "mdb-cooljazz-brushes--desktop-light--staff--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-light--staff--simplified.png",
+      "mdb-cooljazz-brushes--desktop-light--staff--as-played.png",
+      "mdb-cooljazz-brushes--desktop-light--chords--main-groove.png",
+      "mdb-cooljazz-brushes--desktop-light--chords--simplified.png",
+      "mdb-cooljazz-brushes--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-cooljazz-brushes",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-cooljazz-brushes--phone-dark--grid.png",
+      "mdb-cooljazz-brushes--phone-dark--staff.png",
+      "mdb-cooljazz-brushes--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-cooljazz-brushes",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-cooljazz-brushes--phone-light--grid.png",
+      "mdb-cooljazz-brushes--phone-light--staff.png",
+      "mdb-cooljazz-brushes--phone-light--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-disco",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-disco--desktop-dark--grid--main-groove.png",
+      "mdb-disco--desktop-dark--grid--simplified.png",
+      "mdb-disco--desktop-dark--grid--as-played.png",
+      "mdb-disco--desktop-dark--staff--main-groove.png",
+      "mdb-disco--desktop-dark--staff--simplified.png",
+      "mdb-disco--desktop-dark--staff--as-played.png",
+      "mdb-disco--desktop-dark--chords--main-groove.png",
+      "mdb-disco--desktop-dark--chords--simplified.png",
+      "mdb-disco--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-disco",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-disco--desktop-light--grid--main-groove.png",
+      "mdb-disco--desktop-light--grid--simplified.png",
+      "mdb-disco--desktop-light--grid--as-played.png",
+      "mdb-disco--desktop-light--staff--main-groove.png",
+      "mdb-disco--desktop-light--staff--simplified.png",
+      "mdb-disco--desktop-light--staff--as-played.png",
+      "mdb-disco--desktop-light--chords--main-groove.png",
+      "mdb-disco--desktop-light--chords--simplified.png",
+      "mdb-disco--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-disco",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-disco--phone-dark--grid.png",
+      "mdb-disco--phone-dark--staff.png",
+      "mdb-disco--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-disco",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-disco--phone-light--grid.png",
+      "mdb-disco--phone-light--staff.png",
+      "mdb-disco--phone-light--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-reggae",
+    "size": "desktop",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-reggae--desktop-dark--grid--main-groove.png",
+      "mdb-reggae--desktop-dark--grid--simplified.png",
+      "mdb-reggae--desktop-dark--grid--as-played.png",
+      "mdb-reggae--desktop-dark--staff--main-groove.png",
+      "mdb-reggae--desktop-dark--staff--simplified.png",
+      "mdb-reggae--desktop-dark--staff--as-played.png",
+      "mdb-reggae--desktop-dark--chords--main-groove.png",
+      "mdb-reggae--desktop-dark--chords--simplified.png",
+      "mdb-reggae--desktop-dark--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-reggae",
+    "size": "desktop",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-reggae--desktop-light--grid--main-groove.png",
+      "mdb-reggae--desktop-light--grid--simplified.png",
+      "mdb-reggae--desktop-light--grid--as-played.png",
+      "mdb-reggae--desktop-light--staff--main-groove.png",
+      "mdb-reggae--desktop-light--staff--simplified.png",
+      "mdb-reggae--desktop-light--staff--as-played.png",
+      "mdb-reggae--desktop-light--chords--main-groove.png",
+      "mdb-reggae--desktop-light--chords--simplified.png",
+      "mdb-reggae--desktop-light--chords--as-played.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-reggae",
+    "size": "phone",
+    "theme": "dark",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-reggae--phone-dark--grid.png",
+      "mdb-reggae--phone-dark--staff.png",
+      "mdb-reggae--phone-dark--chords.png"
+    ],
+    "errors": []
+  },
+  {
+    "run": "mdb-reggae",
+    "size": "phone",
+    "theme": "light",
+    "views": [
+      "Grid",
+      "Staff",
+      "Chords"
+    ],
+    "banner": [
+      ""
+    ],
+    "shots": [
+      "mdb-reggae--phone-light--grid.png",
+      "mdb-reggae--phone-light--staff.png",
+      "mdb-reggae--phone-light--chords.png"
+    ],
+    "errors": []
+  }
+]

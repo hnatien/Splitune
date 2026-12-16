@@ -25,7 +25,7 @@ The agent works on a new branch `impl/NN-<name>` from the latest `dev`. When it 
 | s20 | `s20-v1-mic-offline-export-native.md` — P5, tuner, mic scoring, offline, export, lyrics, sideload | s18 recommended | — |
 | s23 | `s23-vocal-accuracy.md` — vocal test set, f0 curve, calibrated notes, curve in the Melody view (**stops for the owner's OK on plan and time budget**) | — | — |
 | s24 | `s24-piano-accuracy.md` — built; the owner's songs end to end and screenshots are left | — | — |
-| s25 | `s25-drums.md` — built; the owner's excerpts, screenshots and the production flag are left | — | — |
+| s25 | `s25-drums.md` — done (2026-12-17: end-to-end check, `v1.drums` on by default); kept for s30's reference | — | — |
 | s28 | `s28-separation-evaluation.md` — built; listening ratings are left (owner) | — | — |
 | s29 | `s29-separation-improvements.md` — built; the owner's listening session decides the vocals head and SW shift averaging | — | — |
 | s30 | `s30-drum-kit-pieces.md` — kick/snare/toms/cymbals stems (DrumSep 5- vs 6-stem), piece channels on the mixer (designed in doc 27 first), lane focus (**stops for the owner's OK on plan, storage, external code and the production flag**) | — | steps changing the separation map |

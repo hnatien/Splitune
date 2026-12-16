@@ -50,7 +50,7 @@ instruments:
     # Step 25 P2d (eval/results/p2d): ADTOF Frame_RNN (5 classes) on the drum stem brought to
     # -17 dBFS RMS, per-class thresholds (BD SD TT HH CY) tuned on the P2d items (2-fold
     # cross-validated onset F1 0.826 vs 0.793 published), confidence = margin over the class
-    # threshold. Scheduled only while `v1.drums` is on (apps/api/src/pipeline.ts).
+    # threshold. Scheduled while `v1.drums` is on, its default since 2026-12-17 (apps/api/src/pipeline.ts).
     transcriber: adtof
     params:
       input_rms_db: -17
