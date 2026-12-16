@@ -55,3 +55,8 @@ apps/web/app/routeTree.gen.ts
 # s47 redesign evidence: bulk screenshots stay local (about 150 MB a set)
 docs/design/s47-before/
 docs/design/s47-after/
+
+# Real-song evidence (apps/web/scripts/real-songs.mjs): every screenshot and the local sessions stay
+# local; the chosen screenshots and the stats beside them are tracked
+docs/research/evidence/*/all/
+docs/research/evidence/*/runs.json

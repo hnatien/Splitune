@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   Beats,
   Chords,
+  DrumNotes,
   JobEvent,
   Notes,
   Presence,
@@ -168,6 +169,7 @@ const NEEDS: Record<string, string[]> = {
   'notes.guitar': ['decode', 'stem_post'],
   'notes.bass': ['decode', 'stem_post'],
   'notes.piano': ['decode', 'stem_post'],
+  'notes.drums': ['decode', 'stem_post', 'beats'],
   'notes.vocals': ['decode', 'stem_post'],
   sections: ['decode', 'beats', 'stem_post'],
   finalize: [
@@ -179,6 +181,7 @@ const NEEDS: Record<string, string[]> = {
     'notes.guitar',
     'notes.bass',
     'notes.piano',
+    'notes.drums',
     'notes.vocals',
     'sections',
   ],
@@ -196,6 +199,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   'notes.guitar': Notes,
   'notes.bass': Notes,
   'notes.piano': Notes,
+  'notes.drums': DrumNotes,
   'notes.vocals': Notes,
   summary: Summary,
   'tab.guitar': Tab,
@@ -271,6 +275,7 @@ describe('analysis pipeline with mock-mode workers', () => {
         'notes.guitar',
         'notes.bass',
         'notes.piano',
+        'notes.drums',
         'notes.vocals',
         'sections',
         'finalize',
@@ -337,7 +342,13 @@ describe('analysis pipeline with mock-mode workers', () => {
       {
         requested_instrument: null,
         recommended_view: 'tab',
-        part_views: { guitar: 'tab', bass: 'tab', piano: 'roll', vocals: 'chords_only' },
+        part_views: {
+          guitar: 'tab',
+          bass: 'tab',
+          piano: 'roll',
+          drums: 'drum_grid',
+          vocals: 'chords_only',
+        },
       },
     ])
     const libraryView = async () => {

@@ -16,7 +16,7 @@ The owner's decision of 2026-11-28: a learner adds a song once, Splitune works o
 - **The practice screen opens only when the whole analysis has finished** (owner's decision, 2026-11-28). Until then the song shows its progress and nothing to play: no early chords, no source audio, no part arriving before the others. This replaces the progressive states of docs 12, 13 and 27.
 - **Switching a part is a client action.** The stems are already decoded and the artefacts already listed, so the switch changes which notes, tab and "Your part" channel are shown. Position, speed, loop and clips stay.
 - **A song is one row per audio**, with `songs.instrument` meaning "the part open now". Loops and clips belong to the song; the view and the mix are remembered per part.
-- **"Every part" means the five parts with a notes stage.** The `other` stem (strings, brass, synths) plays in the mixer and has no notation. Drums stay behind `v1.drums`.
+- **"Every part" means the five parts with a notes stage.** The `other` stem (strings, brass, synths) plays in the mixer and has no notation. Drums stay behind `v1.drums`, which is on by default since 2026-12-17.
 - **Cost:** separation time is unchanged for guitar, bass, piano and drums learners (they run SW today). The added time is the other parts' notes stages, to be measured against a +30 % budget (§8). Storage per analysis drops by one stem (no mix-minus).
 
 ## 1. What exists (verified at `2c6a3a1`)

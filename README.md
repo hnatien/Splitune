@@ -165,7 +165,7 @@ Your hands stay on the instrument.
 | **Guitar** | Tab, chords and the Notes view | Ready |
 | **Bass** | Tab and the Notes view | Ready |
 | **Piano** | Notes falling onto the keys, a grand staff or a chord chart | Ready |
-| **Drums** | Its stem and the song's chords; the hits as a grid or drum staff once switched on | Ready |
+| **Drums** | The hits as a grid or on a drum staff, in full or as the main groove | Ready |
 | **Vocals** | The sung melody line, shown when you ask; it opens on the chords | Melody view |
 
 Every part gets its own stem, the song's beat and its chords.

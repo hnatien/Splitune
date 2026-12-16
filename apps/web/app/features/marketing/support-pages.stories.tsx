@@ -86,7 +86,7 @@ const playInstruments: Play = async ({ canvasElement }) => {
   await expect(marks.length).toBeGreaterThan(0)
   await expect(marks[0]).toHaveAttribute('href', '#note-1')
   await expect(canvasElement.ownerDocument.getElementById('note-1')).toHaveTextContent(
-    /^Drum transcription is behind a switch/,
+    /^Drum hits are heard in five groups/,
   )
   // The limits are the importer's own: 20 minutes and 500 MB.
   await expect(main.getByText('Up to 20 minutes')).toBeVisible()

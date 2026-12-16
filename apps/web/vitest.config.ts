@@ -21,7 +21,17 @@ import viteConfig from './vite.base.ts'
 // machine's Vite server through Playwright's loopback tunnel; `test:stories` (scripts/stories.mjs)
 // starts one in the Linux Playwright image when the local build cannot play, and the project's
 // global setup (scripts/stories-webkit.mjs) stops a direct run that could only time out.
-const { PW_WEBKIT_WS_ENDPOINT: webkitEndpoint, CI: ci } = process.env
+const {
+  PW_WEBKIT_WS_ENDPOINT: webkitEndpoint,
+  CI: ci,
+  STORIES_BROWSER_PORT: browserPort,
+} = process.env
+
+// Vitest serves the browser tests on 63315. On Windows that port can sit in a range Hyper-V
+// reserved at boot (`netsh interface ipv4 show excludedportrange protocol=tcp`), and listening
+// then fails with EACCES: STORIES_BROWSER_PORT names another base port (WebKit takes the next one).
+const apiPort = (offset: number) =>
+  browserPort ? { api: { port: Number(browserPort) + offset } } : {}
 
 // The fix-flow story's redraw bound (12 §10: 150 ms). GitHub's runners measured 152–225 ms in
 // WebKit and 198 ms in Chromium where the Mac measures 30–90 ms, so in CI the story guards at
@@ -45,6 +55,7 @@ const stories = (
   test: {
     name,
     sequence: { groupOrder: order },
+    ...apiPort(browser === 'webkit' ? 1 : 0),
     ...(maxWorkers ? { maxWorkers } : {}),
     ...(browser === 'webkit' ? { globalSetup: ['./scripts/stories-webkit.mjs'] } : {}),
     browser: {

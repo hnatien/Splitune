@@ -242,7 +242,7 @@ Code: `services/ml/packages/stage_notes` (`notes.guitar|bass|vocals`), `services
   - **Inputs:** `beats` is an optional input (the downbeats for the crash/ride default) and a soft dependency, with `separation` and `stems`.
   - **Speed:** about 0.1 s per 30 s on the RTX 3060.
   - **Cache:** the params (`notes.personal.yaml` `instruments.drums`: thresholds, peak-picking windows, `crash_gap_s`), the calibration table and whether downbeats were read are in its key. It is a new stage, so no existing cache changes.
-- **Orchestration:** the API plans `notes.drums` for a drums analysis only while the `v1.drums` flag is on. Finalize reads `notes.drums` as `DrumNotes`, scores the hits' confidence like notes for the view rule, and writes no render. Like the piano roll, the web builds the drum score from the hits and the beats (music-core), so corrections and levels apply in the browser.
+- **Orchestration:** the API plans `notes.drums` for a drums analysis only while the `v1.drums` flag is on (its default since 2026-12-17). Finalize reads `notes.drums` as `DrumNotes`, scores the hits' confidence like notes for the view rule, and writes no render. Like the piano roll, the web builds the drum score from the hits and the beats (music-core), so corrections and levels apply in the browser.
 
 ## Implementation notes (step 22, 2026-10-29)
 Code: `services/ml/packages/stage_notes/src/stage_notes/{guitab,tuning,bends,strings,stage,transcribers}.py`, `services/ml/config/{notes.personal,views}.yaml`, `services/ml/config/calibration/guitab-e25@1.1.1-e25.guitar.json`, `compliance/register/models/guitab-e25.yaml`, `services/ml/eval/{p2g,p2g_strings,p2g_finetune}.py`.

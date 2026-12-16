@@ -91,15 +91,17 @@ describe('song-level analyses', () => {
   it('plans around the current part when the request names no instrument', async () => {
     const songId = await uploadedSong('drums')
     const rows = await jobsOf(await analyse({ song_id: songId, type: 'full' }))
-    // v1.drums is off: drums get no notes stage, but the current part is still summarized first.
-    expect(rows.map((r) => r.kind)).not.toContain('notes.drums')
+    // v1.drums is on by default: drums get their notes stage, and the current part is summarized first.
+    expect(rows.map((r) => r.kind)).toContain('notes.drums')
     expect(rows.at(-1)?.payload.params).toEqual({
       instruments: ['drums', 'guitar', 'bass', 'piano', 'vocals'],
       profile: 'full',
       scope: 'song',
     })
-    // No stage transcribes the mixture when separation fails: the current part has none.
-    expect(rows.filter((r) => r.payload.params['required'] === true)).toEqual([])
+    // Only the current part's stage transcribes the mixture when separation fails.
+    expect(rows.filter((r) => r.payload.params['required'] === true).map((r) => r.kind)).toEqual([
+      'notes.drums',
+    ])
     expect(Object.keys(rows.at(-1)?.payload.outputs ?? {}).sort()).toEqual([
       'render.bass',
       'render.guitar',
@@ -139,7 +141,7 @@ describe('song-level analyses', () => {
     expect(byKind.get('separate')?.params).toEqual({ scope: 'song', part: 'bass' })
     expect(byKind.get('notes.bass')?.params).toEqual({ required: true })
     expect(byKind.get('finalize')?.params).toEqual({
-      instruments: ['bass', 'guitar', 'piano', 'vocals'],
+      instruments: ['bass', 'guitar', 'piano', 'drums', 'vocals'],
       profile: 'full',
       scope: 'song',
     })
@@ -157,7 +159,7 @@ describe('song-level analyses', () => {
     const rows = await jobsOf(id)
     expect(rows[0]?.kind).toBe('url_import')
     expect(rows.at(-1)?.payload.params).toEqual({
-      instruments: ['piano', 'guitar', 'bass', 'vocals'],
+      instruments: ['piano', 'guitar', 'bass', 'drums', 'vocals'],
       profile: 'full',
       scope: 'song',
     })
