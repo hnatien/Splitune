@@ -56,17 +56,20 @@ const PICTURE = 'px-5 pt-8 sm:px-10 sm:pt-12 lg:px-14 lg:pt-16'
 function Figure({
   label,
   seconds,
+  opens,
   status,
   children,
 }: {
   label: string
   seconds: number
+  /** Where its story begins: the first instant its finished picture has gone. */
+  opens: number
   status: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <div className={cn(TILE, 'bg-panel [--paper:var(--panel)]')}>
-      <Loop seconds={seconds}>
+      <Loop seconds={seconds} opens={opens}>
         <Still label={label} className={PICTURE}>
           {children}
         </Still>
@@ -256,6 +259,7 @@ export function BringFigure() {
     <Figure
       label={m['how.bring_alt']()}
       seconds={BRING_S}
+      opens={BRING.clear + FADE}
       status={
         <Move track={absent(BRING.clear, BRING.named)} className="flex gap-3">
           <span className="text-foreground">{m['home.still_title']()}</span>
@@ -343,6 +347,7 @@ export function SplitFigure() {
     <Figure
       label={m['how.split_alt']()}
       seconds={SPLIT_S}
+      opens={SPLIT.whole + FADE}
       status={
         <>
           <Move track={absent(SPLIT.without, SPLIT.alone)} className="text-foreground">
@@ -479,6 +484,7 @@ export function WriteFigure() {
     <Figure
       label={m['how.write_alt']()}
       seconds={WRITE_S}
+      opens={WRITE.clear + 0.1 + FADE}
       status={
         <>
           <Move track={absent(WRITE.clear, WRITE.to)} className="text-foreground">
