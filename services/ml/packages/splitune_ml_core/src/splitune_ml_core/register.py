@@ -34,6 +34,8 @@ WEIGHTS_DIRS = {
     "pm2s-hand-part": "pm2s",
     "yourmt3-moe": "yourmt3",
     "adtof-frame-rnn": "adtof",
+    "rmvpe": "rmvpe",
+    "game-small": "game-small",
     "panns-cnn14": "panns",
     "guitab-e25": "guitab",
     "allin1": "allin1",

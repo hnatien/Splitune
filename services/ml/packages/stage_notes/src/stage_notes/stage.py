@@ -35,6 +35,7 @@ from stage_separation import dsp
 from stage_separation.stem_post import load_raw
 
 from . import strings, transcribers, tuning
+from .f0 import Curve
 from .lowband import low_band_energy
 
 MIXTURE = "mixture"
@@ -149,6 +150,16 @@ def uses_string_classifier(instrument: str, transcriber: str, params: dict[str, 
     return uses_string_cue(instrument, params) and transcriber not in OWN_STRING_PROBS
 
 
+def f0_track(curve: Curve) -> dict[str, Any]:
+    """The contract's `f0` (05 §notes): Hz to one decimal and the voicing probability to two,
+    every frame, so the curve also shows where the voice was only probably there."""
+    return {
+        "hop_s": curve.hop_s,
+        "hz": [round(float(v), 1) for v in curve.hz],
+        "voicing_prob": [round(float(v), 2) for v in np.clip(curve.voicing, 0.0, 1.0)],
+    }
+
+
 def uses_bend_pass(transcriber: str, params: dict[str, Any]) -> bool:
     """Guitab's bends come from a Basic Pitch pass on the same stem (guitab.with_bends)."""
     return transcriber == "guitab" and bool(params.get("bends"))
@@ -158,7 +169,9 @@ def extra_refs(
     instrument: str, transcriber: str, params: dict[str, Any]
 ) -> list[contracts.ModelRef]:
     """Models besides the transcriber that shape the notes: the string classifier, the bend pass."""
+    named = transcribers.get(transcriber)
     return [
+        *(named.extra_refs(params) if isinstance(named, transcribers.CurveTranscriber) else []),
         *([string_cue_ref()] if uses_string_classifier(instrument, transcriber, params) else []),
         *(
             [transcribers.get("basic_pitch").model_ref()]
@@ -273,8 +286,11 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
     # Transcribers with a `stereo` param take the channels and decide themselves (Transkun).
     source = audio.astype(np.float32) if "stereo" in params else mono
     sustain: list[tuple[float, float]] | None = None
+    curve: Curve | None = None
     if isinstance(transcriber, transcribers.PedalTranscriber):
         found, sustain = transcriber.transcribe_with_pedal(source, params)
+    elif isinstance(transcriber, transcribers.CurveTranscriber):
+        found, curve = transcriber.transcribe_with_curve(source, params)
     else:
         found = transcriber.transcribe(source, params)
     events = sorted(found, key=lambda e: (e.onset_s, e.pitch_midi))
@@ -375,6 +391,7 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
                 else {}
             ),
             **({} if recording is None else {"tuning": recording}),
+            **({} if curve is None else {"f0": f0_track(curve)}),
         }
     )
     out = Path(job.workdir) / f"notes.{instrument}.json"

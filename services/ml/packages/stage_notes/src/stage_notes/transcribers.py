@@ -26,6 +26,7 @@ from splitune_ml_core.paths import ML_ROOT
 
 from . import basic_pitch as bp
 from . import bends, tuning
+from .f0 import Curve
 
 RATE = 44100
 CONFIG_PATH = ML_ROOT / "config" / "notes.personal.yaml"
@@ -77,6 +78,17 @@ class PedalTranscriber(NoteTranscriber, Protocol):
     def transcribe_with_pedal(
         self, mono: NDArray[np.float32], params: dict[str, Any]
     ) -> tuple[list[NoteEvent], list[tuple[float, float]]]: ...
+
+
+@runtime_checkable
+class CurveTranscriber(NoteTranscriber, Protocol):
+    """A transcriber that also measures the pitch curve (vocals: RMVPE)."""
+
+    def transcribe_with_curve(
+        self, mono: NDArray[np.float32], params: dict[str, Any]
+    ) -> tuple[list[NoteEvent], Curve]: ...
+
+    def extra_refs(self, params: dict[str, Any]) -> list[contracts.ModelRef]: ...
 
 
 def models_dir() -> Path:
@@ -229,6 +241,26 @@ def load_config(path: Path | None = None) -> NotesConfig:
     return NotesConfig.model_validate(yaml.safe_load(target.read_text(encoding="utf-8")))
 
 
+BASIC_PITCH_MONO_DEFAULTS: dict[str, Any] = {**BASIC_PITCH_DEFAULTS, "melodia_trick": False}
+
+
+class BasicPitchMono(BasicPitch):
+    """Basic Pitch held to one note at a time (23 Phase 2: the quick win measured against `sung`):
+    where notes overlap the more confident one keeps its length."""
+
+    name = "basic_pitch_mono"
+    defaults = BASIC_PITCH_MONO_DEFAULTS
+
+    def transcribe(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]:
+        from . import sung
+
+        found = super().transcribe(mono, params)
+        kept = sung.monophonic(
+            [sung.SungNote(e.onset_s, e.offset_s, e.pitch_midi, e.confidence_raw) for e in found]
+        )
+        return [NoteEvent(n.onset_s, n.offset_s, n.pitch_midi, 80, n.confidence_raw) for n in kept]
+
+
 _instances: dict[str, NoteTranscriber] = {}
 _instances_lock = threading.Lock()
 
@@ -239,6 +271,8 @@ def get(name: str) -> NoteTranscriber:
         if name not in _instances:
             if name == "basic_pitch":
                 _instances[name] = BasicPitch()
+            elif name == "basic_pitch_mono":
+                _instances[name] = BasicPitchMono()
             elif name == "guitab":
                 from .guitab import Guitab
 
@@ -255,6 +289,10 @@ def get(name: str) -> NoteTranscriber:
                 from .transkun import TranskunPop  # torch island only
 
                 _instances[name] = TranskunPop()
+            elif name == "sung":
+                from .voice import Sung  # torch island only
+
+                _instances[name] = Sung()
             elif name == "adtof":
                 from .adtof import Adtof  # torch island only
 

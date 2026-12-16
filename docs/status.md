@@ -2,7 +2,7 @@
 
 What is built, as of **2026-12-12**. One row per step: its state and what is **still open**. What a step built, measured and verified is in the progress log under the heading in the last column: `docs/progress-log.md` from s49 on, `docs/progress-log-archive/2026-10.md` and `2026-11.md` before that. Update the row when a step finishes.
 
-**Summary:** the MVP (s01–s17) is built and deployed; a few owner checks are open. v1 on `dev`: piano notes, the guitar/bass Notes view, the vocal Melody view, drums (s25), guitar and piano accuracy (s22, s24, steps 26–27), the separation work (s28, s29, s40a). The redesign's s32–s40b and s41a, the black-and-white system (s46), the full redesign "Calm workspace" (s47), the library tiles (s48) and song-level analysis (doc 29: s49–s51) are merged and deployed (see Production), as are the bottleneck fixes (s52), stem streaming (s53) and the CI work (s54–s56). Not started: s18 (most of it), s20, s23, s30, s41b–s43, s45; s44 is deferred.
+**Summary:** the MVP (s01–s17) is built and deployed; a few owner checks are open. v1 on `dev`: piano notes, the guitar/bass Notes view, the vocal Melody view, drums (s25), guitar and piano accuracy (s22, s24, steps 26–27), the separation work (s28, s29, s40a). The redesign's s32–s40b and s41a, the black-and-white system (s46), the full redesign "Calm workspace" (s47), the library tiles (s48) and song-level analysis (doc 29: s49–s51) are merged and deployed (see Production), as are the bottleneck fixes (s52), stem streaming (s53) and the CI work (s54–s56). Vocals are complete since 2026-12-17 (s23). Not started: s18 (most of it), s20, s30, s41b–s43, s45; s44 is deferred.
 
 ## Production (checked 2026-12-07)
 Update this section whenever `dev` is pushed or a worker machine is updated (`railway deployment list --service app --json`; `worker_heartbeats` and `schedule_runs` read through the TCP proxy).
@@ -26,7 +26,7 @@ The owner's list across steps; tick items off here. The "Still open" cells below
 - **s52 deploy:** pushed to `dev` 2026-12-07, which ships migration `0019`; update both worker machines now (old workers ignore host pinning). Decide whether raw uploads and URL videos should expire (R2's 10 GB), and whether an always-on alert for "every worker down" is worth a paid monitor.
 - **Listening by ear:** s07 P1, s28, s29 (Leap v1 vocals head, SW shift averaging), s40a session `s40a-g3-2026-11-20`, s49 (SW vocals).
 - **Owner's songs:** s08 P2/P6 re-run, s22, s24; s49's timing and the solo pre-run's cost on the Mac.
-- **Decisions:** s23 plan and time budget; s44 VAPID keys (deferred); s47's open questions (Home photos, song-row music strip, near-black grounds, one bar a system on phones).
+- **Decisions:** s44 VAPID keys (deferred); s47's open questions (Home photos, song-row music strip, near-black grounds, one bar a system on phones).
 
 ## Steps
 | Step | What | State | Still open | Progress-log heading |
@@ -45,7 +45,7 @@ The owner's list across steps; tick items off here. The "Still open" cells below
 | s20 | v1 mic, offline, export, native | Not started | — | — |
 | s21 | Guitar/bass Notes view | Done | E2E run; real devices; tuning option in the Worker | Step 18b (Phase 1 design, Phase 2 build) |
 | s22 | Guitar accuracy | Done | Owner's own songs (public data only so far); end-to-end check in the app; `chain_sw_becruily` separator (GPU crashed) | Step 22 |
-| s23 | Vocal accuracy | Not started | Needs the owner's OK on plan and time budget | — |
+| s23 | Vocal accuracy (RMVPE curve + GAME notes, melody levels, vocals open on the Melody; decided under the owner's hand-over, 2026-12-17) | Done | Workers need the weights: `uv run --no-sync python scripts/fetch_models.py rmvpe game`, then a restart. GAME's weights are CC BY-NC-SA (personal mode only). Rap and spoken lines have no labelled set; the owner's own songs were not used | W3: vocals complete |
 | s24 | Piano accuracy | Done | The owner's own songs (public recordings only: seven checked end to end) | Step 24; W2: piano complete |
 | s25 | Drums end to end (`notes.drums`; `v1.drums` on by default since 2026-12-17) | Done | Production gets it with the next push of `dev`. DrumSep kit split is s30 | Step 25; W1: drums released |
 | s28 | Separation evaluation on real-song conditions | Partial | Listening ratings (owner) | Step 28 |

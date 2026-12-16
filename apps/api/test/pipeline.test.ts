@@ -347,7 +347,7 @@ describe('analysis pipeline with mock-mode workers', () => {
           bass: 'tab',
           piano: 'roll',
           drums: 'drum_grid',
-          vocals: 'chords_only',
+          vocals: 'f0',
         },
       },
     ])

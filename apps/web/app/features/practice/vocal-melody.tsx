@@ -180,6 +180,7 @@ export function VocalMelody({
             labels={labels}
             window={pitchWindow}
             showUncertainty={showUncertainty}
+            curve={melody.curve}
             theme={tokens.roll}
             onTimeActivate={(t) => onBarActivate(barAt(grid, t))}
             onPhraseActivate={loopPhrase}

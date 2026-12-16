@@ -160,12 +160,22 @@ describe('what is shown and where', () => {
     },
   )
 
-  it('offers levels for the tab and the drums only, and the capo for guitar only', () => {
+  it('offers levels for the tab, the drums and the melody, and the capo for guitar only', () => {
     expect(screen({ layers: { tab: true } }).scoreTools).toEqual({ capo: true })
     expect(screen({ instrument: 'bass', layers: { tab: true } }).scoreTools).toEqual({
       capo: false,
     })
     expect(screen({ instrument: 'drums', layers: { drums: true } }).scoreTools).toEqual({
+      capo: false,
+    })
+    expect(screen({ instrument: 'vocals', layers: { melody: true } }).scoreTools).toEqual({
+      capo: false,
+    })
+    // Vocals' levels are the melody's: the chord sheet has none.
+    const vocals = { instrument: 'vocals', layers: { melody: true, chords: true } } as const
+    expect(screen({ ...vocals, view: 'chords' }).scoreTools).toBeNull()
+    expect(screen({ ...vocals, chordsOnly: true }).scoreTools).toBeNull()
+    expect(screen({ ...vocals, chordsOnly: true, forceTab: true }).scoreTools).toEqual({
       capo: false,
     })
     expect(

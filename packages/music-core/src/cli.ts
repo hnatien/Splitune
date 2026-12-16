@@ -1,5 +1,5 @@
 // JSON-in/JSON-out CLI for the Python eval harness and language-neutral golden tests:
-//   node src/cli.ts <fret|quantize|quantize-drums|build-tab|build-piano|build-drums|key|sections> < input.json > output.json
+//   node src/cli.ts <fret|quantize|quantize-drums|build-tab|build-piano|build-melody|build-drums|key|sections> < input.json > output.json
 // (or `pnpm --silent --filter @splitune/music-core cli <command>`). Invalid input exits with
 // code 2 and an ErrorEnvelope-shaped JSON object on stderr.
 import { Beats, Chords, CorrectionOp, DrumNotes, Notes } from '@splitune/contracts'
@@ -11,6 +11,7 @@ import { fretConfig } from './fret/config.ts'
 import { assignFrets, groupIntoSteps } from './fret/dp.ts'
 import { createBeatGrid } from './grid/beatgrid.ts'
 import { estimateKey } from './harmony/key.ts'
+import { buildMelody } from './melody/build-melody.ts'
 import { buildPianoScore } from './piano/build-piano.ts'
 import { quantizeDrumHits, quantizeNotes } from './quantize/quantize.ts'
 import { noveltySections } from './sections/novelty.ts'
@@ -98,6 +99,18 @@ const BuildPianoInput = z.object({
       level: z.enum(['simplified', 'as_transcribed']).optional(),
       title: z.string().optional(),
     })
+    .optional(),
+})
+
+const BuildMelodyInput = z.object({
+  notes: Notes,
+  beats: Beats,
+  chords: Chords.optional(),
+  corrections: z
+    .object({ notes: Ops.optional(), beats: Ops.optional(), chords: Ops.optional() })
+    .optional(),
+  options: z
+    .object({ level: z.enum(['chords_only', 'simplified', 'as_transcribed']).optional() })
     .optional(),
 })
 
@@ -269,6 +282,35 @@ export function runBuildPiano(raw: unknown): unknown {
   }
 }
 
+// The sung melody at a level, with its phrases and range (step 23).
+export function runBuildMelody(raw: unknown): unknown {
+  const input = BuildMelodyInput.parse(raw)
+  const c = input.corrections ?? {}
+  const result = buildMelody(
+    input.notes,
+    input.beats,
+    defined({ notes: c.notes, beats: c.beats, chords: c.chords }),
+    defined({ chords: input.chords, level: input.options?.level }),
+  )
+  return {
+    level: result.level,
+    sung: result.sung,
+    notes: result.notes.map((n) => ({ note_id: n.id, pitch: n.pitch, t0: n.t0, t1: n.t1 })),
+    phrases: result.phrases.map((p) => ({
+      from: p.from,
+      to: p.to,
+      t0: p.t0,
+      t1: p.t1,
+      start_bar: p.startBar,
+      end_bar: p.endBar,
+      first: p.first,
+      letter: p.letter,
+      repeat: p.repeat,
+    })),
+    range: result.range,
+  }
+}
+
 // Drum hits at a level on the beat grid, and the drum staff (step 25).
 export function runBuildDrums(raw: unknown): unknown {
   const input = BuildDrumsInput.parse(raw)
@@ -369,6 +411,7 @@ export const COMMANDS: Readonly<Record<string, (raw: unknown) => unknown>> = {
   'quantize-drums': runQuantizeDrums,
   'build-tab': runBuildTab,
   'build-piano': runBuildPiano,
+  'build-melody': runBuildMelody,
   'build-drums': runBuildDrums,
   key: runKey,
   sections: runSections,

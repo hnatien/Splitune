@@ -1,0 +1,1527 @@
+# Built locally by `eval/p2v.py build`; only this list is committed.
+id: p2v
+description: 'Sung melody: Vocadito under MUSDB18-HQ bands, and MIR-ST500 test windows'
+licence: 'Vocadito CC-BY-4.0; MUSDB18-HQ research only; MIR-ST500 labels (audio: research
+  evaluation only)'
+provenance: eval/p2v.py plan; audio built locally by `eval/p2v.py build`
+root: ~/datasets/p2v
+split: test
+tasks:
+- notes
+- melody
+items:
+- id: voc-01
+  audio: voc-01/mixture.wav
+  annotations:
+    notes: voc-01/ref.csv
+    melody: voc-01/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low even S1
+  p2v:
+    source:
+      kind: vocadito
+      track: 1
+      band: bobby-nobody-stitch-up
+    level: even
+- id: voc-02
+  audio: voc-02/mixture.wav
+  annotations:
+    notes: voc-02/ref.csv
+    melody: voc-02/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: high even S2
+  p2v:
+    source:
+      kind: vocadito
+      track: 2
+      band: georgia-wonder-siren
+    level: even
+- id: voc-03
+  audio: voc-03/mixture.wav
+  annotations:
+    notes: voc-03/ref.csv
+    melody: voc-03/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low quiet S1
+  p2v:
+    source:
+      kind: vocadito
+      track: 3
+      band: lyndsey-ollard-catching-up
+    level: quiet
+- id: voc-04
+  audio: voc-04/mixture.wav
+  annotations:
+    notes: voc-04/ref.csv
+    melody: voc-04/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low quiet S3
+  p2v:
+    source:
+      kind: vocadito
+      track: 4
+      band: pr-oh-no
+    level: quiet
+- id: voc-05
+  audio: voc-05/mixture.wav
+  annotations:
+    notes: voc-05/ref.csv
+    melody: voc-05/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid even S4
+  p2v:
+    source:
+      kind: vocadito
+      track: 5
+      band: signe-jakobsen-what-have-you-done-to-me
+    level: even
+- id: voc-06
+  audio: voc-06/mixture.wav
+  annotations:
+    notes: voc-06/ref.csv
+    melody: voc-06/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S5
+  p2v:
+    source:
+      kind: vocadito
+      track: 6
+      band: the-long-wait-dark-horses
+    level: even
+- id: voc-07
+  audio: voc-07/mixture.wav
+  annotations:
+    notes: voc-07/ref.csv
+    melody: voc-07/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: high quiet S6
+  p2v:
+    source:
+      kind: vocadito
+      track: 7
+      band: zeno-signs
+    level: quiet
+- id: voc-08
+  audio: voc-08/mixture.wav
+  annotations:
+    notes: voc-08/ref.csv
+    melody: voc-08/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low quiet S1
+  p2v:
+    source:
+      kind: vocadito
+      track: 8
+      band: bks-too-much
+    level: quiet
+- id: voc-09
+  audio: voc-09/mixture.wav
+  annotations:
+    notes: voc-09/ref.csv
+    melody: voc-09/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: high even S6
+  p2v:
+    source:
+      kind: vocadito
+      track: 9
+      band: forkupines-semantics
+    level: even
+- id: voc-10
+  audio: voc-10/mixture.wav
+  annotations:
+    notes: voc-10/ref.csv
+    melody: voc-10/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low even S7
+  p2v:
+    source:
+      kind: vocadito
+      track: 10
+      band: louis-cressy-band-good-time
+    level: even
+- id: voc-11
+  audio: voc-11/mixture.wav
+  annotations:
+    notes: voc-11/ref.csv
+    melody: voc-11/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S8
+  p2v:
+    source:
+      kind: vocadito
+      track: 11
+      band: pr-happy-daze
+    level: quiet
+- id: voc-12
+  audio: voc-12/mixture.wav
+  annotations:
+    notes: voc-12/ref.csv
+    melody: voc-12/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S9
+  p2v:
+    source:
+      kind: vocadito
+      track: 12
+      band: side-effects-project-sing-with-me
+    level: quiet
+- id: voc-13
+  audio: voc-13/mixture.wav
+  annotations:
+    notes: voc-13/ref.csv
+    melody: voc-13/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low even S10
+  p2v:
+    source:
+      kind: vocadito
+      track: 13
+      band: the-easton-ellises-falcon-69
+    level: even
+- id: voc-14
+  audio: voc-14/mixture.wav
+  annotations:
+    notes: voc-14/ref.csv
+    melody: voc-14/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S11
+  p2v:
+    source:
+      kind: vocadito
+      track: 14
+      band: we-fell-from-the-sky-not-you
+    level: even
+- id: voc-15
+  audio: voc-15/mixture.wav
+  annotations:
+    notes: voc-15/ref.csv
+    melody: voc-15/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S12
+  p2v:
+    source:
+      kind: vocadito
+      track: 15
+      band: bks-bulldozer
+    level: quiet
+- id: voc-16
+  audio: voc-16/mixture.wav
+  annotations:
+    notes: voc-16/ref.csv
+    melody: voc-16/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S6
+  p2v:
+    source:
+      kind: vocadito
+      track: 16
+      band: enda-reilly-cur-an-long-ag-seol
+    level: quiet
+- id: voc-17
+  audio: voc-17/mixture.wav
+  annotations:
+    notes: voc-17/ref.csv
+    melody: voc-17/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid even S12
+  p2v:
+    source:
+      kind: vocadito
+      track: 17
+      band: little-chicago-s-finest-my-own
+    level: even
+- id: voc-18
+  audio: voc-18/mixture.wav
+  annotations:
+    notes: voc-18/ref.csv
+    melody: voc-18/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low even S13
+  p2v:
+    source:
+      kind: vocadito
+      track: 18
+      band: nerve-9-pray-for-the-rain
+    level: even
+- id: voc-19
+  audio: voc-19/mixture.wav
+  annotations:
+    notes: voc-19/ref.csv
+    melody: voc-19/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S14
+  p2v:
+    source:
+      kind: vocadito
+      track: 19
+      band: secretariat-over-the-top
+    level: quiet
+- id: voc-20
+  audio: voc-20/mixture.wav
+  annotations:
+    notes: voc-20/ref.csv
+    melody: voc-20/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S15
+  p2v:
+    source:
+      kind: vocadito
+      track: 20
+      band: the-easton-ellises-baumi-sdrnr
+    level: quiet
+- id: voc-21
+  audio: voc-21/mixture.wav
+  annotations:
+    notes: voc-21/ref.csv
+    melody: voc-21/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low even S16
+  p2v:
+    source:
+      kind: vocadito
+      track: 21
+      band: triviul-feat-the-fiend-widow
+    level: even
+- id: voc-22
+  audio: voc-22/mixture.wav
+  annotations:
+    notes: voc-22/ref.csv
+    melody: voc-22/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S17
+  p2v:
+    source:
+      kind: vocadito
+      track: 22
+      band: ben-carrigan-we-ll-talk-about-it-all-tonight
+    level: even
+- id: voc-23
+  audio: voc-23/mixture.wav
+  annotations:
+    notes: voc-23/ref.csv
+    melody: voc-23/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low quiet S18
+  p2v:
+    source:
+      kind: vocadito
+      track: 23
+      band: detsky-sad-walkie-talkie
+    level: quiet
+- id: voc-24
+  audio: voc-24/mixture.wav
+  annotations:
+    notes: voc-24/ref.csv
+    melody: voc-24/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S19
+  p2v:
+    source:
+      kind: vocadito
+      track: 24
+      band: juliet-s-rescue-heartbeats
+    level: quiet
+- id: voc-25
+  audio: voc-25/mixture.wav
+  annotations:
+    notes: voc-25/ref.csv
+    melody: voc-25/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid even S20
+  p2v:
+    source:
+      kind: vocadito
+      track: 25
+      band: mu-too-bright
+    level: even
+- id: voc-26
+  audio: voc-26/mixture.wav
+  annotations:
+    notes: voc-26/ref.csv
+    melody: voc-26/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low even S21
+  p2v:
+    source:
+      kind: vocadito
+      track: 26
+      band: secretariat-borderline
+    level: even
+- id: voc-27
+  audio: voc-27/mixture.wav
+  annotations:
+    notes: voc-27/ref.csv
+    melody: voc-27/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S22
+  p2v:
+    source:
+      kind: vocadito
+      track: 27
+      band: the-doppler-shift-atrophy
+    level: quiet
+- id: voc-28
+  audio: voc-28/mixture.wav
+  annotations:
+    notes: voc-28/ref.csv
+    melody: voc-28/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low quiet S21
+  p2v:
+    source:
+      kind: vocadito
+      track: 28
+      band: tom-mckenzie-directions
+    level: quiet
+- id: voc-29
+  audio: voc-29/mixture.wav
+  annotations:
+    notes: voc-29/ref.csv
+    melody: voc-29/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid even S23
+  p2v:
+    source:
+      kind: vocadito
+      track: 29
+      band: arise-run-run-run
+    level: even
+- id: voc-30
+  audio: voc-30/mixture.wav
+  annotations:
+    notes: voc-30/ref.csv
+    melody: voc-30/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S24
+  p2v:
+    source:
+      kind: vocadito
+      track: 30
+      band: cristina-vane-so-easy
+    level: even
+- id: voc-31
+  audio: voc-31/mixture.wav
+  annotations:
+    notes: voc-31/ref.csv
+    melody: voc-31/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S23
+  p2v:
+    source:
+      kind: vocadito
+      track: 31
+      band: james-elder-mark-m-thompson-the-english-actor
+    level: quiet
+- id: voc-32
+  audio: voc-32/mixture.wav
+  annotations:
+    notes: voc-32/ref.csv
+    melody: voc-32/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S25
+  p2v:
+    source:
+      kind: vocadito
+      track: 32
+      band: motor-tapes-shore
+    level: quiet
+- id: voc-33
+  audio: voc-33/mixture.wav
+  annotations:
+    notes: voc-33/ref.csv
+    melody: voc-33/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid even S26
+  p2v:
+    source:
+      kind: vocadito
+      track: 33
+      band: sambasevam-shanmugam-kaathaadi
+    level: even
+- id: voc-34
+  audio: voc-34/mixture.wav
+  annotations:
+    notes: voc-34/ref.csv
+    melody: voc-34/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S27
+  p2v:
+    source:
+      kind: vocadito
+      track: 34
+      band: speak-softly-like-horses
+    level: even
+- id: voc-35
+  audio: voc-35/mixture.wav
+  annotations:
+    notes: voc-35/ref.csv
+    melody: voc-35/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: low quiet S28
+  p2v:
+    source:
+      kind: vocadito
+      track: 35
+      band: timboz-pony
+    level: quiet
+- id: voc-36
+  audio: voc-36/mixture.wav
+  annotations:
+    notes: voc-36/ref.csv
+    melody: voc-36/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: low quiet S28
+  p2v:
+    source:
+      kind: vocadito
+      track: 36
+      band: angels-in-amplifiers-i-m-alright
+    level: quiet
+- id: voc-37
+  audio: voc-37/mixture.wav
+  annotations:
+    notes: voc-37/ref.csv
+    melody: voc-37/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: high even S29
+  p2v:
+    source:
+      kind: vocadito
+      track: 37
+      band: carlos-gonzalez-a-place-for-us
+    level: even
+- id: voc-38
+  audio: voc-38/mixture.wav
+  annotations:
+    notes: voc-38/ref.csv
+    melody: voc-38/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid even S29
+  p2v:
+    source:
+      kind: vocadito
+      track: 38
+      band: hollow-ground-ill-fate
+    level: even
+- id: voc-39
+  audio: voc-39/mixture.wav
+  annotations:
+    notes: voc-39/ref.csv
+    melody: voc-39/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: fit
+    labels: mid quiet S29
+  p2v:
+    source:
+      kind: vocadito
+      track: 39
+      band: moosmusic-big-dummy-shake
+    level: quiet
+- id: voc-40
+  audio: voc-40/mixture.wav
+  annotations:
+    notes: voc-40/ref.csv
+    melody: voc-40/ref.f0.csv
+  tags:
+    tier: solo-band
+    split: report
+    labels: mid quiet S9
+  p2v:
+    source:
+      kind: vocadito
+      track: 40
+      band: raft-monk-tiring
+    level: quiet
+- id: st-401
+  audio: st-401/mixture.wav
+  annotations:
+    notes: st-401/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 401
+    window:
+    - 98.0
+    - 128.0
+- id: st-403
+  audio: st-403/mixture.wav
+  annotations:
+    notes: st-403/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 403
+    window:
+    - 59.0
+    - 89.0
+- id: st-404
+  audio: st-404/mixture.wav
+  annotations:
+    notes: st-404/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 404
+    window:
+    - 184.0
+    - 214.0
+- id: st-405
+  audio: st-405/mixture.wav
+  annotations:
+    notes: st-405/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 405
+    window:
+    - 133.0
+    - 163.0
+- id: st-408
+  audio: st-408/mixture.wav
+  annotations:
+    notes: st-408/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 408
+    window:
+    - 229.0
+    - 259.0
+- id: st-409
+  audio: st-409/mixture.wav
+  annotations:
+    notes: st-409/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 409
+    window:
+    - 26.0
+    - 56.0
+- id: st-410
+  audio: st-410/mixture.wav
+  annotations:
+    notes: st-410/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 410
+    window:
+    - 0.0
+    - 30.0
+- id: st-411
+  audio: st-411/mixture.wav
+  annotations:
+    notes: st-411/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 411
+    window:
+    - 138.0
+    - 168.0
+- id: st-412
+  audio: st-412/mixture.wav
+  annotations:
+    notes: st-412/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 412
+    window:
+    - 43.0
+    - 73.0
+- id: st-413
+  audio: st-413/mixture.wav
+  annotations:
+    notes: st-413/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 413
+    window:
+    - 198.0
+    - 228.0
+- id: st-414
+  audio: st-414/mixture.wav
+  annotations:
+    notes: st-414/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 414
+    window:
+    - 62.0
+    - 92.0
+- id: st-415
+  audio: st-415/mixture.wav
+  annotations:
+    notes: st-415/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 415
+    window:
+    - 95.0
+    - 125.0
+- id: st-418
+  audio: st-418/mixture.wav
+  annotations:
+    notes: st-418/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 418
+    window:
+    - 90.0
+    - 120.0
+- id: st-419
+  audio: st-419/mixture.wav
+  annotations:
+    notes: st-419/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 419
+    window:
+    - 146.0
+    - 176.0
+- id: st-420
+  audio: st-420/mixture.wav
+  annotations:
+    notes: st-420/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 420
+    window:
+    - 41.0
+    - 71.0
+- id: st-421
+  audio: st-421/mixture.wav
+  annotations:
+    notes: st-421/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 421
+    window:
+    - 78.0
+    - 108.0
+- id: st-422
+  audio: st-422/mixture.wav
+  annotations:
+    notes: st-422/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 422
+    window:
+    - 21.0
+    - 51.0
+- id: st-423
+  audio: st-423/mixture.wav
+  annotations:
+    notes: st-423/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 423
+    window:
+    - 32.0
+    - 62.0
+- id: st-426
+  audio: st-426/mixture.wav
+  annotations:
+    notes: st-426/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 426
+    window:
+    - 48.0
+    - 78.0
+- id: st-427
+  audio: st-427/mixture.wav
+  annotations:
+    notes: st-427/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 427
+    window:
+    - 167.0
+    - 197.0
+- id: st-428
+  audio: st-428/mixture.wav
+  annotations:
+    notes: st-428/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 428
+    window:
+    - 152.0
+    - 182.0
+- id: st-429
+  audio: st-429/mixture.wav
+  annotations:
+    notes: st-429/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 429
+    window:
+    - 196.0
+    - 226.0
+- id: st-430
+  audio: st-430/mixture.wav
+  annotations:
+    notes: st-430/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 430
+    window:
+    - 82.0
+    - 112.0
+- id: st-431
+  audio: st-431/mixture.wav
+  annotations:
+    notes: st-431/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 431
+    window:
+    - 166.0
+    - 196.0
+- id: st-434
+  audio: st-434/mixture.wav
+  annotations:
+    notes: st-434/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 434
+    window:
+    - 44.0
+    - 74.0
+- id: st-435
+  audio: st-435/mixture.wav
+  annotations:
+    notes: st-435/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 435
+    window:
+    - 82.0
+    - 112.0
+- id: st-436
+  audio: st-436/mixture.wav
+  annotations:
+    notes: st-436/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 436
+    window:
+    - 163.0
+    - 193.0
+- id: st-438
+  audio: st-438/mixture.wav
+  annotations:
+    notes: st-438/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 438
+    window:
+    - 168.0
+    - 198.0
+- id: st-440
+  audio: st-440/mixture.wav
+  annotations:
+    notes: st-440/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 440
+    window:
+    - 151.0
+    - 181.0
+- id: st-441
+  audio: st-441/mixture.wav
+  annotations:
+    notes: st-441/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 441
+    window:
+    - 67.0
+    - 97.0
+- id: st-444
+  audio: st-444/mixture.wav
+  annotations:
+    notes: st-444/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 444
+    window:
+    - 96.0
+    - 126.0
+- id: st-447
+  audio: st-447/mixture.wav
+  annotations:
+    notes: st-447/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 447
+    window:
+    - 95.0
+    - 125.0
+- id: st-448
+  audio: st-448/mixture.wav
+  annotations:
+    notes: st-448/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 448
+    window:
+    - 14.0
+    - 44.0
+- id: st-452
+  audio: st-452/mixture.wav
+  annotations:
+    notes: st-452/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 452
+    window:
+    - 101.0
+    - 131.0
+- id: st-453
+  audio: st-453/mixture.wav
+  annotations:
+    notes: st-453/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 453
+    window:
+    - 18.0
+    - 48.0
+- id: st-454
+  audio: st-454/mixture.wav
+  annotations:
+    notes: st-454/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 454
+    window:
+    - 169.0
+    - 199.0
+- id: st-455
+  audio: st-455/mixture.wav
+  annotations:
+    notes: st-455/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 455
+    window:
+    - 189.0
+    - 219.0
+- id: st-456
+  audio: st-456/mixture.wav
+  annotations:
+    notes: st-456/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 456
+    window:
+    - 53.0
+    - 83.0
+- id: st-457
+  audio: st-457/mixture.wav
+  annotations:
+    notes: st-457/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 457
+    window:
+    - 9.0
+    - 39.0
+- id: st-460
+  audio: st-460/mixture.wav
+  annotations:
+    notes: st-460/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 460
+    window:
+    - 63.0
+    - 93.0
+- id: st-461
+  audio: st-461/mixture.wav
+  annotations:
+    notes: st-461/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 461
+    window:
+    - 123.0
+    - 153.0
+- id: st-462
+  audio: st-462/mixture.wav
+  annotations:
+    notes: st-462/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 462
+    window:
+    - 153.0
+    - 183.0
+- id: st-463
+  audio: st-463/mixture.wav
+  annotations:
+    notes: st-463/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 463
+    window:
+    - 68.0
+    - 98.0
+- id: st-464
+  audio: st-464/mixture.wav
+  annotations:
+    notes: st-464/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 464
+    window:
+    - 73.0
+    - 103.0
+- id: st-467
+  audio: st-467/mixture.wav
+  annotations:
+    notes: st-467/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 467
+    window:
+    - 26.0
+    - 56.0
+- id: st-468
+  audio: st-468/mixture.wav
+  annotations:
+    notes: st-468/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 468
+    window:
+    - 77.0
+    - 107.0
+- id: st-469
+  audio: st-469/mixture.wav
+  annotations:
+    notes: st-469/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 469
+    window:
+    - 156.0
+    - 186.0
+- id: st-470
+  audio: st-470/mixture.wav
+  annotations:
+    notes: st-470/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 470
+    window:
+    - 242.0
+    - 272.0
+- id: st-471
+  audio: st-471/mixture.wav
+  annotations:
+    notes: st-471/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 471
+    window:
+    - 157.0
+    - 187.0
+- id: st-475
+  audio: st-475/mixture.wav
+  annotations:
+    notes: st-475/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 475
+    window:
+    - 91.0
+    - 121.0
+- id: st-476
+  audio: st-476/mixture.wav
+  annotations:
+    notes: st-476/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 476
+    window:
+    - 49.0
+    - 79.0
+- id: st-477
+  audio: st-477/mixture.wav
+  annotations:
+    notes: st-477/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 477
+    window:
+    - 152.0
+    - 182.0
+- id: st-481
+  audio: st-481/mixture.wav
+  annotations:
+    notes: st-481/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 481
+    window:
+    - 154.0
+    - 184.0
+- id: st-483
+  audio: st-483/mixture.wav
+  annotations:
+    notes: st-483/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 483
+    window:
+    - 124.0
+    - 154.0
+- id: st-485
+  audio: st-485/mixture.wav
+  annotations:
+    notes: st-485/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 485
+    window:
+    - 136.0
+    - 166.0
+- id: st-490
+  audio: st-490/mixture.wav
+  annotations:
+    notes: st-490/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 490
+    window:
+    - 38.0
+    - 68.0
+- id: st-492
+  audio: st-492/mixture.wav
+  annotations:
+    notes: st-492/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 492
+    window:
+    - 175.0
+    - 205.0
+- id: st-494
+  audio: st-494/mixture.wav
+  annotations:
+    notes: st-494/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 494
+    window:
+    - 148.0
+    - 178.0
+- id: st-496
+  audio: st-496/mixture.wav
+  annotations:
+    notes: st-496/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 496
+    window:
+    - 163.0
+    - 193.0
+- id: st-497
+  audio: st-497/mixture.wav
+  annotations:
+    notes: st-497/ref.csv
+  tags:
+    tier: real-pop
+    split: fit
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 497
+    window:
+    - 61.0
+    - 91.0
+- id: st-500
+  audio: st-500/mixture.wav
+  annotations:
+    notes: st-500/ref.csv
+  tags:
+    tier: real-pop
+    split: report
+    labels: pop
+  p2v:
+    source:
+      kind: mir-st500
+      song: 500
+    window:
+    - 82.0
+    - 112.0

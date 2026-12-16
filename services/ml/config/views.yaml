@@ -4,9 +4,10 @@
 version: 1
 
 # D11: instruments with note-exact notation in the current release (MVP: guitar, bass; V4 piano;
-# step 25 drums). `v1.drums` is on by default since 2026-12-17; a `feature_flags` row that turns it off
-# makes the API plan no notes.drums, and drums are then chords_only (notes_unavailable).
-notation_supported: [guitar, bass, piano, drums]
+# step 25 drums; step 23 vocals). `v1.drums` is on by default since 2026-12-17; a `feature_flags`
+# row that turns it off makes the API plan no notes.drums, and drums are then chords_only
+# (notes_unavailable).
+notation_supported: [guitar, bass, piano, drums, vocals]
 
 # Rule 3: rough stem and more than this share of low-band notes → chords_only.
 rough_stem_low_conf: 0.35
@@ -18,9 +19,13 @@ low_confidence: 0.5
 # piano) and no song with onset F1 ≥ 0.9 fell below it.
 # Drums (step 25, owner 2026-10-29): on P2d songs below 0.75, 3 of 4 had onset F1 0.55-0.61
 # (brushes, swing, phone); one drum-machine song at 0.79 is caught too.
+# Vocals (step 23, 2026-12-17): on the P2v fit split 7 of 120 items fall below 0.55 (singing read
+# from the mixture, mean onset+pitch F1 0.24) and none with onset+pitch F1 of 0.6 or more; held
+# out, 6 of 122 at 0.19 and again none of the good ones.
 min_confidence_mean:
   piano: 0.80
   drums: 0.75
+  vocals: 0.55
 
 # Prototype 2 gate per instrument (08): `fail` → chords_only with reason quality_gate_failed.
 # Instruments not listed have no gate. P2 (eval/results/p2), Basic Pitch on separated stems:
@@ -32,11 +37,17 @@ min_confidence_mean:
 # Guitar, step 22 (P2g, eval/results/p2g/2026-10-28-finetune.md), Guitab E25 on the hard-band
 # stems: GuitarSet 0.857 (held-out player 05: 0.873), IDMT-SMT-Guitar 0.856, Guitar-TECHS 0.566
 # (amped electric, the weakest source; Basic Pitch 0.553 there): pass.
+# Vocals, step 23 (P2v, eval/results/p2v/2026-12-17.md): a sung note has no attack to time, and
+# Vocadito's second annotator scores onset F1 0.81 against the first, so the 0.80 bar of the
+# struck and plucked instruments is the ceiling here, not a gate. Rule: held-out onset F1 at
+# ±50 ms on the separated stem of at least 0.70 on both tiers. RMVPE + GAME: 0.73 on real pop
+# (MIR-ST500 windows), 0.77 on a solo singer over a band (Basic Pitch: 0.45 and 0.58): pass.
 quality_gate:
   guitar: pass
   bass: pass
   piano: pass
   drums: pass
+  vocals: pass
 
 # Rule 5: the instrument default (D13).
 defaults:
@@ -69,3 +80,6 @@ changes:
   - date: 2026-10-29
     change: "quality_gate guitar pass re-checked by P2g (step 22) for Guitab; default view stays tab"
     models: [guitab-e25@1.1.1-e25, basic-pitch@0.4.0]
+  - date: 2026-12-17
+    change: "vocals notation supported (the Melody view over the measured pitch curve); quality_gate vocals pass by P2v (held-out onset F1 on the stem 0.73 real pop, 0.77 solo singer; rule 0.70 on both, human agreement 0.81); min_confidence_mean vocals 0.55"
+    models: [rmvpe@rvc-20230718, game-small@1.0.3-small, mel-roformer-kim-vocals, bs-roformer-sw]

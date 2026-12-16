@@ -7,8 +7,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { usePractice } from './practice-context'
 
 // LevelToggle (12 §2, 07 §6): the M11 levels of the learner's instrument (guitar: chords only,
-// simplified, as transcribed; bass: roots, full; drums: core groove, simplified, as transcribed)
-// and guitar's capo. Either recomputes the tab in the Worker (≤ 300 ms with the render, 12 §10).
+// simplified, as transcribed; bass: roots, full; drums: core groove, simplified, as transcribed;
+// vocals: chords, simple, as sung) and guitar's capo. Either recomputes the tab in the Worker (≤ 300 ms with the render, 12 §10).
 
 const LEVEL_LABEL: Record<string, () => string> = {
   chords_only: () => m['practice.level_chords'](),
@@ -19,12 +19,15 @@ const LEVEL_LABEL: Record<string, () => string> = {
   full: () => m['practice.level_full'](),
 }
 
-/** The level's name as the toggle shows it ("As played"). */
-export const levelLabel = (level: string) => LEVEL_LABEL[level]?.() ?? ''
+/** The level's name as the toggle shows it ("As played"; a voice's is "As sung"). */
+export const levelLabel = (level: string, instrument?: string) =>
+  instrument === 'vocals' && level === 'as_transcribed'
+    ? m['practice.level_sung']()
+    : (LEVEL_LABEL[level]?.() ?? '')
 
 export function LevelToggle({ capo }: { capo: boolean }) {
   const { options, setOptions, data, layers } = usePractice()
-  if (!layers.tab && !layers.drums) return null
+  if (!layers.tab && !layers.drums && !layers.melody) return null
   const instrument = data.instrument
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -41,7 +44,7 @@ export function LevelToggle({ capo }: { capo: boolean }) {
       >
         {instrumentProfile(instrument).levels.map((level) => (
           <ToggleGroupItem key={level} value={level}>
-            {levelLabel(level)}
+            {levelLabel(level, instrument)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

@@ -430,6 +430,7 @@ const VOCAL_PHRASES: [bar: number, beat: number, Sung[]][] = [
   ],
 ]
 const JITTER = [0.02, -0.015, 0.01, -0.02, 0.015, 0]
+export const VOCAL_PHRASE_COUNT = VOCAL_PHRASES.length
 export const VOCAL_LINE = {
   ...notes,
   artefact: 'notes.vocals',
@@ -453,6 +454,37 @@ export const VOCAL_LINE = {
     })
   }),
 }
+const CURVE_HOP = 0.01
+const hzOf = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12)
+/** The same line from the sung chain (step 23), with the voice as it was measured: each note
+ * scooped into from below and held with a little vibrato, a glide into a note that starts where
+ * the last one ended, the unsure notes voiced weakly, silence between. */
+export const VOCAL_LINE_MEASURED = (() => {
+  const frames = Math.ceil(notes.duration_s / CURVE_HOP)
+  const hz = new Array<number>(frames).fill(0)
+  const voicing = new Array<number>(frames).fill(0.02)
+  for (const note of VOCAL_LINE.notes) {
+    const from = Math.round(note.onset_s / CURVE_HOP)
+    const to = Math.min(frames, Math.round((note.offset_s + 0.06) / CURVE_HOP))
+    for (let i = from; i < to; i++) {
+      const t = (i - from) * CURVE_HOP
+      const scoop = -1.2 * Math.max(0, 1 - t / 0.08)
+      const vibrato = t > 0.15 ? 0.25 * Math.sin(2 * Math.PI * 5.5 * (t - 0.15)) : 0
+      hz[i] = Math.round(hzOf(note.pitch_midi + scoop + vibrato) * 10) / 10
+      voicing[i] = note.confidence < 0.5 ? 0.4 : 0.92
+    }
+  }
+  return {
+    ...VOCAL_LINE,
+    models: [
+      { ...notes.models[0], model_id: 'rmvpe/rvc-20230718', version: 'rvc-20230718' },
+      { ...notes.models[0], model_id: 'game-small/1.0.3-small', version: '1.0.3-small' },
+    ],
+    params: { ...notes.params, voicing_on: 0.5, voicing_off: 0.3 },
+    f0: { hop_s: CURVE_HOP, hz, voicing_prob: voicing },
+  }
+})()
+
 /** The vocal song's stems: a two-stem run, so the vocals and the song without them. */
 export const VOCAL_STEMS = {
   ...stems,

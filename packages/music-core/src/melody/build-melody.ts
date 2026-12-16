@@ -12,6 +12,7 @@ import {
   tickToTime,
   timeToTick,
 } from '../grid/beatgrid.ts'
+import { type MelodyLevel, melodyAtLevel } from '../level/melody.ts'
 import type { Beats, Chords, CorrectionOp, Notes } from '../types.ts'
 
 // The vocal counterpart of buildTab and buildPianoScore (step 18c), called by the web Worker:
@@ -30,6 +31,8 @@ export interface MelodyCorrections {
 export interface BuildMelodyOptions {
   chords?: Chords
   bands?: BandThresholds
+  /** The level the notes are shown at (level/melody.ts); as transcribed when absent. */
+  level?: MelodyLevel
 }
 
 export interface MelodyNote {
@@ -59,7 +62,13 @@ export interface MelodyPhrase {
 }
 
 export interface Melody {
-  notes: MelodyNote[] // by onset
+  level: MelodyLevel
+  /** The notes at the level, by onset. */
+  notes: MelodyNote[]
+  /** How many notes were sung, whatever the level shows. */
+  sung: number
+  /** The phrases of the notes at the level. At `chords_only` they are the sung notes' phrases
+   * and point at no note (`to` < `from`, `first` -1). */
   phrases: MelodyPhrase[]
   /** 5th–95th percentile of the notes that aren't low confidence; null without any. */
   range: { low: number; high: number } | null
@@ -158,7 +167,8 @@ export function buildMelody(
       ? undefined
       : applyChordCorrections(options.chords, corrections.chords ?? [])
   const effNotes = applyNoteCorrections(notes, corrections.notes ?? [])
-  const out: MelodyNote[] = effNotes.value.notes
+  const level = options.level ?? 'as_transcribed'
+  const all: MelodyNote[] = effNotes.value.notes
     .map((note) => ({
       id: note.id,
       pitch: note.pitch_midi,
@@ -168,6 +178,9 @@ export function buildMelody(
       band: confidenceBand(note.confidence, bands),
     }))
     .sort((a, b) => a.t0 - b.t0 || a.pitch - b.pitch)
+  const shown = melodyAtLevel(all, level, grid)
+  // The phrases are the song's: with no notes shown they still come from what was sung.
+  const out = level === 'chords_only' ? all : shown
 
   const shapes: number[][] = []
   const letters: string[] = []
@@ -195,15 +208,20 @@ export function buildMelody(
     }
   })
 
-  const sung = out
+  const sung = all
     .filter((n) => n.band !== 'low')
     .map((n) => n.pitch)
     .sort((a, b) => a - b)
   const effective: Melody['effective'] = { notes: effNotes.value, beats: effBeats.value }
   if (effChords !== undefined) effective.chords = effChords.value
   return {
-    notes: out,
-    phrases,
+    level,
+    notes: shown,
+    sung: all.length,
+    phrases:
+      level === 'chords_only'
+        ? phrases.map((p) => ({ ...p, from: 0, to: -1, first: -1 }))
+        : phrases,
     range: sung.length > 0 ? { low: percentile(sung, 0.05), high: percentile(sung, 0.95) } : null,
     effective,
     skippedCorrections: {

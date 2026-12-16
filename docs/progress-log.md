@@ -800,3 +800,25 @@ Second workstream of "finish every instrument". On `dev`, no worktree.
 - The keys to press are not lit on the on-screen keyboard while waiting.
 
 **Verified:** `pnpm check` passed (the `pg-dump` test skipped: no PostgreSQL 18 client on PATH); every story in Chromium, 1024 passed; practice bundle 315.6 KB of 320 KB (was 314.9; the wait button's code is a lazy chunk). WebKit, the practice story file (172 stories, Linux image): the 26 piano, drum-gate and ladder stories pass on their own; a whole-file run fails 2–4 stories, different ones each run (Layout Desktop, Stems Expired, Ladder Flag Off, Drums Below Gate), each on `toBeVisible` asked before a 200 ms fade-in ends, and each passes when run alone. One of them, Stems Unavailable, failed every time and now waits for the fade like its neighbours. Not run: e2e (W6), a hardware MIDI keyboard.
+
+## 2026-12-17 — W3: vocals complete (measured pitch curve, sung notes, melody levels)
+
+**What changed**
+- `notes.vocals` is the `sung` transcriber in the torch island: RMVPE measures the pitch curve (written as `f0`, 10 ms), GAME small places the notes on the voiced stretches; notes end with the voice, start 20 ms earlier than GAME puts them and never overlap. Confidence is a logistic over four readings of the curve under each note, then isotonic (`rmvpe@rvc-20230718.vocals.json`).
+- `views.yaml`: vocals in `notation_supported`, `quality_gate.vocals: pass`, `min_confidence_mean.vocals: 0.55`. A vocal part opens on the Melody; under the floor it opens on its chords.
+- music-core `level/melody.ts` (As sung / Simplified / Chords only) with three goldens; the Melody view draws the measured curve and has the level control. Copy: Instruments (vocals Ready and its note), Help, Home footnote, README.
+
+**Decisions** (the owner handed step 23 over; numbers in `docs/research/ml/transcription-vocals-melody.md` §"2026-12 result" and `services/ml/eval/results/p2v/2026-12-17.md`)
+- RMVPE over PESTO, FCPE, SwiftF0, CREPE and pYIN: equal on a stem, the only one that holds in a full mix (overall accuracy 0.84 against 0.74 at best).
+- GAME's boundaries and pitch over notes from the curve alone: onset F1 0.80 against 0.59 on real pop (fit split); the curve alone is 0.02 better on a solo singer and stays as `notes: curve`.
+- Gate at 0.70 held-out onset F1 on both tiers, not the 0.80 of struck instruments: two human annotators agree at 0.81. Held out: 0.73 real pop, 0.77 solo singer (Basic Pitch 0.45, 0.58).
+- Separation unchanged: the song-level SW vocals and the Kim head tie (0.725 against 0.730), so no karaoke pass.
+- MIR-ST500 references moved 50 ms later: every chain, the old one included, scored best that way.
+- The level control shows only while the melody is on screen.
+
+**Checked in the app** (`docs/research/evidence/2026-12-17-vocals/`): five full songs through `/import` on the local stack, Dark and Light, desktop and phone. Male pop, female pop and a ballad open on the Melody (mean confidence 0.65, 0.58, 0.59); the rap-adjacent song (0.50) and the dense metal mix (0.43, 6 % of frames voiced) open on their chords with "Show notes anyway". Analysis took 52–149 s a song.
+
+**Not done**
+- No labelled rap or spoken set exists; that case rests on one real song. YourMT3+ vocals, GAME medium and ROSVOT were not measured.
+- The workers on other machines need `fetch_models.py rmvpe game` before they start.
+

@@ -47,6 +47,7 @@ YOURMT3_EXPERIMENT = "mc13_256_g4_all_v7_mt3f_sqr_rms_moe_wf4_n8k2_silu_rope_rp_
 BASIC_PITCH_MEMBER = "basic_pitch/saved_models/icassp_2022/nmp.onnx"
 BASIC_PITCH_WHEEL_SHA256 = "738adb503aae7fdfc7d1e1511aa0ce35052315f260a19531ef4c356708425db0"
 TRANSKUN_WHEEL_SHA256 = "7d7f5bf88b0d21f7da0415b089cff3bcbcbdda04e1a3c9719964947942c859fe"
+GAME_ZIP_SHA256 = "00ba0c64115b6b874d9ea4afd3e6cf822abda2a04e52569233b0a044fd40e4e8"
 
 # name → register record (its directory under the models dir is register.WEIGHTS_DIRS)
 TARGETS = {
@@ -57,6 +58,8 @@ TARGETS = {
     "transkun": "transkun-v2",
     "transkun-pop": "transkun-v2-pop",
     "adtof": "adtof-frame-rnn",
+    "rmvpe": "rmvpe",
+    "game": "game-small",
     "pm2s": "pm2s-hand-part",
     "bs-roformer-sw": "bs-roformer-sw",
     "bs-roformer-viperx-1297": "bs-roformer-viperx-1297",
@@ -120,6 +123,18 @@ def fetch_basic_pitch(directory: Path, record: register.ModelRecord) -> None:
         with zipfile.ZipFile(wheel) as archive:
             directory.mkdir(parents=True, exist_ok=True)
             (directory / "nmp.onnx").write_bytes(archive.read(BASIC_PITCH_MEMBER))
+
+
+def fetch_game(directory: Path, record: register.ModelRecord) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        archive_path = Path(tmp) / "game.zip"
+        download(record.weights.url, archive_path, GAME_ZIP_SHA256)
+        with zipfile.ZipFile(archive_path) as archive:
+            directory.mkdir(parents=True, exist_ok=True)
+            for entry in record.weights.files:
+                (directory / entry.name).write_bytes(
+                    archive.read(f"GAME-1.0.3-small-onnx/{entry.name}")
+                )
 
 
 def fetch_transkun(directory: Path, record: register.ModelRecord) -> None:
@@ -239,6 +254,8 @@ def main() -> None:
             fetch_basic_pitch(directory, record)
         elif name == "transkun":
             fetch_transkun(directory, record)
+        elif name == "game":
+            fetch_game(directory, record)
         elif record_id == MEGA53_RECORD:
             fetch_derived(directory, record)
         elif all(entry.url for entry in record.weights.files):
