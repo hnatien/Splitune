@@ -18,8 +18,7 @@ import { BAR_S, BPM, chordOf, chordUnsure, LOOP_BARS } from './riff'
 // transport: pause (never the filled control: the page's one primary is the example song), the
 // bar, chord and beat now, the loop, and the real speed control, which slows every picture on the
 // page. Nothing sounds: the frame says it is the example song, and the page's primary plays it.
-// Vocals and drums are in the band but not choices here; piano and drums carry "Early access"
-// (27 §3.1 honesty gates).
+// Vocals and drums are in the band but not choices here.
 
 const LivePart = lazy(() => import('./live-part'))
 
@@ -29,7 +28,6 @@ const LANES: {
   shape: Shape
   rule: string
   fill: string
-  early?: boolean
 }[] = [
   {
     id: 'vocals',
@@ -58,7 +56,6 @@ const LANES: {
     shape: SHAPES.piano,
     rule: 'bg-stem-keys',
     fill: 'fill-stem-keys',
-    early: true,
   },
   {
     id: 'drums',
@@ -66,7 +63,6 @@ const LANES: {
     shape: SHAPES.drums,
     rule: 'bg-stem-drums',
     fill: 'fill-stem-drums',
-    early: true,
   },
 ]
 
@@ -77,7 +73,7 @@ const BINS = 64
 const LANE =
   'grid min-h-13 items-center gap-3 rounded-field py-1.5 pr-3 pl-2.5 lg:grid-cols-[8.5rem_minmax(0,1fr)]'
 
-/** A lane's name with its stem's rule, and under it what the lane is (your part, early access). */
+/** A lane's name with its stem's rule, and under it what the lane is (your part). */
 function LaneName({
   rule,
   name,
@@ -106,9 +102,9 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
     <fieldset className="min-w-0 border-border p-2 max-lg:border-b lg:border-r lg:p-3">
       <legend className="sr-only">{m['home.parts_choose']()}</legend>
       <div className="flex gap-1 lg:flex-col lg:gap-0.5">
-        {LANES.map(({ id, name, shape, rule, fill, early }) => {
+        {LANES.map(({ id, name, shape, rule, fill }) => {
           const chosen = id === part
-          const note = chosen ? m['mixer.your_part']() : early ? m['home.parts_early']() : undefined
+          const note = chosen ? m['mixer.your_part']() : undefined
           const wave = (
             <span className="relative max-lg:hidden">
               <Peaks

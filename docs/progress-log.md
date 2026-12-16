@@ -743,3 +743,15 @@ Asked for by the owner: a page a learner can skim in a minute, with no scroll-dr
 **Verified:** `pnpm check`; the marketing and shell stories in Chromium and WebKit (115 each, with axe); the production build, the CSS floor and the practice bundle budget (313.3 of 320 KB). In the running app at 390, 820 and 1440 px, in Dark, Light and reduced motion: every loop sampled frame by frame for more than two cycles in Chromium (60 fps, no difference across the restart), no sideways scroll. Not run: Firefox, real devices, e2e, visual goldens (this page's will move), Lighthouse, a screen reader.
 
 **Open:** the full story run is not green every time, in practice stories this change does not touch. `fix` › Long Chord Names (WebKit) compares 1172.0001 with 1172; `loop` › Docked (WebKit) asks for its heading while the panel is still fading in; seven more failed once in Chromium under load and passed on their own.
+
+## 2026-12-17 — Every instrument opens in onboarding; "Early access" retired (done, not merged)
+Branch `impl/onboarding-all-instruments` from `dev` (`50bc2eb`), worktree `.claude/worktrees/onboarding-all-instruments`. Asked for by the owner after an audit of each instrument end to end.
+
+**Built**
+- **Onboarding** (`onboarding-page.tsx`): six tiles, all choosable: Guitar, Bass, Piano, Drums, Vocals (new) and Something else, three across on phones and six from `sm`, icons from the shared `INSTRUMENT_ICON`. The "Coming soon" state and its keys are gone. Piano, drums and vocals have no examples of their own, so they are offered the guitar ones opened on their chords (`examplesFor`, `tabLevelFor`), as Something else already was.
+- **Copy** (`en.json`): `home.note`, `home.footnote`, `how.step_3_body` and `help.a_instrument` no longer call piano and drums early access; `home.parts_early` removed. Instruments: piano and drums stand as Ready, and the section is "Piano and drums" (`#piano-drums`, keys `instruments.detail_*`, `instruments.nav_detail`). The live player's lanes carry no note but "Your part". README badge and table say Ready.
+- **Docs:** 27 §3.1, §3.2, the onboarding page and the catalogue row.
+
+**Kept on purpose:** drums' detail text and note 1 still say the drum grid and staff are behind a switch: `v1.drums` defaults off and is not on in production yet (status s25).
+
+**Verified:** `pnpm check static`; web unit tests (472); Chromium stories for onboarding, Home and the support pages (60, a new `SetupWithoutOwnExamples`); looked at /start at 1440 px and 375 px and /instruments at 1440 px. Not run: the test half of `pnpm check` (Docker was not running), WebKit stories.

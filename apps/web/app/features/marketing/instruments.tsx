@@ -23,7 +23,7 @@ import { useCurrentSection } from './use-current-section'
 // Instruments and songs (27 §3.2): the site's spec sheet. A visitor asks "will it work for my
 // instrument and my song?", so the page answers in rows, not in claims: what each part gets from
 // one full analysis as a comparison (a table from `lg`, with its head held under the bar; one
-// sheet per part below that, from the same rows), what early access means for piano and drums,
+// sheet per part below that, from the same rows), what piano and drums get in detail,
 // what a song can be brought as and how big, and where the analysis struggles. A check is
 // "included" and a dash "not available", each with the words for a screen reader; whatever
 // qualifies a value is a numbered note at the foot of the page. Every row states what the code
@@ -39,8 +39,8 @@ type Part = (typeof PARTS)[number]
 const STANDING: Record<Part, { kind: StatusKind; label: () => string }> = {
   guitar: { kind: 'ready', label: () => m['instruments.status_ready']() },
   bass: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  piano: { kind: 'queued', label: () => m['home.parts_early']() },
-  drums: { kind: 'queued', label: () => m['home.parts_early']() },
+  piano: { kind: 'ready', label: () => m['instruments.status_ready']() },
+  drums: { kind: 'ready', label: () => m['instruments.status_ready']() },
   vocals: { kind: 'partial', label: () => m['instruments.status_chords_first']() },
 }
 
@@ -198,17 +198,17 @@ function PartsSheets() {
 
 const SECTIONS = [
   { id: 'parts', name: () => m['instruments.nav_parts']() },
-  { id: 'early-access', name: () => m['home.parts_early']() },
+  { id: 'piano-drums', name: () => m['instruments.nav_detail']() },
   { id: 'songs', name: () => m['instruments.nav_songs']() },
   { id: 'limits', name: () => m['instruments.nav_limits']() },
 ] as const
 
 export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
   const current = useCurrentSection(SECTIONS.map((section) => section.id))
-  const early = [
-    { title: m['instrument.piano'](), body: m['instruments.early_piano']() },
-    { title: m['instrument.drums'](), body: m['instruments.early_drums']() },
-    { title: m['instruments.early_try_title'](), body: m['instruments.early_try']() },
+  const detail = [
+    { title: m['instrument.piano'](), body: m['instruments.detail_piano']() },
+    { title: m['instrument.drums'](), body: m['instruments.detail_drums']() },
+    { title: m['instruments.detail_try_title'](), body: m['instruments.detail_try']() },
   ]
   const sources: Spec[] = [
     {
@@ -297,18 +297,18 @@ export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
         </div>
       </section>
 
-      <section id="early-access" aria-labelledby="early-title" className={CHAPTER}>
+      <section id="piano-drums" aria-labelledby="detail-title" className={CHAPTER}>
         <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
           <Reveal className="text-center">
             <Statement
-              id="early-title"
+              id="detail-title"
               stacked
-              claim={m['instruments.early_title']()}
-              tail={m['instruments.early_tail']()}
+              claim={m['instruments.detail_title']()}
+              tail={m['instruments.detail_tail']()}
             />
           </Reveal>
           <ul className="flex flex-col gap-8 sm:gap-10">
-            {early.map(({ title, body }, i) => (
+            {detail.map(({ title, body }, i) => (
               <Reveal
                 as="li"
                 key={title}

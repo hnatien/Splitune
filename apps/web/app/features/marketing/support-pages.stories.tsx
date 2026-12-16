@@ -55,7 +55,8 @@ const playInstruments: Play = async ({ canvasElement }) => {
     const heads = table.getAllByRole('columnheader').slice(1)
     await expect(heads.map((head) => head.querySelector('span span')?.textContent)).toEqual(PARTS)
     await expect(within(heads[0] as HTMLElement).getByText('Ready')).toBeVisible()
-    await expect(within(heads[2] as HTMLElement).getByText('Early access')).toBeVisible()
+    await expect(within(heads[2] as HTMLElement).getByText('Ready')).toBeVisible()
+    await expect(within(heads[3] as HTMLElement).getByText('Ready')).toBeVisible()
     // No cell is empty: what a part lacks is a dash that reads "Not available".
     for (const cell of table.getAllByRole('cell')) {
       await expect(cell.textContent?.trim()).not.toBe('')
@@ -69,8 +70,8 @@ const playInstruments: Play = async ({ canvasElement }) => {
     for (const sheet of [
       'Guitar Ready',
       'Bass Ready',
-      'Piano Early access',
-      'Drums Early access',
+      'Piano Ready',
+      'Drums Ready',
       'Vocals Chords first',
     ]) {
       await expect(main.getByRole('heading', { level: 3, name: sheet })).toBeVisible()
@@ -94,7 +95,7 @@ const playInstruments: Play = async ({ canvasElement }) => {
   const sections = within(canvas.getByRole('navigation', { name: 'Sections' })).getAllByRole('link')
   await expect(sections.map((link) => link.getAttribute('href'))).toEqual([
     '#parts',
-    '#early-access',
+    '#piano-drums',
     '#songs',
     '#limits',
   ])

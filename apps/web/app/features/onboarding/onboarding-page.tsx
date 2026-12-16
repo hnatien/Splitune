@@ -3,17 +3,7 @@ import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import type { Instrument, Level } from '@splitune/contracts'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  ArrowRightIcon,
-  CheckIcon,
-  DrumIcon,
-  GuitarIcon,
-  LinkIcon,
-  MicIcon,
-  Music2Icon,
-  PianoIcon,
-  UploadIcon,
-} from 'lucide-react'
+import { ArrowRightIcon, CheckIcon, LinkIcon, MicIcon, UploadIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useId, useState } from 'react'
 import type { z } from 'zod'
@@ -23,9 +13,9 @@ import { formatDuration, formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
-import { BassIcon } from '@/ui/icons/bass'
 import { Skeleton } from '@/ui/skeleton'
 import { InlineError } from '@/ui/status-message'
+import { INSTRUMENT_ICON } from '../library/instrument-icon'
 import { FocusShell } from '../shell/focus-shell'
 import { answersOf, examplePractice, startingSpeed } from './defaults'
 import { type ExampleSong, exampleFor, examplesFor, examplesQuery } from './examples'
@@ -53,17 +43,15 @@ export interface StartSearch {
   song?: string | undefined
 }
 
-const INSTRUMENTS: {
-  value: InstrumentName
-  icon: React.ReactNode
-  label: () => string
-  unavailable?: boolean
-}[] = [
-  { value: 'guitar', icon: <GuitarIcon />, label: () => m['instrument.guitar']() },
-  { value: 'bass', icon: <BassIcon />, label: () => m['instrument.bass']() },
-  { value: 'piano', icon: <PianoIcon />, label: () => m['instrument.piano'](), unavailable: true },
-  { value: 'drums', icon: <DrumIcon />, label: () => m['instrument.drums'](), unavailable: true },
-  { value: 'other', icon: <Music2Icon />, label: () => m['instrument.other']() },
+// Every part can be chosen. An instrument without example songs of its own is offered the guitar
+// ones, opened on their chords (examples.ts, defaults.ts), as "Something else" is.
+const INSTRUMENTS: { value: InstrumentName; label: () => string }[] = [
+  { value: 'guitar', label: () => m['instrument.guitar']() },
+  { value: 'bass', label: () => m['instrument.bass']() },
+  { value: 'piano', label: () => m['instrument.piano']() },
+  { value: 'drums', label: () => m['instrument.drums']() },
+  { value: 'vocals', label: () => m['instrument.vocals']() },
+  { value: 'other', label: () => m['instrument.other']() },
 ]
 
 const LEVELS: { value: LevelName; label: () => string; hint: () => string }[] = [
@@ -292,10 +280,14 @@ function Question({
   )
 }
 
+function InstrumentIcon({ instrument }: { instrument: InstrumentName }) {
+  const Icon = INSTRUMENT_ICON[instrument]
+  return <Icon aria-hidden />
+}
+
 /**
  * What you play, as tiles: a large icon over the name. The chosen tile has the 1.5 px ink edge and
- * a check in its corner; an instrument that isn't ready yet stays listed, says so, and can't be
- * chosen. Arrow keys move through them (one radio group).
+ * a check in its corner. Arrow keys move through them (one radio group).
  */
 function InstrumentTiles({
   labelledBy,
@@ -311,30 +303,21 @@ function InstrumentTiles({
       aria-labelledby={labelledBy}
       value={value}
       onValueChange={(next) => onChange(next as InstrumentName)}
-      className="grid grid-cols-5 gap-1.5 sm:gap-2.5"
+      className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2.5"
     >
       {INSTRUMENTS.map((instrument) => (
         <RadioPrimitive.Root
           key={instrument.value}
           value={instrument.value}
-          disabled={instrument.unavailable}
           data-slot="instrument-tile"
-          className="group/tile relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-panel bg-panel px-0.5 py-2 text-center sm:min-h-[clamp(4.5rem,9dvh,6.5rem)] sm:gap-2 sm:px-2 inset-ring inset-ring-border transition-[background-color,box-shadow,transform] duration-(--duration-fast) ease-standard select-none hover:bg-hover active:scale-[0.97] data-checked:bg-raised data-checked:inset-ring-[1.5px] data-checked:inset-ring-selected data-disabled:cursor-not-allowed data-disabled:bg-transparent data-disabled:text-faint-foreground data-disabled:inset-ring-transparent data-disabled:outline-1 data-disabled:-outline-offset-1 data-disabled:outline-edge data-disabled:outline-dashed data-disabled:hover:bg-transparent data-disabled:active:scale-100"
+          className="group/tile relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-panel bg-panel px-0.5 py-2 text-center sm:min-h-[clamp(4.5rem,9dvh,6.5rem)] sm:gap-2 sm:px-2 inset-ring inset-ring-border transition-[background-color,box-shadow,transform] duration-(--duration-fast) ease-standard select-none hover:bg-hover active:scale-[0.97] data-checked:bg-raised data-checked:inset-ring-[1.5px] data-checked:inset-ring-selected"
         >
-          <span className="text-muted-foreground transition-[color,transform] duration-(--duration-base) ease-standard group-data-checked/tile:scale-110 group-data-checked/tile:text-foreground group-data-disabled/tile:text-faint-foreground [&_svg]:size-6 [&_svg]:stroke-[1.6] sm:[&_svg]:size-7">
-            {instrument.icon}
+          <span className="text-muted-foreground transition-[color,transform] duration-(--duration-base) ease-standard group-data-checked/tile:scale-110 group-data-checked/tile:text-foreground [&_svg]:size-6 [&_svg]:stroke-[1.6] sm:[&_svg]:size-7">
+            <InstrumentIcon instrument={instrument.value} />
           </span>
           <span className="text-caption leading-tight tracking-tight hyphens-auto sm:text-label sm:tracking-normal">
             {instrument.label()}
           </span>
-          {instrument.unavailable && (
-            <>
-              <span aria-hidden className="-mt-1 text-caption max-sm:hidden">
-                {m['start.instrument_soon']()}
-              </span>
-              <span className="sr-only">{m['start.instrument_coming']()}</span>
-            </>
-          )}
           <span
             aria-hidden
             className="absolute top-1.5 right-1.5 flex size-4 scale-50 sm:top-2 sm:right-2 sm:size-5 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 transition-[opacity,transform] duration-(--duration-slow) ease-glide group-data-checked/tile:scale-100 group-data-checked/tile:opacity-100"

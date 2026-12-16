@@ -32,8 +32,7 @@ import { Reveal } from './reveal'
 //
 // Signed-in visitors get the way back to their library instead of the guest pitch. Honesty gates
 // (27 §3.1): no claim of a step that hasn't shipped (Stand view, the speed ladder, beat lights, a
-// fader for every stem); drums and piano are named as early access, and the footnote says what
-// the pictures are.
+// fader for every stem); the footnote says what the pictures are and which parts are ready.
 
 /** The headline's sentences, so each can hold its own line. */
 const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [text]
