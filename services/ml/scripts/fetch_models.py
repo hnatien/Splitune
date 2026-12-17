@@ -18,6 +18,8 @@ tagger's ONNX file is exported locally (`scripts/export_tagger.py`).
 `--eval` fetches the evaluation-only separation candidates instead (step 29,
 eval/separation.eval.yaml), which setup never downloads and workers never expect: files with a
 URL are downloaded and configs we derived come from eval/model-configs/.
+`game-medium` and `game-large` (P2v, 2026-12-17) are GAME's larger releases, kept beside the shipped
+`game`.
 """
 
 from __future__ import annotations
@@ -47,7 +49,11 @@ YOURMT3_EXPERIMENT = "mc13_256_g4_all_v7_mt3f_sqr_rms_moe_wf4_n8k2_silu_rope_rp_
 BASIC_PITCH_MEMBER = "basic_pitch/saved_models/icassp_2022/nmp.onnx"
 BASIC_PITCH_WHEEL_SHA256 = "738adb503aae7fdfc7d1e1511aa0ce35052315f260a19531ef4c356708425db0"
 TRANSKUN_WHEEL_SHA256 = "7d7f5bf88b0d21f7da0415b089cff3bcbcbdda04e1a3c9719964947942c859fe"
-GAME_ZIP_SHA256 = "00ba0c64115b6b874d9ea4afd3e6cf822abda2a04e52569233b0a044fd40e4e8"
+GAME_ZIP_SHA256 = {
+    "game-small": "00ba0c64115b6b874d9ea4afd3e6cf822abda2a04e52569233b0a044fd40e4e8",
+    "game-medium": "5b7a21e64c6310efac399f5d12838fffa70565be162436b5a4a65f290721e7d8",
+    "game-large": "8a5480539fe7d995800dc0efe149b83a1cd4f4e4a36aa2a1f7665f1765dcac08",
+}
 
 # name → register record (its directory under the models dir is register.WEIGHTS_DIRS)
 TARGETS = {
@@ -84,6 +90,9 @@ EVAL_TARGETS = {
     "xlance-key-mss": "xlance-key-mss",
     "xlance-gtr-mss": "xlance-gtr-mss",
     "drumsep5": "mdx23c-drumsep5",
+    # GAME's larger releases (P2v 2026-12-17: neither beats game-small), into <models>/game-<size>.
+    "game-medium": "game-medium",
+    "game-large": "game-large",
 }
 EVAL_CONFIGS = ML_ROOT / "eval" / "model-configs"
 MEGA53_RECORD = "bs-roformer-mega53-keys5"
@@ -128,12 +137,12 @@ def fetch_basic_pitch(directory: Path, record: register.ModelRecord) -> None:
 def fetch_game(directory: Path, record: register.ModelRecord) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         archive_path = Path(tmp) / "game.zip"
-        download(record.weights.url, archive_path, GAME_ZIP_SHA256)
+        download(record.weights.url, archive_path, GAME_ZIP_SHA256[record.id])
         with zipfile.ZipFile(archive_path) as archive:
             directory.mkdir(parents=True, exist_ok=True)
             for entry in record.weights.files:
                 (directory / entry.name).write_bytes(
-                    archive.read(f"GAME-1.0.3-small-onnx/{entry.name}")
+                    archive.read(f"GAME-{record.version}-onnx/{entry.name}")
                 )
 
 
@@ -196,10 +205,14 @@ def fetch_derived(directory: Path, record: register.ModelRecord) -> None:
 
 
 def fetch_eval(names: list[str]) -> None:
-    directory = models_dir() / "audio-separator"
     for name in names:
         record = register.model(EVAL_TARGETS[name])
-        fetch_derived(directory, record)
+        if record.id in GAME_ZIP_SHA256:
+            directory = models_dir() / record.id
+            fetch_game(directory, record)
+        else:
+            directory = models_dir() / "audio-separator"
+            fetch_derived(directory, record)
         register.verify(record, directory)
         print(f"verified {record.id}")
 

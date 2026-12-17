@@ -337,6 +337,21 @@ BS-Roformer-SW's vocals (the song-level run) against the Kim Mel-Band head (the 
 ### Time and size
 `notes.vocals` takes about 2.1 s per 30 s of audio on the RTX 3060 (RMVPE on CUDA, GAME's ONNX graphs on four CPU threads), about 16 s for the 222 s song of the October plan against 3 s before: +13 s, inside the +17 s ceiling. The artefact with the curve is 1.2 KB per second of audio as JSON (0.29 MB for four minutes before gzip), under the 1 MB at which 05 would move it to a binary format.
 
+## 2026-12-17 accuracy pass
+
+Reports: `services/ml/eval/results/p2v/2026-12-17-pitch-rule.md`, `2026-12-17-candidates.md`, `2026-12-17-pitch-rule-final.md`. Every figure is onset+pitch F1 (`COnP`: onset within 50 ms, pitch within 50 cents) on the held-out split, on the BS-Roformer-SW stem (what a song-level analysis feeds the stage), item mean with the item count.
+
+- **GAME is not deterministic.** Its boundary model samples noise inside the ONNX graph (`RandomUniformLike` in `segmenter.onnx`), so one stem gives different notes on every run: 13 of 13 items differed between two runs of one config. Over 16 draws on the fit split a tier's mean COnP has a standard deviation of 0.006 (solo singer, 20 items) and 0.003 (real pop, 30 items). A candidate that changes the boundaries has to clear that; a candidate that keeps them is compared on shared draws (`eval/p2v_vote.py`).
+- **Shipped: `pitch: game_sure`** (`sung.choose_pitch`, margin 0.4 chosen on the fit split). A note keeps GAME's pitch unless GAME puts it more than 0.4 of a semitone from the note it rounds to; then the curve's median inside the note decides. On shared draws, held out: solo singer 0.588 to 0.607 (+0.019, 95 % interval +0.006 to +0.032, 20 items), real pop 0.645 to 0.645 (+0.000, -0.003 to +0.004, 31 items). As full runs of the shipped config: solo singer 0.587 to 0.607, real pop 0.641 to 0.643. No extra compute. The curve's pitch for every note (`pitch: curve`) gains more on the solo singer (+0.024) and loses 0.058 on real pop.
+- **Lost, with held-out COnP against 0.587 (solo) and 0.641 (pop):**
+  - GAME medium (180 MB): 0.605 and 0.612; the pop loss of 0.029 is outside its interval.
+  - GAME large (362 MB): 0.591 and 0.641; no difference, at five times the time (about 11 s per 30 s on the CPU).
+  - GAME's language input, Mandarin: 0.595 and 0.640; English: 0.585 and 0.629.
+  - Boundaries voted over 4, 8 or 16 draws (fit split): within the run-to-run spread on both tiers.
+  - YourMT3+ on the stem: 0.471 and 0.545, although it was trained on MIR-ST500's training songs.
+- **Not measured:** ROSVOT (its code and its Google Drive checkpoint have to be installed from the authors' repository, which this session was not allowed to do).
+- **Confidence:** the isotonic table (`config/calibration/rmvpe@rvc-20230718.vocals.json`) was refitted on the fit split with the new rule. The per-song floor of 0.55 stays: 2 of 120 fit items and 3 of 122 held-out items fall below it, none with COnP of 0.6 or more.
+
 ## Sources
 - [RMVPE (arXiv HTML)](https://arxiv.org/html/2306.15412v1) — tier 1, accessed 2026-10-20
 - [Dream-High/RMVPE (GitHub)](https://github.com/Dream-High/RMVPE) — tier 1, accessed 2026-10-20
