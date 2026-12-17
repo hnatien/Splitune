@@ -69,7 +69,7 @@ The annotators' own agreement on the solo-singer tier is 0.733, so 0.607 leaves 
 
 **Measured:**
 - Guitab's decoding thresholds on our stems (`eval/p2g_decode.py`, 112 combinations on the fit split): the best is +0.006 over the shipped ones on the mean of the three sources, which is nothing. Shipped decoding stays.
-- Riley's guitar checkpoints of the same CRNN family (`guitar-gaps.pth`, `guitar-fl.pth`, same repository and licence): see the progress log entry of this date for their figures. They give notes without strings, so on their own they cannot replace Guitab, whose per-string output is what the tab is built from.
+- Riley's guitar checkpoints of the same CRNN family (same repository and licence), held out on the stem against shipped: `guitar-gaps.pth` GuitarSet 0.830 (−0.038 [−0.081, −0.004], clearly worse), Guitar-TECHS 0.585 (+0.082 [+0.030, +0.146], clearly better), IDMT 0.730 (−0.020 n.s.); `guitar-fl.pth` GuitarSet 0.861 (−0.007 n.s.), Guitar-TECHS 0.584 (+0.081 [+0.028, +0.146], clearly better), IDMT 0.725 (−0.024 n.s.). Not shipped: they give notes without strings, and Guitab's per-string output is what the tab is built from. `guitar-fl` is the one open lead for amped electric guitar: its notes could replace Guitab's on such stems if a string-assignment step is built and measured (not done here; its training data is Fender's François Leduc Library, so licence terms need a look first).
 
 **Dropped without a measurement:**
 - GOAT (guitar dataset with amped-electric tablature): request-only; the owner would have to ask its authors.
