@@ -32,6 +32,10 @@ min_confidence_mean:
 # Prototype 2 gate per instrument (08): `fail` → chords_only with reason quality_gate_failed.
 # Instruments not listed have no gate. P2 (eval/results/p2), Basic Pitch on separated stems:
 # guitar 0.797 onset F1 (GuitarSet + band), bass 0.807 (BabySlakh, 19 tracks): both pass.
+# Bass, 2026-12-17 (P2b, eval/results/p2b/2026-12-17-candidates.md): the FiloBass CRNN on the
+# separated stem scores 0.80 on real electric bass (9 held-out items, Basic Pitch 0.63), 0.95 on
+# BabySlakh (19 tracks, Basic Pitch 0.81) and 0.91 on real upright bass (24 items, the model's own
+# training recordings): pass. Before this the bass gate rested on the synthetic tracks alone.
 # Piano, Transkun V2 on separated stems (gate 0.80): 0.946 on MAESTRO test excerpts + band, 0.835 on
 # BabySlakh tracks with acoustic piano only; tracks with electric piano or clavinet 0.676: pass.
 # Drums, ADTOF on separated stems at -17 dBFS RMS (gate 0.80, P2d item-mean onset F1 ±50 ms on the
@@ -93,3 +97,6 @@ changes:
   - date: 2026-12-17
     change: "vocal notes take the curve's pitch where GAME sits between two semitones (pitch: game_sure); calibration table refitted; min_confidence_mean vocals 0.55 re-checked (fit 2 of 120 items below it at mean onset+pitch F1 0.16, held out 3 of 122 at 0.07, none with 0.6 or more); quality_gate vocals unchanged (owner's rule)"
     models: [rmvpe@rvc-20230718, game-small@1.0.3-small, bs-roformer-sw]
+  - date: 2026-12-17
+    change: "bass notes from the FiloBass CRNN (kong) in place of Basic Pitch; quality_gate bass pass re-checked on real recordings by P2b (held-out onset F1 on the stem: electric 0.80 against 0.63, BabySlakh 0.95 against 0.81); calibration table fitted on the real-electric fit split and BabySlakh 01-10; no per-song confidence floor for bass"
+    models: [kong-crnn-filobass@filobass-20000-b7bec65, bs-roformer-sw]

@@ -36,6 +36,7 @@ WEIGHTS_DIRS = {
     "adtof-frame-rnn": "adtof",
     "rmvpe": "rmvpe",
     "game-small": "game-small",
+    "kong-crnn-filobass": "kong-filobass",
     "panns-cnn14": "panns",
     "guitab-e25": "guitab",
     "allin1": "allin1",

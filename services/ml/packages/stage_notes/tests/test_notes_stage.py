@@ -250,9 +250,9 @@ def test_specs_follow_the_notes_config() -> None:
     for instrument in ("guitar", "bass", "piano", "vocals"):
         spec = STAGES[f"notes.{instrument}"]
         assert spec.module == f"stage_notes.{instrument}"
-        # Basic Pitch runs in the CPU slot; Transkun (piano) and the sung chain (vocals) in the
-        # GPU slot.
-        on_gpu = instrument in ("piano", "vocals")
+        # Guitab runs in the CPU slot; the bass CRNN, Transkun (piano) and the sung chain (vocals)
+        # in the GPU slot.
+        on_gpu = instrument in ("bass", "piano", "vocals")
         placement = ("torch", "gpu") if on_gpu else ("onnx-cpu", "cpu")
         assert (spec.island, spec.slot) == placement
         assert spec.outputs == {"notes": f"notes.{instrument}"}
