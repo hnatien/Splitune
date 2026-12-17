@@ -138,6 +138,9 @@ CHAINS: dict[str, dict[str, Any]] = {
     # Stored runs of the config before the 2026-12-17 pitch rule (report and compare only).
     "final.pre-game-sure": {"separator": KIM, "notes": None},
     "final-sw.pre-game-sure": {"separator": SW, "notes": None},
+    # ROSVOT (its own code and M4Singer checkpoint, run outside the stage on the SW stems; the
+    # notes were copied into this run folder): report and compare only.
+    "sw-rosvot": {"separator": SW, "notes": None},
 }
 
 

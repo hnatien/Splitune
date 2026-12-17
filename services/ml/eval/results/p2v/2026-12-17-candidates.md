@@ -1,6 +1,6 @@
 # P2v: candidates against `final-sw.pre-game-sure` (2026-12-17)
 
-Git 7cdbb46+dirty. mir_eval.transcription note F1, onset ±50 ms, pitch ±50 cents (COnP; COn leaves the pitch out, COnPOff adds the offset at 20 % or 50 ms), item mean with a 95 % interval from 2000 item resamples; Δ is paired on the same items.
+Git 023874c+dirty. mir_eval.transcription note F1, onset ±50 ms, pitch ±50 cents (COnP; COn leaves the pitch out, COnPOff adds the offset at 20 % or 50 ms), item mean with a 95 % interval from 2000 item resamples; Δ is paired on the same items.
 
 ### solo-band (report split, stem, 20 items)
 
@@ -9,6 +9,8 @@ Git 7cdbb46+dirty. mir_eval.transcription note F1, onset ±50 ms, pitch ±50 cen
 | final-sw.pre-game-sure | 0.767 [0.738, 0.796] | 0.587 [0.544, 0.638] | 0.449 [0.398, 0.511] |
 | final-sw | 0.766 [0.737, 0.793] | 0.607 [0.567, 0.652] | 0.461 [0.409, 0.521] |
 | Δ final-sw | -0.001 [-0.011, +0.008] | +0.019 [-0.003, +0.041] | +0.012 [-0.016, +0.039] |
+| sw-rosvot | 0.527 [0.489, 0.561] | 0.403 [0.364, 0.444] | 0.111 [0.077, 0.147] |
+| Δ sw-rosvot | -0.239 [-0.272, -0.211] ✓ | -0.184 [-0.231, -0.138] ✓ | -0.338 [-0.408, -0.285] ✓ |
 | sw-medium | 0.783 [0.746, 0.816] | 0.605 [0.562, 0.654] | 0.469 [0.417, 0.530] |
 | Δ sw-medium | +0.016 [+0.000, +0.031] ✓ | +0.018 [-0.005, +0.039] | +0.020 [-0.003, +0.042] |
 | sw-large | 0.771 [0.738, 0.805] | 0.591 [0.551, 0.640] | 0.460 [0.408, 0.521] |
@@ -29,6 +31,8 @@ Git 7cdbb46+dirty. mir_eval.transcription note F1, onset ±50 ms, pitch ±50 cen
 | final-sw.pre-game-sure | 0.729 [0.651, 0.788] | 0.641 [0.566, 0.704] | 0.438 [0.380, 0.487] |
 | final-sw | 0.725 [0.649, 0.785] | 0.643 [0.569, 0.707] | 0.438 [0.379, 0.489] |
 | Δ final-sw | -0.004 [-0.010, +0.002] | +0.002 [-0.007, +0.011] | +0.001 [-0.007, +0.008] |
+| sw-rosvot | 0.507 [0.465, 0.545] | 0.376 [0.337, 0.413] | 0.223 [0.192, 0.254] |
+| Δ sw-rosvot | -0.222 [-0.275, -0.159] ✓ | -0.265 [-0.316, -0.208] ✓ | -0.214 [-0.264, -0.159] ✓ |
 | sw-medium | 0.714 [0.637, 0.775] | 0.612 [0.536, 0.674] | 0.413 [0.354, 0.465] |
 | Δ sw-medium | -0.015 [-0.028, -0.002] ✓ | -0.029 [-0.050, -0.007] ✓ | -0.024 [-0.043, -0.003] ✓ |
 | sw-large | 0.724 [0.647, 0.785] | 0.641 [0.566, 0.703] | 0.439 [0.378, 0.495] |
