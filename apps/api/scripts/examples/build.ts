@@ -6,18 +6,29 @@
 // R2 + Railway Postgres). Only the manifest is committed, never audio.
 //
 // Options before a file apply to that file: --id <slug> --title <text> --artist <text>
-// --instrument guitar|bass --part rhythm|riff|bass_line --loop <first>-<last> (bars, 1-based as in
-// the UI; default: suggested from the analysis). Examples already in the manifest with other ids
-// are kept.
+// --instrument guitar|bass|piano|drums|vocals --part rhythm|riff|bass_line|piano_part|drum_groove|
+// vocal_melody (default: the instrument's own; guitar's is riff) --loop <first>-<last> (bars,
+// 1-based as in the UI; default: suggested from the analysis). Examples already in the manifest
+// with other ids are kept. The analysis is part-level for the example's instrument, with every
+// flag the database has on (drums' notes stage runs only while `v1.drums` is).
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { Beats, ExamplePart, Instrument, Notes, Stems } from '@splitune/contracts'
+import {
+  Beats,
+  DrumNotes,
+  ExamplePart,
+  Instrument,
+  instrumentProfile,
+  Notes,
+  Stems,
+} from '@splitune/contracts'
 import { ExamplesManifest, type ManifestExample } from '@splitune/contracts/examples-manifest'
 import { createDb, createRepositories } from '@splitune/db'
 import { createStorage, exampleKey, rawUploadKey, storageConfigFromEnv } from '@splitune/storage'
 import type { z } from 'zod'
+import { evaluateFlags } from '../../src/flags.ts'
 import { analysisKey, CONFIG_PROFILE, planAnalysis } from '../../src/pipeline.ts'
 import { toAnalysis } from '../../src/routes/analyses.ts'
 import { type SuggestedLoop, suggestLoop } from './loop.ts'
@@ -39,12 +50,23 @@ const MIME: Record<string, string> = {
   '.aiff': 'audio/aiff',
 }
 
+// Every part with a notes stage can be an example; "other" has nothing written out to show.
+const ExampleInstrument = Instrument.extract(['guitar', 'bass', 'piano', 'drums', 'vocals'])
+type ExampleInstrument = z.infer<typeof ExampleInstrument>
+const DEFAULT_PART: Record<ExampleInstrument, z.infer<typeof ExamplePart>> = {
+  guitar: 'riff',
+  bass: 'bass_line',
+  piano: 'piano_part',
+  drums: 'drum_groove',
+  vocals: 'vocal_melody',
+}
+
 interface Request {
   file: string
   id: string
   title: string
   artist: string | null
-  instrument: 'guitar' | 'bass'
+  instrument: ExampleInstrument
   part: z.infer<typeof ExamplePart>
   loop: SuggestedLoop | undefined
 }
@@ -76,9 +98,7 @@ function requests(argv: string[]): { out: string; files: Request[] } {
     } else if (token.kind === 'positional') {
       const name = basename(token.value, extname(token.value))
       const title = pending.title ?? name
-      const instrument = Instrument.extract(['guitar', 'bass']).parse(
-        pending.instrument ?? 'guitar',
-      )
+      const instrument = ExampleInstrument.parse(pending.instrument ?? 'guitar')
       const loop = pending.loop?.match(/^(\d+)-(\d+)$/)
       files.push({
         file: token.value,
@@ -86,7 +106,7 @@ function requests(argv: string[]): { out: string; files: Request[] } {
         title,
         artist: pending.artist ?? null,
         instrument,
-        part: ExamplePart.parse(pending.part ?? (instrument === 'bass' ? 'bass_line' : 'riff')),
+        part: ExamplePart.parse(pending.part ?? DEFAULT_PART[instrument]),
         loop: loop ? { start_bar: Number(loop[1]) - 1, end_bar: Number(loop[2]) - 1 } : undefined,
       })
       pending = {}
@@ -123,6 +143,8 @@ if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 const db = createDb({ url: databaseUrl, max: 2, applicationName: 'splitune-examples' })
 const repos = createRepositories(db)
 const storage = createStorage(storageConfigFromEnv())
+// A notes stage behind a flag (drums: `v1.drums`) is planned only while the flag is on.
+const flags = evaluateFlags(await repos.flags.list())
 // The examples' own analyses belong to the system user.
 const userId = await repos.examples.ensureSystemUser()
 
@@ -163,7 +185,8 @@ async function analyse(request: Request, build: string) {
       analysisType: 'full',
       idempotencyKey: analysisKey([userId, `example:${request.id}`, build]),
     },
-    (analysis) => planAnalysis({ userId, analysis, type: 'full', source: { rawKey }, priority: 0 }),
+    (analysis) =>
+      planAnalysis({ userId, analysis, type: 'full', source: { rawKey }, priority: 0, flags }),
   )
   if (!created) throw new Error('could not create the analysis')
   const analysisId = created.analysis.id
@@ -211,7 +234,7 @@ async function build(request: Request): Promise<z.infer<typeof ManifestExample>>
     'stems',
     'summary',
     `notes.${request.instrument}`,
-    `tab.${request.instrument}`,
+    ...(instrumentProfile(request.instrument).tab ? [`tab.${request.instrument}`] : []),
   ])
   const latest = new Map<string, (typeof detail.artefacts)[number]>()
   for (const row of detail.artefacts) {
@@ -248,7 +271,13 @@ async function build(request: Request): Promise<z.infer<typeof ManifestExample>>
   }
   const beats = Beats.parse(docs.get('beats'))
   const notesDoc = docs.get(`notes.${request.instrument}`)
-  const loop = request.loop ?? suggestLoop(beats, notesDoc ? Notes.parse(notesDoc) : undefined)
+  // Drums are hits, every other part notes: both say when the part plays and how sure we are.
+  const events = !notesDoc
+    ? undefined
+    : request.instrument === 'drums'
+      ? DrumNotes.parse(notesDoc).hits
+      : Notes.parse(notesDoc).notes
+  const loop = request.loop ?? suggestLoop(beats, events)
   const earlier = previous.examples.find((e) => e.id === request.id)
   console.log(
     `  ${request.id}: ${view.status} in ${seconds} s, ${Math.round(beats.bpm)} BPM, loop bars ` +

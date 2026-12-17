@@ -233,6 +233,12 @@ function styleFor(context: CanvasRenderingContext2D, frame: Frame, rowH: number)
   return frame.style
 }
 
+/** Where the chord after `i` starts, or +∞ for the last one. */
+function nextChordX(chords: readonly Chord[], i: number, X: (t: number) => number): number {
+  const next = chords[i + 1]
+  return next ? X(next.t) + 5 : Number.POSITIVE_INFINITY
+}
+
 function lowerItems(items: readonly { t: number }[], t: number): number {
   let lo = 0
   let hi = items.length
@@ -317,20 +323,38 @@ function drawStretch(
   for (let i = lowerItems(bars, a); i < bars.length; i++) {
     const bar = bars[i] as { t: number; label: string }
     if (bar.t >= b) break
-    const x = Math.round(X(bar.t))
     context.fillStyle = theme.staff
-    context.fillRect(x - 1, g.top, 2, height)
-    context.font = style.number
-    context.fillStyle = theme.medium
-    context.fillText(bar.label, x + 5, laneY)
+    context.fillRect(Math.round(X(bar.t)) - 1, g.top, 2, height)
   }
-  // Chord names after the bar number when they start on the bar line.
+  // The lane's words never run into each other (at the floor reading size a chord name is wider
+  // than half a bar of a fast song). Chords come first: a name that would start inside the one
+  // before it is left out, as is a bar number with no room before the next chord.
+  const gap = style.chordPx * 0.3
+  const drawn: [number, number][] = []
+  const free = (x0: number, x1: number) =>
+    drawn.every(([d0, d1]) => x1 + gap <= d0 || x0 >= d1 + gap)
   const numberRoom = style.chordPx * 1.6
+  let chordsEnd = Number.NEGATIVE_INFINITY
   for (let i = lowerItems(chords, a); i < chords.length; i++) {
     const chord = chords[i] as Chord
     if (chord.t >= b) break
     const onBar = bars[lowerItems(bars, chord.t - 0.05)]
-    let cx = X(chord.t) + 5 + (onBar && Math.abs(onBar.t - chord.t) < 0.05 ? numberRoom : 0)
+    let room = 0
+    if (onBar && Math.abs(onBar.t - chord.t) < 0.05) {
+      room = numberRoom
+      // A word in place of the number ("Pickup") is wider than the room a number needs.
+      if (onBar.label.length > 3) {
+        context.font = style.number
+        room = Math.max(room, context.measureText(onBar.label).width + style.chordPx * 0.5)
+      }
+    }
+    const width = chord.widths.reduce((sum, w) => sum + (w ?? 0), 0)
+    // After the bar's number when there is room for both, else in the number's place.
+    let cx = X(chord.t) + 5 + room
+    if (room > 0 && cx + width + gap > nextChordX(chords, i, X)) cx = X(chord.t) + 5
+    if (cx < chordsEnd + gap) continue
+    drawn.push([cx, cx + width])
+    chordsEnd = cx + width
     context.fillStyle = theme.ink
     for (let p = 0; p < PART_STYLES.length; p++) {
       const text = chord.parts[p] as string
@@ -344,6 +368,17 @@ function drawStretch(
       context.font = style.label
       context.fillText('?', cx + 1, laneY - style.chordPx * 0.3)
     }
+  }
+  context.font = style.number
+  context.fillStyle = theme.medium
+  for (let i = lowerItems(bars, a); i < bars.length; i++) {
+    const bar = bars[i] as { t: number; label: string }
+    if (bar.t >= b) break
+    const x = Math.round(X(bar.t)) + 5
+    const x1 = x + context.measureText(bar.label).width
+    if (!free(x, x1)) continue
+    drawn.push([x, x1])
+    context.fillText(bar.label, x, laneY)
   }
   context.restore()
 

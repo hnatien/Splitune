@@ -87,7 +87,7 @@ function partRows(): { name: string; cells: Record<Part, Cell> }[] {
     },
     {
       name: m['instruments.row_example'](),
-      cells: { guitar: true, bass: true, piano: false, drums: false, vocals: false },
+      cells: { guitar: true, bass: true, piano: true, drums: true, vocals: true },
     },
   ]
 }

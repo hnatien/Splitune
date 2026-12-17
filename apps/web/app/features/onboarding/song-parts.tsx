@@ -18,9 +18,12 @@ const PART_LABEL = {
   riff: () => m['start.part_riff'](),
   rhythm: () => m['start.part_rhythm'](),
   bass_line: () => m['start.part_bass_line'](),
+  piano_part: () => m['start.part_piano_part'](),
+  drum_groove: () => m['start.part_drum_groove'](),
+  vocal_melody: () => m['start.part_vocal_melody'](),
 }
 
-/** "guitar riff", "bass line". */
+/** "guitar riff", "bass line", "drum groove". */
 export function partOf(example: ExampleSong): string {
   return PART_LABEL[example.part]()
 }

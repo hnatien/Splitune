@@ -44,8 +44,15 @@ interface Now {
 
 const label = 'text-caption font-medium text-muted-foreground'
 
-/** "bars 10–13", or "bar 4" for a phrase inside one bar (1-based, as the UI shows bars). */
+/** "bars 10–13", "bar 4" for a phrase inside one bar (1-based, as the UI shows bars), or
+ * "pickup to bar 1" for one that starts before bar 1. */
 export function phraseBars(startBar: number, endBar: number): string {
+  // The bar before bar 1 has a name, not the number 0.
+  if (startBar < 0) {
+    return endBar < 0
+      ? m['practice.phrase_pickup']()
+      : m['practice.phrase_from_pickup']({ to: String(endBar + 1) })
+  }
   return startBar === endBar
     ? m['practice.phrase_bar']({ bar: String(startBar + 1) })
     : m['practice.phrase_bars']({ from: String(startBar + 1), to: String(endBar + 1) })

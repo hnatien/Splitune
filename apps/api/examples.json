@@ -159,6 +159,319 @@
       }
     },
     {
+      "id": "im-alright",
+      "build": "20261217T000405Z",
+      "title": "I'm Alright",
+      "artist": "Angels in Amplifiers",
+      "instrument": "drums",
+      "part": "drum_groove",
+      "duration_s": 30,
+      "audio_hash": "925caccf7157ca344cb7141679d8d19e46c239a63e48162d01cd4758f28d76fe",
+      "song_id": "83ac9329-72b1-4b65-a82b-04276bdbb453",
+      "analysis": {
+        "id": "4fb703be-e7a9-41df-8dbd-70f6be99fd26",
+        "pipeline_version": "examples",
+        "recommended_view": "drum_grid",
+        "stages": {
+          "decode": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:05.598Z",
+            "finished_at": "2026-12-17T00:04:05.721Z"
+          },
+          "beats": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:05.737Z",
+            "finished_at": "2026-12-17T00:04:05.768Z"
+          },
+          "tag": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:05.737Z",
+            "finished_at": "2026-12-17T00:04:07.825Z"
+          },
+          "separate": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:07.837Z",
+            "finished_at": "2026-12-17T00:04:11.518Z"
+          },
+          "stem_post": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:11.530Z",
+            "finished_at": "2026-12-17T00:04:13.696Z"
+          },
+          "chords": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:13.710Z",
+            "finished_at": "2026-12-17T00:04:14.191Z"
+          },
+          "notes.drums": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:14.213Z",
+            "finished_at": "2026-12-17T00:04:14.256Z"
+          },
+          "sections": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:14.277Z",
+            "finished_at": "2026-12-17T00:04:16.487Z"
+          },
+          "finalize": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:16.500Z",
+            "finished_at": "2026-12-17T00:04:16.522Z"
+          }
+        },
+        "created_at": "2026-12-17T00:04:05.556Z",
+        "finished_at": "2026-12-17T00:04:16.522Z"
+      },
+      "artefacts": [
+        {
+          "id": "5b458dad-2b25-49b2-a19b-78086cbf1998",
+          "kind": "beats",
+          "version": 1,
+          "path": "beats.json",
+          "bytes": 5852,
+          "sha256": "024b1b175cb8285b4473bf91d0ac91c8bfa04175533aed8953afc1faf921b072",
+          "model_refs": [
+            {
+              "model_id": "beat_this/final0",
+              "version": "1.1.0",
+              "weights_sha256": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+              "provider": "self_hosted",
+              "register_tier": "green"
+            }
+          ]
+        },
+        {
+          "id": "effe6c02-bb34-4bab-abc1-4481e77a6ff4",
+          "kind": "chords",
+          "version": 1,
+          "path": "chords.json",
+          "bytes": 6621,
+          "sha256": "42c3a796da78424df2e7b113a3f2f7223a08e68340b462f4ba93ae841ac57e2c",
+          "model_refs": [
+            {
+              "model_id": "btc/large_voca",
+              "version": "2682317",
+              "weights_sha256": "8e777cf68de76833ca242b070ac3c0aff9c79c368b75737c238525df55909679",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            }
+          ]
+        },
+        {
+          "id": "c6f5157a-b614-4e42-8d10-c85a63602b4d",
+          "kind": "notes.drums",
+          "version": 1,
+          "path": "notes.drums.json",
+          "bytes": 30254,
+          "sha256": "82caa0d597a233c4c13e2d31e9254ec27ad8fa603ebc74ea506a6388cb0b22c6",
+          "model_refs": [
+            {
+              "model_id": "adtof/frame_rnn_adtof_all",
+              "version": "adtofAll_0-pt-85c192e",
+              "weights_sha256": "72fcbde037b46d850fc30274daa84914eb35ea5a1e7c9134830ef31f64e39adf",
+              "provider": "self_hosted",
+              "register_tier": "red"
+            }
+          ]
+        },
+        {
+          "id": "640cfb70-1ec0-4e2a-9887-6784144a54fe",
+          "kind": "stems",
+          "version": 1,
+          "path": "stems.json",
+          "bytes": 2794,
+          "sha256": "7d9e8b84fd4213b8d48fc0fca97442a20cebe877d6fef1b01111e92ba8842a9a",
+          "model_refs": [
+            {
+              "model_id": "bs_roformer:BS-Roformer-SW",
+              "version": "BS-Roformer-SW",
+              "weights_sha256": "7fdc760ba5ea760ba6aa6c4920e1c4c1526614f3e865dcd224fdbbbff03af875",
+              "provider": "self_hosted",
+              "register_tier": "red"
+            }
+          ]
+        },
+        {
+          "id": "75482b98-8849-4f72-ad5a-0678504ae425",
+          "kind": "summary",
+          "version": 1,
+          "path": "summary.json",
+          "bytes": 267,
+          "sha256": "febd3d49dc12da9b90f1a9605eb838aeaf429ce7f9c3cd2789baa388220c8ab9",
+          "model_refs": []
+        }
+      ],
+      "loop": {
+        "start_bar": 1,
+        "end_bar": 4
+      },
+      "speed_pct": {
+        "just_started": 70,
+        "few_songs": 80,
+        "returning": 80
+      }
+    },
+    {
+      "id": "schoolboy-facination",
+      "build": "20261217T000417Z",
+      "title": "Schoolboy Facination",
+      "artist": "Al James",
+      "instrument": "vocals",
+      "part": "vocal_melody",
+      "duration_s": 30,
+      "audio_hash": "3ca87b28db0e3a92c83bfe41213eb533db0477f63e21322b2e166c4642fc6dba",
+      "song_id": "4fd462de-07c3-4060-a1d5-3619d82bdc8d",
+      "analysis": {
+        "id": "6dd231a8-a706-4f1a-a1f1-b30dc6855123",
+        "pipeline_version": "examples",
+        "recommended_view": "f0",
+        "stages": {
+          "decode": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:17.950Z",
+            "finished_at": "2026-12-17T00:04:18.261Z"
+          },
+          "beats": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:18.282Z",
+            "finished_at": "2026-12-17T00:04:19.338Z"
+          },
+          "tag": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:18.281Z",
+            "finished_at": "2026-12-17T00:04:19.660Z"
+          },
+          "separate": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:19.672Z",
+            "finished_at": "2026-12-17T00:04:24.026Z"
+          },
+          "stem_post": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:24.038Z",
+            "finished_at": "2026-12-17T00:04:25.046Z"
+          },
+          "chords": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:25.063Z",
+            "finished_at": "2026-12-17T00:04:25.438Z"
+          },
+          "notes.vocals": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:25.458Z",
+            "finished_at": "2026-12-17T00:04:28.989Z"
+          },
+          "sections": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:29.009Z",
+            "finished_at": "2026-12-17T00:04:31.274Z"
+          },
+          "finalize": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:31.286Z",
+            "finished_at": "2026-12-17T00:04:31.306Z"
+          }
+        },
+        "created_at": "2026-12-17T00:04:17.908Z",
+        "finished_at": "2026-12-17T00:04:31.306Z"
+      },
+      "artefacts": [
+        {
+          "id": "f7142dd9-2db3-4717-864f-77d45a2647bb",
+          "kind": "beats",
+          "version": 1,
+          "path": "beats.json",
+          "bytes": 7995,
+          "sha256": "86bed8b893f81866f3e643dc8ec734e1b5017e4594b49ba1539bfa6b0d228b60",
+          "model_refs": [
+            {
+              "model_id": "beat_this/final0",
+              "version": "1.1.0",
+              "weights_sha256": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+              "provider": "self_hosted",
+              "register_tier": "green"
+            }
+          ]
+        },
+        {
+          "id": "6e36cc77-d47c-45ba-8aac-3ffe26a292ef",
+          "kind": "chords",
+          "version": 1,
+          "path": "chords.json",
+          "bytes": 6495,
+          "sha256": "f91b0de0721ea93024c03e367510d64f14d312d7041276b593136c5ce82819b6",
+          "model_refs": [
+            {
+              "model_id": "btc/large_voca",
+              "version": "2682317",
+              "weights_sha256": "8e777cf68de76833ca242b070ac3c0aff9c79c368b75737c238525df55909679",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            }
+          ]
+        },
+        {
+          "id": "dbee620a-367f-462a-9a95-62cd76395cf8",
+          "kind": "notes.vocals",
+          "version": 1,
+          "path": "notes.vocals.json",
+          "bytes": 40448,
+          "sha256": "27d44a469e9cc1ec03bfffdc42c4124ed0e990191c5c432b223ea1ede958ba33",
+          "model_refs": [
+            {
+              "model_id": "rmvpe/rvc",
+              "version": "rvc-20230718",
+              "weights_sha256": "e28a55833bc8fa674b7e14b9d235726099ed58590a86fb55e137479dac15f03c",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            },
+            {
+              "model_id": "game/small-onnx",
+              "version": "1.0.3-small",
+              "weights_sha256": "d42770072e933c8d7ce0c8bd6fd143e76379f515ef4e31c0d8865e1f794075d0",
+              "provider": "self_hosted",
+              "register_tier": "red"
+            }
+          ]
+        },
+        {
+          "id": "7de740c1-a9fd-4161-beb8-e1655e045d96",
+          "kind": "stems",
+          "version": 1,
+          "path": "stems.json",
+          "bytes": 1597,
+          "sha256": "8a4a2755265d6faa2f5ae406543149c6da6cc4ca552c6712268abd9dda690335",
+          "model_refs": [
+            {
+              "model_id": "mel_roformer:kim-vocals",
+              "version": "vocals_mel_band_roformer",
+              "weights_sha256": "33109bf43d52f3e737fc2d42b33c4858486d7e94ae13c0240cad9ac8fafe78f1",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            }
+          ]
+        },
+        {
+          "id": "910fb0ea-8174-47e0-a778-75ee1c324bbe",
+          "kind": "summary",
+          "version": 1,
+          "path": "summary.json",
+          "bytes": 265,
+          "sha256": "c9608c04b7adf1d3a6533b19a95127bc381c7232828c5a11813a54d7c669fc71",
+          "model_refs": []
+        }
+      ],
+      "loop": {
+        "start_bar": 7,
+        "end_bar": 10
+      },
+      "speed_pct": {
+        "just_started": 70,
+        "few_songs": 80,
+        "returning": 80
+      }
+    },
+    {
       "id": "stitch-up",
       "build": "20261023T022842Z",
       "title": "Stitch Up",
@@ -465,6 +778,166 @@
       "loop": {
         "start_bar": 2,
         "end_bar": 5
+      },
+      "speed_pct": {
+        "just_started": 70,
+        "few_songs": 80,
+        "returning": 80
+      }
+    },
+    {
+      "id": "well-talk-about-it-all-tonight",
+      "build": "20261217T000330Z",
+      "title": "We'll Talk About It All Tonight",
+      "artist": "Ben Carrigan",
+      "instrument": "piano",
+      "part": "piano_part",
+      "duration_s": 30,
+      "audio_hash": "8ac742dff4d381cdf83b2541d03f28ee46c5e0ce65ac3d23e0c09479c9ffdd30",
+      "song_id": "bf5e99d3-606e-4d0c-8d62-64bc69b59cd6",
+      "analysis": {
+        "id": "2351a14a-1005-437c-a385-e20cdb38492d",
+        "pipeline_version": "examples",
+        "recommended_view": "roll",
+        "stages": {
+          "decode": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:31.040Z",
+            "finished_at": "2026-12-17T00:03:34.888Z"
+          },
+          "beats": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:34.906Z",
+            "finished_at": "2026-12-17T00:03:39.404Z"
+          },
+          "tag": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:34.907Z",
+            "finished_at": "2026-12-17T00:03:36.288Z"
+          },
+          "separate": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:39.425Z",
+            "finished_at": "2026-12-17T00:03:50.892Z"
+          },
+          "stem_post": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:50.907Z",
+            "finished_at": "2026-12-17T00:03:53.325Z"
+          },
+          "chords": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:53.338Z",
+            "finished_at": "2026-12-17T00:03:53.979Z"
+          },
+          "notes.piano": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:53.999Z",
+            "finished_at": "2026-12-17T00:03:54.059Z"
+          },
+          "sections": {
+            "status": "done",
+            "started_at": "2026-12-17T00:03:54.079Z",
+            "finished_at": "2026-12-17T00:04:04.880Z"
+          },
+          "finalize": {
+            "status": "done",
+            "started_at": "2026-12-17T00:04:04.897Z",
+            "finished_at": "2026-12-17T00:04:04.946Z"
+          }
+        },
+        "created_at": "2026-12-17T00:03:30.992Z",
+        "finished_at": "2026-12-17T00:04:04.946Z"
+      },
+      "artefacts": [
+        {
+          "id": "4a800c3f-a7d4-4439-8f07-3b437c9d6b0d",
+          "kind": "beats",
+          "version": 1,
+          "path": "beats.json",
+          "bytes": 6879,
+          "sha256": "e9b6bb5a2bfa9517e864a862d3a0573c1b0b66dbfce70ec6222b126660846e4c",
+          "model_refs": [
+            {
+              "model_id": "beat_this/final0",
+              "version": "1.1.0",
+              "weights_sha256": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+              "provider": "self_hosted",
+              "register_tier": "green"
+            }
+          ]
+        },
+        {
+          "id": "18cc0797-3dc8-4dd0-a660-cbc9cafc26b4",
+          "kind": "chords",
+          "version": 1,
+          "path": "chords.json",
+          "bytes": 5185,
+          "sha256": "5167c93e0ae9d47c523695de25042d3a8c8c4b2dc752805c2a06429e91a3c08f",
+          "model_refs": [
+            {
+              "model_id": "btc/large_voca",
+              "version": "2682317",
+              "weights_sha256": "8e777cf68de76833ca242b070ac3c0aff9c79c368b75737c238525df55909679",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            }
+          ]
+        },
+        {
+          "id": "8ede868a-1314-4aae-9d61-1c171099bd61",
+          "kind": "notes.piano",
+          "version": 1,
+          "path": "notes.piano.json",
+          "bytes": 32932,
+          "sha256": "c655b06910af546b6d8d2cda9ae0921d5c94f4ec10f252b9166bb387bdc8a58d",
+          "model_refs": [
+            {
+              "model_id": "transkun/2.0",
+              "version": "2.0.1",
+              "weights_sha256": "001717a2de88c3f9d33676438cb3593df76484f07949fdf27d9931d6c8e2878e",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            },
+            {
+              "model_id": "pm2s/hand_part",
+              "version": "zenodo-10520196",
+              "weights_sha256": "67abd8bee932067fbcbead0f55463b2447422a50c3e8edf9918afec7f7a426f6",
+              "provider": "self_hosted",
+              "register_tier": "amber"
+            }
+          ]
+        },
+        {
+          "id": "deb2d4e3-4c7a-4033-b652-d24c0fd02f4c",
+          "kind": "stems",
+          "version": 1,
+          "path": "stems.json",
+          "bytes": 3099,
+          "sha256": "761f64a7dc6997b753ca16c438354eb2efdd370a891e3c387bb8579bed9e91a2",
+          "model_refs": [
+            {
+              "model_id": "bs_roformer:BS-Roformer-SW",
+              "version": "BS-Roformer-SW",
+              "weights_sha256": "7fdc760ba5ea760ba6aa6c4920e1c4c1526614f3e865dcd224fdbbbff03af875",
+              "provider": "self_hosted",
+              "register_tier": "red"
+            }
+          ]
+        },
+        {
+          "id": "73057e3a-6dd9-4de0-9dde-1600f948576e",
+          "kind": "summary",
+          "version": 1,
+          "path": "summary.json",
+          "bytes": 267,
+          "sha256": "c4e3ab483ad8b67c2db4f8cd7f5f652f69b7d7acfa5c443cb0935b5720e79399",
+          "model_refs": []
+        }
+      ],
+      "loop": {
+        "start_bar": 7,
+        "end_bar": 10
       },
       "speed_pct": {
         "just_started": 70,
