@@ -39,7 +39,7 @@ function notesIn(beats: z.infer<typeof Beats>, playing: Record<number, number>) 
       offset_s: b.t + 0.2,
       confidence: playing[b.bar_index] as number,
     }))
-  return { ...base, notes }
+  return notes
 }
 
 describe('suggestLoop', () => {
@@ -57,12 +57,23 @@ describe('suggestLoop', () => {
     })
   })
 
+  it('reads drum hits as it reads notes: when the part plays and how sure we are', () => {
+    const beats = grid(12, 120)
+    const hits = beats.beats
+      .filter((b) => b.bar_index >= 6 && b.bar_index <= 9)
+      .map((b) => ({ onset_s: b.t, confidence: 0.9 }))
+    expect(suggestLoop(beats, hits)).toEqual({ start_bar: 6, end_bar: 9 })
+  })
+
   it('takes the earliest full window when there are no notes', () => {
     expect(suggestLoop(grid(8, 100), undefined)).toEqual({ start_bar: 1, end_bar: 4 })
   })
 
   it('works on the contracts fixture (8 bars at 100 BPM)', () => {
-    const loop = suggestLoop(fixture('beats.json', Beats), fixture('notes.guitar.json', Notes))
+    const loop = suggestLoop(
+      fixture('beats.json', Beats),
+      fixture('notes.guitar.json', Notes).notes,
+    )
     expect(loop.end_bar - loop.start_bar).toBe(3)
     expect(loop.start_bar).toBeGreaterThanOrEqual(1)
   })

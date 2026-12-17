@@ -68,4 +68,25 @@ describe('exampleFor', () => {
       'bass',
     ])
   })
+
+  it('gives piano, drums and vocals their own example once there is one', () => {
+    const all = [
+      ...examples,
+      song('keys', 'piano', 'piano_part'),
+      song('groove', 'drums', 'drum_groove'),
+      song('melody', 'vocals', 'vocal_melody'),
+    ]
+    for (const [instrument, id] of [
+      ['piano', 'keys'],
+      ['drums', 'groove'],
+      ['vocals', 'melody'],
+    ] as const) {
+      expect(examplesFor(all, instrument).map((e) => e.id)).toEqual([id])
+      expect(exampleFor(all, instrument, 'just_started')?.id).toBe(id)
+      expect(exampleFor(all, instrument, 'returning')?.id).toBe(id)
+    }
+    // Until then (and for "Something else" always) the guitar ones stand in.
+    expect(examplesFor(examples, 'piano').map((e) => e.id)).toEqual(['riff', 'rhythm'])
+    expect(examplesFor(all, 'other').map((e) => e.id)).toEqual(['riff', 'rhythm'])
+  })
 })

@@ -58,7 +58,7 @@ async function expectOneScreen(canvasElement: HTMLElement) {
 }
 const LIGHT = { appearance: 'light' } as const
 
-/** The examples as GET /v1/examples gives them: the practice fixture as three ready songs. */
+/** The examples as GET /v1/examples gives them: the practice fixture as six ready songs. */
 function withExamples(client: QueryClient) {
   seed(ALL)(client)
   const song = client.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
@@ -90,6 +90,27 @@ function withExamples(client: QueryClient) {
         'bass',
         'bass_line',
         '00000000-0000-4000-8000-0000000000a3',
+      ),
+      example(
+        'tonight-piano',
+        'Tonight',
+        'piano',
+        'piano_part',
+        '00000000-0000-4000-8000-0000000000a4',
+      ),
+      example(
+        'alright-drums',
+        'Alright',
+        'drums',
+        'drum_groove',
+        '00000000-0000-4000-8000-0000000000a5',
+      ),
+      example(
+        'schoolboy-vocals',
+        'Schoolboy',
+        'vocals',
+        'vocal_melody',
+        '00000000-0000-4000-8000-0000000000a6',
       ),
     ],
   })
@@ -247,24 +268,33 @@ export const SetupAnswers: Story = {
   },
 }
 
-/** Piano, drums and vocals have no example songs of their own: each is offered the guitar ones,
- * as "Something else" is, and can start practising straight away. */
-export const SetupWithoutOwnExamples: Story = {
+/** Piano, drums and vocals each have an example of their own part; "Something else" has none and
+ * is offered the guitar ones. Each can start practising straight away. */
+export const SetupOwnExamples: Story = {
   render: start(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    for (const name of [/^Piano/, /^Drums/, /^Vocals/]) {
+    for (const [name, own] of [
+      [/^Piano/, /^Tonight.*Suggested.*piano part/],
+      [/^Drums/, /^Alright.*Suggested.*drum groove/],
+      [/^Vocals/, /^Schoolboy.*Suggested.*vocal melody/],
+    ] as const) {
       const tile = canvas.getByRole('radio', { name })
       await userEvent.click(tile)
       await expect(tile).toBeChecked()
-      await waitFor(() => expect(songRows(canvasElement)).toHaveLength(2))
-      await expect(
-        canvas.getByRole('radio', { name: /^Stitch Up.*Suggested.*guitar rhythm/ }),
-      ).toBeChecked()
+      await waitFor(() => expect(songRows(canvasElement)).toHaveLength(1))
+      await expect(canvas.getByRole('radio', { name: own })).toBeChecked()
       await expect(
         bar(canvasElement).getByRole('button', { name: /Start practising/ }),
       ).toBeEnabled()
     }
+    const other = canvas.getByRole('radio', { name: /^Something else/ })
+    await userEvent.click(other)
+    await expect(other).toBeChecked()
+    await waitFor(() => expect(songRows(canvasElement)).toHaveLength(2))
+    await expect(
+      canvas.getByRole('radio', { name: /^Stitch Up.*Suggested.*guitar rhythm/ }),
+    ).toBeChecked()
   },
 }
 

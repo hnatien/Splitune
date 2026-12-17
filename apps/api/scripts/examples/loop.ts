@@ -1,4 +1,4 @@
-import type { Beats, Notes } from '@splitune/contracts'
+import type { Beats } from '@splitune/contracts'
 import type { z } from 'zod'
 
 // The example's suggested phrase (13 §1 "suggested 2–4 bar phrase"): four bars, or two when bars
@@ -7,7 +7,11 @@ import type { z } from 'zod'
 // (chords-only parts) the earliest full window wins.
 
 type BeatsDoc = z.infer<typeof Beats>
-type NotesDoc = z.infer<typeof Notes>
+// What the part plays: a pitched note or a drum hit, each with its calibrated confidence.
+export interface PartEvent {
+  onset_s: number
+  confidence: number
+}
 
 export interface SuggestedLoop {
   start_bar: number
@@ -16,7 +20,7 @@ export interface SuggestedLoop {
 
 const LONG_BAR_S = 3.2
 
-export function suggestLoop(beats: BeatsDoc, notes: NotesDoc | undefined): SuggestedLoop {
+export function suggestLoop(beats: BeatsDoc, events: PartEvent[] | undefined): SuggestedLoop {
   const starts = new Map<number, number>()
   for (const beat of beats.beats) {
     if (beat.bar_index >= 0 && !starts.has(beat.bar_index)) starts.set(beat.bar_index, beat.t)
@@ -36,7 +40,7 @@ export function suggestLoop(beats: BeatsDoc, notes: NotesDoc | undefined): Sugge
   for (const bar of candidates) {
     const from = starts.get(bar) ?? 0
     const to = end(bar + length - 1)
-    const inside = (notes?.notes ?? []).filter((n) => n.onset_s >= from && n.onset_s < to)
+    const inside = (events ?? []).filter((n) => n.onset_s >= from && n.onset_s < to)
     const confidence =
       inside.length === 0 ? 0 : inside.reduce((sum, n) => sum + n.confidence, 0) / inside.length
     // Up to a note per beat counts as "the part plays"; denser passages earn nothing extra.

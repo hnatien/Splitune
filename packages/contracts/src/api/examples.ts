@@ -14,8 +14,16 @@ import { PlayerState, SongDetail } from './songs.ts'
 
 export const ExampleId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
 
-// The phrase the example is chosen for (13 §1: guitar rhythm, guitar riff, bass line).
-export const ExamplePart = z.enum(['rhythm', 'riff', 'bass_line'])
+// The phrase the example is chosen for (13 §1: guitar rhythm, guitar riff, bass line; since
+// 2026-12-17 a piano part, a drum groove and a vocal melody, one per instrument with notes).
+export const ExamplePart = z.enum([
+  'rhythm',
+  'riff',
+  'bass_line',
+  'piano_part',
+  'drum_groove',
+  'vocal_melody',
+])
 
 // Bars are the beat grid's 0-based bar_index (05 "indexing"), inclusive.
 export const ExampleLoop = z

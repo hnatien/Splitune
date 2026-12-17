@@ -828,3 +828,9 @@ Second workstream of "finish every instrument". On `dev`, no worktree.
 - Decision and numbers: 06, "W4" notes. `quality` stays `good` (it is shared with the extra and the song-level part); the API still makes every Full analysis song-level.
 - Run once through the ML stages on a full song (06). `pnpm eval:regression` after the config change: PASS, 0 of 277 values outside tolerance (`eval/results/regression/2026-12-16.md`; its closing print no longer fails on a redirected Windows console).
 
+## 2026-12-17 — W5: piano, drums and vocals each have an example song
+
+- `ExamplePart` gains `piano_part`, `drum_groove`, `vocal_melody` (no schema diff: the manifest is not a generated contract). `examples:build` takes the three instruments; `apps/api/examples.json` now holds six examples. Choices and the rejected alternative: 13, "Examples as built".
+- The three were built on the local stack. Their files must be in the production bucket before the manifest is deployed: `pnpm examples:sync` (new) pulls and pushes exactly what the manifest names. The agent pulled them to `D:/datasets/_w5/upload` (30 files, 8.4 MB) and did not touch production.
+- Onboarding gives each of the three its own row (Suggested); "Something else" still gets the guitar rows. Instruments page: the example-song row is a tick for all five parts and `instruments.detail_try` says so.
+- Seen as a visitor (12 opens, no console error): `docs/research/evidence/2026-12-17-examples/`. Two fixes from looking: "pickup to bar 1" instead of "bars 0–1", and the melody lane no longer draws words over each other at the floor reading size.
