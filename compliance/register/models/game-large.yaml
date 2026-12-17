@@ -1,0 +1,32 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: game-large
+kind: model
+name: "GAME large sung-note transcription (openvpi; boundary model + note pitch and presence, ONNX)"
+version: "1.0.3-large"
+repo_url: https://github.com/openvpi/GAME
+code_spdx: MIT
+weights:
+  licence: CC-BY-NC-SA-4.0
+  url: https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-large-onnx.zip
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256)
+  sha256: "dfb1e7c2d06360f24c0268560fe8b37a38c2ee56194e27baa76634ea8e3fb78b"
+  files:
+    - { name: encoder.onnx, sha256: "fbda7df8791d5cafd02ed33c65f9926c5514c750278c27fb8a59259b4c1d7464", bytes: 80398908 }
+    - { name: segmenter.onnx, sha256: "bf05ba683f47f605bc154519032bee0141d3630febccb40e9545ab4a92b28e66", bytes: 159935922 }
+    - { name: estimator.onnx, sha256: "0d4a6e13bf475f79967e252b401bb5f317aa6b96bbe6665d5f8b14b42b179926", bytes: 153459702 }
+    - { name: dur2bd.onnx, sha256: "49d10d1ea186e43c51fd2c51cedb01a3852d363f1c7056ae77df50f7e8dd0996", bytes: 2632 }
+    - { name: bd2dur.onnx, sha256: "6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402", bytes: 4569 }
+    - { name: config.json, sha256: "4d62b6d058a820e981184ea6f04605d37659c4331ee01979eb14a14be08af890", bytes: 198 }
+training_data:
+  - { name: "about 32 h of private singing data with accompaniment and noise augmentation", licence: private, commercial_ok: false }
+tier: red
+tier_reason: "non-commercial weights; private training data"
+used_in: [eval]
+profiles: [personal]
+notes: >-
+  The files are the release zip's (sha256
+  8a5480539fe7d995800dc0efe149b83a1cd4f4e4a36aa2a1f7665f1765dcac08), extracted by
+  services/ml/scripts/fetch_models.py. Measured against game-small on P2v on 2026-12-17
+  (docs/research/ml/transcription-vocals-melody.md).
+reviewer: owner
+reviewed: 2026-12-17

@@ -54,8 +54,16 @@ instruments:
     # F1 vs 0.80). Confidence: sung.boundary_confidence, calibrated per note
     # (config/calibration/rmvpe@rvc-20230718.vocals.json). Without a stem the same chain reads
     # the mixture.
+    # 2026-12-17 accuracy pass (eval/results/p2v/2026-12-17-pitch-rule.md): a note's pitch is
+    # GAME's unless GAME puts it more than 0.4 of a semitone from the note it rounds to (between
+    # two notes): then the curve's median decides (`pitch: game_sure`). Held out, on the same
+    # boundary draws, onset+pitch F1 on the solo singer 0.588 -> 0.607 (+0.019, 95 % interval
+    # +0.006..+0.032) and on real pop 0.645 -> 0.645 (-0.003..+0.004). GAME samples noise inside
+    # its graph, so two runs of one stem differ: a tier mean moves by about 0.006 (1 sd) run to
+    # run. GAME medium and large, a language hint, boundaries voted over draws and YourMT3+ on
+    # the stem do not beat this chain (docs/research/ml/2026-12-17-transcription-candidates.md).
     transcriber: sung
-    params: {notes: game, pitch: game, shift_ms: -20, voicing_on: 0.5, voicing_off: 0.3}
+    params: {notes: game, pitch: game_sure, pitch_margin: 0.4, shift_ms: -20, voicing_on: 0.5, voicing_off: 0.3}
   drums:
     # Step 25 P2d (eval/results/p2d): ADTOF Frame_RNN (5 classes) on the drum stem brought to
     # -17 dBFS RMS, per-class thresholds (BD SD TT HH CY) tuned on the P2d items (2-fold

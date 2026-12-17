@@ -74,6 +74,22 @@ KIM = "mel_roformer_kim_vocals"
 SW = "bs_roformer_sw"
 
 SUNG = {"transcriber": "sung", "params": {}}
+SHIPPED_PARAMS: dict[str, Any] = {
+    "notes": "game",
+    "pitch": "game",
+    "shift_ms": -20,
+    "voicing_on": 0.5,
+    "voicing_off": 0.3,
+}  # notes.personal.yaml as of 2026-12-17 (the baseline the candidates are paired against)
+SW_CANDIDATES: dict[str, dict[str, Any]] = {
+    "base": {},
+    "medium": {"game": "medium"},
+    "large": {"game": "large"},
+    "zh": {"language": 4},
+    "en": {"language": 1},
+    "sure0.4": {"pitch": "game_sure", "pitch_margin": 0.4},
+    "sure0.3": {"pitch": "game_sure", "pitch_margin": 0.3},
+}
 CHAINS: dict[str, dict[str, Any]] = {
     # What `dev` shipped before step 23: Basic Pitch's polyphonic decoder on the Kim stem.
     "baseline": {
@@ -100,9 +116,28 @@ CHAINS: dict[str, dict[str, Any]] = {
     },
     "game-4": {"separator": KIM, "notes": {"transcriber": "sung", "params": {"steps": 4}}},
     "game-sw": {"separator": SW, "notes": SUNG},
+    # 2026-12-17 accuracy pass: every candidate on the production (SW) stem. `sw-*` chains start
+    # from the shipped params (SHIPPED_PARAMS) and change one thing.
+    **{
+        f"sw-{name}": {
+            "separator": SW,
+            "notes": {"transcriber": "sung", "params": {**SHIPPED_PARAMS, **extra}},
+        }
+        for name, extra in SW_CANDIDATES.items()
+    },
+    # YourMT3+ on the SW stem: its singing programs only, and every pitched note it writes. It was
+    # trained on MIR-ST500's training songs (the real-pop tier is that set's test split).
+    "sw-yourmt3": {"separator": SW, "notes": {"transcriber": "yourmt3", "params": {}}},
+    "sw-yourmt3-all": {
+        "separator": SW,
+        "notes": {"transcriber": "yourmt3", "params": {"all_programs": True}},
+    },
     # The shipped config, whatever it says.
     "final": {"separator": KIM, "notes": None},
     "final-sw": {"separator": SW, "notes": None},
+    # Stored runs of the config before the 2026-12-17 pitch rule (report and compare only).
+    "final.pre-game-sure": {"separator": KIM, "notes": None},
+    "final-sw.pre-game-sure": {"separator": SW, "notes": None},
 }
 
 
@@ -688,6 +723,71 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def compare_lines(
+    chains: list[str], split: str, condition: str = "stem", voicing: float = 0.5
+) -> list[str]:
+    """Per tier: each chain's item mean with a 95 % item-bootstrap interval, and from the second
+    chain on its paired difference to the first (✓ = the interval excludes 0)."""
+    from splitune_eval import bootstrap
+
+    rows = [r for r in collect(chains, TIERS, voicing, split) if r["condition"] == condition]
+    out: list[str] = []
+    for tier in TIERS:
+        per = {
+            chain: {r["id"]: r for r in rows if r["tier"] == tier and r["chain"] == chain}
+            for chain in chains
+        }
+        ids = sorted(set.intersection(*(set(v) for v in per.values()))) if per else []
+        if not ids:
+            continue
+        out += [
+            f"### {tier} ({split} split, {condition}, {len(ids)} items)",
+            "",
+            "| chain | COn | COnP | COnPOff |",
+            "|---|---|---|---|",
+        ]
+        keys = ("con", "conp", "conpoff")
+        for chain in chains:
+            cells = [
+                bootstrap.interval([per[chain][i][k] for i in ids], bootstrap.mean_of()).text()
+                for k in keys
+            ]
+            out.append(f"| {chain} | " + " | ".join(cells) + " |")
+            if chain == chains[0]:
+                continue
+            deltas: list[str] = []
+            for k in keys:
+                d = bootstrap.paired_difference(
+                    [per[chain][i][k] for i in ids],
+                    [per[chains[0]][i][k] for i in ids],
+                    bootstrap.mean_of(),
+                )
+                deltas.append(d.text(signed=True) + (" ✓" if d.excludes_zero() else ""))
+            out.append(f"| Δ {chain} | " + " | ".join(deltas) + " |")
+        out.append("")
+    return out
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    lines = compare_lines(args.chain, args.split, args.condition)
+    text = "\n".join(lines)
+    if args.name:
+        date = datetime.now(UTC).astimezone().strftime("%Y-%m-%d")
+        path = RESULTS / f"{date}-{args.name}.md"
+        head = (
+            f"# P2v: candidates against `{args.chain[0]}` ({date})\n\nGit {git_sha()}. "
+            "mir_eval.transcription note F1, onset ±50 ms, pitch ±50 cents (COnP; COn leaves the "
+            "pitch out, COnPOff adds the offset at 20 % or 50 ms), item mean with a 95 % interval "
+            "from 2000 item resamples; Δ is paired on the same items.\n\n"
+        )
+        path.write_text(head + text + "\n", encoding="utf-8")
+        print(path)
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
+        print(text)
+    return 0
+
+
 def cmd_voicing(args: argparse.Namespace) -> int:
     """Overall accuracy of the curve by voicing threshold, fit split."""
     for threshold in (0.03, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7):
@@ -882,6 +982,12 @@ def main() -> int:
     p.add_argument("--voicing", type=float, default=0.5)
     p.add_argument("--name")
     p.set_defaults(run=cmd_report)
+    p = sub.add_parser("compare")
+    p.add_argument("--chain", nargs="+", choices=list(CHAINS), required=True)
+    p.add_argument("--split", choices=["fit", "report"], default="report")
+    p.add_argument("--condition", choices=CONDITIONS, default="stem")
+    p.add_argument("--name")
+    p.set_defaults(run=cmd_compare)
     p = sub.add_parser("voicing")
     p.add_argument("--chain", choices=list(CHAINS), required=True)
     p.set_defaults(run=cmd_voicing)

@@ -310,17 +310,27 @@ def with_curve(
             offset = min(offset, (a + int(voiced[-1]) + 1) * hop)
         line = pitch[a:b][inside]
         measured = settled(line, str(params["settle"]))
-        # An octave apart is the curve's slip or GAME's: GAME's pitch decides which octave.
-        if params["pitch"] == "game" or abs(measured - own) > 6.0:
-            note = round(own)
-        else:
-            note = round(measured)
+        note = choose_pitch(own, measured, str(params["pitch"]), float(params["pitch_margin"]))
         end = max(a + 1, min(b, round(offset / hop)))
         raw = boundary_confidence(
             pitch[a:end], curve.voicing[a:end], curve.voicing[max(0, a - 5) : a], note, floor
         )
         notes.append(SungNote(onset, offset, note, raw))
     return notes
+
+
+def choose_pitch(own: float, measured: float, how: str, margin: float) -> int:
+    """A note's semitone from GAME's pitch for it (`own`) and the curve's inside it (`measured`).
+    "game": GAME's. "curve": the curve's. "game_sure": GAME's, unless it sits more than `margin`
+    of a semitone from the one it rounds to (between two notes) and the curve is within a
+    semitone and a half of it: then the curve's. An octave apart is the curve's slip or GAME's,
+    and GAME's pitch decides which octave."""
+    if how == "game" or abs(measured - own) > 6.0:
+        return round(own)
+    if how == "game_sure":
+        unsure = abs(own - round(own)) > margin and abs(measured - own) <= 1.5
+        return round(measured) if unsure else round(own)
+    return round(measured)
 
 
 # Fitted on the P2v fit split (eval/results/p2v): a logistic over four signals of a note being
@@ -379,7 +389,7 @@ class Game:
                 None,
                 {
                     "x_seg": x_seg,
-                    "language": np.array([0], np.int64),
+                    "language": np.array([int(params["language"])], np.int64),
                     "known_boundaries": known,
                     "prev_boundaries": boundaries,
                     "t": np.array([i / steps], np.float32),

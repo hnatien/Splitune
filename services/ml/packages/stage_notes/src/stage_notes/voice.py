@@ -19,11 +19,24 @@ from .f0 import Curve, Rmvpe
 from .transcribers import RATE, NoteEvent, models_dir, ref_for
 
 RECORD = "rmvpe"
-GAME_RECORD = "game-small"
+GAME_SIZES = ("small", "medium", "large")
+GAME_RECORD = "game-small"  # the size the shipped config uses (SUNG_DEFAULTS["game"])
+
+
+def game_record(params: dict[str, Any]) -> str:
+    size = str(params["game"])
+    if size not in GAME_SIZES:
+        raise ValueError(f"unknown GAME size {size!r}")
+    return f"game-{size}"
+
 
 SUNG_DEFAULTS: dict[str, Any] = {
     # "game": GAME's note boundaries, pitched by the curve; "curve": cut from the curve alone.
     "notes": "game",
+    # Which GAME release draws the boundaries: "small", "medium" or "large" (register game-<size>).
+    "game": "small",
+    # GAME's language input: 0 unknown, 1 en, 2 ja, 3 yue, 4 zh (the release's config.json).
+    "language": 0,
     # Voicing probability at which singing starts / below which it stops (hysteresis).
     "voicing_on": 0.5,
     "voicing_off": 0.3,
@@ -46,7 +59,10 @@ SUNG_DEFAULTS: dict[str, Any] = {
     "trim": True,
     # GAME places a note about two frames after the voice starts it (P2v fit split).
     "shift_ms": -20.0,
-    "pitch": "curve",  # or "game": GAME's own pitch for every note
+    # "curve", "game" (GAME's own pitch for every note) or "game_sure" (GAME's unless it lies
+    # more than `pitch_margin` from its semitone: sung.choose_pitch).
+    "pitch": "curve",
+    "pitch_margin": 0.4,
 }
 
 
@@ -58,13 +74,15 @@ class Sung:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._rmvpe: Rmvpe | None = None
-        self._game: sung.Game | None = None
+        self._games: dict[str, sung.Game] = {}
 
     def model_ref(self) -> contracts.ModelRef:
         return ref_for(self.record, "rmvpe/rvc")
 
     def extra_refs(self, params: dict[str, Any]) -> list[contracts.ModelRef]:
-        return [ref_for(GAME_RECORD, "game/small-onnx")] if params["notes"] == "game" else []
+        if params["notes"] != "game":
+            return []
+        return [ref_for(game_record(params), f"game/{params['game']}-onnx")]
 
     def _tracker(self) -> Rmvpe:
         with self._lock:
@@ -77,11 +95,11 @@ class Sung:
                 self._rmvpe = Rmvpe(str(weights), torch_device())
             return self._rmvpe
 
-    def _boundaries(self) -> sung.Game:
+    def _boundaries(self, record: str) -> sung.Game:
         with self._lock:
-            if self._game is None:
-                directory = models_dir() / register.WEIGHTS_DIRS[GAME_RECORD]
-                register.verify(register.model(GAME_RECORD), directory)
+            if record not in self._games:
+                directory = models_dir() / register.WEIGHTS_DIRS.get(record, record)
+                register.verify(register.model(record), directory)
 
                 def session(name: str) -> ort.InferenceSession:
                     return ort.InferenceSession(
@@ -90,15 +108,15 @@ class Sung:
                         providers=["CPUExecutionProvider"],
                     )
 
-                self._game = sung.Game(session)
-            return self._game
+                self._games[record] = sung.Game(session)
+            return self._games[record]
 
     def transcribe_with_curve(
         self, mono: NDArray[np.float32], params: dict[str, Any]
     ) -> tuple[list[NoteEvent], Curve]:
         curve = self._tracker().curve(mono, RATE)
         if params["notes"] == "game":
-            game = self._boundaries()
+            game = self._boundaries(game_record(params))
             spans: list[tuple[float, float, float]] = []
             for a, b in sung.stretches(curve, params, len(mono) / RATE):
                 piece = mono[round(a * RATE) : round(b * RATE)]

@@ -22,6 +22,8 @@ low_confidence: 0.5
 # Vocals (step 23, 2026-12-17): on the P2v fit split 7 of 120 items fall below 0.55 (singing read
 # from the mixture, mean onset+pitch F1 0.24) and none with onset+pitch F1 of 0.6 or more; held
 # out, 6 of 122 at 0.19 and again none of the good ones.
+# Re-checked 2026-12-17 after the pitch rule (pitch: game_sure) and the refitted table: fit 2 of
+# 120 below 0.55 (0.16), held out 3 of 122 (0.07), none with onset+pitch F1 of 0.6 or more.
 min_confidence_mean:
   piano: 0.80
   drums: 0.75
@@ -88,3 +90,6 @@ changes:
   - date: 2026-12-17
     change: "vocals notation supported (the Melody view over the measured pitch curve); quality_gate vocals pass by P2v (held-out onset F1 on the stem 0.73 real pop, 0.77 solo singer; rule 0.70 on both, human agreement 0.81); min_confidence_mean vocals 0.55"
     models: [rmvpe@rvc-20230718, game-small@1.0.3-small, mel-roformer-kim-vocals, bs-roformer-sw]
+  - date: 2026-12-17
+    change: "vocal notes take the curve's pitch where GAME sits between two semitones (pitch: game_sure); calibration table refitted; min_confidence_mean vocals 0.55 re-checked (fit 2 of 120 items below it at mean onset+pitch F1 0.16, held out 3 of 122 at 0.07, none with 0.6 or more); quality_gate vocals unchanged (owner's rule)"
+    models: [rmvpe@rvc-20230718, game-small@1.0.3-small, bs-roformer-sw]

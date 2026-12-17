@@ -146,6 +146,21 @@ def test_with_curve_keeps_the_models_octave_and_can_keep_its_pitch() -> None:
     assert sung.with_curve([(0.0, 0.5, 71.0)], line, params(pitch="game"))[0].pitch_midi == 71
 
 
+def test_choose_pitch_asks_the_curve_only_when_the_model_sits_between_two_notes() -> None:
+    # Sure of its semitone: the model's pitch stands whatever the curve says.
+    assert sung.choose_pitch(60.2, 61.0, "game_sure", 0.4) == 60
+    # Between two notes (0.45 from 60): the curve decides, here the note above.
+    assert sung.choose_pitch(60.45, 60.8, "game_sure", 0.4) == 61
+    assert sung.choose_pitch(60.45, 60.1, "game_sure", 0.4) == 60
+    # The curve far from the model's pitch is not a neighbour to choose: the model's stands.
+    assert sung.choose_pitch(60.45, 63.0, "game_sure", 0.4) == 60
+    # An octave apart: the model's octave, under every rule.
+    assert sung.choose_pitch(60.45, 72.6, "game_sure", 0.4) == 60
+    assert sung.choose_pitch(60.2, 72.3, "curve", 0.4) == 60
+    assert sung.choose_pitch(60.2, 61.2, "curve", 0.4) == 61
+    assert sung.choose_pitch(60.45, 60.8, "game", 0.4) == 60
+
+
 def test_boundary_confidence_follows_the_curve_under_the_note() -> None:
     sure = np.full(40, 0.9, np.float32)
     quiet = np.zeros(5, np.float32)
