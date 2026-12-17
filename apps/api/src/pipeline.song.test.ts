@@ -204,4 +204,27 @@ describe('planAnalysis, part-level', () => {
     }).jobs
     expect(createHash('sha256').update(JSON.stringify(plans)).digest('hex')).toBe(BEFORE_SONG_LEVEL)
   })
+
+  it('plans a Full analysis for "Something else": its stem as the target, no notes stage', () => {
+    const { jobs } = planAnalysis({
+      userId: 'usr_test',
+      analysis: analysis('other'),
+      type: 'full',
+      source: RAW,
+      priority: 3,
+      flags: { 'v1.drums': true },
+    })
+    expect(jobs.map((j) => j.name)).toEqual([
+      'decode',
+      'beats',
+      'tag',
+      'separate',
+      'stem_post',
+      'chords',
+      'sections',
+      'finalize',
+    ])
+    expect(io(jobs.find((j) => j.name === 'separate')).params).toEqual({ instrument: 'other' })
+    expect(io(jobs.at(-1)).params).toEqual({ instruments: ['other'], profile: 'full' })
+  })
 })
