@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img alt="Guitar, bass, piano and drums: ready" src="https://img.shields.io/badge/guitar%2C%20bass%2C%20piano%20%26%20drums-ready-1a7031?style=flat-square&labelColor=141414">
+  <img alt="Guitar, bass, piano, drums and vocals: ready" src="https://img.shields.io/badge/guitar%2C%20bass%2C%20piano%2C%20drums%20%26%20vocals-ready-1a7031?style=flat-square&labelColor=141414">
   <img alt="Practice tools: free" src="https://img.shields.io/badge/practice%20tools-free-484848?style=flat-square&labelColor=141414">
 </p>
 

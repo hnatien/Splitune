@@ -1,8 +1,8 @@
 # Status
 
-What is built, as of **2026-12-12**. One row per step: its state and what is **still open**. What a step built, measured and verified is in the progress log under the heading in the last column: `docs/progress-log.md` from s49 on, `docs/progress-log-archive/2026-10.md` and `2026-11.md` before that. Update the row when a step finishes.
+What is built, as of **2026-12-17**. One row per step: its state and what is **still open**. What a step built, measured and verified is in the progress log under the heading in the last column: `docs/progress-log.md` from s49 on, `docs/progress-log-archive/2026-10.md` and `2026-11.md` before that. Update the row when a step finishes.
 
-**Summary:** the MVP (s01–s17) is built and deployed; a few owner checks are open. v1 on `dev`: piano notes, the guitar/bass Notes view, the vocal Melody view, drums (s25), guitar and piano accuracy (s22, s24, steps 26–27), the separation work (s28, s29, s40a). The redesign's s32–s40b and s41a, the black-and-white system (s46), the full redesign "Calm workspace" (s47), the library tiles (s48) and song-level analysis (doc 29: s49–s51) are merged and deployed (see Production), as are the bottleneck fixes (s52), stem streaming (s53) and the CI work (s54–s56). Vocals are complete since 2026-12-17 (s23). Not started: s18 (most of it), s20, s30, s41b–s43, s45; s44 is deferred.
+**Summary:** the MVP (s01–s17) is built and deployed; a few owner checks are open. v1 on `dev`: piano notes, the guitar/bass Notes view, the vocal Melody view, drums (s25), guitar and piano accuracy (s22, s24, steps 26–27), the separation work (s28, s29, s40a). The redesign's s32–s40b and s41a, the black-and-white system (s46), the full redesign "Calm workspace" (s47), the library tiles (s48) and song-level analysis (doc 29: s49–s51) are merged and deployed (see Production), as are the bottleneck fixes (s52), stem streaming (s53) and the CI work (s54–s56). Every instrument is complete since 2026-12-17 (W0–W7 of the "finish every instrument" hand-over): guitar, bass, piano, drums and vocals each open on their own notation with levels and an example song; "Something else" gets stems and chords. The seven commits of that work (`07f8156` … the W6/W7 commit) are on local `dev`, **not pushed**. Not started: s18 (most of it), s20, s30, s41b–s43, s45; s44 is deferred.
 
 ## Production (checked 2026-12-07)
 Update this section whenever `dev` is pushed or a worker machine is updated (`railway deployment list --service app --json`; `worker_heartbeats` and `schedule_runs` read through the TCP proxy).
@@ -19,6 +19,7 @@ Update this section whenever `dev` is pushed or a worker machine is updated (`ra
 
 ## Waiting on the owner
 The owner's list across steps; tick items off here. The "Still open" cells below keep what belongs to one step.
+- **Release every instrument (2026-12-17), in this order:** (1) on each worker machine `uv run --no-sync python scripts/fetch_models.py rmvpe game` from `services/ml` (vocals need both weights), then `git pull` and `pnpm workers restart`; (2) copy the three new example songs to the production bucket **before** the deploy, with production storage variables in the environment: `node --env-file=<production env> apps/api/scripts/examples/sync.ts push D:/datasets/_w5/upload` (30 files, 8.4 MB; never deletes or overwrites); (3) `git push origin dev` (the deploy turns `v1.drums` and `v1.midi_wait_mode` on by default and ships the six-example manifest). Never tried here: a hardware MIDI keyboard, real phones and tablets.
 - **Worker machines:** update and restart the Mac workers (`git pull`, `uv sync`, `pnpm workers restart`) or leave them off; set `PG_DUMP_DIR` on the machine that serves production (the PC today) and point it at a disk other than the source; optionally set SMTP + `DIGEST_EMAIL_TO`.
 - **Cursor against the audio clock:** prompt 12 asks p95 ≤ one frame (11.67 ms at 0.7×) in desktop Chrome; CI's runner measured 13.38 ms, so on CI `practice.spec.ts` only reports Chromium's number. Run the spec on the Mac for the check.
 - **Devices and themes (G4):** s34, s35, s36, s37, s38, s39, s40b, s47, s51; real-device checks for s15a, s16, s17, s21 (iPad, phone, both themes, the pedal).
@@ -94,6 +95,7 @@ Work done without a step prompt. Its progress-log headings use their own numbers
 | Step 18a | Piano grand staff | s19 (piano) |
 | Step 18b | Guitar and bass Notes view | s21 |
 | Step 18c | Vocal Melody view | Prerequisite of s23 |
+| W0–W7 (2026-12-17) | "Finish every instrument": onboarding offers every part (W0), drums released (W1), piano wait mode and level (W2), vocals from a measured pitch curve (W3), part-level "Something else" (W4), example songs for piano, drums and vocals (W5), a browser test per instrument (W6), close-out (W7) | s19, s23, s24, s25 |
 | Fix: … entries | Stage-start deadlock, production sign-in (SMTP) | — |
 | Username and password sign-in | Username + password replaces the magic link | Personal mode (25) |
 | Step 26 | Piano accuracy follow-up: candidate screen, Transkun pop fine-tune on the solo-piano path | s24 follow-up |
