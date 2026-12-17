@@ -1,0 +1,29 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: kong-crnn-filobass
+kind: model
+name: "Onset/offset-regression CRNN (Kong et al. 2020) trained on FiloBass: bass transcription"
+version: "filobass-20000-b7bec65"
+repo_url: https://huggingface.co/xavriley/midi-transcription-models
+code_spdx: MIT
+weights:
+  licence: "MIT (model card of xavriley/midi-transcription-models)"
+  url: https://huggingface.co/xavriley/midi-transcription-models/resolve/b7bec65a2b860aca72856b0feef58b5df407b777/filobass_20000_iterations.pth
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256)
+  sha256: "6fa584fe4ae59b666c30b484d9a6d8c1b4edb0d7cf08afadcc874ffe9705df31"
+  files:
+    - { name: filobass_20000_iterations.pth, sha256: "cbc792a1b6b6002a73ee0a433c0fe5e097ee728034fe2ea70b24bd06b5026e84", bytes: 98882013 }
+training_data:
+  - { name: "FiloBass (48 upright-bass stems of jazz recordings, Demucs-separated, with aligned MIDI)", licence: "CC-BY-4.0 annotations; copyrighted audio", commercial_ok: false }
+tier: amber
+tier_reason: "MIT code and weights; trained on separated stems of commercial recordings"
+used_in: [notes.bass]
+profiles: [personal]
+notes: >-
+  The network is re-implemented in services/ml/packages/stage_notes (kong.py, kong_net.py) after
+  piano_transcription_inference's Regress_onset_offset_frame_velocity_CRNN (MIT, Kong et al.);
+  only the checkpoint is fetched, by services/ml/scripts/fetch_models.py kong-bass, and loaded
+  with torch.load(weights_only=True) with NumPy's array types allowed (the file also holds the
+  training sampler's state). The P2b real-upright tier is FiloBass itself, so that tier is
+  in-sample for this model; real-electric and BabySlakh are not (eval/results/p2b).
+reviewer: owner
+reviewed: 2026-12-17

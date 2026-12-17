@@ -67,7 +67,12 @@ GUITAR_BELOW_BAND_LU = 3.0  # also used for piano
 SEPARATOR = "bs_roformer_sw"
 CONDITIONS = ("clean", "stem", "mixture")
 # → register record
-TRANSCRIBERS = {"basic_pitch": "basic-pitch", "yourmt3": "yourmt3-moe", "transkun": "transkun-v2"}
+TRANSCRIBERS = {
+    "basic_pitch": "basic-pitch",
+    "yourmt3": "yourmt3-moe",
+    "transkun": "transkun-v2",
+    "kong": "kong-crnn-filobass",
+}
 # P2 gate (08 §3): stem >= mixture and onset F1 >= 0.70 for guitar, >= 0.80 for piano in a band.
 # The doc names no bass threshold; the guitar one is applied (proposal).
 GATE_F1 = {"guitar": 0.70, "bass": 0.70, "piano": 0.80}

@@ -146,6 +146,7 @@ TRANSCRIBER_ISLANDS: dict[str, tuple[Island, Slot]] = {
     "basic_pitch": ("onnx-cpu", "cpu"),
     "guitab": ("onnx-cpu", "cpu"),
     "yourmt3": ("torch", "gpu"),
+    "kong": ("torch", "gpu"),
     "transkun": ("torch", "gpu"),
     "transkun_pop": ("torch", "gpu"),
     "adtof": ("torch", "gpu"),

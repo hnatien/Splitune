@@ -66,6 +66,7 @@ TARGETS = {
     "adtof": "adtof-frame-rnn",
     "rmvpe": "rmvpe",
     "game": "game-small",
+    "kong-bass": "kong-crnn-filobass",
     "pm2s": "pm2s-hand-part",
     "bs-roformer-sw": "bs-roformer-sw",
     "bs-roformer-viperx-1297": "bs-roformer-viperx-1297",
