@@ -49,6 +49,10 @@
       "type": "DrumNotes"
     },
     {
+      "file": "notes.vocals.json",
+      "type": "Notes"
+    },
+    {
       "file": "tab.guitar.json",
       "type": "Tab"
     },
