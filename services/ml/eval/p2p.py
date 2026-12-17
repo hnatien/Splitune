@@ -67,7 +67,7 @@ from splitune_eval.report import git_sha
 # MAPS files use a fine tick resolution that trips pretty_midi's corrupt-file guard.
 pretty_midi.pretty_midi.MAX_TICK = 10**8
 
-DATA = Path("~/datasets").expanduser()
+DATA = Path(os.environ.get("SPLITUNE_DATASETS_DIR", "~/datasets")).expanduser()
 ROOT = DATA / "p2p"
 MAPS = DATA / "maps"
 SMD = DATA / "smd"

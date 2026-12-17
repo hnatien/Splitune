@@ -76,7 +76,7 @@ from stage_notes import drum_kit
 
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
-DATA = Path("~/datasets").expanduser()
+DATA = Path(os.environ.get("SPLITUNE_DATASETS_DIR", "~/datasets")).expanduser()
 ROOT = DATA / "p2d"
 MDB = DATA / "mdb" / "MDB Drums"
 ENST = DATA / "enst" / "ENST-drums-public"

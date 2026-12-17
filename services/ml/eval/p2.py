@@ -51,10 +51,11 @@ from splitune_eval.calibration import fit_isotonic, reliability
 from splitune_eval.local import LocalRun, write_json
 from splitune_eval.report import git_sha
 
-ROOT = Path("~/datasets/p2").expanduser()
-GUITARSET = Path("~/datasets/guitarset").expanduser()
-MUSDB = Path("~/datasets/musdb18hq-p1").expanduser()
-BABYSLAKH = Path("~/datasets/babyslakh/babyslakh_16k").expanduser()
+DATA = Path(os.environ.get("SPLITUNE_DATASETS_DIR", "~/datasets")).expanduser()
+ROOT = DATA / "p2"
+GUITARSET = DATA / "guitarset"
+MUSDB = DATA / "musdb18hq-p1"
+BABYSLAKH = DATA / "babyslakh" / "babyslakh_16k"
 MAESTRO_URL = (
     "https://storage.googleapis.com/magentadata/datasets/maestro/v3.0.0/maestro-v3.0.0.zip"
 )
@@ -114,7 +115,11 @@ def manifest_path(name: str) -> Path:
 
 
 def load_manifest(name: str) -> list[dict[str, Any]]:
-    return cast(list[dict[str, Any]], json.loads(manifest_path(name).read_text(encoding="utf-8")))
+    """The set's items; none when the set was never built on this machine."""
+    path = manifest_path(name)
+    if not path.is_file():
+        return []
+    return cast(list[dict[str, Any]], json.loads(path.read_text(encoding="utf-8")))
 
 
 def cmd_build_guitar(_: argparse.Namespace) -> int:
@@ -795,7 +800,8 @@ def cmd_report(args: argparse.Namespace) -> int:
             out += ["", re.sub(r"(?m)^## ", "### ", text).strip()]
     out += ["", f"Per-item rows: `{csv_path.name}`. Command: `{' '.join(sys.argv)}`", ""]
     (RESULTS / f"{date}.md").write_text("\n".join(out), encoding="utf-8")
-    print("\n".join(out))
+    # The path only: the report holds characters a redirected Windows console cannot encode.
+    print(f"wrote {RESULTS / f'{date}.md'}")
     return 0
 
 
