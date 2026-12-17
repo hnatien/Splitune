@@ -42,6 +42,11 @@ min_confidence_mean:
 # struck and plucked instruments is the ceiling here, not a gate. Rule: held-out onset F1 at
 # ±50 ms on the separated stem of at least 0.70 on both tiers. RMVPE + GAME: 0.73 on real pop
 # (MIR-ST500 windows), 0.77 on a solo singer over a band (Basic Pitch: 0.45 and 0.58): pass.
+# This onset F1 is onset-only (mir_eval `onset_precision_recall_f1`, P2v's `COn`): unlike the
+# other instruments' onset F1 it does not ask for the pitch. With pitch within 50 cents (`COnP`)
+# the same chain scores 0.64 on real pop and 0.59 on the solo singer, and the second annotator
+# 0.73. The owner kept the onset-only rule on 2026-12-17: vocals open on the Melody, whose pitch
+# the learner reads from the measured curve drawn under the notes.
 quality_gate:
   guitar: pass
   bass: pass
