@@ -846,3 +846,20 @@ Second workstream of "finish every instrument". On `dev`, no worktree.
 - 36 of 87 screens differed from baselines last updated on 2026-12-13, in both engines: the practice read and play decks, the top bar, Home's rebuild, the new mark, and Home's note naming vocals. All regenerated with `e2e:visual:update`; the owner approved the regeneration without a per-image review.
 - Home's piano is left out of the baselines (`e2e/visual/volatile.css`): it plays from the demo clock, and two runs never caught the same frame, playing or paused (reduced motion was tried first and still differed). The suite has no Melody screen.
 - Full run after: 176 passed (Chromium and WebKit).
+
+## 2026-12-17 — Accuracy audit: what the headline figures are, and a partial re-measurement
+
+**Audit (owner's request).** The five figures quoted for the instruments (guitar 0.857, bass 0.807, piano 0.946, drums 0.838, vocals 0.73) each reproduce from their per-item CSV, and `splitune_eval/scoring.py` calls mir_eval as the reports say. They are note F1, not a percentage of accuracy, and none is the held-out mean over the whole set:
+- **Guitar 0.857**: Guitab on 37 GuitarSet-derived excerpts (hard band; Guitab trained on GuitarSet players 00–03; held-out player 05 scores 0.863). The shipped chain over all 128 P2g items (2026-11-06): 0.722; GuitarSet 0.862, IDMT-SMT-Guitar 0.739, Guitar-TECHS 0.525.
+- **Bass 0.807**: Basic Pitch on 19 BabySlakh tracks, which are rendered from MIDI. No real bass recording has been measured.
+- **Piano 0.946**: Transkun on 16 MAESTRO excerpts under a band (2026-10-23). The shipped chain on P2p (2026-11-05): pop-band 0.877, pop-solo 0.920, real-band 0.960, legacy 0.869.
+- **Drums 0.838**: all 42 P2d items, fit split included. Held out: 0.810.
+- **Vocals 0.73**: onset-only F1 (`COn`), which ignores pitch; every other instrument's onset F1 requires pitch within 50 cents. With pitch (`COnP`): 0.646 real pop, 0.600 solo singer; the second annotator scores 0.733 against the first. `views.yaml` passes the vocal gate on the onset-only figure. **The gate is left as it is here**: whether vocals keep opening on the Melody is open (see `docs/status.md`, "Waiting on the owner").
+
+**Re-measured on this PC with the current config** (stems separated again, notes transcribed again; old stems and predictions kept beside the new ones as `*.pre-1217`). Stopped at the owner's word before piano and guitar:
+- Drums, `shipped`: real-mdb 0.854 (8 items; 0.855 in October). The other 34 items are not built on this PC: their sources (ENST-Drums, IDMT-SMT-Drums, Groove MIDI, the drum kits) are not here. `results/p2d/2026-12-17-remeasure.md`.
+- Vocals, held out, `final` (Kim head) / `final-sw` (SW, what a song-level analysis uses): real pop COnP 0.653 / 0.641 (COn 0.732 / 0.729), solo singer COnP 0.597 / 0.587 (COn 0.768 / 0.767). `results/p2v/2026-12-17-remeasure.md`.
+- Bass: 0.811 on the same 19 BabySlakh tracks. `results/p2/2026-12-17.md`.
+- Piano: SW and htdemucs_6s stems of the 48 P2p items were separated again, then the run was stopped; `runs/final` holds the predictions of 2026-11-05. Guitar: never run on this PC (no stems or predictions on disk).
+
+**Harness fixes.** `eval/p2.py`, `p2p.py` and `p2d.py` read `SPLITUNE_DATASETS_DIR` like `p2g.py` and `p2v.py` (they looked under `~/datasets` only, which is empty on this PC, and reported 0 rows); `p2.py report` skips a set that was never built here and prints the report's path, not its text.
