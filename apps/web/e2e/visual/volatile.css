@@ -13,3 +13,9 @@ html body [data-slot="live-part"],
 html body [data-slot="demo-position"] {
   visibility: hidden;
 }
+
+/* Home's piano plays the example from the demo clock: its falling notes and the keys under them
+   are at a different frame in every run, playing or paused, so the picture is left out. */
+html body [data-slot="hero-piano"] svg {
+  visibility: hidden;
+}
