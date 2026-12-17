@@ -822,3 +822,9 @@ Second workstream of "finish every instrument". On `dev`, no worktree.
 - No labelled rap or spoken set exists; that case rests on one real song. YourMT3+ vocals, GAME medium and ROSVOT were not measured.
 - The workers on other machines need `fetch_models.py rmvpe game` before they start.
 
+## 2026-12-17 — W4: a part-level Full analysis for "Something else" runs
+
+- `separation.personal.yaml` gains `other` (SW, then htdemucs_6s; the models' own `other` output), so `separate` no longer answers `invalid_params` for `requested_instrument: other`. Tests: `test_the_shipped_map_separates_something_else`, a row in `EVERY_HEAD`, and the API's part-level plan for `other`.
+- Decision and numbers: 06, "W4" notes. `quality` stays `good` (it is shared with the extra and the song-level part); the API still makes every Full analysis song-level.
+- Run once through the ML stages on a full song (06). `pnpm eval:regression` after the config change: PASS, 0 of 277 values outside tolerance (`eval/results/regression/2026-12-16.md`; its closing print no longer fails on a redirected Windows console).
+

@@ -367,7 +367,7 @@ def run(update_baseline: bool, smoke: bool, out: Path | None) -> int:
         stored[section] = {"env": env, "values": measured.values, "seconds": measured.seconds}
         text = json.dumps(stored, indent=2, sort_keys=True) + "\n"
         BASELINE.write_text(text, encoding="utf-8", newline="\n")  # LF on Windows too (Biome)
-        print(f"baseline ({section}, {len(measured.values)} values) → {BASELINE}")
+        print(f"baseline ({section}, {len(measured.values)} values) -> {BASELINE}")
         return 0
     if section not in stored:
         print(f"no {section} baseline: run with --update-baseline first")
@@ -379,10 +379,10 @@ def run(update_baseline: bool, smoke: bool, out: Path | None) -> int:
         dest = out or RESULTS / f"{datetime.now(UTC).date().isoformat()}.md"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text, encoding="utf-8")
-        print(f"→ {dest}")
+        print(f"-> {dest}")
     breaches = [r for r in rows if r["breach"]]
     for r in breaches:
-        print(f"breach: {r['key']} {r['base']} → {r['now']} (limit {r['limit']})")
+        print(f"breach: {r['key']} {r['base']} -> {r['now']} (limit {r['limit']})")
     if measured.skipped:
         print(f"skipped (data not on this machine): {', '.join(measured.skipped)}")
     print("PASS" if not breaches else f"FAIL ({len(breaches)} breaches)")

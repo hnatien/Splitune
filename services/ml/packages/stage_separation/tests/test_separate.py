@@ -102,6 +102,26 @@ def test_the_shipped_map_keeps_every_extra_whatever_the_tagger_scores() -> None:
     assert keep == ["bass", "drums", "piano", "vocals", "other"]
 
 
+def test_the_shipped_map_separates_something_else() -> None:
+    """A part-level run for "other" plans like any six-stem target: the models' own "other"
+    output, every named part as an extra. htdemucs_ft's "other" holds guitar and piano, so it is
+    not in the chain. Its hint stays the one "other" has as an extra and as a song-level part."""
+    cfg = config.load()
+    spec = cfg.instruments["other"]
+    assert (spec.chain, spec.mix_minus, spec.quality) == (
+        ["bs_roformer_sw", "htdemucs_6s"],
+        "subtract",
+        "good",
+    )
+    assert all(cfg.models[name].outputs.get("other") == "other" for name in spec.chain)
+    planned = separate.plan(cfg, {"instrument": "other"}, None)
+    assert planned["keep"] == ["bass", "drums", "guitar", "piano", "vocals"]
+    assert "fallback_when_silent" not in planned
+    assert planned["solo_check"] is None
+    # The other instruments' plans, and so their cache keys, are what they were.
+    assert separate.plan(cfg, {"instrument": "guitar"}, None)["keep"][-1] == "other"
+
+
 def test_plan_keeps_extras_unless_the_tagger_is_sure_they_are_absent() -> None:
     cfg = vetoing()
     everything = ["bass", "drums", "piano", "vocals", "other"]  # every instrument but the target
@@ -158,6 +178,20 @@ EVERY_HEAD: list[tuple[str, config.Instrument, dict[str, float] | None, dict[str
             "guitar": "extra",
             "vocals": "extra",
             "other": "extra",
+        },
+    ),
+    # "something else": the model's own "other" output is the target
+    (
+        "bs_roformer_sw",
+        "other",
+        None,
+        {
+            "bass": "extra",
+            "drums": "extra",
+            "guitar": "extra",
+            "piano": "extra",
+            "vocals": "extra",
+            "other": "target",
         },
     ),
     # four-stem fallback
