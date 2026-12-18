@@ -1,6 +1,6 @@
 # Status
 
-What is built, as of **2026-12-17**. One row per step: its state and what is **still open**. What a step built, measured and verified is in the progress log under the heading in the last column: `docs/progress-log.md` from s49 on, `docs/progress-log-archive/2026-10.md` and `2026-11.md` before that. Update the row when a step finishes.
+What is built, as of **2026-12-18**. One row per step: its state and what is **still open**. What a step built, measured and verified is in the progress log under the heading in the last column: `docs/progress-log.md` from s49 on, `docs/progress-log-archive/2026-10.md` and `2026-11.md` before that. Update the row when a step finishes.
 
 **Summary:** the MVP (s01–s17) is built and deployed; a few owner checks are open. v1 on `dev`: piano notes, the guitar/bass Notes view, the vocal Melody view, drums (s25), guitar and piano accuracy (s22, s24, steps 26–27), the separation work (s28, s29, s40a). The redesign's s32–s40b and s41a, the black-and-white system (s46), the full redesign "Calm workspace" (s47), the library tiles (s48) and song-level analysis (doc 29: s49–s51) are merged and deployed (see Production), as are the bottleneck fixes (s52), stem streaming (s53) and the CI work (s54–s56). Every instrument is complete since 2026-12-17 (W0–W7 of the "finish every instrument" hand-over): guitar, bass, piano, drums and vocals each open on their own notation with levels and an example song; "Something else" gets stems and chords. The seven commits of that work (`07f8156` … the W6/W7 commit) are on local `dev`, **not pushed**. Not started: s18 (most of it), s20, s30, s41b–s43, s45; s44 is deferred.
 
@@ -96,6 +96,7 @@ Work done without a step prompt. Its progress-log headings use their own numbers
 | Step 18b | Guitar and bass Notes view | s21 |
 | Step 18c | Vocal Melody view | Prerequisite of s23 |
 | Accuracy pass (2026-12-17/18) | Bass notes from the FiloBass CRNN (real electric bass 0.63 → 0.80 held out), vocal pitch rule (solo singer COnP 0.587 → 0.607), guitar notes from the guitar-fl CRNN with strings from Guitab (held out 0.867 / 0.503 / 0.749 → 0.888 / 0.600 / 0.811); every other candidate lost; real-bass test set P2b; drum set rebuilt to 42 of 48 items | s22, s23, s25 |
+| Benchmarks page (2026-12-18) | A public page `/benchmarks` with every part's held-out accuracy per test set (27 §3.2), a fifth link in the marketing bar and footer, and an audit of the figures behind it (piano's quoted means were over both splits; the page shows the held-out ones). Open: the e2e a11y run, a check on a real phone | Benchmarks page, and an audit of the accuracy figures behind it |
 | W0–W7 (2026-12-17) | "Finish every instrument": onboarding offers every part (W0), drums released (W1), piano wait mode and level (W2), vocals from a measured pitch curve (W3), part-level "Something else" (W4), example songs for piano, drums and vocals (W5), a browser test per instrument (W6), close-out (W7) | s19, s23, s24, s25 |
 | Fix: … entries | Stage-start deadlock, production sign-in (SMTP) | — |
 | Username and password sign-in | Username + password replaces the magic link | Personal mode (25) |

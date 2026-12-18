@@ -12,6 +12,7 @@ import {
   PHONE,
   TABLET,
   VIEWPORTS,
+  WIDE,
 } from '../marketing/story-checks'
 import { BareShell } from './bare-shell'
 import { MarketingShell } from './marketing-shell'
@@ -51,7 +52,8 @@ async function expectCurrent(link: HTMLElement) {
   await expect(contrastRatio(ink, tokenColour('--background', link))).toBeGreaterThanOrEqual(3)
 }
 
-const playDesktop: Play = async ({ canvasElement }) => {
+/** The bar and the footer at `lg` and up; from `xl` the page links are centred in the bar. */
+const playBar = async (canvasElement: HTMLElement, { centred = true } = {}) => {
   const canvas = within(canvasElement)
   const bar = within(await canvas.findByRole('banner'))
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
@@ -61,6 +63,7 @@ const playDesktop: Play = async ({ canvasElement }) => {
   await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/how-it-works',
     '/instruments',
+    '/benchmarks',
     '/pricing',
     '/help',
   ])
@@ -72,8 +75,8 @@ const playDesktop: Play = async ({ canvasElement }) => {
   await expect(wayIn).toHaveAccessibleName('Try an example song')
   await expect(wayIn).toHaveAttribute('href', '/start')
   // The bar stays at the top of the window: one 52 px row of frosted glass on the page's grid,
-  // so the wordmark shares the content's left edge, with the page links centred in it. It draws
-  // its hairline and blurs the page through it from the top of the page on.
+  // so the wordmark shares the content's left edge. It draws its hairline and blurs the page
+  // through it from the top of the page on.
   await expect(getComputedStyle(banner).position).toBe('sticky')
   const shell = banner.parentElement as HTMLElement
   await expect(
@@ -94,13 +97,16 @@ const playDesktop: Play = async ({ canvasElement }) => {
           Number.parseFloat(getComputedStyle(content).paddingLeft)),
     ),
   ).toBeLessThanOrEqual(1)
-  const middle = row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2
-  const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
-  await expect(Math.abs(links.left + links.width / 2 - middle)).toBeLessThanOrEqual(1)
+  if (centred) {
+    const middle = row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2
+    const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
+    await expect(Math.abs(links.left + links.width / 2 - middle)).toBeLessThanOrEqual(1)
+  }
   await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()
   await expectFooter(canvasElement)
   await noSidewaysScroll(canvasElement)
 }
+const playDesktop: Play = ({ canvasElement }) => playBar(canvasElement)
 
 /** The footer is the site's directory: every public page, the way to write to us, the account
  * and the legal pages, with the page you are on marked. */
@@ -145,19 +151,54 @@ export const MarketingWithoutContactDaylight: Story = {
   ...MarketingWithoutContact,
   globals: { ...DESKTOP, ...DAYLIGHT },
 }
-/** At 1024, the narrowest width with the full bar, the centred links clear what is at its ends. */
+/**
+ * At 1024, the narrowest width with the full bar, five centred links would reach under Sign in:
+ * they stand in the row beside it instead, one run of links that ends at the way in, clear of
+ * the wordmark, each link whole and none over another.
+ */
 export const MarketingLaptop: Story = {
   render: marketing(false),
   globals: LAPTOP,
-  play: async (context) => {
-    await playDesktop(context)
-    const bar = within(context.canvasElement).getByRole('banner')
+  play: async ({ canvasElement }) => {
+    await playBar(canvasElement, { centred: false })
+    const bar = within(canvasElement).getByRole('banner')
+    const nav = within(bar).getByRole('navigation', { name: 'Main' })
+    const home = within(bar).getByRole('link', { name: 'Splitune home' }).getBoundingClientRect()
+    const signIn = within(bar).getByRole('link', { name: 'Sign in' }).getBoundingClientRect()
+    const wayIn = within(bar).getByRole('link', { name: 'Try an example song' })
+    await expect(nav.getBoundingClientRect().left - home.right).toBeGreaterThanOrEqual(16)
+    const run = [
+      ...within(nav)
+        .getAllByRole('link')
+        .map((link) => link.getBoundingClientRect()),
+      signIn,
+      wayIn.getBoundingClientRect(),
+    ]
+    for (const [i, box] of run.entries()) {
+      const next = run[i + 1]
+      if (next) await expect(next.left).toBeGreaterThanOrEqual(box.right)
+      await expect(Math.abs(box.top + box.height / 2 - (home.top + home.height / 2))).toBeLessThan(
+        2,
+      )
+    }
+    // No name in the bar breaks onto a second line.
+    for (const link of within(nav).getAllByRole('link')) {
+      await expect(link.getBoundingClientRect().height).toBeLessThanOrEqual(signIn.height)
+    }
+  },
+}
+/** At 1280 the links are centred again, and clear what is at the bar's ends. */
+export const MarketingWide: Story = {
+  render: marketing(false),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    await playBar(canvasElement)
+    const bar = within(canvasElement).getByRole('banner')
     const nav = within(bar).getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
     const home = within(bar).getByRole('link', { name: 'Splitune home' }).getBoundingClientRect()
     const signIn = within(bar).getByRole('link', { name: 'Sign in' }).getBoundingClientRect()
     await expect(nav.left - home.right).toBeGreaterThanOrEqual(16)
     await expect(signIn.left - nav.right).toBeGreaterThanOrEqual(16)
-    await noSidewaysScroll(context.canvasElement)
   },
 }
 export const MarketingSignedIn: Story = {

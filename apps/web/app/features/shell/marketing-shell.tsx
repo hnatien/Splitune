@@ -21,10 +21,11 @@ import { SkipLink } from './skip-link'
 // headline and the pictures share a left edge. The bar is the page's ground at 80 % with the page
 // blurred and saturated through it and a hairline under it, from the top of the page on, and it
 // stays while the page scrolls; over Home's black stage it is dark in both themes. How it works,
-// Instruments, Pricing and Help are muted links, centred in the bar; the page you are on
-// reads in ink with a 2 px ink line under its name (aria-current), in the bar and the footer
-// alike. Its right end is the way in: Sign in, quiet, then the example song (or Library when
-// signed in) as the bar's one filled control. Below `lg`, where four links, Sign in and the way in
+// Instruments, Benchmarks, Pricing and Help are muted links, centred in the bar from `xl`; below
+// that the five of them, centred, would reach under Sign in, so they stand in the row beside it.
+// The page you are on reads in ink with a 2 px ink line under its name (aria-current), in the bar
+// and the footer alike. Its right end is the way in: Sign in, quiet, then the example song (or Library when
+// signed in) as the bar's one filled control. Below `lg`, where five links, Sign in and the way in
 // no longer fit one row, the way in stays in the bar beside the
 // wordmark and the rest sits behind the Menu button, so the bar is one row. The system banners
 // sit under the bar on the same grid, and the footer closes the page as a directory on the panel
@@ -45,6 +46,7 @@ const FOOTER_LINK =
 const PAGES = [
   { to: '/how-it-works', label: () => m['nav.how_it_works']() },
   { to: '/instruments', label: () => m['nav.instruments']() },
+  { to: '/benchmarks', label: () => m['nav.benchmarks']() },
   { to: '/pricing', label: () => m['nav.pricing']() },
   { to: '/help', label: () => m['nav.help']() },
 ] as const
@@ -139,7 +141,7 @@ export function MarketingShell({
           </Link>
           <nav
             aria-label={m['nav.main']()}
-            className="flex items-center gap-0.5 max-lg:hidden lg:absolute lg:left-1/2 lg:-translate-x-1/2"
+            className="flex items-center gap-0.5 max-lg:hidden xl:absolute xl:left-1/2 xl:-translate-x-1/2"
           >
             {PAGES.map((page) => (
               <Link key={page.to} to={page.to} className={NAV_LINK}>
@@ -230,6 +232,7 @@ export function SiteFooter({
       links: [
         page('/how-it-works', m['nav.how_it_works']()),
         page('/instruments', m['nav.instruments']()),
+        page('/benchmarks', m['nav.benchmarks']()),
         page('/pricing', m['nav.pricing']()),
         <Link key="example" to="/start" className={FOOTER_LINK}>
           {m['home.cta_example']()}

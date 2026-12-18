@@ -37,6 +37,7 @@ const PAGES = [
   { path: '/', heading: /./ },
   { path: '/pricing', heading: /./ },
   { path: '/instruments', heading: /./ },
+  { path: '/benchmarks', heading: /./ },
   { path: '/help', heading: /./ },
   { path: '/library', heading: /./ },
   { path: '/import', heading: /./ },
