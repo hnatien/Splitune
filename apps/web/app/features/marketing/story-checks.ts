@@ -1,13 +1,18 @@
 import { expect, waitFor } from 'storybook/test'
 
-// Shared by the public pages' stories (marketing, auth, billing, system, their shells): the three
-// widths every public screen is checked at, and the checks of the s47 direction that hold on all
-// of them.
+// Shared by the public pages' stories (marketing, auth, billing, system, their shells): the
+// widths a public screen is checked at (1280 is where the marketing bar centres its links), and
+// the checks of the s47 direction that hold on all of them.
 
 export const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',
     styles: { width: '1440px', height: '900px' },
+    type: 'desktop',
+  },
+  wide1280: {
+    name: 'Desktop 1280',
+    styles: { width: '1280px', height: '800px' },
     type: 'desktop',
   },
   laptop1024: {
@@ -20,6 +25,7 @@ export const VIEWPORTS = {
 }
 
 export const DESKTOP = { viewport: { value: 'desktop1440', isRotated: false } }
+export const WIDE = { viewport: { value: 'wide1280', isRotated: false } }
 export const LAPTOP = { viewport: { value: 'laptop1024', isRotated: false } }
 export const TABLET = { viewport: { value: 'tablet768', isRotated: false } }
 export const PHONE = { viewport: { value: 'phone375', isRotated: false } }

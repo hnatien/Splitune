@@ -384,6 +384,10 @@ export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
             <p className="text-intro text-pretty text-muted-foreground">
               {m['instruments.fallback']()}
             </p>
+            <Link to="/benchmarks" className={MORE}>
+              {m['instruments.limits_benchmarks']()}
+              <ChevronRightIcon aria-hidden className="size-4" />
+            </Link>
           </Reveal>
         </div>
       </section>
