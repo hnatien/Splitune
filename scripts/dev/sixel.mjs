@@ -1,12 +1,14 @@
 // The mark as a Sixel image, for terminals that draw them (Windows Terminal 1.22+, iTerm2, WezTerm,
 // foot, VS Code with images on): the same paths as the web's logo at the terminal's own pixel size,
 // with soft edges, where character blocks can only approximate the cut. scripts/dev.mjs asks the
-// terminal what it supports and falls back to the blocks of logo.mjs when any answer is missing.
+// terminal what it supports (the queries are here), draws the picture of kitty.mjs instead where
+// the terminal knows that protocol, and falls back to the blocks of logo.mjs when neither is on
+// offer or an answer is missing.
 import { inMark, MARK_BOX } from './logo.mjs'
 
 // Sub-samples per pixel side, and so the edge's steps of coverage from background to ink.
 const SAMPLES = 4
-const LEVELS = SAMPLES * SAMPLES
+export const LEVELS = SAMPLES * SAMPLES
 const ESC = '\x1b'
 
 // What the terminal said about itself, from its replies to the queries below, in any order and
@@ -16,6 +18,9 @@ export const QUERIES = [
   `${ESC}]10;?${ESC}\\`, // default foreground colour
   `${ESC}]11;?${ESC}\\`, // default background colour
   `${ESC}[16t`, // character cell size in pixels
+  // A 1×1 picture the terminal is asked to check, not to keep: only one that knows the kitty
+  // graphics protocol replies, naming the same id.
+  `${ESC}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA${ESC}\\`,
   `${ESC}[c`, // primary device attributes, which every terminal answers: sent last, it ends the wait
 ].join('')
 
@@ -38,6 +43,7 @@ export function parseReplies(text) {
     answered: Boolean(attributes),
     // Attribute 4 is Sixel graphics.
     sixel: attributes ? attributes[1].split(';').includes('4') : false,
+    kitty: new RegExp(`${ESC}_Gi=31;OK`).test(text),
     cell:
       cell && Number(cell[1]) > 0 && Number(cell[2]) > 0
         ? { width: Number(cell[2]), height: Number(cell[1]) }
