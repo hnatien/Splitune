@@ -1151,6 +1151,15 @@ VARIANTS.update(
         ),
     }
 )
+# 2026-12-17: the guitar-fl CRNN's notes with their strings from Guitab (stage_notes/guitab_fl.py),
+# everything else as s27.
+VARIANTS["gfl"] = Variant(
+    transcriber="guitab_fl",
+    overrides={**SHIPPED, "extend_threshold": 0.2, "bend_min_glide_frames": 2, "downtune": True},
+    string_cue=2.0,
+    cue_model="own",
+    note="s27 with the notes from the guitar-fl CRNN and their strings from Guitab E25",
+)
 # Basic Pitch's guitar thresholds from the P2 sweep (production until step 22 shipped Guitab).
 BASIC_PITCH_GUITAR: dict[str, Any] = {
     "min_freq_hz": 70,
@@ -1690,6 +1699,7 @@ TRANSCRIBER_RECORDS = {
     "yourmt3": "yourmt3-moe",
     "transkun": "transkun-v2",
     "guitab": "guitab-e25",
+    "guitab_fl": "kong-crnn-guitar-fl",
 }
 
 

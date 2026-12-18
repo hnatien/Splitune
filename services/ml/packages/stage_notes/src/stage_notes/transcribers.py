@@ -281,6 +281,14 @@ def get(name: str) -> NoteTranscriber:
                 from .kong import Kong  # torch island only
 
                 _instances[name] = Kong()
+            elif name == "kong_guitar":
+                from .kong import KongGuitar  # torch island only
+
+                _instances[name] = KongGuitar()
+            elif name == "guitab_fl":
+                from .guitab_fl import GuitabFl  # torch island only
+
+                _instances[name] = GuitabFl()
             elif name == "yourmt3":
                 from .yourmt3 import YourMT3  # torch island only
 

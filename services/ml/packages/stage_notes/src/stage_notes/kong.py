@@ -29,6 +29,7 @@ from splitune_ml_core import contracts, register
 from .transcribers import RATE, NoteEvent, models_dir, ref_for
 
 RECORD = "kong-crnn-filobass"
+GUITAR_RECORD = "kong-crnn-guitar-fl"
 MODEL_RATE = 16000
 FPS = 100
 LOWEST = 21
@@ -160,6 +161,7 @@ def stitched(segments: NDArray[np.float32]) -> NDArray[np.float32]:
 class Kong:
     name = "kong"
     record = RECORD
+    model_id = "kong-crnn/filobass-20000"
     defaults = KONG_DEFAULTS
 
     def __init__(self) -> None:
@@ -167,7 +169,7 @@ class Kong:
         self._model: Any = None
 
     def model_ref(self) -> contracts.ModelRef:
-        return ref_for(self.record, "kong-crnn/filobass-20000")
+        return ref_for(self.record, self.model_id)
 
     def _load(self) -> Any:
         with self._lock:
@@ -218,3 +220,12 @@ class Kong:
         if len(mono) < MODEL_RATE // 10:
             return []
         return decode(self.posteriors(mono, int(params["batch"])), params)
+
+
+class KongGuitar(Kong):
+    """The same network with the repository's `guitar-fl.pth` (guitab_fl.py gives its notes
+    their strings; on its own it has none, so it is not a `notes.guitar` transcriber)."""
+
+    name = "kong_guitar"
+    record = GUITAR_RECORD
+    model_id = "kong-crnn/guitar-fl"

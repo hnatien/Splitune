@@ -16,9 +16,10 @@ The owner asked for the best note accuracy today's public models allow, per inst
 | Instrument | Change | Held-out figure before → after |
 |---|---|---|
 | Bass | Basic Pitch replaced by the FiloBass-trained CRNN (`stage_notes/kong.py`) | real electric 0.631 → 0.803 (9 items); BabySlakh 0.811 → 0.953 (19 tracks) |
+| Guitar (2026-12-18) | notes from the guitar-fl CRNN, their strings from Guitab E25 (`stage_notes/guitab_fl.py`) | GuitarSet player 05 0.867 → 0.888 (33 items); Guitar-TECHS 0.503 → 0.600 (24); IDMT-SMT-Guitar 0.749 → 0.811 (20) |
 | Vocals | a note takes the curve's pitch when GAME sits between two semitones (`pitch: game_sure`) | solo singer 0.587 → 0.607 (20 items); real pop 0.641 → 0.643 (31 items) |
 
-Piano and drums keep their chains: no public candidate beat them. Guitar is covered in its section below.
+Piano and drums keep their chains: no public candidate beat them.
 
 ## Bass
 
@@ -69,7 +70,17 @@ The annotators' own agreement on the solo-singer tier is 0.733, so 0.607 leaves 
 
 **Measured:**
 - Guitab's decoding thresholds on our stems (`eval/p2g_decode.py`, 112 combinations on the fit split): the best is +0.006 over the shipped ones on the mean of the three sources, which is nothing. Shipped decoding stays.
-- Riley's guitar checkpoints of the same CRNN family (same repository and licence), held out on the stem against shipped: `guitar-gaps.pth` GuitarSet 0.830 (−0.038 [−0.081, −0.004], clearly worse), Guitar-TECHS 0.585 (+0.082 [+0.030, +0.146], clearly better), IDMT 0.730 (−0.020 n.s.); `guitar-fl.pth` GuitarSet 0.861 (−0.007 n.s.), Guitar-TECHS 0.584 (+0.081 [+0.028, +0.146], clearly better), IDMT 0.725 (−0.024 n.s.). Not shipped: they give notes without strings, and Guitab's per-string output is what the tab is built from. `guitar-fl` is the one open lead for amped electric guitar: its notes could replace Guitab's on such stems if a string-assignment step is built and measured (not done here; its training data is Fender's François Leduc Library, so licence terms need a look first).
+- Riley's guitar checkpoints of the same CRNN family (same repository and licence), their notes alone at the checkpoint's thresholds, held out on the stem against shipped: `guitar-gaps.pth` GuitarSet 0.830 (−0.038 [−0.081, −0.004], clearly worse), Guitar-TECHS 0.585 (+0.082 [+0.030, +0.146], clearly better), IDMT 0.730 (−0.020 n.s.); `guitar-fl.pth` GuitarSet 0.861 (−0.007 n.s.), Guitar-TECHS 0.584 (+0.081 [+0.028, +0.146], clearly better), IDMT 0.725 (−0.024 n.s.). They give notes without strings, and the tab needs a string per note.
+
+**Shipped on 2026-12-18: `guitar-fl` notes with strings from Guitab** (`eval/p2g_fl.py`, `eval/results/p2g/2026-12-18-guitar-fl.md`). Guitab E25 is asked for the string of a note it did not extract itself: its posterior for the fret that plays the note's pitch on each string, over the note's first frames; a note Guitab also found (same pitch, onsets within 50 ms) takes Guitab's own probabilities. music-core's fret DP uses that cue as before. The CRNN's onset threshold was raised from 0.3 to 0.5 and its frame threshold to 0.3 on the fit split (mean onset F1 of the three sources 0.739 → 0.763; the looser threshold cost precision on IDMT). Held out on the hard-band stems against the chain shipped until then (Δ with its interval):
+
+| Source | onset F1 | onset+offset F1 | Tab F1 as played |
+|---|---|---|---|
+| GuitarSet player 05 (33) | 0.867 → 0.888, +0.021 [+0.006, +0.036] | 0.684 → 0.737, +0.052 [+0.026, +0.080] | 0.712 → 0.734, +0.022 [+0.009, +0.036] |
+| Guitar-TECHS (24) | 0.503 → 0.600, +0.097 [+0.042, +0.160] | 0.305 → 0.391, +0.086 [+0.028, +0.147] | 0.328 → 0.410, +0.082 [+0.025, +0.153] |
+| IDMT-SMT-Guitar (20) | 0.749 → 0.811, +0.061 [+0.010, +0.112] | 0.498 → 0.572, +0.074 [+0.012, +0.136] | 0.385 → 0.421, +0.037 [+0.009, +0.067] |
+
+Every one of these leaves zero out. On the easy-band stems and the clean guitar no source is clearly worse on onset F1 or Tab F1 (GuitarSet recall drops by 0.02 to 0.03 while precision rises by 0.05 to 0.06). The fret DP alone, without the cue, loses 0.12 to 0.34 Tab F1 (easiest fingering), so the cue is what makes the notes usable. On hard stems resampled 35 cents sharp and a semitone down the gain in onset F1 holds in every source (+0.023 to +0.094, all clear). Bends are unchanged (38 of 52 held-out bends found by both chains); 4.7 % of tab notes are unplayable against 4.2 %. Two palm-muted Guitar-TECHS excerpts get no notes at all (Guitab found 1 and 4 of 11 and 10). The stage takes 5.6 s per excerpt against 6.8 s, now in the GPU slot. The checkpoint's training recordings (the François Leduc Library) have no stated terms: recorded as amber in the register, usable in personal mode only.
 
 **Dropped without a measurement:**
 - GOAT (guitar dataset with amped-electric tablature): request-only; the owner would have to ask its authors.
@@ -96,7 +107,8 @@ Candidates that needed their authors' code ran in a throwaway environment outsid
 | File | Source | Licence | Size |
 |---|---|---|---|
 | `filobass_20000_iterations.pth` (shipped) | huggingface.co/xavriley/midi-transcription-models | MIT | 98.9 MB |
-| `guitar-gaps.pth`, `guitar-fl.pth` | same | MIT | 99 MB each |
+| `guitar-fl.pth` (shipped 2026-12-18) | same | MIT | 98.9 MB |
+| `guitar-gaps.pth` | same | MIT | 99 MB |
 | GAME v1.0.3 medium / large ONNX | github.com/openvpi/GAME releases | CC-BY-NC-SA-4.0 | 180 / 362 MB |
 | ROSVOT `checkpoints.zip` | Google Drive link in github.com/RickyL-2000/ROSVOT | code MIT; weights unstated | 584 MB |
 | ADT_STR `model.safetensors` | huggingface.co/Pierfrancesco/adt-str | CC-BY-SA-4.0 | 289 MB |

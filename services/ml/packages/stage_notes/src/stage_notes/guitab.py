@@ -321,10 +321,17 @@ def merge_reattacks(
 def string_probs(tab: NDArray[np.float32], note: RawNote, frames: int) -> tuple[float, ...]:
     """P(string) for the note's pitch, string 1 first: each string's posterior for the fret that
     plays the pitch, over the note's first frames, normalised (0 where no fret reaches)."""
-    head = tab[note.start : note.start + frames].mean(axis=0)  # [6, 21]
+    return pitch_string_probs(tab, note.start, note.pitch, frames)
+
+
+def pitch_string_probs(
+    tab: NDArray[np.float32], start: int, pitch: int, frames: int
+) -> tuple[float, ...]:
+    """string_probs for any pitch heard from frame `start`, also one E25 did not extract."""
+    head = tab[start : start + frames].mean(axis=0)  # [6, 21]
     scores = np.zeros(6)
     for col, open_pitch in enumerate(OPEN_PITCH):
-        fret = note.pitch - open_pitch
+        fret = pitch - open_pitch
         if 0 <= fret < N_FRETS:
             scores[5 - col] = head[col, fret + 1]
     total = float(scores.sum())
@@ -468,8 +475,28 @@ class Guitab:
         # land on Guitab's standard ones; the notes come back down by as much (strings unchanged).
         shift = int(params.get("tuning_shift") or 0)
         tab, onset, stretch = self.posteriors(mono, cents - 100.0 * shift)
+        notes = self.events(tab, onset, stretch, shift, params)
+        if params["bends"]:
+            notes = with_bends(notes, [e for e in self.bend_pass(mono, params) if e.bend_cents])
+        self.forget()
+        return notes
+
+    def forget(self) -> None:
+        """Drop the passes kept for the recording being transcribed."""
+        with self._lock:
+            self._memo.clear()
+
+    def events(
+        self,
+        tab: NDArray[np.float32],
+        onset: NDArray[np.float32],
+        stretch: float,
+        shift: int,
+        params: dict[str, Any],
+    ) -> list[NoteEvent]:
+        """E25's notes from its posteriors on audio raised `shift` semitones."""
         frames = int(params["fret_frames"])
-        notes = [
+        return [
             NoteEvent(
                 onset_s=n.start / FPS / stretch,
                 offset_s=n.end / FPS / stretch,
@@ -480,8 +507,3 @@ class Guitab:
             )
             for n in self.raw_notes(tab, onset, params)
         ]
-        if params["bends"]:
-            notes = with_bends(notes, [e for e in self.bend_pass(mono, params) if e.bend_cents])
-        with self._lock:
-            self._memo.clear()
-        return notes

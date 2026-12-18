@@ -42,7 +42,7 @@ MIXTURE = "mixture"
 SOLO = "solo"
 STRING_CUE_RECORD = "string-cue"
 # Tab models: their notes carry string probabilities already.
-OWN_STRING_PROBS = {"guitab"}
+OWN_STRING_PROBS = {"guitab", "guitab_fl"}
 
 
 def read_separation(inputs: dict[str, str] | None) -> contracts.Separation | None:
@@ -162,7 +162,7 @@ def f0_track(curve: Curve) -> dict[str, Any]:
 
 def uses_bend_pass(transcriber: str, params: dict[str, Any]) -> bool:
     """Guitab's bends come from a Basic Pitch pass on the same stem (guitab.with_bends)."""
-    return transcriber == "guitab" and bool(params.get("bends"))
+    return transcriber in ("guitab", "guitab_fl") and bool(params.get("bends"))
 
 
 def extra_refs(
@@ -173,6 +173,8 @@ def extra_refs(
     return [
         *(named.extra_refs(params) if isinstance(named, transcribers.CurveTranscriber) else []),
         *([string_cue_ref()] if uses_string_classifier(instrument, transcriber, params) else []),
+        # guitab_fl: the CRNN names the notes, Guitab E25 their strings.
+        *([transcribers.get("guitab").model_ref()] if transcriber == "guitab_fl" else []),
         *(
             [transcribers.get("basic_pitch").model_ref()]
             if uses_bend_pass(transcriber, params)

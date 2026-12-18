@@ -1,0 +1,26 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: kong-crnn-guitar-fl
+kind: model
+name: "Onset/offset-regression CRNN (Kong et al. 2020), guitar checkpoint guitar-fl: guitar note transcription"
+version: "guitar-fl-b7bec65"
+repo_url: https://huggingface.co/xavriley/midi-transcription-models
+code_spdx: MIT
+weights:
+  licence: "MIT (model card of xavriley/midi-transcription-models)"
+  url: https://huggingface.co/xavriley/midi-transcription-models/resolve/b7bec65a2b860aca72856b0feef58b5df407b777/guitar-fl.pth
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256)
+  sha256: "22fc8181fe5227b3915e4675e35c0fe3f9f5cc14efedef1fa31f4cfd473ada78"
+  files:
+    - { name: guitar-fl.pth, sha256: "50d93dba89bdd3401849bc735614478e83d9f46d21fa3f71d8aca5acc0a52028", bytes: 98916957 }
+training_data:
+  - { name: "Francois Leduc Library (guitar recordings with transcriptions; per the repository's model card)", licence: "not stated by the repository", commercial_ok: false }
+tier: amber
+tier_reason: "MIT code and weights; the training recordings' terms are not stated"
+used_in: [notes.guitar]
+profiles: [personal]
+notes: >-
+  Same network and loading as kong-crnn-filobass (stage_notes/kong.py, weights_only=True with
+  NumPy's array types allowed). It names pitches only; stage_notes/guitab_fl.py gives its notes
+  their strings from Guitab E25. Fetched by services/ml/scripts/fetch_models.py kong-guitar.
+reviewer: owner
+reviewed: 2026-12-17

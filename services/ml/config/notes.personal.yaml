@@ -1,7 +1,7 @@
 # Note transcription per instrument (06 §0 notes.*; P2 chooses the transcriber, 08).
 # `transcriber` selects the NoteTranscriber; `params` override that transcriber's defaults.
 # The transcriber also decides the island: basic_pitch and guitab → onnx-cpu (CPU slot), yourmt3,
-# transkun, adtof, sung and kong → torch (MPS).
+# transkun, adtof, sung, kong and guitab_fl → torch (MPS).
 version: 1
 
 instruments:
@@ -14,7 +14,12 @@ instruments:
     # active (held-out onset+offset F1 +0.06/+0.16/+0.25, onsets and frets unchanged), bends from
     # a 2-frame glide (30 → 34 of 52 held-out bends, precision 0.94 → 0.87) and half/full-step-down
     # detection from open strings (0 false positives on standard items).
-    transcriber: guitab
+    # 2026-12-18 (eval/results/p2g/2026-12-18-guitar-fl.md): the notes come from the guitar-fl
+    # CRNN and take their strings from Guitab E25 (stage_notes/guitab_fl.py). Held out on the
+    # hard-band stems against Guitab's own notes, onset F1: GuitarSet player 05 0.888 against
+    # 0.867, Guitar-TECHS 0.600 against 0.503, IDMT-SMT-Guitar 0.811 against 0.749; Tab F1 as
+    # played 0.734 / 0.410 / 0.421 against 0.712 / 0.328 / 0.385. Everything below is unchanged.
+    transcriber: guitab_fl
     params:
       a4_compensation: true
       tuning_suggestion: true

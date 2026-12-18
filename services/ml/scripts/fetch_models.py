@@ -67,6 +67,7 @@ TARGETS = {
     "rmvpe": "rmvpe",
     "game": "game-small",
     "kong-bass": "kong-crnn-filobass",
+    "kong-guitar": "kong-crnn-guitar-fl",
     "pm2s": "pm2s-hand-part",
     "bs-roformer-sw": "bs-roformer-sw",
     "bs-roformer-viperx-1297": "bs-roformer-viperx-1297",

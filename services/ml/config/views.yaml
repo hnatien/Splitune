@@ -43,6 +43,9 @@ min_confidence_mean:
 # Guitar, step 22 (P2g, eval/results/p2g/2026-10-28-finetune.md), Guitab E25 on the hard-band
 # stems: GuitarSet 0.857 (held-out player 05: 0.873), IDMT-SMT-Guitar 0.856, Guitar-TECHS 0.566
 # (amped electric, the weakest source; Basic Pitch 0.553 there): pass.
+# Guitar, 2026-12-18 (eval/results/p2g/2026-12-18-guitar-fl.md): notes from the guitar-fl CRNN
+# with their strings from Guitab E25, held out on the hard-band stems: GuitarSet player 05 0.888
+# (Guitab's own notes 0.867), IDMT-SMT-Guitar 0.811 (0.749), Guitar-TECHS 0.600 (0.503): pass.
 # Vocals, step 23 (P2v, eval/results/p2v/2026-12-17.md): a sung note has no attack to time, and
 # Vocadito's second annotator scores onset F1 0.81 against the first, so the 0.80 bar of the
 # struck and plucked instruments is the ceiling here, not a gate. Rule: held-out onset F1 at
@@ -100,3 +103,6 @@ changes:
   - date: 2026-12-17
     change: "bass notes from the FiloBass CRNN (kong) in place of Basic Pitch; quality_gate bass pass re-checked on real recordings by P2b (held-out onset F1 on the stem: electric 0.80 against 0.63, BabySlakh 0.95 against 0.81); calibration table fitted on the real-electric fit split and BabySlakh 01-10; no per-song confidence floor for bass"
     models: [kong-crnn-filobass@filobass-20000-b7bec65, bs-roformer-sw]
+  - date: 2026-12-18
+    change: "guitar notes from the guitar-fl CRNN with their strings from Guitab E25 (guitab_fl) in place of Guitab's own notes; quality_gate guitar pass re-checked by P2g (held-out onset F1 on the hard stems 0.888 / 0.600 / 0.811 against 0.867 / 0.503 / 0.749 on GuitarSet player 05, Guitar-TECHS, IDMT-SMT-Guitar); calibration table fitted on the fit split's stems; default view stays tab"
+    models: [kong-crnn-guitar-fl@guitar-fl-b7bec65, guitab-e25@1.1.1-e25, basic-pitch@0.4.0, bs-roformer-sw]
