@@ -1,6 +1,7 @@
 // `pnpm dev:all`: the local stack (docker compose, then migrations), then web, node-worker and
-// ml-worker, in one dashboard with the Splitune mark, live status and logs. Without a terminal
-// (piped, CI) it prints prefixed log lines instead. Stopping sends one SIGINT to each pnpm, which
+// ml-worker, in one dashboard with the Splitune mark, live status and logs (? lists its keys; they
+// live in scripts/dev/keys.mjs, the frame in scripts/dev/render.mjs). Without a terminal (piped, CI)
+// it prints prefixed log lines instead. Stopping sends one SIGINT to each pnpm, which
 // passes it on, so workers finish their running job first; a second q or Ctrl-C kills every process
 // group outright. Windows has neither, so there stopping kills each process tree at once.
 //
@@ -23,7 +24,9 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { createTheme, parseLogLine, redrawsBar, renderFrame, visibleLogs } from './dev/render.mjs'
+import { applyKey } from './dev/keys.mjs'
+import { createTheme, matchesView, parseLogLine, redrawsBar, renderFrame } from './dev/render.mjs'
+import { markSixel, parseReplies, QUERIES } from './dev/sixel.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const prodWorkers = process.argv.includes('--prod-workers')
@@ -48,6 +51,8 @@ if (prodWorkers) {
 }
 const MAX_LOG_LINES = 5000
 const FRAME_MS = 100
+// How long the terminal has to say what it supports before the dashboard takes it for a plain one.
+const PROBE_MS = 400
 // Postgres and S3, forwarded to the same ports on the remote host's 127.0.0.1.
 const TUNNEL_PORTS = [5432, 8333]
 const TUNNEL_TIMEOUT_MS = 30_000
@@ -169,11 +174,17 @@ const state = {
   logs: [],
   focus: null,
   scroll: 0,
+  // Log view: a text filter (and whether it is being typed), warnings and errors only, the key list.
+  filter: '',
+  filtering: false,
+  errorsOnly: false,
+  help: false,
   tick: 0,
   now: Date.now(),
   quitting: false,
   logHeight: 0,
   mode: modeName(),
+  production: prodWorkers,
   branch: gitBranch(),
   cwd: root.startsWith(homedir()) ? `~${root.slice(homedir().length)}` : root,
 }
@@ -205,11 +216,12 @@ function log(serviceId, raw) {
       Object.assign(previous, { level, text, progress })
       return
     }
-    for (const line of lines) state.logs.push({ service: serviceId, level, text: line, progress })
+    const entries = lines.map((line) => ({ service: serviceId, level, text: line, progress }))
+    state.logs.push(...entries)
     if (state.logs.length > MAX_LOG_LINES) state.logs.splice(0, state.logs.length - MAX_LOG_LINES)
-    // Keep a scrolled view anchored on the same lines while new ones arrive.
-    if (state.scroll > 0 && (!state.focus || state.focus === serviceId))
-      state.scroll += lines.length
+    // Keep a scrolled view anchored on the same lines while new ones arrive in it.
+    if (state.scroll > 0)
+      state.scroll += entries.filter((entry) => matchesView(state, entry)).length
   } else {
     // Piped output can't redraw, so a bar prints once, when it finishes.
     const previous = lastProgress.get(serviceId)
@@ -445,19 +457,62 @@ let lastFrame = ''
 let timer
 const theme = createTheme(interactive ? process.stdout.getColorDepth() : 1)
 
+// What the terminal answered about itself (scripts/dev/sixel.mjs). With Sixel, a cell size and both
+// default colours, the mark is drawn as a picture; otherwise in block characters.
+let terminal
+let markPainted = false
+const markImages = new Map()
+
+function markImage(image) {
+  const width = image.cols * terminal.cell.width
+  const height = image.rows * terminal.cell.height
+  const key = `${width}×${height}`
+  if (!markImages.has(key)) {
+    const { foreground, background } = terminal
+    markImages.set(key, markSixel({ width, height, foreground, background }))
+  }
+  return markImages.get(key)
+}
+
 function draw() {
   state.tick++
   state.now = Date.now()
-  const { lines, logHeight } = renderFrame(state, {
+  const canDrawImages =
+    terminal?.sixel && terminal.cell && terminal.foreground && terminal.background
+  const { lines, logHeight, image } = renderFrame(state, {
     cols: process.stdout.columns || 80,
     rows: process.stdout.rows || 24,
     theme,
+    image: Boolean(canDrawImages),
   })
   state.logHeight = logHeight
-  const frame = lines.map((line) => `${line}\x1b[K`).join('\r\n')
-  if (frame === lastFrame) return
+  // Rows beside the picture start at its right edge, so writing them never erases it.
+  const besideImage = (i) => image && i >= image.top && i < image.top + image.rows
+  const frame = lines
+    .map(
+      (line, i) => `${besideImage(i) ? `\x1b[${image.left + image.cols + 1}G` : ''}${line}\x1b[K`,
+    )
+    .join('\r\n')
+  // The picture is drawn once and stays until something clears its cells: a resize, a redraw, or a
+  // frame without the mark. Its cells are wiped first, of whatever a header without it left there.
+  let paint = ''
+  if (image && !markPainted) {
+    for (let i = 0; i < image.rows; i++)
+      paint += `\x1b[${image.top + i + 1};${image.left + image.cols}H\x1b[1K`
+    paint += `\x1b[${image.top + 1};${image.left + 1}H${markImage(image)}`
+  }
+  markPainted = Boolean(image)
+  if (frame === lastFrame && !paint) return
   lastFrame = frame
-  process.stdout.write(`\x1b[H${frame}\x1b[J`)
+  // Synchronized output (mode 2026): the terminal shows the frame whole, never half drawn; ones
+  // that don't know the mode ignore it.
+  process.stdout.write(`\x1b[?2026h\x1b[H${frame}\x1b[J${paint}\x1b[?2026l`)
+}
+
+// Forgets what is on screen, so the next frame writes everything, the picture included.
+function invalidate() {
+  lastFrame = ''
+  markPainted = false
 }
 
 function restoreTerminal() {
@@ -472,7 +527,8 @@ function finish() {
   // The alternate screen is gone: repeat anything that failed so its error isn't lost.
   for (const service of state.services) {
     if (service.status !== 'failed') continue
-    process.stderr.write(`\n${service.label} exited ${service.exitCode ?? ''}; last lines:\n`)
+    const how = service.exitCode == null ? 'failed' : `exited ${service.exitCode}`
+    process.stderr.write(`\n${service.label} ${how}; last lines:\n`)
     for (const entry of state.logs.filter((e) => e.service === service.id).slice(-15))
       process.stderr.write(`  ${entry.text}\n`)
   }
@@ -481,28 +537,16 @@ function finish() {
 }
 
 function onKey(key) {
-  const logHeight = Math.max(1, state.logHeight)
-  if (key === '\x03' || key === 'q') {
+  const action = applyKey(state, key)
+  if (action === 'quit') {
     quit()
-  } else if (key === '\x1b[D' || key === 'h' || key === '\x1b[C' || key === 'l') {
-    // Tabs run all, then each service, wrapping at both ends.
-    const tabs = [null, ...state.services.map((s) => s.id)]
-    const step = key === '\x1b[D' || key === 'h' ? -1 : 1
-    state.focus = tabs[(tabs.indexOf(state.focus) + step + tabs.length) % tabs.length]
-    state.scroll = 0
-  } else if (key === 'r') {
+  } else if (action === 'restart') {
     // The all tab restarts everything; a service's tab restarts just that service.
     restart(state.services.find((s) => s.id === state.focus))
-  } else if (key === '\x1b[A' || key === 'k') {
-    state.scroll = Math.min(state.scroll + 1, visibleLogs(state, logHeight).maxScroll)
-  } else if (key === '\x1b[B' || key === 'j') {
-    state.scroll = Math.max(0, state.scroll - 1)
-  } else if (key === '\x1b[5~') {
-    state.scroll = Math.min(state.scroll + logHeight, visibleLogs(state, logHeight).maxScroll)
-  } else if (key === '\x1b[6~') {
-    state.scroll = Math.max(0, state.scroll - logHeight)
-  } else if (key === '\x1b[F' || key === '\x1b[4~' || key === 'G') {
-    state.scroll = 0
+  } else if (action === 'redraw') {
+    // Repaint from nothing, for a terminal that has drawn over the frame.
+    invalidate()
+    process.stdout.write('\x1b[2J')
   }
   draw()
 }
@@ -511,9 +555,24 @@ if (interactive) {
   process.stdout.write('\x1b[?1049h\x1b[?25l')
   process.stdin.setRawMode(true)
   process.stdin.setEncoding('utf8')
-  process.stdin.on('data', onKey)
+  // The terminal's replies to QUERIES arrive on stdin like keys. Until the last of them (or for a
+  // terminal that never answers, PROBE_MS), input is collected rather than acted on, except Ctrl-C.
+  let replies = ''
+  const settle = () => {
+    if (terminal) return
+    terminal = parseReplies(replies)
+    invalidate()
+    draw()
+  }
+  process.stdin.on('data', (data) => {
+    if (terminal || data === '\x03') return onKey(data)
+    replies += data
+    if (parseReplies(replies).answered) settle()
+  })
+  process.stdout.write(QUERIES)
+  setTimeout(settle, PROBE_MS)
   process.stdout.on('resize', () => {
-    lastFrame = ''
+    invalidate()
     draw()
   })
   process.on('uncaughtException', (error) => {
@@ -524,6 +583,11 @@ if (interactive) {
   })
   timer = setInterval(draw, FRAME_MS)
   draw()
+}
+// Without a terminal there is no dashboard: one line says what is starting, then the prefixed logs.
+if (!interactive) {
+  const what = [state.mode, state.branch].filter(Boolean).join(' · ')
+  process.stdout.write(`Splitune · ${what}\n`)
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, quit)
 
