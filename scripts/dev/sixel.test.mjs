@@ -12,6 +12,7 @@ describe('parseReplies', () => {
     expect(parseReplies(windowsTerminal)).toEqual({
       answered: true,
       sixel: true,
+      kitty: false,
       cell: { width: 10, height: 20 },
       foreground: [204, 204, 204],
       background: [12, 12, 12],
@@ -28,6 +29,7 @@ describe('parseReplies', () => {
     expect(parseReplies('\x1b[?64;14;22c')).toEqual({
       answered: true,
       sixel: false,
+      kitty: false,
       cell: undefined,
       foreground: undefined,
       background: undefined,
@@ -44,6 +46,23 @@ describe('parseReplies', () => {
       answered: false,
       cell: undefined,
     })
+  })
+
+  it('finds the kitty graphics protocol in a terminal that answers its probe, as Ghostty does', () => {
+    const ghostty =
+      '\x1b]10;rgb:ffff/ffff/ffff\x1b\\\x1b]11;rgb:2828/2c2c/3434\x1b\\\x1b[6;34;16t\x1b_Gi=31;OK\x1b\\\x1b[?62;22c'
+    expect(parseReplies(ghostty)).toEqual({
+      answered: true,
+      sixel: false,
+      kitty: true,
+      cell: { width: 16, height: 34 },
+      foreground: [255, 255, 255],
+      background: [40, 44, 52],
+    })
+  })
+
+  it('takes a refused probe for no support', () => {
+    expect(parseReplies('\x1b_Gi=31;ENOTSUPPORTED:nope\x1b\\\x1b[?62c').kitty).toBe(false)
   })
 
   it('asks for the device attributes last, since that reply ends the wait', () => {

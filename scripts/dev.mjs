@@ -25,6 +25,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { applyKey } from './dev/keys.mjs'
+import { KITTY_DELETE, markKitty } from './dev/kitty.mjs'
 import { createTheme, matchesView, parseLogLine, redrawsBar, renderFrame } from './dev/render.mjs'
 import { markSixel, parseReplies, QUERIES } from './dev/sixel.mjs'
 
@@ -457,19 +458,35 @@ let lastFrame = ''
 let timer
 const theme = createTheme(interactive ? process.stdout.getColorDepth() : 1)
 
-// What the terminal answered about itself (scripts/dev/sixel.mjs). With Sixel, a cell size and both
-// default colours, the mark is drawn as a picture; otherwise in block characters.
+// What the terminal answered about itself (scripts/dev/sixel.mjs). The mark is drawn as a picture
+// in the kitty graphics protocol where the terminal knows it and told its default text colour
+// (Ghostty, kitty), else as Sixel where it has that, a cell size and both default colours (Windows
+// Terminal, iTerm2); otherwise in block characters.
 let terminal
 let markPainted = false
 const markImages = new Map()
 
+function imageProtocol() {
+  if (terminal?.kitty && terminal.foreground) return 'kitty'
+  if (terminal?.sixel && terminal.cell && terminal.foreground && terminal.background) return 'sixel'
+  return undefined
+}
+
 function markImage(image) {
-  const width = image.cols * terminal.cell.width
-  const height = image.rows * terminal.cell.height
-  const key = `${width}×${height}`
+  const { cell, foreground, background } = terminal
+  const key = `${image.cols}×${image.rows} ${cell?.width}×${cell?.height}`
   if (!markImages.has(key)) {
-    const { foreground, background } = terminal
-    markImages.set(key, markSixel({ width, height, foreground, background }))
+    markImages.set(
+      key,
+      imageProtocol() === 'kitty'
+        ? markKitty({ cols: image.cols, rows: image.rows, cell, foreground })
+        : markSixel({
+            width: image.cols * cell.width,
+            height: image.rows * cell.height,
+            foreground,
+            background,
+          }),
+    )
   }
   return markImages.get(key)
 }
@@ -477,13 +494,12 @@ function markImage(image) {
 function draw() {
   state.tick++
   state.now = Date.now()
-  const canDrawImages =
-    terminal?.sixel && terminal.cell && terminal.foreground && terminal.background
+  const protocol = imageProtocol()
   const { lines, logHeight, image } = renderFrame(state, {
     cols: process.stdout.columns || 80,
     rows: process.stdout.rows || 24,
     theme,
-    image: Boolean(canDrawImages),
+    image: Boolean(protocol),
   })
   state.logHeight = logHeight
   // Rows beside the picture start at its right edge, so writing them never erases it.
@@ -500,6 +516,9 @@ function draw() {
     for (let i = 0; i < image.rows; i++)
       paint += `\x1b[${image.top + i + 1};${image.left + image.cols}H\x1b[1K`
     paint += `\x1b[${image.top + 1};${image.left + 1}H${markImage(image)}`
+  } else if (!image && markPainted && protocol === 'kitty') {
+    // A kitty picture is a layer of its own that text does not write over: it has to be removed.
+    paint = KITTY_DELETE
   }
   markPainted = Boolean(image)
   if (frame === lastFrame && !paint) return
@@ -519,7 +538,7 @@ function restoreTerminal() {
   if (!interactive) return
   clearInterval(timer)
   process.stdin.setRawMode(false)
-  process.stdout.write('\x1b[?25h\x1b[?1049l')
+  process.stdout.write(`${imageProtocol() === 'kitty' ? KITTY_DELETE : ''}\x1b[?25h\x1b[?1049l`)
 }
 
 function finish() {
