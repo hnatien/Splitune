@@ -6,36 +6,28 @@ import { BeatPulse } from '@/ui/beat-pulse'
 import { ChordSymbol } from '@/ui/chord-chip'
 import { SpeedControl } from '@/ui/speed-control'
 import { TransportButton } from '@/ui/transport-button'
-import { Sweep, useClockValue, useDemoClock, useOnScreen } from './demo-clock'
+import { MotionToggle, Sweep, useClockValue, useDemoClock, useOnScreen } from './demo-clock'
 import type { LivePartName } from './live-part'
 import { FRAME, Peaks, SHAPES, type Shape } from './page-kit'
 import { BAR_S, BPM, chordOf, chordUnsure, LOOP_BARS } from './riff'
 
-// Home's signature (27 §3.1): the example riff as a band, one part chosen and playing. The band's
-// lanes are one radio group (click, or the arrow keys): choosing Guitar, Bass or Piano swaps the
-// instrument on the right while the clock keeps running. The instrument is practice's own Notes
-// view (live-part.tsx), loaded on its own and only while the player is on screen. Under it, the
-// transport: pause (never the filled control: the page's one primary is the example song), the
-// bar, chord and beat now, the loop, and the real speed control, which slows every picture on the
-// page. Nothing sounds: the frame says it is the example song, and the page's primary plays it.
-// Vocals and drums are in the band but not choices here.
+// Home's signature (27 §3.1): the example riff's three written-out parts, one chosen and playing.
+// The parts are one radio group (click, or the arrow keys): choosing Guitar, Bass or Piano swaps
+// the instrument on the right while the clock keeps running. The instrument is practice's own Notes
+// view (live-part.tsx), loaded on its own and only while the player is on screen. The pause sits in
+// the header beside the title (never the filled control: the page's one primary is the example
+// song). Nothing sounds: the frame says it is the example song, and the page's primary plays it.
+// How it works shows the practice transport under its own picture (`Transport`, how/figures.tsx).
 
 const LivePart = lazy(() => import('./live-part'))
 
 const LANES: {
-  id: LivePartName | 'vocals' | 'drums'
+  id: LivePartName
   name: () => string
   shape: Shape
   rule: string
   fill: string
 }[] = [
-  {
-    id: 'vocals',
-    name: () => m['instrument.vocals'](),
-    shape: SHAPES.vocals,
-    rule: 'bg-stem-vocals',
-    fill: 'fill-stem-vocals',
-  },
   {
     id: 'guitar',
     name: () => m['instrument.guitar'](),
@@ -57,16 +49,7 @@ const LANES: {
     rule: 'bg-stem-keys',
     fill: 'fill-stem-keys',
   },
-  {
-    id: 'drums',
-    name: () => m['instrument.drums'](),
-    shape: SHAPES.drums,
-    rule: 'bg-stem-drums',
-    fill: 'fill-stem-drums',
-  },
 ]
-
-const isPart = (id: string): id is LivePartName => id !== 'vocals' && id !== 'drums'
 
 // Four bars of sixteenths: the loop, so the sweep crosses each lane once a pass.
 const BINS = 64
@@ -99,9 +82,9 @@ function LaneName({
 function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePartName) => void }) {
   const group = useId()
   return (
-    <fieldset className="min-w-0 border-border p-2 max-lg:border-b lg:border-r lg:p-3">
+    <fieldset className="flex min-w-0 flex-col justify-center border-border p-2 max-lg:border-b lg:border-r lg:p-3">
       <legend className="sr-only">{m['home.parts_choose']()}</legend>
-      <div className="flex gap-1 lg:flex-col lg:gap-0.5">
+      <div className="flex gap-1 lg:flex-col lg:gap-1">
         {LANES.map(({ id, name, shape, rule, fill }) => {
           const chosen = id === part
           const note = chosen ? m['mixer.your_part']() : undefined
@@ -118,14 +101,6 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
               <Sweep />
             </span>
           )
-          if (!isPart(id)) {
-            return (
-              <div key={id} className={cn(LANE, 'max-lg:hidden')}>
-                <LaneName rule={rule} name={name()} note={note} muted />
-                {wave}
-              </div>
-            )
-          }
           return (
             <label
               key={id}
@@ -256,12 +231,12 @@ export function LivePlayer({
         <span className="text-label">{m['home.still_title']()}</span>
         <span className="text-body-sm text-muted-foreground">{m['home.still_meta']()}</span>
         <span className="ml-auto text-body-sm text-muted-foreground">{m['home.demo_label']()}</span>
+        <MotionToggle className="-my-1 -mr-2" />
       </div>
       <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <Band part={part} onChange={setPart} />
         <LiveView part={part} className="h-72 sm:h-80 lg:h-96" />
       </div>
-      <Transport />
     </section>
   )
 }

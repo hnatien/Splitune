@@ -1,216 +1,121 @@
 import { Link } from '@tanstack/react-router'
-import { CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
+import type * as React from 'react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
-import { Status, type StatusKind } from '@/ui/status'
-import {
-  CHAPTER,
-  GRID,
-  MORE,
-  NoteMark,
-  Notes,
-  SectionRow,
-  type Spec,
-  Specs,
-  Statement,
-  TILE,
-} from './page-kit'
-import { Reveal } from './reveal'
-import { useCurrentSection } from './use-current-section'
+import { PARTS, type Part, range } from './benchmarks-data'
+import { ARROW_LINK, GRID, JOINED, LinkArrow, Statement } from './page-kit'
 
-// Instruments and songs (27 §3.2): the site's spec sheet. A visitor asks "will it work for my
-// instrument and my song?", so the page answers in rows, not in claims: what each part gets from
-// one full analysis as a comparison (a table from `lg`, with its head held under the bar; one
-// sheet per part below that, from the same rows), what piano and drums get in detail,
-// what a song can be brought as and how big, and where the analysis struggles. A check is
-// "included" and a dash "not available", each with the words for a screen reader; whatever
-// qualifies a value is a numbered note at the foot of the page. Every row states what the code
-// does today (packages/contracts/src/instruments.ts, services/ml/config, the import checks), and
-// nothing moves but the chapters arriving.
+// Instruments and songs (27 §3.2), for the question "will it work for my instrument and my
+// song?", built like Home: a two-tone heading on the content edge over what it shows, in cells
+// joined by hairlines. Three answers, in the order they are asked: what each part gets (how it is
+// written, its held-out note score from benchmarks-data.ts, and its example song one click away),
+// what a song can be brought as, and where the analysis struggles. What every part gets alike is
+// said once in the heading, not repeated in a row per part. Every claim states what the code does
+// today (packages/contracts/src/instruments.ts, services/ml/config, the import checks). Nothing
+// moves; only the close is centred.
 
-type Cell = { text: string; note?: number } | boolean
+const SECTION = 'py-20 sm:py-28'
 
-const PARTS = ['guitar', 'bass', 'piano', 'drums', 'vocals'] as const
-type Part = (typeof PARTS)[number]
-
-/** Where each part stands, by the shape of its glyph and in words. */
-const STANDING: Record<Part, { kind: StatusKind; label: () => string }> = {
-  guitar: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  bass: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  piano: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  drums: { kind: 'ready', label: () => m['instruments.status_ready']() },
-  vocals: { kind: 'ready', label: () => m['instruments.status_ready']() },
+/** How each part is written out. */
+const WRITTEN: Record<Part, () => string> = {
+  guitar: () => m['instruments.written_tab'](),
+  bass: () => m['instruments.written_tab'](),
+  piano: () => m['instruments.written_piano'](),
+  drums: () => m['instruments.written_drums'](),
+  vocals: () => m['instruments.written_vocals'](),
 }
 
-/** A row of the comparison and what each part has of it. */
-function partRows(): { name: string; cells: Record<Part, Cell> }[] {
-  return [
-    {
-      name: m['instruments.row_stem'](),
-      cells: { guitar: true, bass: true, piano: true, drums: true, vocals: true },
-    },
-    {
-      name: m['instruments.row_chords'](),
-      cells: { guitar: true, bass: true, piano: true, drums: true, vocals: true },
-    },
-    {
-      name: m['instruments.row_written'](),
-      cells: {
-        guitar: { text: m['instruments.written_tab']() },
-        bass: { text: m['instruments.written_tab']() },
-        piano: { text: m['instruments.written_piano']() },
-        drums: { text: m['instruments.written_drums'](), note: 1 },
-        vocals: { text: m['instruments.written_vocals'](), note: 2 },
-      },
-    },
-    {
-      name: m['instruments.row_staff'](),
-      cells: {
-        guitar: false,
-        bass: false,
-        piano: { text: m['instruments.staff_piano']() },
-        drums: { text: m['instruments.staff_drums'](), note: 1 },
-        vocals: false,
-      },
-    },
-    {
-      name: m['instruments.row_tuning'](),
-      cells: {
-        guitar: { text: m['instruments.tuning_guitar']() },
-        bass: { text: m['instruments.tuning_bass']() },
-        piano: false,
-        drums: false,
-        vocals: false,
-      },
-    },
-    {
-      name: m['instruments.row_example'](),
-      cells: { guitar: true, bass: true, piano: true, drums: true, vocals: true },
-    },
-  ]
-}
-
-/** A cell: a check for included, a dash for not available (the words for a screen reader), or its value. */
-function CellValue({ cell }: { cell: Cell }) {
-  if (cell === true) {
-    return (
-      <span className="inline-flex">
-        <CheckIcon aria-hidden strokeWidth={1.8} className="size-4.5" />
-        <span className="sr-only">{m['pricing.included']()}</span>
-      </span>
-    )
-  }
-  if (cell === false) {
-    return (
-      <span className="inline-flex text-faint-foreground">
-        <span aria-hidden>{'—'}</span>
-        <span className="sr-only">{m['instruments.none']()}</span>
-      </span>
-    )
-  }
+/** A section's words: the heading on the leading edge, and beside it what else it needs. */
+function Words({
+  id,
+  claim,
+  tail,
+  children,
+}: {
+  id: string
+  claim: string
+  tail: string
+  children?: React.ReactNode
+}) {
   return (
-    <span className="text-pretty">
-      {cell.text}
-      {cell.note && <NoteMark n={cell.note} />}
-    </span>
+    <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+      <Statement
+        id={id}
+        size="section"
+        stacked
+        claim={claim}
+        tail={tail}
+        className="max-w-[30ch]"
+      />
+      {children}
+    </div>
   )
 }
 
-const HEAD = 'sticky top-28 border-b border-border-strong bg-panel py-4 align-bottom'
-
-/** The comparison as a table, from `lg`: the parts across, their rows down, the head held. */
-function PartsTable() {
-  const rows = partRows()
+/** One part: how it is written, how right it is, and its example song. */
+function PartCell({ part }: { part: Part }) {
+  const { low, high } = range(part)
   return (
-    <table
-      aria-labelledby="parts-title"
-      className="w-full table-fixed border-separate border-spacing-0 text-left text-body max-lg:hidden"
-    >
-      <thead>
-        <tr>
-          <th scope="col" className={cn(HEAD, 'w-[22%] pr-4')}>
-            <span className="sr-only">{m['pricing.feature']()}</span>
-          </th>
+    <li className="flex flex-col gap-6 p-6 sm:gap-8 sm:p-7">
+      <h3 className="text-heading">{instrumentLabel(part)}</h3>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-1">
+        <div className="flex flex-col gap-1">
+          <dt className="text-label text-muted-foreground">{m['instruments.score_label']()}</dt>
+          <dd className="text-display tabular-nums">{low === high ? low : `${low}–${high}`}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-label text-muted-foreground">{m['instruments.written_label']()}</dt>
+          <dd className="text-body text-pretty">{WRITTEN[part]()}</dd>
+        </div>
+      </dl>
+      <Link
+        to="/start"
+        search={{ instrument: part }}
+        aria-label={`${m['instruments.example_link']()}: ${instrumentLabel(part)}`}
+        className={cn(ARROW_LINK, 'mt-auto')}
+      >
+        {m['instruments.example_link']()}
+        <LinkArrow />
+      </Link>
+    </li>
+  )
+}
+
+function Parts() {
+  return (
+    <section aria-labelledby="parts-title" className={SECTION}>
+      <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+        <Words
+          id="parts-title"
+          claim={m['instruments.parts_title']()}
+          tail={m['instruments.parts_tail']()}
+        >
+          <Link to="/benchmarks" className={ARROW_LINK}>
+            {m['instruments.limits_benchmarks']()}
+            <LinkArrow />
+          </Link>
+        </Words>
+        <ul className={cn(JOINED, 'sm:grid-cols-2 lg:grid-cols-5')}>
           {PARTS.map((part) => (
-            <th key={part} scope="col" className={cn(HEAD, 'px-3 font-normal')}>
-              <span className="flex flex-col gap-1">
-                <span className="text-heading">{instrumentLabel(part)}</span>
-                <Status kind={STANDING[part].kind}>{STANDING[part].label()}</Status>
-              </span>
-            </th>
+            <PartCell key={part} part={part} />
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr
-            key={row.name}
-            className="align-top transition-colors duration-(--duration-base) ease-standard hover:bg-hover hover:transition-none *:border-b *:border-border"
-          >
-            <th scope="row" className="py-5 pr-4 font-normal text-pretty text-muted-foreground">
-              {row.name}
-            </th>
-            {PARTS.map((part) => (
-              <td key={part} className="px-3 py-5">
-                <CellValue cell={row.cells[part]} />
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+          {/* Two across leaves the fifth part a row of its own: the sixth cell closes it. */}
+          <li aria-hidden className="max-sm:hidden lg:hidden" />
+        </ul>
+        <div className="grid max-w-reading gap-3 text-body text-pretty text-muted-foreground">
+          <p>{m['instruments.strings_note']()}</p>
+          <p>{m['instruments.other_note']()}</p>
+        </div>
+      </div>
+    </section>
   )
 }
 
-/** The same rows below `lg`: one sheet per part, its name and standing over its rows. */
-function PartsSheets() {
-  const rows = partRows()
-  return (
-    <ul className="flex flex-col gap-4 lg:hidden">
-      {PARTS.map((part) => (
-        <li key={part} className={cn(TILE, 'bg-background p-7 sm:p-10')}>
-          <h3 className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-tile">
-            {instrumentLabel(part)}
-            <Status kind={STANDING[part].kind} className="self-center">
-              {STANDING[part].label()}
-            </Status>
-          </h3>
-          <dl className="mt-6 flex flex-col border-b border-border">
-            {rows.map((row) => (
-              <div
-                key={row.name}
-                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 border-t border-border py-3.5 text-body"
-              >
-                <dt className="text-pretty text-muted-foreground">{row.name}</dt>
-                <dd>
-                  <CellValue cell={row.cells[part]} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-const SECTIONS = [
-  { id: 'parts', name: () => m['instruments.nav_parts']() },
-  { id: 'piano-drums', name: () => m['instruments.nav_detail']() },
-  { id: 'songs', name: () => m['instruments.nav_songs']() },
-  { id: 'limits', name: () => m['instruments.nav_limits']() },
-] as const
-
-export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
-  const current = useCurrentSection(SECTIONS.map((section) => section.id))
-  const detail = [
-    { title: m['instrument.piano'](), body: m['instruments.detail_piano']() },
-    { title: m['instrument.drums'](), body: m['instruments.detail_drums']() },
-    { title: m['instruments.detail_try_title'](), body: m['instruments.detail_try']() },
-  ]
-  const sources: Spec[] = [
+function Songs() {
+  const sources = [
     {
       name: m['instruments.source_file'](),
       value: m['instruments.source_file_value'](),
@@ -220,29 +125,38 @@ export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
       name: m['instruments.source_link'](),
       value: m['instruments.source_link_value'](),
       detail: m['instruments.source_link_detail'](),
-      note: 3,
     },
     {
       name: m['instruments.source_record'](),
       value: m['instruments.source_record_value'](),
       detail: m['instruments.source_record_detail'](),
     },
-    {
-      name: m['instruments.source_length'](),
-      value: m['instruments.source_length_value'](),
-      detail: m['instruments.source_length_detail'](),
-    },
-    {
-      name: m['instruments.source_kinds'](),
-      value: m['instruments.source_kinds_value'](),
-      detail: m['instruments.source_kinds_detail'](),
-    },
-    {
-      name: m['instruments.source_checks'](),
-      value: m['instruments.source_checks_value'](),
-      detail: m['instruments.source_checks_detail'](),
-    },
   ]
+  return (
+    <section aria-labelledby="songs-title" className={SECTION}>
+      <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+        <Words
+          id="songs-title"
+          claim={m['instruments.songs_title']()}
+          tail={m['instruments.songs_tail']()}
+        />
+        <dl className={cn(JOINED, 'md:grid-cols-3')}>
+          {sources.map(({ name, value, detail }) => (
+            <div key={name} className="flex flex-col gap-2 p-6 sm:p-8">
+              <dt className="text-label text-muted-foreground">{name}</dt>
+              <dd className="flex flex-col gap-2">
+                <span className="text-title text-pretty">{value}</span>
+                <span className="text-body text-pretty text-muted-foreground">{detail}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+function Limits() {
   const best = [
     m['instruments.best_studio'](),
     m['instruments.best_one_part'](),
@@ -259,146 +173,77 @@ export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
     { title: m['instruments.trouble_speech'](), body: m['instruments.trouble_speech_body']() },
   ]
   return (
+    <section aria-labelledby="limits-title" className={SECTION}>
+      <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+        <Words
+          id="limits-title"
+          claim={m['instruments.limits_title']()}
+          tail={m['instruments.limits_tail']()}
+        />
+        <div className={cn(JOINED, 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
+          <article className="flex flex-col gap-6 p-6 sm:p-8">
+            <h3 className="text-title">{m['instruments.best_title']()}</h3>
+            <ul className="flex flex-col gap-3">
+              {best.map((item) => (
+                <li key={item} className="flex gap-3 text-lead text-pretty">
+                  <CheckIcon aria-hidden strokeWidth={1.8} className="mt-1 size-5 shrink-0" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-auto text-body text-pretty text-muted-foreground">
+              {m['instruments.fallback']()}
+            </p>
+          </article>
+          <article className="flex flex-col gap-6 p-6 sm:p-8">
+            <h3 className="text-title">{m['instruments.trouble_title']()}</h3>
+            <dl className="flex flex-col border-b border-border">
+              {trouble.map(({ title, body }) => (
+                <div
+                  key={title}
+                  className="grid gap-x-8 gap-y-1 border-t border-border py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+                >
+                  <dt className="text-body">{title}</dt>
+                  <dd className="text-body text-pretty text-muted-foreground">{body}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
+  return (
     <div className="stage-ground bg-background">
-      <header className={cn(GRID, 'pt-16 pb-10 text-center sm:pt-28 sm:pb-14')}>
+      <header className={cn(GRID, 'pt-14 pb-4 sm:pt-20')}>
         <Statement
           as="h1"
-          size="headline"
           stacked
           claim={m['instruments.headline']()}
           tail={m['instruments.intro']()}
+          className="max-w-[22ch]"
         />
       </header>
 
-      <SectionRow
-        label={m['instruments.nav']()}
-        sections={SECTIONS.map(({ id, name }) => ({ id, name: name() }))}
-        current={current}
-      />
+      <Parts />
+      <Songs />
+      <Limits />
 
-      <section id="parts" aria-labelledby="parts-title" className={cn(CHAPTER, 'bg-panel')}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="parts-title"
-              stacked
-              claim={m['instruments.parts_title']()}
-              tail={m['instruments.parts_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1} className="flex flex-col gap-8">
-            <PartsTable />
-            <PartsSheets />
-            <div className="flex max-w-reading flex-col gap-3 text-lead text-pretty text-muted-foreground">
-              <p>{m['instruments.strings_note']()}</p>
-              <p>{m['instruments.other_note']()}</p>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section id="piano-drums" aria-labelledby="detail-title" className={CHAPTER}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="detail-title"
-              stacked
-              claim={m['instruments.detail_title']()}
-              tail={m['instruments.detail_tail']()}
-            />
-          </Reveal>
-          <ul className="flex flex-col gap-8 sm:gap-10">
-            {detail.map(({ title, body }, i) => (
-              <Reveal
-                as="li"
-                key={title}
-                order={i}
-                className="grid gap-x-10 gap-y-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-              >
-                <h3 className="text-heading text-balance">{title}</h3>
-                <p className="max-w-[52ch] text-intro text-pretty text-muted-foreground">{body}</p>
-              </Reveal>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="songs" aria-labelledby="songs-title" className={cn(CHAPTER, 'bg-panel')}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="songs-title"
-              stacked
-              claim={m['instruments.songs_title']()}
-              tail={m['instruments.songs_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1}>
-            <Specs rows={sources} />
-          </Reveal>
-        </div>
-      </section>
-
-      <section id="limits" aria-labelledby="limits-title" className={CHAPTER}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="limits-title"
-              stacked
-              claim={m['instruments.limits_title']()}
-              tail={m['instruments.limits_tail']()}
-            />
-          </Reveal>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-5">
-            <Reveal as="article" className={cn(TILE, 'flex flex-col gap-6 bg-panel p-7 sm:p-10')}>
-              <h3 className="text-tile text-balance">{m['instruments.best_title']()}</h3>
-              <ul className="flex flex-col gap-3">
-                {best.map((item) => (
-                  <li key={item} className="flex gap-3 text-intro text-pretty">
-                    <CheckIcon aria-hidden strokeWidth={1.8} className="mt-1 size-5 shrink-0" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-            <Reveal
-              as="article"
-              order={1}
-              className={cn(TILE, 'flex flex-col gap-6 bg-panel p-7 sm:p-10')}
-            >
-              <h3 className="text-tile text-balance">{m['instruments.trouble_title']()}</h3>
-              <dl className="flex flex-col border-b border-border">
-                {trouble.map(({ title, body }) => (
-                  <div
-                    key={title}
-                    className="grid gap-x-8 gap-y-1 border-t border-border py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-                  >
-                    <dt className="text-title">{title}</dt>
-                    <dd className="text-body text-pretty text-muted-foreground">{body}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
-          </div>
-          <Reveal className="mx-auto flex max-w-[52ch] flex-col items-center gap-5 text-center">
-            <p className="text-intro text-pretty text-muted-foreground">
-              {m['instruments.fallback']()}
-            </p>
-            <Link to="/benchmarks" className={MORE}>
-              {m['instruments.limits_benchmarks']()}
-              <ChevronRightIcon aria-hidden className="size-4" />
-            </Link>
-          </Reveal>
-        </div>
-      </section>
-
-      <section aria-labelledby="try" className={cn(CHAPTER, 'bg-panel')}>
-        <Reveal className={cn(GRID, 'flex flex-col items-center gap-5 text-center')}>
-          <Statement id="try" claim={m['instruments.close_title']()} className="max-w-[16ch]" />
-          <p className="max-w-[40ch] text-intro text-pretty text-muted-foreground">
+      <section aria-labelledby="try" className="mt-8 border-t border-border py-32 sm:py-44">
+        <div className={cn(GRID, 'flex flex-col items-center gap-6 text-center')}>
+          <Statement
+            id="try"
+            size="headline"
+            claim={m['instruments.close_title']()}
+            className="max-w-[16ch]"
+          />
+          <p className="max-w-[40ch] text-lead text-pretty text-muted-foreground">
             {m['instruments.close_body']()}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {signedIn ? (
               <Link to="/library" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                 {m['home.cta_library']()}
@@ -408,21 +253,12 @@ export function Instruments({ signedIn = false }: { signedIn?: boolean }) {
                 {m['home.cta_example']()}
               </Link>
             )}
-            <Link to="/help" className={MORE}>
+            <Link to="/help" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               {m['instruments.close_help']()}
-              <ChevronRightIcon aria-hidden className="size-4" />
             </Link>
           </div>
-        </Reveal>
+        </div>
       </section>
-
-      <Notes
-        items={[
-          m['instruments.note_drums'](),
-          m['instruments.note_vocals'](),
-          m['instruments.note_links'](),
-        ]}
-      />
     </div>
   )
 }

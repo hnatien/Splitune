@@ -37,7 +37,7 @@ export const TEST_SETS = {
   ],
   // results/p2b/2026-12-17-candidates.md, "Held out", real-electric · stem, chain `kong` against
   // `shipped`; results/p2/2026-12-17.csv, bass, stem, `kong` against `basic_pitch`. The upright
-  // tier (0.908) is the model's own training recordings and is left out (note 1 on the page).
+  // tier (0.908) is the model's own training recordings and is left out.
   bass: [
     { id: 'slakh', recordings: 19, f1: 0.953, precision: 0.961, recall: 0.948, before: 0.811 },
     { id: 'electric', recordings: 9, f1: 0.803, precision: 0.89, recall: 0.737, before: 0.631 },
@@ -76,12 +76,6 @@ export const EXTRA = {
     // "Other measurements": held-out reference bends found, of those in the references.
     bends: { found: 38, of: 52 },
   },
-  bass: {
-    // The 95 % interval of the real-electric mean (2000 resamples of its 9 recordings).
-    electricInterval: [0.712, 0.892],
-    // real-upright · stem, held out: in-sample for the model, so it is a note, not a row.
-    upright: 0.908,
-  },
   piano: {
     // "calibration (chosen input, held-out notes)": precision of the notes in each band, which
     // are the marks the practice screen draws (26 §5).
@@ -100,19 +94,10 @@ export const EXTRA = {
       { id: 'cymbals', f1: 0.5053 },
       { id: 'toms', f1: 0.3179 },
     ],
-    // results/p2d/2026-12-17-acc-baseline.md is the chain in use; the one candidate of the pass
-    // (docs/research/ml/2026-12-17-transcription-candidates.md, "Drums") against it, held out.
-    all: 0.8134,
-    // biome-ignore lint/suspicious/noApproximativeNumericConstant: a measured F1, not ln 2
-    candidate: 0.693,
   },
   vocals: {
-    // COn (the onset alone, pitch left out), in TEST_SETS' order.
-    onsetOnly: [0.7248, 0.7655],
     // "Second annotator against the first", COnP over the 20 solo-singer excerpts.
     annotators: 0.733,
-    // "Pitch curve", solo-band · stem: raw pitch accuracy, frames within 50 cents.
-    curve: 0.976,
   },
 } as const
 

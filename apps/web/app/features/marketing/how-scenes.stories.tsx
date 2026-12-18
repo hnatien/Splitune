@@ -221,11 +221,10 @@ export const Player: Story = {
     const pause = within(region).getByRole('button', { name: 'Pause the preview' })
     await expect(pause).not.toHaveClass('bg-primary')
     await userEvent.click(pause)
-    const bar = within(region).getByText(/^Bar \d+$/)
-    const held = bar.textContent
     await expect(within(region).getByRole('button', { name: 'Play the preview' })).toBeVisible()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    await expect(bar).toHaveTextContent(held ?? '')
+    // The player is the parts and the picture: no vocals or drums lane, and no transport under it.
+    await expect(within(region).queryByText(/^(Vocals|Drums)$/)).toBeNull()
+    await expect(within(region).queryByRole('button', { name: /^Slower by 5/ })).toBeNull()
     // The arrow keys move through the band; the instrument follows.
     within(region)
       .getByRole<HTMLInputElement>('radio', { name: /Guitar/ })
@@ -236,9 +235,6 @@ export const Player: Story = {
     await userEvent.keyboard('{ArrowDown}')
     await expect(within(region).getByRole('radio', { name: /Piano/ })).toBeChecked()
     await drawn(canvasElement, 'piano')
-    // Speed is the real control: slower by 5 % steps down from 100 %.
-    await userEvent.click(within(region).getByRole('button', { name: /^Slower by 5/ }))
-    await expect(within(region).getByRole('button', { name: /^Speed: 95/ })).toBeVisible()
   },
 }
 export const PlayerBass: Story = { render: player('bass', false), globals: DAYLIGHT }

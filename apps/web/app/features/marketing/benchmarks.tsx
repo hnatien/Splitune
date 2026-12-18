@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronRightIcon } from 'lucide-react'
 import type * as React from 'react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
@@ -13,35 +12,25 @@ import {
   range,
   score,
   setsOf,
-  TEST_SETS,
+  type TEST_SETS,
   type TestSet,
   TOTAL_RECORDINGS,
   TOTAL_SETS,
 } from './benchmarks-data'
-import {
-  CHAPTER,
-  GRID,
-  MORE,
-  NoteMark,
-  Notes,
-  SectionRow,
-  type Spec,
-  Specs,
-  Statement,
-  TILE,
-} from './page-kit'
-import { Reveal } from './reveal'
-import { useCurrentSection } from './use-current-section'
+import { GRID, JOINED, NoteMark, Statement } from './page-kit'
 
 // Benchmarks (27 §3.2): how many notes each part gets right, as measured. A visitor asks "how
 // right will my part be?", and the answer depends on the song, so no part gets one flattering
-// number: the overview draws every test set of a part on one 0–100 scale, and each part's tile
-// lists its test sets from best to worst with what was measured beside them. Every figure comes
-// from `benchmarks-data.ts` (the eval reports' held-out figures), so the overview, the tiles and
-// the table at the foot cannot disagree. Marks are ink on the ground, as everywhere (26 §4.5):
-// today's score is the ink bar, the score before the last change a thin grey one under it, and
-// every value is also written out, so nothing is told by a bar alone. A part's hue is the 4 px
-// rule beside its name (26 §4.4). Nothing moves but the chapters arriving.
+// number. Built like Home (two-tone headings on the content edge, cells joined by hairlines) and,
+// for the figures, like a model card: almost everything is a chart or a table, with one line of
+// words under each. Four answers: every part on one scale (a chart), every test set (a table
+// with a bar a row), what else a player would notice (a table and a chart), and how it is
+// measured beside what the numbers leave out. Every figure comes from `benchmarks-data.ts`, so
+// no two places can disagree. Marks are ink on the ground (26 §4.5) and every value a bar shows
+// is also written, so nothing is told by a bar alone; a part's hue is the rule beside its name
+// (26 §4.4). Nothing moves; only the close is centred.
+
+const SECTION = 'py-20 sm:py-28'
 
 /** A part's stem hue, as the rule beside its name. */
 const HUE: Record<Part, string> = {
@@ -130,12 +119,6 @@ const SET_COPY: Record<SetKey, { name: () => string; source: () => string; note?
 
 const copyOf = (part: Part, set: TestSet) => SET_COPY[`${part}.${set.id}` as SetKey]
 
-/** Every test set of a part, as the sets and the recordings they hold. */
-const sizeOf = (part: Part) => ({
-  sets: setsOf(part).length,
-  recordings: setsOf(part).reduce((sum, set) => sum + set.recordings, 0),
-})
-
 const DATE = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -143,7 +126,7 @@ const DATE = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 })
 
-/** The days of the last changes (docs/progress-log.md, the accuracy pass and the guitar chain). */
+/** The day of the accuracy pass that last changed bass and vocals (docs/progress-log.md). */
 const PASS = new Date(Date.UTC(2026, 11, 17))
 
 /** "{low}–{high}", or the one number when they are the same. */
@@ -162,255 +145,307 @@ function PartName({ part, className }: { part: Part; className?: string }) {
   )
 }
 
-const BOARD_ROW =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-3 lg:grid-cols-[10rem_minmax(0,1fr)_8rem]'
-
-const OVERVIEW: Record<Part, () => string> = {
-  guitar: () => m['benchmarks.overview_guitar'](),
-  bass: () => m['benchmarks.overview_bass'](),
-  piano: () => m['benchmarks.overview_piano'](),
-  drums: () => m['benchmarks.overview_drums'](),
-  vocals: () => m['benchmarks.overview_vocals'](),
+/** A section's words: the heading on the leading edge, and beside it what else it needs. */
+function Words({
+  id,
+  claim,
+  tail,
+  children,
+}: {
+  id: string
+  claim: string
+  tail: string
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+      <Statement
+        id={id}
+        size="section"
+        stacked
+        claim={claim}
+        tail={tail}
+        className="max-w-[30ch]"
+      />
+      {children}
+    </div>
+  )
 }
 
-/** The scale's marks: none, half and all of the notes. */
-const TICKS = [0, 50, 100] as const
-const tickAt = (tick: number): React.CSSProperties =>
-  tick === 100 ? { right: 0 } : { left: `${tick}%` }
+/** A frame round a chart or a table: the hairline of the joined cells, with no cells. */
+const FRAME = 'overflow-hidden rounded-dialog border border-border'
+
+/** One line of words under a chart or a table. */
+function Caption({ children }: { children: React.ReactNode }) {
+  return <p className="max-w-reading text-body-sm text-pretty text-muted-foreground">{children}</p>
+}
+
+/** A score as a bar in the part's hue on a 0–100 track. Its value is written beside it. */
+function Bar({ value, hue }: { value: number; hue: string }) {
+  return (
+    <span aria-hidden className="block h-2 bg-border">
+      <span className={cn('block h-full', hue)} style={{ width: `${value}%` }} />
+    </span>
+  )
+}
+
+type ChartGroup = {
+  key: string
+  label: string
+  sub?: string
+  hue: string
+  bars: { key: string; value: number }[]
+}
+
+/** The scale's lines, every 20 points of 100. */
+const GRIDLINES = [0, 20, 40, 60, 80, 100] as const
+const PLOT = 'relative h-60 sm:h-72'
 
 /**
- * The overview: one row a part, all on the same 0–100 scale. A dot is a test set and the grey bar
- * behind the dots runs from the part's lowest score to its highest, so how far a part's results
- * spread is as plain as how high they sit. The row's words and its range say the same.
+ * Bars on a 0–100 scale, as a model card draws them: a frame with the title and what the bars
+ * count, an optional legend, gridlines with the scale beside them, every value printed over its
+ * bar and each group named under it. The picture is hidden from a screen reader; `children`
+ * says the same in words.
  */
-function Scoreboard() {
+function BarChart({
+  title,
+  aside,
+  legend,
+  groups,
+  children,
+}: {
+  title: string
+  aside?: string
+  legend?: { label: string; hue: string }[]
+  groups: ChartGroup[]
+  children: React.ReactNode
+}) {
+  const flex = (group: ChartGroup): React.CSSProperties => ({
+    flexGrow: group.bars.length,
+    flexBasis: 0,
+  })
   return (
-    <div className={cn(TILE, 'bg-background px-7 py-4 sm:px-10 sm:py-6')}>
-      <ul className="flex flex-col">
-        {PARTS.map((part) => {
-          const { low, high } = range(part)
-          const size = sizeOf(part)
-          return (
-            <li key={part} className={cn(BOARD_ROW, 'border-b border-border py-6')}>
-              <a
-                href={`#${part}`}
-                className="w-fit rounded-media text-heading underline-offset-4 hover:underline"
+    <figure className="flex min-w-0 flex-col gap-4 p-6 sm:p-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <figcaption className="text-title">{title}</figcaption>
+        {aside && <p className="text-body-sm text-muted-foreground tabular-nums">{aside}</p>}
+      </div>
+      {legend && (
+        <ul aria-hidden className="flex flex-wrap gap-x-5 gap-y-2 text-body-sm">
+          {legend.map((item) => (
+            <li key={item.label} className="flex items-center gap-2">
+              <span className={cn('size-2.5', item.hue)} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sr-only">{children}</div>
+      <div aria-hidden className="-mx-6 overflow-x-auto px-6 pt-6 sm:-mx-8 sm:px-8">
+        <div
+          className={cn(
+            'grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3',
+            // Many bars: below `md` the plot keeps its width and scrolls inside the frame.
+            'max-md:min-w-[36rem]',
+          )}
+        >
+          <div className={cn(PLOT, 'text-caption text-muted-foreground tabular-nums')}>
+            {GRIDLINES.map((line) => (
+              <span
+                key={line}
+                className="absolute right-0 translate-y-1/2"
+                style={{ bottom: `${line}%` }}
               >
-                <PartName part={part} />
-              </a>
-              <p
-                aria-hidden
-                className="text-right text-tile whitespace-nowrap tabular-nums lg:order-last"
-              >
-                {span(low, high)}
-              </p>
-              <div className="col-span-full flex flex-col gap-2.5 lg:col-span-1">
+                {line}
+              </span>
+            ))}
+          </div>
+          <div className={PLOT}>
+            {GRIDLINES.map((line) => (
+              <span
+                key={line}
+                className={cn(
+                  'absolute inset-x-0 h-px',
+                  line === 0 ? 'bg-border-strong' : 'bg-border',
+                )}
+                style={{ bottom: `${line}%` }}
+              />
+            ))}
+            <div className="absolute inset-0 flex gap-4 px-2 sm:gap-8 sm:px-4">
+              {groups.map((group) => (
                 <div
-                  role="img"
-                  aria-label={m['benchmarks.overview_alt']({
-                    part: instrumentLabel(part),
-                    low: String(low),
-                    high: String(high),
-                    sets: String(size.sets),
-                  })}
-                  className="relative h-6"
+                  key={group.key}
+                  className="flex justify-center gap-1.5 sm:gap-2"
+                  style={flex(group)}
                 >
-                  {TICKS.map((tick) => (
-                    <span
-                      key={tick}
-                      className="absolute inset-y-0 w-px bg-border"
-                      style={tickAt(tick)}
-                    />
-                  ))}
-                  <span
-                    className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-edge"
-                    style={{ left: `${low}%`, width: `${high - low}%` }}
-                  />
-                  {setsOf(part).map((set) => (
-                    <span
-                      key={set.id}
-                      className="absolute top-1/2 size-3.5 -translate-1/2 rounded-full bg-foreground ring-2 ring-background"
-                      style={{ left: `${score(set.f1)}%` }}
-                    />
+                  {group.bars.map((bar) => (
+                    <div key={bar.key} className="relative h-full max-w-16 flex-1">
+                      <span
+                        className={cn('absolute inset-x-0 bottom-0', group.hue)}
+                        style={{ height: `${bar.value}%` }}
+                      />
+                      <span
+                        className="absolute inset-x-0 text-center text-caption tabular-nums sm:text-body-sm"
+                        style={{ bottom: `calc(${bar.value}% + 0.25rem)` }}
+                      >
+                        {bar.value}
+                      </span>
+                    </div>
                   ))}
                 </div>
-                <p className="text-body-sm text-pretty text-muted-foreground">{OVERVIEW[part]()}</p>
-              </div>
-            </li>
-          )
-        })}
-        <li aria-hidden className={cn(BOARD_ROW, 'pt-3 pb-2')}>
-          <div className="relative col-span-full h-4 text-caption text-muted-foreground tabular-nums lg:col-span-1 lg:col-start-2">
-            <span className="absolute left-0">0</span>
-            <span className="absolute left-1/2 -translate-x-1/2">50</span>
-            <span className="absolute right-0">100</span>
+              ))}
+            </div>
           </div>
-        </li>
-      </ul>
-    </div>
-  )
-}
-
-/** A score as a bar on the 0–100 scale; the score before it, if any, thin and grey under it. */
-function Bars({ now, before }: { now: number; before?: number | undefined }) {
-  return (
-    <div aria-hidden className="flex flex-col gap-1">
-      <span className="block h-2.5 rounded-full bg-border">
-        <span className="block h-full rounded-full bg-foreground" style={{ width: `${now}%` }} />
-      </span>
-      {before !== undefined && (
-        <span className="block h-1 rounded-full bg-edge" style={{ width: `${before}%` }} />
-      )}
-    </div>
-  )
-}
-
-/** One test set of a part: what it is, what it is made of, its score, and the score before. */
-function SetRow({ part, set }: { part: Part; set: TestSet }) {
-  const copy = copyOf(part, set)
-  const now = score(set.f1)
-  const before = set.before === undefined ? undefined : score(set.before)
-  return (
-    <li className="flex flex-col gap-3 border-t border-border py-5">
-      <div className="flex items-end justify-between gap-6">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-title text-pretty">
-            {copy.name()}
-            {copy.note && <NoteMark n={copy.note} />}
-          </span>
-          <span className="text-body-sm text-pretty text-muted-foreground">
-            {m['benchmarks.set_meta']({ source: copy.source(), count: String(set.recordings) })}
-          </span>
+          <div />
+          <div className="flex gap-4 px-2 pt-3 sm:gap-8 sm:px-4">
+            {groups.map((group) => (
+              <div
+                key={group.key}
+                className="flex flex-col items-center text-center"
+                style={flex(group)}
+              >
+                <span className="text-body-sm whitespace-nowrap sm:text-body">{group.label}</span>
+                {group.sub && (
+                  <span className="text-caption whitespace-nowrap text-muted-foreground">
+                    {group.sub}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-        <p className="flex shrink-0 items-baseline gap-2.5 tabular-nums">
-          {before !== undefined && (
-            <span className="text-body-sm text-muted-foreground">
-              {m['benchmarks.score_before']({ score: String(before) })}
-            </span>
-          )}
-          <span aria-hidden className="text-readout">
-            {now}
-          </span>
-          <span className="sr-only">{m['benchmarks.score_alt']({ score: String(now) })}</span>
-        </p>
       </div>
-      <Bars now={now} before={before} />
-    </li>
+    </figure>
   )
 }
 
-type Fact = { value: string; label: string }
-
-/** What else was measured for a part: the figure over the words that say what it counts. */
-function Facts({ facts }: { facts: Fact[] }) {
+/** Every test set of every part, best to worst within a part, on the one 0–100 scale. */
+function Overview() {
+  const groups: ChartGroup[] = PARTS.map((part) => ({
+    key: part,
+    label: instrumentLabel(part),
+    sub: m['benchmarks.chart_sets']({ count: String(setsOf(part).length) }),
+    hue: HUE[part],
+    bars: setsOf(part).map((set) => ({ key: set.id, value: score(set.f1) })),
+  }))
   return (
-    <dl className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-      {facts.map((fact) => (
-        <div
-          key={fact.label}
-          className="flex flex-col-reverse justify-end gap-1 border-t border-border py-4"
-        >
-          <dt className="text-body-sm text-pretty text-muted-foreground">{fact.label}</dt>
-          <dd className="text-heading tabular-nums">{fact.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className={FRAME}>
+      <BarChart
+        title={m['benchmarks.chart_title']()}
+        aside={m['benchmarks.chart_size']({
+          sets: String(TOTAL_SETS),
+          recordings: String(TOTAL_RECORDINGS),
+        })}
+        legend={PARTS.map((part) => ({ label: instrumentLabel(part), hue: HUE[part] }))}
+        groups={groups}
+      >
+        <ul>
+          {PARTS.map((part) => {
+            const { low, high } = range(part)
+            return (
+              <li key={part}>
+                {m['benchmarks.overview_alt']({
+                  part: instrumentLabel(part),
+                  low: String(low),
+                  high: String(high),
+                  sets: String(setsOf(part).length),
+                })}
+              </li>
+            )
+          })}
+        </ul>
+      </BarChart>
+    </div>
   )
 }
 
-const inN = (value: number, of: number) =>
-  m['benchmarks.in_n']({ count: String(Math.round(value * of)), of: String(of) })
+const HEAD = 'py-3 font-normal text-body-sm text-muted-foreground'
+const CELL = 'border-t border-border py-3.5'
 
-/** A part's own words: the one sentence to take away, how its recordings are made, its facts. */
-function partCopy(part: Part): { take: string; setup: string; facts: Fact[] } {
-  switch (part) {
-    case 'guitar': {
-      const [acoustic, clean, amp] = EXTRA.guitar.tab
-      return {
-        take: m['benchmarks.guitar_take']({
-          missed: String(Math.round((1 - TEST_SETS.guitar[2].recall) * 10)),
-        }),
-        setup: m['benchmarks.guitar_setup'](),
-        facts: [
-          {
-            value: String(score(acoustic)),
-            label: m['benchmarks.guitar_fact_tab']({
-              clean: String(score(clean)),
-              amp: String(score(amp)),
-            }),
-          },
-          {
-            value: m['benchmarks.in_n']({
-              count: String(EXTRA.guitar.bends.found),
-              of: String(EXTRA.guitar.bends.of),
-            }),
-            label: m['benchmarks.guitar_fact_bends'](),
-          },
-        ],
-      }
-    }
-    case 'bass': {
-      const electric = TEST_SETS.bass[1]
-      const [low, high] = EXTRA.bass.electricInterval
-      return {
-        take: m['benchmarks.bass_take']({
-          gain: String(score(electric.f1) - score(electric.before)),
-          count: String(electric.recordings),
-          score: String(score(electric.f1)),
-        }),
-        setup: m['benchmarks.bass_setup'](),
-        facts: [
-          { value: span(score(low), score(high)), label: m['benchmarks.bass_fact_interval']() },
-          { value: String(score(EXTRA.bass.upright)), label: m['benchmarks.bass_fact_upright']() },
-        ],
-      }
-    }
-    case 'piano':
-      return {
-        take: m['benchmarks.piano_take'](),
-        setup: m['benchmarks.piano_setup'](),
-        facts: [
-          { value: inN(EXTRA.piano.sure, 20), label: m['benchmarks.piano_fact_sure']() },
-          { value: inN(EXTRA.piano.probably, 10), label: m['benchmarks.piano_fact_probably']() },
-          { value: inN(EXTRA.piano.unsure, 10), label: m['benchmarks.piano_fact_unsure']() },
-          { value: inN(EXTRA.piano.staff, 10), label: m['benchmarks.piano_fact_staff']() },
-        ],
-      }
-    case 'drums':
-      return {
-        take: m['benchmarks.drums_take'](),
-        setup: m['benchmarks.drums_setup'](),
-        facts: [
-          {
-            value: String(score(EXTRA.drums.all)),
-            label: m['benchmarks.drums_fact_all']({
-              count: String(sizeOf('drums').recordings),
-            }),
-          },
-        ],
-      }
-    case 'vocals': {
-      const [pop, solo] = EXTRA.vocals.onsetOnly
-      return {
-        take: m['benchmarks.vocals_take']({
-          people: String(score(EXTRA.vocals.annotators)),
-          score: String(score(TEST_SETS.vocals[1].f1)),
-        }),
-        setup: m['benchmarks.vocals_setup'](),
-        facts: [
-          {
-            value: m['benchmarks.pair']({ a: String(score(pop)), b: String(score(solo)) }),
-            label: m['benchmarks.vocals_fact_timing'](),
-          },
-          {
-            value: String(score(EXTRA.vocals.annotators)),
-            label: m['benchmarks.vocals_fact_people'](),
-          },
-          { value: inN(EXTRA.vocals.curve, 100), label: m['benchmarks.vocals_fact_curve']() },
-        ],
-      }
-    }
-  }
+/** Every test set as one table, a part to a group, best to worst, with a bar a row. */
+function SetsTable() {
+  return (
+    <div className={FRAME}>
+      <table
+        aria-labelledby="sets-title"
+        className="w-full border-separate border-spacing-0 text-left text-body"
+      >
+        <thead>
+          <tr>
+            <th scope="col" className={cn(HEAD, 'pr-4 pl-6 sm:pl-8')}>
+              {m['benchmarks.col_set']()}
+            </th>
+            <th scope="col" className={cn(HEAD, 'w-[30%] px-4 max-md:hidden')}>
+              <span className="sr-only">{m['benchmarks.col_score']()}</span>
+            </th>
+            <th scope="col" className={cn(HEAD, 'px-4 text-right')}>
+              {m['benchmarks.col_score']()}
+            </th>
+            <th scope="col" className={cn(HEAD, 'pr-6 pl-4 text-right max-sm:hidden sm:pr-8')}>
+              {m['benchmarks.col_before']()}
+            </th>
+          </tr>
+        </thead>
+        {PARTS.map((part) => (
+          <tbody key={part}>
+            <tr>
+              <th
+                scope="colgroup"
+                colSpan={4}
+                className="border-t border-border bg-panel px-6 py-2.5 font-normal text-title sm:px-8"
+              >
+                <PartName part={part} />
+              </th>
+            </tr>
+            {setsOf(part).map((set) => {
+              const copy = copyOf(part, set)
+              const now = score(set.f1)
+              return (
+                <tr key={set.id} className="align-middle">
+                  <th scope="row" className={cn(CELL, 'pr-4 pl-6 font-normal sm:pl-8')}>
+                    <span className="block text-pretty">
+                      {copy.name()}
+                      {copy.note && <NoteMark n={copy.note} />}
+                    </span>
+                    <span className="block text-body-sm text-pretty text-muted-foreground">
+                      {m['benchmarks.set_meta']({
+                        source: copy.source(),
+                        count: String(set.recordings),
+                      })}
+                    </span>
+                  </th>
+                  <td className={cn(CELL, 'px-4 max-md:hidden')}>
+                    <Bar value={now} hue={HUE[part]} />
+                  </td>
+                  <td className={cn(CELL, 'px-4 text-right text-heading tabular-nums')}>
+                    <span aria-hidden>{now}</span>
+                    <span className="sr-only">
+                      {m['benchmarks.score_alt']({ score: String(now) })}
+                    </span>
+                  </td>
+                  <td
+                    className={cn(
+                      CELL,
+                      'pr-6 pl-4 text-right text-muted-foreground tabular-nums max-sm:hidden sm:pr-8',
+                    )}
+                  >
+                    {set.before === undefined ? (
+                      <span className="text-faint-foreground">
+                        <span aria-hidden>{'—'}</span>
+                        <span className="sr-only">{m['benchmarks.unchanged']()}</span>
+                      </span>
+                    ) : (
+                      score(set.before)
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  )
 }
 
 const PIECES: Record<(typeof EXTRA.drums.pieces)[number]['id'], () => string> = {
@@ -421,142 +456,109 @@ const PIECES: Record<(typeof EXTRA.drums.pieces)[number]['id'], () => string> = 
   toms: () => m['benchmarks.drums_toms'](),
 }
 
-/** The drum score by drum: the same bar, one line a drum. */
-function Pieces() {
-  return (
-    <div className="flex flex-col gap-3 pt-7">
-      <h4 className="text-label text-muted-foreground">
-        {m['benchmarks.drums_pieces']({ count: String(sizeOf('drums').recordings) })}
-      </h4>
-      <ul className="flex flex-col gap-2.5">
-        {EXTRA.drums.pieces.map((piece) => (
-          <li
-            key={piece.id}
-            className="grid grid-cols-[4.5rem_minmax(0,1fr)_2rem] items-center gap-4 text-body"
-          >
-            <span>{PIECES[piece.id]()}</span>
-            <Bars now={score(piece.f1)} />
-            <span className="text-right text-label tabular-nums">
-              <span aria-hidden>{score(piece.f1)}</span>
-              <span className="sr-only">
-                {m['benchmarks.score_alt']({ score: String(score(piece.f1)) })}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+const inN = (value: number, of: number) =>
+  m['benchmarks.in_n']({ count: String(Math.round(value * of)), of: String(of) })
+
+/** What else was measured, a part to a group: what it counts, and the figure. */
+function facts(): { part: Part; note?: string; rows: { label: string; value: string }[] }[] {
+  const drumRecordings = setsOf('drums').reduce((sum, set) => sum + set.recordings, 0)
+  const [acoustic, clean, amp] = EXTRA.guitar.tab
+  return [
+    {
+      part: 'guitar',
+      rows: [
+        {
+          label: m['benchmarks.guitar_fact_tab'](),
+          value: m['benchmarks.pair']({
+            a: m['benchmarks.pair']({ a: String(score(acoustic)), b: String(score(clean)) }),
+            b: String(score(amp)),
+          }),
+        },
+        {
+          label: m['benchmarks.guitar_fact_bends'](),
+          value: m['benchmarks.in_n']({
+            count: String(EXTRA.guitar.bends.found),
+            of: String(EXTRA.guitar.bends.of),
+          }),
+        },
+      ],
+    },
+    {
+      part: 'piano',
+      rows: [
+        { label: m['benchmarks.piano_fact_sure'](), value: inN(EXTRA.piano.sure, 20) },
+        { label: m['benchmarks.piano_fact_probably'](), value: inN(EXTRA.piano.probably, 10) },
+        { label: m['benchmarks.piano_fact_unsure'](), value: inN(EXTRA.piano.unsure, 10) },
+        { label: m['benchmarks.piano_fact_staff'](), value: inN(EXTRA.piano.staff, 10) },
+      ],
+    },
+    {
+      part: 'drums',
+      note: m['benchmarks.drums_pieces']({ count: String(drumRecordings) }),
+      rows: EXTRA.drums.pieces.map((piece) => ({
+        label: PIECES[piece.id](),
+        value: String(score(piece.f1)),
+      })),
+    },
+    {
+      part: 'vocals',
+      rows: [
+        {
+          label: m['benchmarks.vocals_fact_people'](),
+          value: String(score(EXTRA.vocals.annotators)),
+        },
+      ],
+    },
+  ]
 }
 
-/** A part's tile: what to take away and what else was measured, beside its test sets. */
-function PartTile({ part }: { part: Part }) {
-  const { take, setup, facts } = partCopy(part)
-  return (
-    <Reveal
-      as="article"
-      id={part}
-      aria-labelledby={`${part}-title`}
-      className={cn(
-        TILE,
-        'grid gap-x-14 gap-y-8 bg-panel p-7 sm:p-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
-      )}
-    >
-      <div className="flex flex-col gap-5">
-        <h3 id={`${part}-title`} className="text-tile">
-          <PartName part={part} className="gap-3.5" />
-        </h3>
-        <p className="text-intro text-pretty">{take}</p>
-        <p className="text-body text-pretty text-muted-foreground">{setup}</p>
-        {facts.length > 0 && <Facts facts={facts} />}
-      </div>
-      <div className="flex flex-col">
-        <ul className="flex flex-col border-b border-border">
-          {setsOf(part).map((set) => (
-            <SetRow key={set.id} part={part} set={set} />
-          ))}
-        </ul>
-        {part === 'drums' && <Pieces />}
-      </div>
-    </Reveal>
-  )
-}
-
-/** What the two bars of a test set are, with a sample of each. */
-function BarLegend() {
-  return (
-    <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-body-sm text-muted-foreground">
-      <li className="flex items-center gap-2.5">
-        <span aria-hidden className="h-2.5 w-8 rounded-full bg-foreground" />
-        {m['benchmarks.parts_legend_now']()}
-      </li>
-      <li className="flex items-center gap-2.5">
-        <span aria-hidden className="h-1 w-8 rounded-full bg-edge" />
-        {m['benchmarks.parts_legend_before']()}
-      </li>
-    </ul>
-  )
-}
-
-const NUMBER = 'px-2 py-3.5 text-right tabular-nums sm:px-4'
-
-/**
- * Every figure of the page as one table: the same rows, with found and right beside the score.
- * A phone leaves out the score before, which each part's tile already says.
- */
-function AllNumbers() {
-  const head = 'border-b border-border-strong py-3 font-normal text-muted-foreground'
+function FactsTable() {
   return (
     <table
-      aria-labelledby="numbers-title"
-      className="w-full border-separate border-spacing-0 text-left text-body"
+      aria-labelledby="more-title"
+      className="w-full border-separate border-spacing-0 text-left"
     >
       <thead>
-        <tr className="text-body-sm">
-          <th scope="col" className={cn(head, 'pr-2')}>
-            {m['benchmarks.col_set']()}
+        <tr>
+          <th scope="col" className={cn(HEAD, 'pr-4 pl-6 sm:pl-8')}>
+            {m['benchmarks.col_measured']()}
           </th>
-          {[
-            m['benchmarks.col_score'](),
-            m['benchmarks.col_found'](),
-            m['benchmarks.col_right'](),
-          ].map((name) => (
-            <th key={name} scope="col" className={cn(head, 'px-2 text-right sm:px-4')}>
-              {name}
-            </th>
-          ))}
-          <th scope="col" className={cn(head, 'px-2 text-right max-sm:hidden sm:px-4')}>
-            {m['benchmarks.col_before']()}
+          <th scope="col" className={cn(HEAD, 'pr-6 pl-4 text-right sm:pr-8')}>
+            {m['benchmarks.col_result']()}
           </th>
         </tr>
       </thead>
-      {PARTS.map((part) => (
+      {facts().map(({ part, note, rows }) => (
         <tbody key={part}>
           <tr>
-            <th scope="colgroup" colSpan={5} className="pt-9 pb-2 text-title">
-              <PartName part={part} />
+            <th
+              scope="colgroup"
+              colSpan={2}
+              className="border-t border-border bg-panel px-6 py-2.5 font-normal sm:px-8"
+            >
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="text-title">
+                  <PartName part={part} />
+                </span>
+                {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
+              </span>
             </th>
           </tr>
-          {setsOf(part).map((set) => (
-            <tr
-              key={set.id}
-              className="align-baseline transition-colors duration-(--duration-base) ease-standard hover:bg-hover hover:transition-none *:border-t *:border-border"
-            >
-              <th scope="row" className="py-3.5 pr-2 font-normal text-pretty">
-                {copyOf(part, set).name()}
+          {rows.map((row) => (
+            <tr key={row.label} className="align-baseline">
+              <th
+                scope="row"
+                className={cn(CELL, 'pr-4 pl-6 font-normal text-body text-pretty sm:pl-8')}
+              >
+                {row.label}
               </th>
-              <td className={cn(NUMBER, 'text-label')}>{score(set.f1)}</td>
-              <td className={cn(NUMBER, 'text-muted-foreground')}>{score(set.recall)}</td>
-              <td className={cn(NUMBER, 'text-muted-foreground')}>{score(set.precision)}</td>
-              <td className={cn(NUMBER, 'text-muted-foreground max-sm:hidden')}>
-                {set.before === undefined ? (
-                  <span className="text-faint-foreground">
-                    <span aria-hidden>{'—'}</span>
-                    <span className="sr-only">{m['benchmarks.unchanged']()}</span>
-                  </span>
-                ) : (
-                  score(set.before)
+              <td
+                className={cn(
+                  CELL,
+                  'pr-6 pl-4 text-right text-title whitespace-nowrap tabular-nums sm:pr-8',
                 )}
+              >
+                {row.value}
               </td>
             </tr>
           ))}
@@ -566,121 +568,64 @@ function AllNumbers() {
   )
 }
 
-const SECTIONS = [
-  { id: 'overview', name: () => m['benchmarks.nav_overview']() },
-  ...PARTS.map((part) => ({ id: part, name: () => instrumentLabel(part) })),
-  { id: 'changes', name: () => m['benchmarks.nav_changes']() },
-  { id: 'method', name: () => m['benchmarks.nav_method']() },
-]
+/** Rows of a list: the name in ink, what it says in grey, a hairline over each. */
+function Rows({ title, rows }: { title: string; rows: { name: string; body: string }[] }) {
+  return (
+    <article className="flex flex-col gap-4 p-6 sm:p-8">
+      <h3 className="text-title">{title}</h3>
+      <dl className="flex flex-col">
+        {rows.map(({ name, body }) => (
+          <div key={name} className="flex flex-col gap-1 border-t border-border py-3.5">
+            <dt className="text-body">{name}</dt>
+            <dd className="text-body-sm text-pretty text-muted-foreground">{body}</dd>
+          </div>
+        ))}
+      </dl>
+    </article>
+  )
+}
 
 export function Benchmarks({ signedIn = false }: { signedIn?: boolean }) {
-  const current = useCurrentSection(SECTIONS.map((section) => section.id))
-  const reading = [
-    { title: m['benchmarks.read_score_title'](), body: m['benchmarks.read_score']() },
-    { title: m['benchmarks.read_match_title'](), body: m['benchmarks.read_match']() },
-    { title: m['benchmarks.read_heldout_title'](), body: m['benchmarks.read_heldout']() },
-  ]
-  const [acoustic, clean, amp] = TEST_SETS.guitar
-  const [slakh, electric] = TEST_SETS.bass
-  const [pop, solo] = TEST_SETS.vocals
-  const s = (value: number) => String(score(value))
-  const changeName = (date: Date, part: string) =>
-    m['benchmarks.change_name']({ date: DATE.format(date), part })
-  const changes: Spec[] = [
-    {
-      name: changeName(MEASURED, instrumentLabel('guitar')),
-      value: m['benchmarks.changes_guitar'](),
-      detail: m['benchmarks.changes_guitar_detail']({
-        a0: s(acoustic.before),
-        a1: s(acoustic.f1),
-        b0: s(clean.before),
-        b1: s(clean.f1),
-        c0: s(amp.before),
-        c1: s(amp.f1),
-      }),
-    },
-    {
-      name: changeName(PASS, instrumentLabel('bass')),
-      value: m['benchmarks.changes_bass'](),
-      detail: m['benchmarks.changes_bass_detail']({
-        a0: s(electric.before),
-        a1: s(electric.f1),
-        b0: s(slakh.before),
-        b1: s(slakh.f1),
-      }),
-    },
-    {
-      name: changeName(PASS, instrumentLabel('vocals')),
-      value: m['benchmarks.changes_vocals'](),
-      detail: m['benchmarks.changes_vocals_detail']({
-        a0: s(solo.before),
-        a1: s(solo.f1),
-        b1: s(pop.f1),
-      }),
-    },
-    {
-      name: changeName(PASS, m['benchmarks.changes_rest_name']()),
-      value: m['benchmarks.changes_rest'](),
-      detail: m['benchmarks.changes_rest_detail']({
-        candidate: s(EXTRA.drums.candidate),
-        current: s(EXTRA.drums.all),
-      }),
-    },
-  ]
-  const method: Spec[] = [
-    {
-      name: m['benchmarks.method_input'](),
-      value: m['benchmarks.method_input_value'](),
-      detail: m['benchmarks.method_input_detail'](),
-    },
-    {
-      name: m['benchmarks.method_match'](),
-      value: m['benchmarks.method_match_value'](),
-      detail: m['benchmarks.method_match_detail'](),
-    },
-    {
-      name: m['benchmarks.method_score'](),
-      value: m['benchmarks.method_score_value'](),
-      detail: m['benchmarks.method_score_detail'](),
-    },
-    {
-      name: m['benchmarks.method_heldout'](),
-      value: m['benchmarks.method_heldout_value'](),
-      detail: m['benchmarks.method_heldout_detail'](),
-    },
-    {
-      name: m['benchmarks.method_rounding'](),
-      value: m['benchmarks.method_rounding_value'](),
-      detail: m['benchmarks.method_rounding_detail'](),
-    },
-  ]
   const sizes = PARTS.flatMap((part) => setsOf(part).map((set) => set.recordings))
+  const method = [
+    {
+      name: m['benchmarks.method_input_value'](),
+      body: m['benchmarks.method_input_detail'](),
+    },
+    {
+      name: m['benchmarks.method_match_value'](),
+      body: m['benchmarks.method_match_detail'](),
+    },
+    {
+      name: m['benchmarks.method_score_value'](),
+      body: m['benchmarks.method_score_detail'](),
+    },
+    {
+      name: m['benchmarks.method_heldout_value'](),
+      body: m['benchmarks.method_heldout_detail'](),
+    },
+  ]
   const limits = [
     {
-      title: m['benchmarks.limit_small'](),
+      name: m['benchmarks.limit_small'](),
       body: m['benchmarks.limit_small_body']({
         low: String(Math.min(...sizes)),
         high: String(Math.max(...sizes)),
       }),
     },
-    { title: m['benchmarks.limit_bands'](), body: m['benchmarks.limit_bands_body']() },
-    { title: m['benchmarks.limit_songs'](), body: m['benchmarks.limit_songs_body']() },
-    { title: m['benchmarks.limit_feel'](), body: m['benchmarks.limit_feel_body']() },
+    { name: m['benchmarks.limit_bands'](), body: m['benchmarks.limit_bands_body']() },
+    { name: m['benchmarks.limit_songs'](), body: m['benchmarks.limit_songs_body']() },
+    { name: m['benchmarks.limit_feel'](), body: m['benchmarks.limit_feel_body']() },
   ]
   return (
     <div className="stage-ground bg-background">
-      <header
-        className={cn(
-          GRID,
-          'flex flex-col items-center gap-6 pt-16 pb-10 text-center sm:pt-28 sm:pb-14',
-        )}
-      >
+      <header className={cn(GRID, 'flex flex-col gap-5 pt-14 pb-4 sm:pt-20')}>
         <Statement
           as="h1"
-          size="headline"
           stacked
           claim={m['benchmarks.headline']()}
           tail={m['benchmarks.intro']()}
+          className="max-w-[22ch]"
         />
         <p className="text-body text-pretty text-muted-foreground tabular-nums">
           {m['benchmarks.measured']({
@@ -691,126 +636,92 @@ export function Benchmarks({ signedIn = false }: { signedIn?: boolean }) {
         </p>
       </header>
 
-      <SectionRow
-        label={m['benchmarks.nav']()}
-        sections={SECTIONS.map(({ id, name }) => ({ id, name: name() }))}
-        current={current}
-      />
-
-      <section id="overview" aria-labelledby="overview-title" className={cn(CHAPTER, 'bg-panel')}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="overview-title"
-              stacked
-              claim={m['benchmarks.overview_title']()}
-              tail={m['benchmarks.overview_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1} className="flex flex-col gap-5">
-            <Scoreboard />
-            <p className="text-center text-body-sm text-pretty text-muted-foreground">
-              {m['benchmarks.overview_legend']()}
-            </p>
-          </Reveal>
-          <ul className="grid gap-x-10 gap-y-8 lg:grid-cols-3">
-            {reading.map(({ title, body }, i) => (
-              <Reveal as="li" key={title} order={i} className="flex flex-col gap-2">
-                <h3 className="text-heading text-balance">{title}</h3>
-                <p className="max-w-[52ch] text-lead text-pretty text-muted-foreground">{body}</p>
-              </Reveal>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section aria-labelledby="parts-title" className={CHAPTER}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="flex flex-col gap-8 text-center">
-            <Statement
-              id="parts-title"
-              stacked
-              claim={m['benchmarks.parts_title']()}
-              tail={m['benchmarks.parts_tail']()}
-            />
-            <BarLegend />
-          </Reveal>
-          <div className="flex flex-col gap-4 lg:gap-5">
-            {PARTS.map((part) => (
-              <PartTile key={part} part={part} />
-            ))}
+      <section aria-labelledby="overview-title" className={SECTION}>
+        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+          <Words
+            id="overview-title"
+            claim={m['benchmarks.overview_title']()}
+            tail={m['benchmarks.overview_tail']()}
+          />
+          <div className="flex flex-col gap-4">
+            <Overview />
+            <Caption>
+              {m['benchmarks.overview_caption']({
+                piano: span(range('piano').low, range('piano').high),
+                low: String(range('guitar').low),
+                high: String(range('guitar').high),
+                vocals: span(range('vocals').low, range('vocals').high),
+              })}
+            </Caption>
           </div>
         </div>
       </section>
 
-      <section id="changes" aria-labelledby="changes-title" className={cn(CHAPTER, 'bg-panel')}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="changes-title"
-              stacked
-              claim={m['benchmarks.changes_title']()}
-              tail={m['benchmarks.changes_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1} className="flex flex-col gap-8">
-            <Specs rows={changes} />
-            <p className="max-w-reading text-lead text-pretty text-muted-foreground">
-              {m['benchmarks.changes_lost']()}
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      <section id="method" aria-labelledby="method-title" className={CHAPTER}>
-        <div className={cn(GRID, 'flex flex-col gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="method-title"
-              stacked
-              claim={m['benchmarks.method_title']()}
-              tail={m['benchmarks.method_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1}>
-            <Specs rows={method} />
-          </Reveal>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
-            <Reveal as="article" className={cn(TILE, 'flex flex-col gap-4 bg-panel p-7 sm:p-10')}>
-              <h3 id="numbers-title" className="text-tile text-balance">
-                {m['benchmarks.table_title']()}
-              </h3>
-              <p className="text-body text-pretty text-muted-foreground">
-                {m['benchmarks.table_legend']()}
-              </p>
-              <AllNumbers />
-            </Reveal>
-            <Reveal
-              as="article"
-              order={1}
-              className={cn(TILE, 'flex flex-col gap-6 bg-panel p-7 sm:p-10 lg:sticky lg:top-32')}
-            >
-              <h3 className="text-tile text-balance">{m['benchmarks.limits_title']()}</h3>
-              <dl className="flex flex-col border-b border-border">
-                {limits.map(({ title, body }) => (
-                  <div key={title} className="flex flex-col gap-1 border-t border-border py-4">
-                    <dt className="text-title">{title}</dt>
-                    <dd className="text-body text-pretty text-muted-foreground">{body}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
+      <section aria-labelledby="sets-title" className={SECTION}>
+        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+          <Words
+            id="sets-title"
+            claim={m['benchmarks.parts_title']()}
+            tail={m['benchmarks.parts_tail']()}
+          />
+          <div className="flex flex-col gap-4">
+            <SetsTable />
+            <Caption>
+              {m['benchmarks.table_legend']({
+                guitar: DATE.format(MEASURED),
+                pass: DATE.format(PASS),
+              })}
+            </Caption>
+            <ol className="flex max-w-reading list-decimal flex-col gap-1.5 pl-4 text-caption text-pretty text-muted-foreground">
+              {[m['benchmarks.note_drums'](), m['benchmarks.note_vocals']()].map((note, i) => (
+                <li key={note} id={`note-${i + 1}`} className="scroll-mt-32 pl-1">
+                  {note}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="try" className={cn(CHAPTER, 'bg-panel')}>
-        <Reveal className={cn(GRID, 'flex flex-col items-center gap-5 text-center')}>
-          <Statement id="try" claim={m['benchmarks.close_title']()} className="max-w-[16ch]" />
-          <p className="max-w-[40ch] text-intro text-pretty text-muted-foreground">
+      <section aria-labelledby="more-title" className={SECTION}>
+        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+          <Words
+            id="more-title"
+            claim={m['benchmarks.more_title']()}
+            tail={m['benchmarks.more_tail']()}
+          />
+          <div className={FRAME}>
+            <FactsTable />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="method-title" className={SECTION}>
+        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
+          <Words
+            id="method-title"
+            claim={m['benchmarks.method_title']()}
+            tail={m['benchmarks.method_tail']()}
+          />
+          <div className={cn(JOINED, 'lg:grid-cols-2')}>
+            <Rows title={m['benchmarks.method_rules']()} rows={method} />
+            <Rows title={m['benchmarks.limits_title']()} rows={limits} />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="try" className="mt-8 border-t border-border py-32 sm:py-44">
+        <div className={cn(GRID, 'flex flex-col items-center gap-6 text-center')}>
+          <Statement
+            id="try"
+            size="headline"
+            claim={m['benchmarks.close_title']()}
+            className="max-w-[16ch]"
+          />
+          <p className="max-w-[40ch] text-lead text-pretty text-muted-foreground">
             {m['benchmarks.close_body']()}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {signedIn ? (
               <Link to="/library" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                 {m['home.cta_library']()}
@@ -820,15 +731,12 @@ export function Benchmarks({ signedIn = false }: { signedIn?: boolean }) {
                 {m['home.cta_example']()}
               </Link>
             )}
-            <Link to="/instruments" className={MORE}>
+            <Link to="/instruments" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               {m['benchmarks.close_parts']()}
-              <ChevronRightIcon aria-hidden className="size-4" />
             </Link>
           </div>
-        </Reveal>
+        </div>
       </section>
-
-      <Notes items={[m['benchmarks.note_drums'](), m['benchmarks.note_vocals']()]} />
     </div>
   )
 }
