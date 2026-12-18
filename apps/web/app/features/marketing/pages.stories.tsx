@@ -55,23 +55,26 @@ const expectWords = async (canvasElement: HTMLElement) => {
     }),
   ).toBeVisible()
   const main = within(canvas.getByRole('main'))
-  // Four numbered claims in order, with the doubts before the last and the close after it.
-  await expect(main.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-    ...CLAIMS.slice(0, 3).map((claim, i) => `${i + 1}. ${claim}`),
+  // Four claims in order, each with how it does it in the same heading, the doubts before the
+  // last and the close after it.
+  const opening = (heading: HTMLElement) => heading.querySelector('span')?.textContent
+  await expect(main.getAllByRole('heading', { level: 2 }).map(opening)).toEqual([
+    ...CLAIMS.slice(0, 3),
     "It shows you where it isn't sure.",
-    `4. ${CLAIMS[3]}`,
-    expect.stringMatching(/^Your turn\./),
+    CLAIMS[3],
+    'Your turn.',
   ])
   for (const [i, claim] of CLAIMS.entries()) {
     const step = canvasElement.ownerDocument.getElementById(`how-step-${i + 1}`) as HTMLElement
-    await expect(within(step).getByRole('heading', { level: 2 })).toHaveTextContent(claim)
+    const heading = within(step).getByRole('heading', { level: 2 })
+    await expect(opening(heading)).toBe(claim)
+    // Its number stands over it, out of the heading's name.
+    await expect(within(step).getByText(`0${i + 1}`)).toHaveAttribute('aria-hidden')
   }
   // The marks of doubt are told in words and drawn as shapes, never as colour alone.
-  await expect(main.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-    'Sure',
-    'Probably',
-    'Unsure',
-  ])
+  for (const name of ['Sure.', 'Probably.', 'Unsure.']) {
+    await expect(main.getByText(name, { exact: true })).toBeVisible()
+  }
   // One picture for the title and one for each step, each with a text alternative. (The
   // transport's beat pulse is an image of its own, inside the controls.)
   const pictures = main
@@ -125,6 +128,7 @@ const playHowItWorks: Play = async ({ canvasElement }) => {
     ['Your songs, in the Terms', '/legal/terms#your-songs'],
     ['Privacy', '/legal/privacy'],
     ['See what works for your instrument', '/instruments'],
+    ['See every test set', '/benchmarks'],
     ['See pricing', '/pricing'],
   ] as const) {
     await expect(main.getByRole('link', { name })).toHaveAttribute('href', href)

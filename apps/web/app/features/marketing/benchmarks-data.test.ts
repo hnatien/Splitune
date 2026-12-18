@@ -42,7 +42,7 @@ describe('benchmarks data', () => {
     const figures = PARTS.flatMap((part) =>
       setsOf(part).flatMap((set) => [set.f1, set.precision, set.recall, set.before ?? 0]),
     )
-    for (const value of [...figures, ...EXTRA.guitar.tab, ...EXTRA.vocals.onsetOnly]) {
+    for (const value of [...figures, ...EXTRA.guitar.tab]) {
       expect(Math.abs((value * 100) % 1) - 0.5, String(value)).not.toBeCloseTo(0, 6)
       expect(score(value)).toBe(Math.round(value * 100))
     }

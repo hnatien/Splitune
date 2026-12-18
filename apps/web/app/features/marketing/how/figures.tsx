@@ -5,7 +5,7 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { loopShare, useClockValue, useFrame } from '../demo-clock'
 import { Transport } from '../live-player'
-import { TILE } from '../page-kit'
+import { FRAME } from '../page-kit'
 import { Still } from '../product-still'
 import { BAR_S, barAt, barStart, LOOP_BARS } from '../riff'
 import { Loop, Move } from './loop'
@@ -52,7 +52,7 @@ function Wave({
 const FOOT = 'px-5 pt-5 pb-6 sm:px-10 sm:pb-8 lg:px-14 lg:pt-8 lg:pb-10'
 const PICTURE = 'px-5 pt-8 sm:px-10 sm:pt-12 lg:px-14 lg:pt-16'
 
-/** A step's picture on the tile's own grey, with a line under it that says what it shows. */
+/** A step's picture in the app's frame, with a line under it that says what it shows. */
 function Figure({
   label,
   seconds,
@@ -68,7 +68,7 @@ function Figure({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn(TILE, 'bg-panel [--paper:var(--panel)]')}>
+    <div className={cn(FRAME, '[--paper:var(--panel)]')}>
       <Loop seconds={seconds} opens={opens}>
         <Still label={label} className={PICTURE}>
           {children}
@@ -567,10 +567,7 @@ export function PractiseFigure() {
   // A phone shows two bars and turns the page with the clock.
   const page = useClockValue(host, (t) => (barAt(t) <= 6 ? 5 : 7))
   return (
-    <section
-      aria-label={m['home.player_label']()}
-      className={cn(TILE, 'bg-panel [--paper:var(--panel)]')}
-    >
+    <section aria-label={m['home.player_label']()} className={cn(FRAME, '[--paper:var(--panel)]')}>
       <Still label={m['how.practise_alt']()} className={cn(PICTURE, 'pb-6 sm:pb-8 lg:pb-12')}>
         <div ref={host}>
           <Looped

@@ -1,4 +1,4 @@
-import { PlusIcon } from 'lucide-react'
+import { ArrowRightIcon, PlusIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 import { m } from '@/lib/i18n'
@@ -17,17 +17,43 @@ export const GRID = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8'
 /** What a chapter shows: a surface a grey away from its ground, with no line round it. */
 export const TILE = 'min-w-0 overflow-hidden rounded-tile'
 
-/** A link in the text: ink, with the chevron that says it goes somewhere. */
-export const MORE =
-  'inline-flex min-h-target-min items-center gap-0.5 rounded-media text-title underline-offset-4 hover:underline'
-
 /** The frame round a picture of the app: a hairline and the panel surface, nothing lifted. */
 export const FRAME = 'overflow-hidden rounded-dialog border border-border bg-panel'
 
 /**
+ * Cells joined by hairlines (Home, How it works): each cell stands on the page's ground and the
+ * grid's ground shows through the 1 px gap between them.
+ */
+export const JOINED =
+  'grid gap-px overflow-hidden rounded-dialog border border-border bg-border [&>*]:min-w-0 [&>*]:bg-background'
+
+/** A quiet link beside a heading, with the arrow that says it goes somewhere. */
+export const ARROW_LINK =
+  'group inline-flex min-h-target-min items-center gap-1.5 rounded-media text-label text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground'
+
+/** The arrow of an `ARROW_LINK`, which leans on hover. */
+export function LinkArrow() {
+  return (
+    <ArrowRightIcon
+      aria-hidden
+      className="size-4 transition-transform duration-(--duration-fast) group-hover:translate-x-0.5"
+    />
+  )
+}
+
+/** A cell's words, under its picture: its name in ink, then one sentence in grey. */
+export function Caption({ title, body }: { title: string; body: string }) {
+  return (
+    <p className="max-w-[44ch] p-6 text-lead text-pretty text-muted-foreground sm:p-8">
+      <span className="text-foreground">{title}</span> {body}
+    </p>
+  )
+}
+
+/**
  * A two-tone statement heading: the claim in ink, its second clause in grey, one heading for
- * assistive tech. `as` sets the level, `size` the step (`headline` for a page's title). `stacked`
- * puts the second clause on its own line, for a heading centred over what it introduces.
+ * assistive tech. `as` sets the level, `size` the step (`headline` for a page's title, `section`
+ * for a section of a product page). `stacked` puts the second clause on its own line.
  */
 export function Statement({
   as: Heading = 'h2',
@@ -42,7 +68,7 @@ export function Statement({
   id?: string
   claim: string
   tail?: string | undefined
-  size?: 'statement' | 'headline'
+  size?: 'section' | 'statement' | 'headline'
   stacked?: boolean
   className?: string
 }) {
@@ -51,7 +77,7 @@ export function Statement({
       id={id}
       className={cn(
         'text-balance',
-        size === 'headline' ? 'text-headline' : 'text-statement',
+        size === 'headline' ? 'text-headline' : size === 'section' ? 'text-tile' : 'text-statement',
         className,
       )}
     >
@@ -67,9 +93,6 @@ export function Statement({
     </Heading>
   )
 }
-
-/** A chapter of a public page: the room above and below it. */
-export const CHAPTER = 'py-24 sm:py-32 lg:py-40'
 
 /**
  * Questions and their plain answers, one list between hairlines (Pricing, Help): a question opens
@@ -156,7 +179,7 @@ export function SectionRow({
   )
 }
 
-/** The mark of a note at the foot of the page, after the words it qualifies. */
+/** The mark of a numbered note, after the words it qualifies; it links to the note. */
 export function NoteMark({ n }: { n: number }) {
   return (
     <sup className="ml-0.5 text-caption">
@@ -168,53 +191,6 @@ export function NoteMark({ n }: { n: number }) {
         {n}
       </a>
     </sup>
-  )
-}
-
-/** The page's notes, numbered, on the panel ground above the footer: what each mark qualifies. */
-export function Notes({ items }: { items: string[] }) {
-  return (
-    <aside aria-label={m['marketing.notes']()} className="bg-panel">
-      <div className={cn(GRID, 'pt-10')}>
-        <ol className="flex list-decimal flex-col gap-2 border-b border-border pb-5 pl-4 text-caption text-pretty text-muted-foreground">
-          {items.map((item, i) => (
-            <li key={item} id={`note-${i + 1}`} className="max-w-reading scroll-mt-32 pl-1">
-              {item}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </aside>
-  )
-}
-
-/**
- * Rows of facts, as a spec sheet: what it is on the leading side, its value and what qualifies
- * it beside it, a hairline over every row. On a phone the value sits under its name.
- */
-export type Spec = { name: string; value: string; detail?: string; note?: number }
-
-export function Specs({ rows, className }: { rows: Spec[]; className?: string }) {
-  return (
-    <dl className={cn('flex flex-col border-b border-border', className)}>
-      {rows.map((row) => (
-        <div
-          key={row.name}
-          className="grid gap-x-10 gap-y-2 border-t border-border py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:py-8"
-        >
-          <dt className="text-heading text-balance">{row.name}</dt>
-          <dd className="flex max-w-[52ch] flex-col gap-1.5">
-            <span className="text-intro text-pretty">
-              {row.value}
-              {row.note && <NoteMark n={row.note} />}
-            </span>
-            {row.detail && (
-              <span className="text-lead text-pretty text-muted-foreground">{row.detail}</span>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 

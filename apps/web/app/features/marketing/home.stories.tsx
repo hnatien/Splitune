@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
+import { PARTS, range } from './benchmarks-data'
 import { Home } from './home'
 import {
   arrive,
@@ -16,8 +17,8 @@ import {
 } from './story-checks'
 
 // Home (27 §3.1) in the marketing shell: the promise and its one action on the black stage over
-// the piano that plays the example riff, then the chapters in their tiles (the live player, the
-// loop, the honest tab, the mix, the music stand, a session, the close).
+// the piano that plays the example riff, then the held-out scores per part, the live player with
+// the mix and the honest tab, the loop and the keys, a session, and the close.
 // Signed out and signed in, in Dark and Light, at 1440, 768 and 375; the player driven by click
 // and keys; and the piano's sound switch and pause.
 const meta = {
@@ -76,11 +77,14 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   const [primary] = await expectOneAction(canvasElement, 'Try an example song', '/start')
   const hero = within(main).getByRole('region', { name: /^Bring any song/ })
   await expect(hero).toContainElement(primary as HTMLElement)
-  // The hero is a black stage in both themes, its text centred over the piano along its foot.
+  // The hero is a black stage in both themes, its headline on the content edge (the bar's
+  // wordmark's left edge) over the piano along its foot.
   await expect(hero).toHaveAttribute('data-appearance', 'dark')
   const page = canvasElement.ownerDocument.documentElement.clientWidth
-  const title = headline.getBoundingClientRect()
-  await expect(Math.abs(title.left + title.width / 2 - page / 2)).toBeLessThan(1)
+  const wordmark = canvas.getByRole('link', { name: 'Splitune home' })
+  await expect(
+    Math.abs(headline.getBoundingClientRect().left - wordmark.getBoundingClientRect().left),
+  ).toBeLessThan(1)
   const piano = hero.querySelector('[data-slot=hero-piano]') as HTMLElement
   await expect(piano.getBoundingClientRect().width).toBe(page)
   // The keyboard is one image to assistive tech, with all 88 keys drawn. It only plays itself:
@@ -114,12 +118,12 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   // Demo material is labelled as such, and says it is silent.
   await expect(within(player).getByText('Example song')).toBeVisible()
   await expect(within(main).getByText(/^A silent preview of the example song/)).toBeVisible()
-  // The band: three parts to choose from, guitar first; vocals and drums are in it on wide
-  // screens but not choices, and no lane is marked as unfinished.
+  // The parts: guitar, bass and piano to choose from, guitar first; no vocals or drums lane and
+  // no lane marked as unfinished.
   const parts = within(within(player).getByRole('group', { name: 'Choose a part' }))
   await expect(parts.getAllByRole('radio')).toHaveLength(3)
   await expect(parts.getByRole('radio', { name: /^Guitar/ })).toBeChecked()
-  await expect(parts.queryByRole('radio', { name: /^Drums/ })).toBeNull()
+  await expect(within(player).queryByText(/^(Vocals|Drums)$/)).toBeNull()
   await expect(parts.getByRole('radio', { name: /^Piano/ })).toBeInTheDocument()
   await expect(within(player).queryByText('Early access')).toBeNull()
   // Whatever moves can be paused (WCAG 2.2.2), from the player and from each moving picture, and
@@ -133,26 +137,37 @@ const playSignedOut: Play = async ({ canvasElement }) => {
     pauses.length,
   )
   for (const name of [
+    /^How well it hears each part\. Note scores/,
     /^Your part, out of the band\. Pick it/,
-    /^Practise the bars you can't play yet\.$/,
-    /^Made for the music stand\. Your hands/,
+    /^Practise the bars you can't play yet\. Loop them/,
     /^How a session goes\./,
     /^Free is a real practice app/,
   ]) {
     await expect(canvas.getByRole('heading', { level: 2, name })).toBeVisible()
   }
-  // Practising is three tiles, each with its own claim.
-  for (const name of [
-    'Loop them slow, then climb.',
-    "Tab that admits when it's unsure.",
-    'Hear it your way.',
-  ]) {
-    await expect(canvas.getByRole('heading', { level: 3, name })).toBeVisible()
+  // The scores are the Benchmarks page's own, one range per part, and the link goes there.
+  const accuracy = within(canvas.getByRole('region', { name: /^How well it hears/ }))
+  for (const part of PARTS) {
+    const { low, high } = range(part)
+    const name = part.charAt(0).toUpperCase() + part.slice(1)
+    const term = accuracy.getByText(name, { selector: 'dt' })
+    await expect(term.nextElementSibling).toHaveTextContent(
+      low === high ? String(low) : `${low}–${high}`,
+    )
   }
-  // The footnote says what the pictures are and which instruments are ready.
-  await expect(
-    within(main).getByText(/^The piano and the previews on this page play one example song\./),
-  ).toBeVisible()
+  await expect(accuracy.getByRole('link', { name: 'See every test set' })).toHaveAttribute(
+    'href',
+    '/benchmarks',
+  )
+  // Each picture's caption opens with its name in ink.
+  for (const name of [
+    'Hear it your way.',
+    "Tab that admits when it's unsure.",
+    'Loop and slow down.',
+    'Hands stay on the strings.',
+  ]) {
+    await expect(within(main).getByText(name, { exact: true })).toBeVisible()
+  }
   // The loop's picture and the honest tab are images with text alternatives.
   await expect(
     within(main).getByRole('img', { name: /^Bars 5 to 8 of the guitar tab looped/ }),
@@ -233,9 +248,6 @@ const playPickPart: Play = async ({ canvasElement }) => {
   await userEvent.keyboard('{ArrowUp}{ArrowUp}')
   await waitFor(() => expect(guitar).toBeChecked())
   await playing(player, 'guitar')
-  // The speed control is the real one and slows the clock every picture reads.
-  await userEvent.click(within(player).getByRole('button', { name: /^Slower by 5/ }))
-  await expect(within(player).getByRole('button', { name: /^Speed: 95/ })).toBeVisible()
   await noSidewaysScroll(canvasElement)
 }
 

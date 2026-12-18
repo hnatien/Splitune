@@ -51,56 +51,70 @@ const playBenchmarks: Play = async ({ canvasElement }) => {
   ).toBeVisible()
   await arrive(canvasElement)
 
-  const table = within(main.getByRole('table', { name: 'Every number' }))
+  // Four answers, each a heading on the content edge: no section bar, no notes at the foot.
+  await expect(
+    main.getAllByRole('heading', { level: 2 }).map((heading) => heading.firstChild?.textContent),
+  ).toEqual([
+    'Every part, on one scale.',
+    'Every test set.',
+    'Beyond the note score.',
+    'How it is measured.',
+    'Hear it on a song.',
+  ])
+  await expect(main.queryByRole('navigation', { name: 'Sections' })).toBeNull()
+  await expect(canvas.queryByRole('complementary', { name: 'Notes' })).toBeNull()
+
+  const table = within(main.getByRole('table', { name: /^Every test set\./ }))
   const wide = canvasElement.ownerDocument.documentElement.clientWidth >= 640
   for (const part of PARTS) {
     const sets = setsOf(part)
     const { low, high } = range(part)
-    // The overview draws a part's test sets on the one scale and says their range in words.
-    const strip = main.getByRole('img', {
-      name: `${LABELS[part]}: ${low} to ${high} out of 100, across ${sets.length} test sets.`,
-    })
-    await expect(strip.querySelectorAll('.bg-foreground')).toHaveLength(sets.length)
-    // The part's tile lists every one of them, each with its score in words and its bar.
-    const tile = main.getByRole('article', { name: LABELS[part] })
-    const scores = sets.map((set) => `${score(set.f1)} out of 100`)
-    for (const text of new Set(scores)) {
-      await expect(within(tile).getAllByText(text).length).toBeGreaterThanOrEqual(
-        scores.filter((other) => other === text).length,
-      )
-    }
-    // A score that changed says what it was.
+    // The chart draws a part's test sets as bars on the one scale and says their range in words.
+    await expect(
+      main.getByText(
+        `${LABELS[part]}: ${low} to ${high} out of 100, across ${sets.length} test sets.`,
+      ),
+    ).toBeInTheDocument()
+    // The table groups a part's test sets under its name, each with its score in words.
+    await expect(table.getByRole('columnheader', { name: LABELS[part] })).toBeVisible()
     for (const set of sets) {
-      if (set.before !== undefined) {
-        await expect(within(tile).getByText(`was ${score(set.before)}`)).toBeVisible()
-      }
+      await expect(table.getAllByText(`${score(set.f1)} out of 100`).length).toBeGreaterThan(0)
     }
   }
-  // The table holds the same rows: a head, a row per part, a row per test set.
+  // A head, a row per part, a row per test set.
   await expect(table.getAllByRole('row')).toHaveLength(1 + PARTS.length + TOTAL_SETS)
   const [first] = setsOf('guitar')
   const row = within(table.getByRole('row', { name: /^Acoustic guitar/ }))
-  await expect(row.getAllByRole('cell', { hidden: true }).map((cell) => cell.textContent)).toEqual(
-    [first?.f1, first?.recall, first?.precision, first?.before].map((value) =>
-      String(score(value ?? 0)),
-    ),
-  )
-  // A phone leaves the score before out of the table; the tiles say it.
+  await expect(row.getByText(`${score(first?.f1 ?? 0)} out of 100`)).toBeInTheDocument()
+  await expect(row.getByText(String(score(first?.before ?? 0))).checkVisibility()).toBe(wide)
+  // A phone leaves the score before out; a row without a change says so in words.
   await expect(table.getByText('Before').checkVisibility()).toBe(wide)
-  // A row without a change says so in words, not with an empty cell.
   await expect(table.getAllByText('Unchanged').length).toBeGreaterThan(0)
-
-  const sections = within(main.getByRole('navigation', { name: 'Sections' })).getAllByRole('link')
-  await expect(sections.map((link) => link.getAttribute('href'))).toEqual([
-    '#overview',
-    ...PARTS.map((part) => `#${part}`),
-    '#changes',
-    '#method',
-  ])
-  for (const link of sections) {
-    const id = (link.getAttribute('href') ?? '').slice(1)
-    await expect(canvasElement.ownerDocument.getElementById(id)).not.toBeNull()
-  }
+  // The notes the marks point to sit under the table.
+  const mark = main.getAllByRole('link', { name: 'Note 1' })[0]
+  await expect(mark).toHaveAttribute('href', '#note-1')
+  await expect(canvasElement.ownerDocument.getElementById('note-1')).toHaveTextContent(
+    /^Drums alone is scored on kick, snare and hi-hat only/,
+  )
+  // What else a player would notice: a table of figures and the drum score by drum.
+  const more = within(main.getByRole('table', { name: /^Beyond the note score\./ }))
+  await expect(
+    more.getByRole('row', { name: /^Notes marked Sure that are right/ }),
+  ).toHaveTextContent('19 in 20')
+  // Drums are a group of the same table, a row a drum.
+  await expect(more.getByText('Note score by drum, over all 21 recordings')).toBeVisible()
+  await expect(more.getByRole('row', { name: /^Toms/ })).toHaveTextContent('32')
+  // The overview is a bar chart: a frame titled with what it counts, the bars hidden from a
+  // screen reader, which reads the ranges instead.
+  await expect(main.getByText('Note score by test set')).toBeVisible()
+  await expect(
+    main.getByText(
+      /^Each bar is one test set, best to worst\. Piano is the steadiest part \(86–97\)/,
+    ),
+  ).toBeVisible()
+  await expect(
+    main.getByRole('heading', { level: 3, name: 'What the numbers leave out' }),
+  ).toBeVisible()
   await expectOneAction(canvasElement, 'Try an example song', '/start')
   await expect(main.getByRole('link', { name: 'See what each part gets' })).toHaveAttribute(
     'href',
