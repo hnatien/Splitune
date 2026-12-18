@@ -4,19 +4,9 @@
     "size": "desktop",
     "theme": "dark",
     "url": "/songs/bf5e99d3-606e-4d0c-8d62-64bc69b59cd6/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Notes",
-      "Song map"
-    ],
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "rows": [
-      "We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"
-    ],
+    "regions": ["Notifications", "Notes", "Song map"],
+    "views": ["Chart", "Notes", "Staff"],
+    "rows": ["We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"],
     "errors": []
   },
   {
@@ -24,19 +14,9 @@
     "size": "desktop",
     "theme": "dark",
     "url": "/songs/83ac9329-72b1-4b65-a82b-04276bdbb453/practice?loop=2-5&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Grid",
-      "Song map"
-    ],
-    "views": [
-      "Grid",
-      "Staff",
-      "Chords"
-    ],
-    "rows": [
-      "I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"
-    ],
+    "regions": ["Notifications", "Grid", "Song map"],
+    "views": ["Grid", "Staff", "Chords"],
+    "rows": ["I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"],
     "errors": []
   },
   {
@@ -44,18 +24,9 @@
     "size": "desktop",
     "theme": "dark",
     "url": "/songs/4fd462de-07c3-4060-a1d5-3619d82bdc8d/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Melody",
-      "Song map"
-    ],
-    "views": [
-      "Melody",
-      "Chords"
-    ],
-    "rows": [
-      "Schoolboy Facination Suggested Al James · vocal melody · 0:30"
-    ],
+    "regions": ["Notifications", "Melody", "Song map"],
+    "views": ["Melody", "Chords"],
+    "rows": ["Schoolboy Facination Suggested Al James · vocal melody · 0:30"],
     "errors": []
   },
   {
@@ -63,19 +34,9 @@
     "size": "desktop",
     "theme": "light",
     "url": "/songs/bf5e99d3-606e-4d0c-8d62-64bc69b59cd6/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Notes",
-      "Song map"
-    ],
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "rows": [
-      "We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"
-    ],
+    "regions": ["Notifications", "Notes", "Song map"],
+    "views": ["Chart", "Notes", "Staff"],
+    "rows": ["We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"],
     "errors": []
   },
   {
@@ -83,19 +44,9 @@
     "size": "desktop",
     "theme": "light",
     "url": "/songs/83ac9329-72b1-4b65-a82b-04276bdbb453/practice?loop=2-5&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Grid",
-      "Song map"
-    ],
-    "views": [
-      "Grid",
-      "Staff",
-      "Chords"
-    ],
-    "rows": [
-      "I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"
-    ],
+    "regions": ["Notifications", "Grid", "Song map"],
+    "views": ["Grid", "Staff", "Chords"],
+    "rows": ["I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"],
     "errors": []
   },
   {
@@ -103,18 +54,9 @@
     "size": "desktop",
     "theme": "light",
     "url": "/songs/4fd462de-07c3-4060-a1d5-3619d82bdc8d/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Melody",
-      "Song map"
-    ],
-    "views": [
-      "Melody",
-      "Chords"
-    ],
-    "rows": [
-      "Schoolboy Facination Suggested Al James · vocal melody · 0:30"
-    ],
+    "regions": ["Notifications", "Melody", "Song map"],
+    "views": ["Melody", "Chords"],
+    "rows": ["Schoolboy Facination Suggested Al James · vocal melody · 0:30"],
     "errors": []
   },
   {
@@ -122,19 +64,9 @@
     "size": "phone",
     "theme": "dark",
     "url": "/songs/bf5e99d3-606e-4d0c-8d62-64bc69b59cd6/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Notes",
-      "Song map"
-    ],
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "rows": [
-      "We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"
-    ],
+    "regions": ["Notifications", "Notes", "Song map"],
+    "views": ["Chart", "Notes", "Staff"],
+    "rows": ["We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"],
     "errors": []
   },
   {
@@ -142,19 +74,9 @@
     "size": "phone",
     "theme": "dark",
     "url": "/songs/83ac9329-72b1-4b65-a82b-04276bdbb453/practice?loop=2-5&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Grid",
-      "Song map"
-    ],
-    "views": [
-      "Grid",
-      "Staff",
-      "Chords"
-    ],
-    "rows": [
-      "I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"
-    ],
+    "regions": ["Notifications", "Grid", "Song map"],
+    "views": ["Grid", "Staff", "Chords"],
+    "rows": ["I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"],
     "errors": []
   },
   {
@@ -162,18 +84,9 @@
     "size": "phone",
     "theme": "dark",
     "url": "/songs/4fd462de-07c3-4060-a1d5-3619d82bdc8d/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Melody",
-      "Song map"
-    ],
-    "views": [
-      "Melody",
-      "Chords"
-    ],
-    "rows": [
-      "Schoolboy Facination Suggested Al James · vocal melody · 0:30"
-    ],
+    "regions": ["Notifications", "Melody", "Song map"],
+    "views": ["Melody", "Chords"],
+    "rows": ["Schoolboy Facination Suggested Al James · vocal melody · 0:30"],
     "errors": []
   },
   {
@@ -181,19 +94,9 @@
     "size": "phone",
     "theme": "light",
     "url": "/songs/bf5e99d3-606e-4d0c-8d62-64bc69b59cd6/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Notes",
-      "Song map"
-    ],
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "rows": [
-      "We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"
-    ],
+    "regions": ["Notifications", "Notes", "Song map"],
+    "views": ["Chart", "Notes", "Staff"],
+    "rows": ["We'll Talk About It All Tonight Suggested Ben Carrigan · piano part · 0:30"],
     "errors": []
   },
   {
@@ -201,19 +104,9 @@
     "size": "phone",
     "theme": "light",
     "url": "/songs/83ac9329-72b1-4b65-a82b-04276bdbb453/practice?loop=2-5&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Grid",
-      "Song map"
-    ],
-    "views": [
-      "Grid",
-      "Staff",
-      "Chords"
-    ],
-    "rows": [
-      "I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"
-    ],
+    "regions": ["Notifications", "Grid", "Song map"],
+    "views": ["Grid", "Staff", "Chords"],
+    "rows": ["I'm Alright Suggested Angels in Amplifiers · drum groove · 0:30"],
     "errors": []
   },
   {
@@ -221,18 +114,9 @@
     "size": "phone",
     "theme": "light",
     "url": "/songs/4fd462de-07c3-4060-a1d5-3619d82bdc8d/practice?loop=8-11&speed=70&mix=your-part&level=simplified&guide=true",
-    "regions": [
-      "Notifications",
-      "Melody",
-      "Song map"
-    ],
-    "views": [
-      "Melody",
-      "Chords"
-    ],
-    "rows": [
-      "Schoolboy Facination Suggested Al James · vocal melody · 0:30"
-    ],
+    "regions": ["Notifications", "Melody", "Song map"],
+    "views": ["Melody", "Chords"],
+    "rows": ["Schoolboy Facination Suggested Al James · vocal melody · 0:30"],
     "errors": []
   }
 ]

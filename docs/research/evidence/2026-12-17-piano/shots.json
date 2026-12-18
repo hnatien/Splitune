@@ -3,14 +3,8 @@
     "run": "maps-chopin-solo-ambient",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "maps-chopin-solo-ambient--desktop-dark--chart--simple-triads-.png",
       "maps-chopin-solo-ambient--desktop-dark--chart--as-played.png",
@@ -25,14 +19,8 @@
     "run": "maps-chopin-solo-ambient",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "maps-chopin-solo-ambient--desktop-light--chart--simple-triads-.png",
       "maps-chopin-solo-ambient--desktop-light--chart--as-played.png",
@@ -47,14 +35,8 @@
     "run": "maps-chopin-solo-ambient",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "maps-chopin-solo-ambient--phone-dark--chart.png",
       "maps-chopin-solo-ambient--phone-dark--notes.png",
@@ -66,14 +48,8 @@
     "run": "maps-chopin-solo-ambient",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "maps-chopin-solo-ambient--phone-light--chart.png",
       "maps-chopin-solo-ambient--phone-light--notes.png",
@@ -85,14 +61,8 @@
     "run": "musdb-ben-carrigan-band",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "musdb-ben-carrigan-band--desktop-dark--chart--simple-triads-.png",
       "musdb-ben-carrigan-band--desktop-dark--chart--as-played.png",
@@ -107,14 +77,8 @@
     "run": "musdb-ben-carrigan-band",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "musdb-ben-carrigan-band--desktop-light--chart--simple-triads-.png",
       "musdb-ben-carrigan-band--desktop-light--chart--as-played.png",
@@ -129,14 +93,8 @@
     "run": "musdb-ben-carrigan-band",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "musdb-ben-carrigan-band--phone-dark--chart.png",
       "musdb-ben-carrigan-band--phone-dark--notes.png",
@@ -148,14 +106,8 @@
     "run": "musdb-ben-carrigan-band",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "musdb-ben-carrigan-band--phone-light--chart.png",
       "musdb-ben-carrigan-band--phone-light--notes.png",
@@ -167,14 +119,8 @@
     "run": "p2p-real-band-mozart",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-real-band-mozart--desktop-dark--chart--simple-triads-.png",
       "p2p-real-band-mozart--desktop-dark--chart--as-played.png",
@@ -189,14 +135,8 @@
     "run": "p2p-real-band-mozart",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-real-band-mozart--desktop-light--chart--simple-triads-.png",
       "p2p-real-band-mozart--desktop-light--chart--as-played.png",
@@ -211,14 +151,8 @@
     "run": "p2p-real-band-mozart",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-real-band-mozart--phone-dark--chart.png",
       "p2p-real-band-mozart--phone-dark--notes.png",
@@ -230,14 +164,8 @@
     "run": "p2p-real-band-mozart",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-real-band-mozart--phone-light--chart.png",
       "p2p-real-band-mozart--phone-light--notes.png",
@@ -249,14 +177,8 @@
     "run": "p2p-rhodes-band",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-band--desktop-dark--chart--simple-triads-.png",
       "p2p-rhodes-band--desktop-dark--chart--as-played.png",
@@ -271,14 +193,8 @@
     "run": "p2p-rhodes-band",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-band--desktop-light--chart--simple-triads-.png",
       "p2p-rhodes-band--desktop-light--chart--as-played.png",
@@ -293,14 +209,8 @@
     "run": "p2p-rhodes-band",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-band--phone-dark--chart.png",
       "p2p-rhodes-band--phone-dark--notes.png",
@@ -312,14 +222,8 @@
     "run": "p2p-rhodes-band",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-band--phone-light--chart.png",
       "p2p-rhodes-band--phone-light--notes.png",
@@ -331,14 +235,8 @@
     "run": "p2p-rhodes-solo",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-solo--desktop-dark--chart--simple-triads-.png",
       "p2p-rhodes-solo--desktop-dark--chart--as-played.png",
@@ -353,14 +251,8 @@
     "run": "p2p-rhodes-solo",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-solo--desktop-light--chart--simple-triads-.png",
       "p2p-rhodes-solo--desktop-light--chart--as-played.png",
@@ -375,14 +267,8 @@
     "run": "p2p-rhodes-solo",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-solo--phone-dark--chart.png",
       "p2p-rhodes-solo--phone-dark--notes.png",
@@ -394,14 +280,8 @@
     "run": "p2p-rhodes-solo",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "p2p-rhodes-solo--phone-light--chart.png",
       "p2p-rhodes-solo--phone-light--notes.png",
@@ -413,14 +293,8 @@
     "run": "smd-bach-phone-sim",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-bach-phone-sim--desktop-dark--chart--simple-triads-.png",
       "smd-bach-phone-sim--desktop-dark--chart--as-played.png",
@@ -435,14 +309,8 @@
     "run": "smd-bach-phone-sim",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-bach-phone-sim--desktop-light--chart--simple-triads-.png",
       "smd-bach-phone-sim--desktop-light--chart--as-played.png",
@@ -457,14 +325,8 @@
     "run": "smd-bach-phone-sim",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-bach-phone-sim--phone-dark--chart.png",
       "smd-bach-phone-sim--phone-dark--notes.png",
@@ -476,14 +338,8 @@
     "run": "smd-bach-phone-sim",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-bach-phone-sim--phone-light--chart.png",
       "smd-bach-phone-sim--phone-light--notes.png",
@@ -495,14 +351,8 @@
     "run": "smd-brahms-solo-grand",
     "size": "desktop",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-brahms-solo-grand--desktop-dark--chart--simple-triads-.png",
       "smd-brahms-solo-grand--desktop-dark--chart--as-played.png",
@@ -517,14 +367,8 @@
     "run": "smd-brahms-solo-grand",
     "size": "desktop",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-brahms-solo-grand--desktop-light--chart--simple-triads-.png",
       "smd-brahms-solo-grand--desktop-light--chart--as-played.png",
@@ -539,14 +383,8 @@
     "run": "smd-brahms-solo-grand",
     "size": "phone",
     "theme": "dark",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-brahms-solo-grand--phone-dark--chart.png",
       "smd-brahms-solo-grand--phone-dark--notes.png",
@@ -558,14 +396,8 @@
     "run": "smd-brahms-solo-grand",
     "size": "phone",
     "theme": "light",
-    "views": [
-      "Chart",
-      "Notes",
-      "Staff"
-    ],
-    "banner": [
-      ""
-    ],
+    "views": ["Chart", "Notes", "Staff"],
+    "banner": [""],
     "shots": [
       "smd-brahms-solo-grand--phone-light--chart.png",
       "smd-brahms-solo-grand--phone-light--notes.png",
