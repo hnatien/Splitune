@@ -37,6 +37,7 @@ WEIGHTS_DIRS = {
     "rmvpe": "rmvpe",
     "game-small": "game-small",
     "kong-crnn-filobass": "kong-filobass",
+    "kong-crnn-guitar-fl": "kong-guitar-fl",
     "panns-cnn14": "panns",
     "guitab-e25": "guitab",
     "allin1": "allin1",

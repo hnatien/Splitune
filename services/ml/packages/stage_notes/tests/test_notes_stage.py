@@ -29,8 +29,13 @@ def _weights() -> None:
     try:
         register.verify(register.model("basic-pitch"), transcribers.models_dir() / "basic-pitch")
         register.verify(register.model("guitab-e25"), transcribers.models_dir() / "guitab")
+        register.verify(
+            register.model("kong-crnn-guitar-fl"), transcribers.models_dir() / "kong-guitar-fl"
+        )
     except Exception:
-        pytest.skip("weights not installed (scripts/fetch_models.py basic-pitch guitab)")
+        pytest.skip(
+            "weights not installed (scripts/fetch_models.py basic-pitch guitab kong-guitar)"
+        )
 
 
 def write_stereo(path: Path, mono: np.ndarray[Any, Any]) -> Path:
@@ -109,8 +114,12 @@ def test_guitar_notes_from_the_isolated_stem(tmp_path: Path) -> None:
     assert out.status == "done"
     notes = contracts.Notes.model_validate_json(Path(out.files["notes"]).read_text())
     assert notes.artefact == "notes.guitar"
-    # Guitab transcribes; Basic Pitch runs the bend pass.
-    assert [m.model_id for m in notes.models] == ["guitab/e25", "basic_pitch/icassp_2022"]
+    # The CRNN names the notes, Guitab their strings; Basic Pitch runs the bend pass.
+    assert [m.model_id for m in notes.models] == [
+        "kong-crnn/guitar-fl",
+        "guitab/e25",
+        "basic_pitch/icassp_2022",
+    ]
     pitches = {n.pitch_midi for n in notes.notes}
     assert {45, 52, 57, 60, 64} <= pitches
     assert all(n.stem_id == "guitar" for n in notes.notes)
@@ -250,11 +259,9 @@ def test_specs_follow_the_notes_config() -> None:
     for instrument in ("guitar", "bass", "piano", "vocals"):
         spec = STAGES[f"notes.{instrument}"]
         assert spec.module == f"stage_notes.{instrument}"
-        # Guitab runs in the CPU slot; the bass CRNN, Transkun (piano) and the sung chain (vocals)
-        # in the GPU slot.
-        on_gpu = instrument in ("bass", "piano", "vocals")
-        placement = ("torch", "gpu") if on_gpu else ("onnx-cpu", "cpu")
-        assert (spec.island, spec.slot) == placement
+        # Every shipped notes chain runs in the GPU slot: the guitar and bass CRNNs, Transkun
+        # (piano) and the sung chain (vocals).
+        assert (spec.island, spec.slot) == ("torch", "gpu")
         assert spec.outputs == {"notes": f"notes.{instrument}"}
         assert spec.optional_downloads == ("separation", "stems")
 
