@@ -4,9 +4,8 @@ import { cn } from '@/lib/utils'
 
 import { Button } from '@/ui/button'
 
-// Doc 26 §13: only for deleting a song or the account. The same floating layer as Dialog (--raised,
-// one hairline, 20 px corners, --elevation-dialog); the media slot is the warning glyph in
-// --destructive with no tinted box, and the confirm is `destructiveSolid`, the view's one fill.
+// Doc 26 §13: only for deleting a song or the account. The same floating layer as Dialog; the
+// confirm is `destructiveSolid`, the view's one fill.
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />

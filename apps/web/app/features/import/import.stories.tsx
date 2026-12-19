@@ -12,11 +12,7 @@ import { LIBRARY, ME, ME_CAPPED, ME_PLUS_CAPPED, STATS, WORKER_ONLINE } from '..
 import { FileRow } from './file-row'
 import type { PickedFile } from './use-picked-file'
 
-// Add song states (27 §3.6, §4; AddSong and Phone-Add): the one-column dialog over the library (a
-// full-screen sheet on phones) on each tab, a picked file with Title and Artist, the part rows
-// with Hand for fretted parts, Welcome, cap reached, recording not available, what a too-early
-// submit says, and the file's own states (reading, warnings, preview after upload, duplicate, too
-// long, unreadable), in Dark and Light.
+// Add song states (27 §3.6, §4; AddSong and Phone-Add), in Dark and Light.
 const meta = { title: 'Screens/Import', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

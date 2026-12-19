@@ -15,9 +15,8 @@ import {
   themeFrames,
 } from './story-kit.tsx'
 
-// Onboarding's kit piece (27 §3.3): the instrument and level as ChoiceRows (what replaced the
-// tap-to-choose cards: the chosen row has the 1.5 px ink edge and a check, and "coming soon" is a
-// disabled row that says why).
+// Onboarding's kit piece (27 §3.3): instrument and level as ChoiceRows; "coming soon" is a
+// disabled row that says why.
 const meta = { title: 'Kit/Onboarding' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

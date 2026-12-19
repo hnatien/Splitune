@@ -1,6 +1,5 @@
-// Stop: before Claude ends a turn with a changed working tree, run the fast tier of the golden
-// check (`pnpm check fast`: Biome, check-db-access, check-ui-tokens, ruff; about 3 s). Exit 2 sends
-// the failure back to Claude, which then fixes it. The full check is `pnpm check`.
+// Stop: before a turn ends with a changed working tree, run `pnpm check fast`. Exit 2 sends the
+// failure back to Claude, which then fixes it.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 

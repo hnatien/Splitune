@@ -3,10 +3,8 @@ import { useEffect } from 'react'
 import { expect, within } from 'storybook/test'
 
 // Fonts (docs/specs/26-design-system.md §6.1, 28 §3 "Fonts"). TabularReadouts is the browser half
-// of the font check (scripts/fonts/fonts.test.mjs checks the files): readouts in Figtree's tabular
-// figures and tab digits in JetBrains Mono keep their width as the digits change. Legibility is the page for
-// the owner's s32 legibility check: JetBrains Mono tab digits against Figtree and Inter 4
-// tabular digits on the confusable pairs, at the Desk, Music stand and Floor tab sizes.
+// of the font check (scripts/fonts/fonts.test.mjs checks the files). Legibility is the page for the
+// owner's s32 legibility check.
 
 const meta = { title: 'Foundations/Fonts', parameters: { layout: 'padded' } } satisfies Meta
 export default meta

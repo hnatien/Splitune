@@ -1,8 +1,7 @@
 import { type ReactNode, useId } from 'react'
 
-// A titled group of settings in the practice popovers (display): sections are set apart by a
-// hairline, not a tile, with the same quiet head as the panel's sections (26 §12.2), and named by
-// it for assistive technology.
+// A titled group of settings in the practice popovers (26 §12.2), named by its title for
+// assistive technology.
 export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (

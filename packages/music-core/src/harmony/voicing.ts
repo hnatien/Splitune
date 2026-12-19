@@ -1,10 +1,8 @@
 import { parseChord, pcOfName } from './chordtools.ts'
 
-// Piano voicings for a chord chart (V13: left-hand bass, right-hand block chords from the chord
-// labels). The left hand plays the bass (the slash note when there is one) in the octave from C2;
-// the right hand plays the chord in close position between E3 and the C above middle C. "smooth"
-// picks the inversion that moves least from the previous chord, so shared notes stay put;
-// "root" stacks the chord from its root (or its third once the left hand has the root).
+// Piano voicings for a chord chart (V13). "smooth" picks the inversion that moves least
+// from the previous chord, so shared notes stay put; "root" stacks the chord from its root
+// (or its third once the left hand has the root).
 
 export type VoicingStyle = 'smooth' | 'root'
 

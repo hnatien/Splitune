@@ -21,11 +21,9 @@ import { usePractice } from './practice-context'
 import { leaveFix, showHud, usePracticeUi } from './practice-store'
 import { PlayMark } from './transport'
 
-// Fix mode (12 §4, 27 §3.7.4; s47 direction §7), loaded when it is entered: the queue of unsure
-// spots and the selection J / K / E (and the pedal) move through it; the player handed over to the
-// selected bars (they loop at the Fix dock's own speed, with nothing asked between passes) and
-// handed back as it was; the synth that plays an alternative, or the transcribed part, over that
-// loop; the top bar's Fixing line, the key line under the notation and the Fix dock.
+// Fix mode (12 §4, 27 §3.7.4; s47 direction §7), loaded when it is entered. The player is
+// handed over to the selected bars (they loop at the Fix dock's own speed, with nothing
+// asked between passes) and handed back as it was.
 
 /** The queue and where the selection sits in it. */
 export function useFixQueue(): { queue: Spot[]; spot: Spot | undefined; position: number } {
@@ -226,9 +224,8 @@ export function FixMode({ onLeave = leaveFix }: { onLeave?: () => void }) {
   return null
 }
 
-// The top bar's centre in Fix mode (s47 direction §6): "Fixing · every change saves as you go"
-// as a glyph and words (never a tinted pill), then Undo and Redo side by side (⌘Z / ⇧⌘Z) and
-// Done (Esc). Done is an outline control: Play stays the screen's one filled control.
+// The top bar's centre in Fix mode (s47 direction §6). Done is an outline control: Play stays the
+// screen's one filled control.
 export function FixPill({ onDone = leaveFix }: { onDone?: () => void }) {
   const { undo, redo } = usePractice()
   const undoCount = useCorrections((s) => s.undo.length)
@@ -268,8 +265,7 @@ export function FixPill({ onDone = leaveFix }: { onDone?: () => void }) {
 }
 
 // The key line under the notation in Fix mode: what the marks mean, as samples drawn the way the
-// notation draws them (ink digits; unsure a dashed edge and "?", probably a dotted edge, edited an
-// underline).
+// notation draws them.
 export function FixKey() {
   const { music, view } = usePractice()
   const sample =
@@ -328,10 +324,8 @@ const LISTEN_LABEL: Record<FixListen, () => string> = {
   both: () => m['fix.listen_both'](),
 }
 
-// The Fix dock (27 §3.7.4; 80 px), in the transport's place: Play for the selected bars (the one
-// filled control, 64), what it plays, Listen to (Original · Your part · Tab synth · Both: the
-// recording against what was transcribed, the one chosen with the ink edge) and the Fix speed
-// − / + with their keys, as on the transport.
+// The Fix dock (27 §3.7.4), in the transport's place. Play for the selected bars is the one filled
+// control.
 export function FixDock() {
   const practice = usePractice()
   const { player, state, audioStatus, layers } = practice

@@ -4,10 +4,7 @@ import { MIXER_ORDER } from './mixer'
 import type { PartList } from './parts'
 
 // A song arrives (27 §3.7.3, §3.7.8): what the route shows from the moment a song is added until
-// the learner is practising their part. While the analysis runs, the song is one line that comes
-// apart into a lane per instrument; each lane then says how far that part is. When it has
-// finished, the same lanes are the parts to choose from. Pure, so every rule is a table test;
-// the components only render the answer.
+// the learner is practising their part. Pure, so every rule is a table test.
 
 export interface ArrivalStage {
   status: string

@@ -6,9 +6,8 @@ import { chordText } from '@/ui/chord-chip'
 import type { ChordModel } from './model/view-model'
 import { usePractice } from './practice-context'
 
-// The keyboard's voicings for the chart's chords (piano strip, glance view): one per chord, each
-// smooth one led from the chord before, with the hands the learner chose; notes named in the
-// song's key. Loads with those views, outside the route's JS budget (12 §10).
+// The keyboard's voicings for the chart's chords: each smooth one led from the chord before.
+// Loads with those views, outside the route's JS budget (12 §10).
 
 export interface ShownVoicing extends PianoVoicing {
   /** "E♭", "G B♭ D". */

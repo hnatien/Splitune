@@ -1,18 +1,13 @@
-// Story tests (28 §2): `node scripts/stories.mjs --image <playwright image> [vitest args…]` runs
-// the stories in Chromium, then in WebKit; `--project=storybook` or `--project=storybook-webkit`
-// picks one of them, and the other arguments (story files, `-t`, reporters) go to Vitest.
+// Story tests (28 §2): `--project=storybook` or `--project=storybook-webkit` picks one browser.
 //
-// Playwright's WebKit build for Windows has no Web Audio, so the practice stories cannot play in
-// it. Where the local build cannot play, WebKit runs in a Playwright server inside the pinned
-// Linux image instead (PW_WEBKIT_WS_ENDPOINT skips the check and the container: a server already
-// running). That build's content process dies at random once one page has run a hundred or more
-// practice-screen stories (SIGSEGV at one address in libWPEWebKit, or SIGABRT; not memory, open
-// files, the missing sound device or how the engine closes its context: all four were ruled out).
-// A file on its own page seldom gets that far, so there each story file is its own run, and a
-// run whose page crashed gave no verdict and is started again, three attempts in all. A story
-// that fails is a failure and is never run again. Linux machines (CI) run that same WebKit build
-// locally, and its page crashed there too part-way through one run of every file, so on Linux the
-// local WebKit runs the same way, without the container.
+// Playwright's WebKit build for Windows has no Web Audio, so where the local build cannot play,
+// WebKit runs in a Playwright server inside the pinned Linux image (PW_WEBKIT_WS_ENDPOINT skips
+// the check and the container). That build's content process dies at random once one page has run
+// a hundred or more practice-screen stories (SIGSEGV in libWPEWebKit, or SIGABRT; not memory,
+// open files, the missing sound device or how the engine closes its context: all four ruled out).
+// So each story file is its own run, and a run whose page crashed gave no verdict and is started
+// again, three attempts in all; a story that fails is never rerun. Linux (CI) crashed the same
+// way part-way through one run of every file, so the local WebKit runs this way there too.
 import { spawn } from 'node:child_process'
 import { globSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

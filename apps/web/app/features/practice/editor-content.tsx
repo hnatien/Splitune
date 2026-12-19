@@ -2,10 +2,9 @@ import { ChordCard, NoteCard, type Select, type Selection } from './fix-cards'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The sections for a selection (27 §3.7.4): its chord and its notes, in the Fix tab, the touch
-// editor sheet and the full editor alike. The one the selection is about comes first and holds
-// the suggested fix (Y): a chosen note, else a chosen chord, else the bar's notes. Choosing another
-// chord or note of the selection keeps the bars.
+// The sections for a selection (27 §3.7.4), shared by the Fix tab, the touch editor sheet
+// and the full editor. The one the selection is about comes first and holds the suggested
+// fix (Y).
 export function EditorContent({ bar, endBar, chordId, noteId }: Selection) {
   const { view } = usePractice()
   const select: Select = (patch) =>

@@ -11,11 +11,9 @@ import { InlineError } from '@/ui/status-message'
 import { FocusShell } from '../shell/focus-shell'
 import { claimGuestProgress } from './claim'
 
-// /start/saved (27 §3.3 → "Next: import your own song"): where "Save your progress?" lands once
-// signed in. It claims what the visitor made on this device and confirms it once, in place: a tick
-// that draws itself, the news in large type, and the song as a card with the way back to it. Then
-// the next step, a song of their own, as two large choices. One filled action: Add song, or
-// "Try again" while the claim has failed.
+// /start/saved (27 §3.3 → "Next: import your own song"): where "Save your progress?" lands
+// once signed in. It claims what the visitor made on this device and confirms it once, in
+// place.
 export function SavedPage() {
   const queryClient = useQueryClient()
   const claim = useQuery({

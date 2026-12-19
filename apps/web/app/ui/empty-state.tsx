@@ -1,9 +1,7 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// Doc 26 §12.2, 27 §4, s47 direction §5: no box and no fill, just space. A muted icon, an h2 in the
-// display role, one sentence, the primary action (the view's one filled control) and an optional
-// secondary one, centred.
+// Doc 26 §12.2, 27 §4, s47 direction §5: no box and no fill, just space.
 
 type EmptyStateProps = {
   icon: React.ReactNode

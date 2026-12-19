@@ -1,6 +1,5 @@
-// Streamed stems (docs/specs/11-audio-engine.md §4): ProcessorCore + dsp.wasm with chunks loaded
-// and evicted block by block, against the same stem loaded whole; and the main thread's chunk
-// planner and streamer.
+// Streamed stems (docs/specs/11-audio-engine.md §4): chunks loaded and evicted block by block
+// must match the same stem loaded whole.
 import { describe, expect, it } from 'vitest'
 import { ProcessorCore } from '../src/core.ts'
 import type { Command, ProcessorEvent } from '../src/protocol.ts'

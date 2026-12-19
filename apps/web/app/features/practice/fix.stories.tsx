@@ -25,11 +25,8 @@ import {
   tone,
 } from './practice-story-data'
 
-// Fix mode (27 §3.7.4, Practice-Fix.dc.html) on the contracts' 8-bar fixture with spots to fix:
-// its one unsure note (bar 4), an unsure G over bars 7–8 whose second guess is E minor, and an
-// unsure F over bars 3–4 whose second guess is Fmaj7. The queue ranks the note first, then the
-// chord whose root is in question, then the one whose quality is. Edits stay on the device here:
-// nothing reaches the network, so they show as queued.
+// Fix mode (27 §3.7.4, Practice-Fix.dc.html) on the contracts' 8-bar fixture with spots to
+// fix. Edits stay on the device here: nothing reaches the network, so they show as queued.
 
 /** The redraw bound the story run sets (vitest.config.ts); undefined in Storybook itself. */
 declare const __REDRAW_BOUND_MS__: number | undefined

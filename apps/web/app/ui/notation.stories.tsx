@@ -24,9 +24,8 @@ import { expect, fn, waitFor, within } from 'storybook/test'
 import { useScoreTheme } from '../features/practice/score-theme.ts'
 import { contrastRatio, sameColour, tokenColour } from './fixtures.ts'
 
-// packages/notation (12 §3, 26 §5, §12.2): the alphaTab view with the confidence overlay, loop
-// shading, the current bar and the bar targets, on the contracts' 8-bar fixture; the chord diagram
-// in both hands. The clock stands still at bar 4, beat 2.
+// packages/notation (12 §3, 26 §5, §12.2) on the contracts' 8-bar fixture. The clock stands still
+// at bar 4, beat 2.
 const meta = { title: 'Kit/Notation', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

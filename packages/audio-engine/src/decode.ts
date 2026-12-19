@@ -1,11 +1,9 @@
-// Stem decoding (docs/specs/11-audio-engine.md §4, 24-browser-compatibility.md §3):
-// WebCodecs in a decode Worker where AudioDecoder exists, else decodeAudioData (which resamples
-// to the context rate natively). Both trim to the timeline length from stems.json, so encoder
-// priming and padding never shift a stem against the others.
+// Stem decoding (docs/specs/11-audio-engine.md §4, 24-browser-compatibility.md §3). Both paths trim
+// to the timeline length from stems.json, so encoder priming and padding never shift a stem
+// against the others.
 //
-// decodeStem decodes a whole stem at once; openStem keeps the file in a stream Worker and decodes
-// it a chunk at a time for Engine.loadStream, so playback holds a window instead of every stem
-// whole (≈ 46 MB per 4 minutes of stem at 48 kHz).
+// openStem keeps the file in a stream Worker and decodes a chunk at a time, so playback holds a
+// window instead of every stem whole (≈ 46 MB per 4 minutes of stem at 48 kHz).
 import type { DecodeRequest, DecodeResponse } from './decode.worker.ts'
 import { itunesGapless } from './gapless.ts'
 import { chunkFrames, type StemLevels, type StemPcm, timelineFrames, toStemPcm } from './pcm.ts'
@@ -57,9 +55,8 @@ export async function decodeStem(bytes: ArrayBuffer, options: DecodeOptions): Pr
   }
 }
 
-// The stem's file goes to a stream Worker (a copy: `bytes` stays usable). Without WebCodecs, or
-// when the Worker can't decode it, decodeAudioData decodes it whole and the PCM stays on this
-// thread, handed out a chunk at a time: no saving in memory there, but the same engine path.
+// The stem's file goes to the stream Worker as a copy (`bytes` stays usable). Where the Worker
+// can't decode it, the PCM stays on this thread: no memory saving, but the same engine path.
 export async function openStem(bytes: ArrayBuffer, options: DecodeOptions): Promise<StemStream> {
   const { sampleRate, durationSeconds, path } = options
   if (path !== 'decodeAudioData' && (path === 'webcodecs' || webCodecsAvailable())) {

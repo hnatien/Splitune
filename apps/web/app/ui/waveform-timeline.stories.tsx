@@ -11,11 +11,7 @@ import {
   WaveformTimeline,
 } from './waveform-timeline.tsx'
 
-// Doc 26 §12.2, s47 direction §3, §6: the song map. Section chips over the waveform (a chip loops
-// its section), waveform bars (unplayed, the played part in the stronger tone, the loop's bars in
-// the ink), the ink-edged loop band with ≥ 44 px handles (easing in and out), the unsure hatch
-// above, the 2 px ink playhead, the ruler when there are no sections (or seconds before the beat
-// grid), and the compact form (phone landscape).
+// Doc 26 §12.2, s47 direction §3, §6: the song map, with its compact form (phone landscape).
 const meta = { title: 'Kit/WaveformTimeline' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

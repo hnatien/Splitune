@@ -7,9 +7,8 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// What every consumer of app/ needs (the app, Storybook and Vitest): React, Tailwind with the
-// Music Stand tokens, the `@/` alias and the compiled Paraglide messages. vite.config.ts adds
-// TanStack Start, Nitro and the React Compiler for the app itself.
+// Shared by the app, Storybook and Vitest; vite.config.ts adds TanStack Start, Nitro and the
+// React Compiler.
 const paraglide = () =>
   paraglideVitePlugin({
     project: './project.inlang',
@@ -28,9 +27,8 @@ const notation = () => alphaTab({ assetOutputDir: false, audioWorklets: false })
 // After the plugins that must see JSX first (TanStack Router's code splitter).
 export const sharedPlugins = () => [react(), tailwindcss(), paraglide(), notation()]
 
-// Settings → About (27 §3.9): the build's commit and date, and the models the pipeline runs, read
-// from the provenance register at build time (`compliance/register/models`; eval-only candidates
-// left out). Only the About chunk references it.
+// Settings → About (27 §3.9): read from the provenance register at build time (eval-only
+// candidates left out). Only the About chunk references it.
 const REGISTER = fileURLToPath(new URL('../../compliance/register/models/', import.meta.url))
 
 function commit(): string | null {

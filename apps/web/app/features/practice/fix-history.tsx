@@ -17,12 +17,8 @@ import type { PracticeGrid } from './model/grid'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// EditHistory (26 §12.2, 27 §3.7.4): "Your edits" — every correction on this song, newest first,
-// as hairline rows "Changed a chord · bar 12 · F → Fmaj7" over when it was made, with a Revert
-// that appends its inverse (the overlay is append-only); an edit still waiting on this device
-// says so with the offline glyph. Then the "Show original" switch (hear and see the transcription
-// before the edits) and where the fixes go: "Your fixes are saved for this song." Nothing here
-// says the model learns from them.
+// EditHistory (26 §12.2, 27 §3.7.4): "Your edits", newest first. Revert appends its inverse (the
+// overlay is append-only). Nothing here says the model learns from the fixes.
 
 const OP_LABEL: Record<Op['op'], () => string> = {
   set_chord: () => m['history.set_chord'](),

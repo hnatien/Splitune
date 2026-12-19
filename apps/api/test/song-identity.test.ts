@@ -3,9 +3,7 @@ import { rawUploadKey } from '@splitune/storage'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Caller, caller, createTestApi, sha256Hex, signIn, userIdOf } from './helpers.ts'
 
-// One song per audio and state per part (29 §4, §5): the part a new song opens on, the upload
-// duplicate check on any part, changing the part without an analysis, the per-part resume state,
-// the library's parts and filter, the session's part and the part_switched event.
+// One song per audio and state per part (29 §4, §5).
 
 const api = createTestApi()
 const sql = (text: string, values: unknown[] = []) => api.db.$client.query(text, values)

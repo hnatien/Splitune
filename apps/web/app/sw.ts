@@ -8,11 +8,9 @@ import {
   StaleWhileRevalidate,
 } from 'serwist'
 
-// The service worker (10 §6, Serwist): the app shell precached at build time; pages and API reads
-// network-first, so the app opens and the library and examples show offline after a first visit;
-// fonts, WASM and alphaTab cached on first use; example song media kept once played, keyed
-// without the expiring signature, so a cached example practises offline. A new version waits
-// until the page asks it to take over ("A new version is ready", never mid-practice, 27 §3.11).
+// The service worker (10 §6, Serwist). Example song media is keyed without the expiring
+// signature, so a cached example practises offline. A new version waits until the page asks it
+// to take over (never mid-practice, 27 §3.11).
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {

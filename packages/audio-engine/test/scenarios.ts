@@ -1,7 +1,6 @@
-// Offline-render scenarios (docs/specs/18-testing-strategy.md §2). Each one sets up the
-// engine with commands, renders, measures, and checks the measurements. The same scenarios run
-// in Node through ProcessorCore (test/engine.test.ts) and in Chromium, Firefox and WebKit through
-// the real AudioWorklet in an OfflineAudioContext (test/browser/offline.spec.ts).
+// Offline-render scenarios (docs/specs/18-testing-strategy.md §2). The same scenarios run in Node
+// through ProcessorCore (test/engine.test.ts) and in Chromium, Firefox and WebKit through the real
+// AudioWorklet (test/browser/offline.spec.ts).
 import { dbToGain, resolveGains } from '../src/mixer.ts'
 import type { Command, ProcessorEvent } from '../src/protocol.ts'
 import {
@@ -332,10 +331,9 @@ function soloAndMute() {
   })
 }
 
-// The limiter at unity (12 §7, WHO H.870): four stems that sum to a mixture just under full
-// scale, played at the gains each preset resolves to after the mixer's unity rule (Your part
-// loud = part 0, band −12; Minus-one; Original; Rhythm only), soloed at a +12 dB solo gain, and
-// with every fader at its +6 dB top (no unity rule at all): the master never passes 0 dBFS.
+// The limiter at unity (12 §7, WHO H.870): at the gains each preset resolves to after the mixer's
+// unity rule, at a +12 dB solo gain, and with every fader at +6 dB (no unity rule): the master
+// never passes 0 dBFS.
 const PRESET_GAINS_DB: Record<string, (number | null)[]> = {
   'Your part loud': [0, -12, -12, -12],
   'Minus-one': [null, 0, 0, 0],

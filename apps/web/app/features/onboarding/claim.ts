@@ -6,9 +6,8 @@ import { meQuery } from '@/lib/session'
 import { guestStore } from './guest-store'
 import { clearGuestProgress } from './marker'
 
-// The first sign-in claims what the visitor made on the example songs (13 §1): each example with
-// progress becomes a song in the account (POST /v1/examples/{id}/claim) with its loops, passes,
-// edits and resume state, and leaves the device. Client ids make a repeated claim harmless.
+// The first sign-in claims what the visitor made on the example songs (13 §1)
+// (POST /v1/examples/{id}/claim). Client ids make a repeated claim harmless.
 
 type ClaimInput = z.infer<typeof ClaimExampleInput>
 

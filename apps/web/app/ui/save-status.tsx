@@ -3,10 +3,9 @@ import { cn } from '@/lib/utils'
 import { CircleCheckDrawIcon } from '@/ui/icons/check-draw'
 import { Spinner } from '@/ui/spinner'
 
-// Per-field save feedback (27 §3.9: no global save button): "Saving…" → "Saved on this device"
-// next to the field, announced politely. Each state is a glyph and words like Status (26 §12.2), no
-// badge: a spinner, a circled tick that draws itself in --success, a crossed circle in
-// --destructive. A failure stays visible with its reason. The slot keeps its height between states.
+// Per-field save feedback (27 §3.9: no global save button), announced politely. A glyph and words
+// like Status (26 §12.2), no badge. A failure stays visible with its reason. The slot keeps its
+// height between states.
 
 type SaveStatusProps = {
   state: 'idle' | 'saving' | 'saved' | 'error'

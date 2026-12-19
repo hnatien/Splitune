@@ -27,10 +27,7 @@ const AnalysisNotice = lazy(() =>
   import('./analysis-notice').then((module) => ({ default: module.AnalysisNotice })),
 )
 
-// NotationView (12 §2–3, 27 §3.7): on the page in both themes. A song with nothing to show (its
-// analysis failed) holds the reason; otherwise a chord-only sheet (for piano, the chord chart), then the tab or, when
-// chosen, guitar's Notes (for piano, the falling notes) — each layer fading in without moving the
-// transport. Bars are buttons: tap A then B loops them.
+// NotationView (12 §2–3, 27 §3.7): each layer fades in without moving the transport.
 
 /** summary.recommended_view for the learner's part (05): the global chords-only fallback. */
 export function useRecommendedView() {
@@ -293,9 +290,8 @@ function TabView({
   )
 }
 
-// The key row under the score (27 §3.7.1), in a row of its own so it never hides a note: samples
-// of the unsure, probably and sounding marks, how to make a loop with its key, and the level and
-// capo at the end. Phones keep the level and capo only, so the notation keeps the height.
+// The key row under the score (27 §3.7.1), in a row of its own so it never hides a note. Phones
+// keep the level and capo only, so the notation keeps the height.
 /** The element's size as it changes (0 × 0 until it is measured). */
 function useSize(element: HTMLElement | null): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 })

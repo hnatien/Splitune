@@ -55,10 +55,8 @@ export function AnalysisNotice({ compact = false }: { compact?: boolean }) {
 // Reasons that lie in the file itself: running the analysis again can't fix them, another file can.
 const UNREADABLE = new Set(['unsupported_media', 'decode_failed', 'decode_timeout', 'audio_empty'])
 
-// A failed run (27 §3.11): what happened and why in one unboxed message, the reason and that it
-// used no analysis below the title, then what can fix it (Try again, or Choose another file when
-// the file itself can't be read) and the way back. The song's own audio still plays, so Play stays
-// the screen's filled control.
+// A failed run (27 §3.11): the reason and that it used no analysis, then what can fix it.
+// The song's own audio still plays, so Play stays the screen's filled control.
 function Failure({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   const { data } = usePractice()
   const failure = analysisFailures(data)[0]

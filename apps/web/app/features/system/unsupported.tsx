@@ -6,11 +6,8 @@ import { m } from '@/lib/i18n'
 import { Button, buttonVariants } from '@/ui/button'
 import { SystemMessage, SystemText, useSignedIn } from './system-message'
 
-// Unsupported browser (27 §3.11, 24 §1): which hard requirement is missing, in plain words; the
-// supported versions under Details, a disclosure that looks and reads as one (a chevron that
-// turns, the open state from <details>); "Copy link" to open Splitune in another browser as the
-// one primary; and the way back: the library when signed in (it still reads without the audio
-// engine), the home page when not.
+// Unsupported browser (27 §3.11, 24 §1). The way back is the library when signed in (it still
+// reads without the audio engine), the home page when not.
 
 /** A hard requirement in plain words. */
 export const REQUIREMENT_NAMES: Record<Requirement, () => string> = {

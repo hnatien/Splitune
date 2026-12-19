@@ -25,9 +25,8 @@ export type SongState = {
   detail: string | undefined
 }
 
-// A song's state in words (27 §3.5): what is happening to it and how long is left ("Isolating your
-// part · about 3 min left"), why it failed and that it cost nothing, or what the learner can do.
-// A song that is ready says nothing: being on the shelf in colour is how it says so.
+// A song's state in words (27 §3.5). A song that is ready says nothing: being on the shelf in
+// colour is how it says so.
 export function useSongState(
   song: Song,
   {

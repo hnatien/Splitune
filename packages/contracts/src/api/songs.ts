@@ -94,9 +94,8 @@ export const BestClean = z.object({
   end_bar: z.number().int(),
 })
 
-// A song's waveform in miniature (27 §3.5): the loudest sample in each of 96 equal slices of the
-// song, as 0–100 of its own peak. The practice screen sends it once it has decoded the audio
-// (songs.update); null until then.
+// A song's waveform in miniature (27 §3.5), as 0–100 of its own peak. The practice screen sends it
+// once it has decoded the audio (songs.update); null until then.
 export const SongWaveform = z.array(z.number().int().min(0).max(100)).length(96)
 
 // `parts`: the parts the song's analysis found (29 §5), in the order of Instrument; empty until an

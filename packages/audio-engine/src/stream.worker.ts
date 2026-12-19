@@ -1,8 +1,6 @@
 // Stream Worker: holds stem files (compressed, a few MB each) and decodes them a chunk at a time
-// for streamed playback (docs/specs/11-audio-engine.md §4). Opening a stem decodes it once, chunk
-// by chunk, for its waveform levels; after that each chunk is decoded when the engine asks for
-// it. A codec that can't be decoded from the middle (track.ts `seekable`) is decoded whole at
-// once and its PCM kept here instead. Requests run one at a time in arrival order.
+// (docs/specs/11-audio-engine.md §4). A codec that can't be decoded from the middle (track.ts
+// `seekable`) is decoded whole at once and its PCM kept here. Requests run one at a time.
 import { chunkFrames, LevelMeter } from './pcm.ts'
 import { decodeFrames, openTrack, type StemTrack } from './track.ts'
 

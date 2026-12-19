@@ -53,9 +53,8 @@ export function useAnalyse(song: Song) {
   })
 }
 
-// What can be done with a song (27 §3.5), the same wherever it is shown: from its ⋯ button, or by
-// right-clicking anywhere on it (`area`), where the menu opens under the pointer. Shift keeps the
-// browser's own menu. Only what applies is listed.
+// What can be done with a song (27 §3.5), the same wherever it is shown. Shift keeps the
+// browser's menu.
 export function SongMenu({
   song,
   status,

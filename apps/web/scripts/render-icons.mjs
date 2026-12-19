@@ -1,6 +1,5 @@
-// pnpm --filter @splitune/web icons — renders the PNG sizes of the app icon (doc 26 §11, step 10a's
-// SVGs) for the web app manifest and iOS's apple-touch-icon, which take no SVG. Run after changing
-// an icon SVG and commit the PNGs with it.
+// pnpm --filter @splitune/web icons: PNG sizes of the app icon (doc 26 §11, step 10a's SVGs) for
+// the manifest and iOS's apple-touch-icon, which take no SVG. Commit the PNGs with an SVG change.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'

@@ -2,10 +2,8 @@ import { FileAudioIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { m } from '@/lib/i18n'
 
-// A file dragged anywhere over the app shell (27 §1): the whole window becomes the drop target, a
-// raised layer with the 2 px ink edge, "Drop to add" and what it takes (formats, up to 20 min),
-// and the drop opens Add song with the file. Choosing a file in Add song is the non-drag path
-// (WCAG 2.5.7).
+// A file dragged anywhere over the app shell (27 §1) opens Add song with it. Choosing a file in
+// Add song is the non-drag path (WCAG 2.5.7).
 export function DropOverlay({ onFile }: { onFile: (file: File) => void }) {
   const [dragging, setDragging] = useState(false)
   useEffect(() => {

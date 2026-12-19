@@ -72,9 +72,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 
 const ICON = 'text-muted-foreground'
 
-// Account menu (27 §1): the initials in a circle, at the end of the top bar. The menu leads with the account (initials, name · plan and the username it signs
-// in with) and the appearance as a row of three icons, then Settings · Usage (its popover, from this
-// control) · Keyboard & pedal, the help pages and Sign out: every row led by its icon, groups split by hairlines rather than headings.
+// Account menu (27 §1). Groups are split by hairlines rather than headings.
 export function AccountMenu({
   me: initial,
   name,

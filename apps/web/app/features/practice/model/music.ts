@@ -31,11 +31,8 @@ import {
 import type { NoteRef } from '@splitune/notation'
 import type { z } from 'zod'
 
-// The effective music of a song (12 §4, 07): artefacts ⊕ corrections, then music-core's tab (or,
-// for piano, the hand-split notes of the roll; for vocals, the melody and its phrases; for drums,
-// the hits of the grid and the drum staff) and display chords for the chosen capo, level and
-// fingering. Pure, so it runs in the Worker
-// (music.worker.ts) and in tests; nothing here touches the DOM.
+// The effective music of a song (12 §4, 07): artefacts ⊕ corrections, then music-core's tab and
+// display chords. Pure, so it runs in the Worker (music.worker.ts) and in tests.
 
 export type Fingering = 'easiest' | 'as_played'
 

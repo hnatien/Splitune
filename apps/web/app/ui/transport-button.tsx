@@ -4,14 +4,11 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 import { WithTooltip } from '@/ui/tooltip'
 
-// Doc 26 §8, §12.2, s47 direction §6–§7: the practice transport's controls. Play is the one
-// filled ink control on the screen, a 64 px circle; every other control is a quiet 48 px circle
-// with a 1.8-stroke icon, or a pill once its label or detail shows. A control's key is not
-// printed on it: the tooltip and `aria-keyshortcuts` name it. Pass `pressed` to make it a toggle
-// (loop, count-in, metronome); `active` marks a running loop without toggling. On and active are the 1.5 px ink edge with ink text, never a
-// fill. Disabled is faint text inside a dashed ≥ 3:1 edge with no fill (never an opacity fade,
-// and never a solid ring, which would read as "on"), and
-// `unavailableLabel` says why in the name and the tooltip ("Unavailable · after the beat is found").
+// Doc 26 §8, §12.2, s47 direction §6–§7: Play is the one filled control on the screen. A key is
+// not printed on a control: the tooltip and `aria-keyshortcuts` name it. `pressed` makes it a
+// toggle; `active` marks a running loop without toggling. Disabled is never an opacity fade and
+// never a solid ring, which would read as "on"; `unavailableLabel` says why in the name and the
+// tooltip ("Unavailable · after the beat is found").
 
 const base =
   'group/transport relative inline-flex min-h-target-practice min-w-target-practice shrink-0 items-center justify-center gap-2 rounded-full px-3 text-label whitespace-nowrap inset-ring transition-[color,background-color,box-shadow,transform] duration-(--duration-fast) ease-standard select-none active:scale-[0.97] disabled:pointer-events-none disabled:bg-transparent disabled:text-faint-foreground disabled:inset-ring-transparent disabled:outline-1 disabled:-outline-offset-1 disabled:outline-dashed disabled:outline-edge [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_.lucide]:stroke-[1.8]'

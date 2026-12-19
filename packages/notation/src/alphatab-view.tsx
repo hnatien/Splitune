@@ -26,14 +26,10 @@ import { applyTheme, inkColors, type ScoreTheme } from './resources.ts'
 import { applyInk, applySyncPoints, loadScore, resolveTimeline } from './score.ts'
 import type { BarTimes, BeatMarker, NotationTimeline, NoteMark, NoteRef } from './types.ts'
 
-// <AlphaTabView> (12 §3, 26 §5, §10): owns one AlphaTabApi for its lifetime (never re-created on
-// re-render), renders in alphaTab's Web Worker, and follows the audio clock. The display never owns
-// the clock: every animation frame pushes the engine's heard position into alphaTab's external-media
-// output and moves our own playhead by `transform`. Everything else is overlay: the current-bar
-// wash and the loop wash beneath the score, the confidence marks, the shaky-bar outline, the loop
-// bracket with its badge and the sounding fill above it, all positioned from boundsLookup (alphaTab's
-// SVG is never styled with CSS). Bars are buttons (tap = loop selection, WCAG 2.5.7 single pointer;
-// keyboard reachable with a roving tab stop).
+// <AlphaTabView> (12 §3, 26 §5, §10): one AlphaTabApi for its lifetime, never re-created on
+// re-render. The display never owns the clock: every frame pushes the engine's heard position
+// into alphaTab's external-media output. Overlays are positioned from boundsLookup, as alphaTab's
+// SVG is never styled with CSS. Bars are buttons (tap = loop selection, WCAG 2.5.7 single pointer).
 //
 // Steady playback reads no layout (28 §3.1): the scroller's size and offsets are cached from a
 // ResizeObserver and its scroll events, page turns are decided once per bar, and the sounding fill
@@ -650,9 +646,8 @@ function barBody(bar: BarBox): BarBox {
   return { ...bar, h: Math.max(0, bar.h - PADDING_PX) }
 }
 
-// The loop bracket (26 §12.2, Main.dc.html): a 2 px rail over the looped bars of a system with its
-// ends turned down, and on the loop's first system the badge "Loop · bars 25–28 · pass 2 of 2 at
-// 75 %" (decorative: the loop pill and the bars' pressed state carry it for assistive tech).
+// The loop bracket (26 §12.2, Main.dc.html). Decorative: the loop pill and the bars' pressed state
+// carry it for assistive tech.
 function LoopBracket({
   span,
   label,
@@ -693,9 +688,8 @@ function Unsure() {
   )
 }
 
-// Confidence marks (26 §5), by shape: Probably a 1.5 px dotted `--conf-medium-edge` box 1 px off
-// the digit, Unsure a dashed box with "?" in `--conf-low-edge` (the unsure hue's only place), a
-// timing flag a dotted underline. The digit itself is always ink.
+// Confidence marks (26 §5), told apart by shape. The unsure hue (`--conf-low-edge`) appears only
+// here; the digit itself is always ink.
 function NoteMarks({ note }: { note: NoteBox }) {
   if (note.level === 'high' && !note.timingFlagged) return null
   const pad = 2.5

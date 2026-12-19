@@ -22,12 +22,9 @@ import { loopedPhrase, phraseAtTime } from './model/phrases'
 import { spelledNote } from './model/view-model'
 import { usePractice } from './practice-context'
 
-// The strip over vocals' melody (step 18c), in place of the chord strip: the phrase being sung
-// (its number, its letter, A′ for a repeat, and its bars), the note it starts on with its scale
-// degree and a cue to hear it, then the next phrase and how many beats away it is, so the entry
-// is seen coming. At the end: the singer's range, the phrase loop, the guide vocal (the part's
-// level in the mixer: on, quiet or off) and the melody's options. Phones keep the phrase, its
-// first note, the cue and the loop.
+// The strip over vocals' melody (step 18c), in place of the chord strip. The next phrase's
+// distance in beats lets the entry be seen coming. Phones keep the phrase, its first note, the cue
+// and the loop.
 
 // Beyond this many beats the next phrase is named by its bar.
 const COUNT_BEATS = 8
@@ -234,10 +231,8 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
   )
 }
 
-// The melody's options: the singer's range (read here, so the strip keeps to the phrase, its
-// first note, the loop and the guide), what the notes say, the pitch range shown, and (where the
-// strip has no room for its switch) the guide vocal. Practice defaults, this device. It sits on
-// the paper with the score's ink, and Stage keeps it out, as piano's options do.
+// The melody's options (practice defaults, this device). It sits on the paper with the score's
+// ink, and Stage keeps it out, as piano's options do.
 function MelodyOptions({
   guide,
   range,

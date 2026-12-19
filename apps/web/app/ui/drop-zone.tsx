@@ -3,13 +3,9 @@ import { useId, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 
-// Large file target (27 §3.6, `.drop`): the --panel well with a dashed --edge (≥ 3:1, its only
-// boundary) and the panel radius; dragging turns the edge into a solid 1.5 px ink edge over the
-// --wash (shape, not a shade: dashed becomes solid) and lifts the zone a little. "Drop an audio or
-// video file, or choose a file" plus the formats line. The page can accept drops anywhere; it
-// passes `dragging` so the zone shows the drop state.
-// Picking with the button is the non-drag alternative (WCAG 2.5.7); a click anywhere else on the
-// zone opens the picker too (a pointer shortcut, so the zone is not a second tab stop).
+// Large file target (27 §3.6, `.drop`). Dragging turns the dashed edge solid: shape, not a shade.
+// The page accepts drops anywhere and passes `dragging`. The button is the non-drag alternative
+// (WCAG 2.5.7); a click elsewhere on the zone opens the picker too, so it is not a second tab stop.
 
 type DropZoneProps = {
   prompt: string

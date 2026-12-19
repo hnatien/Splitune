@@ -9,14 +9,9 @@ import { FocusShell } from '../shell/focus-shell'
 /** The waiting text appears only when loading takes longer than this (27 §4). */
 const SLOW_MS = 1000
 
-// Practice loading state (27 §4, 26 §13): the practice screen's own regions as skeletons, so
-// nothing moves when the song arrives. Under the top bar the paper with three systems of staff
-// lines and the key row, then the play deck as it will stand: an island a gutter in from the
-// edges, the song map on top and the controls under it (Play in the middle from 640 px; a status
-// row over two rows of controls on a phone). The deck rises into place here, once, with the screen;
-// the real one then takes its place without moving. `slowText` ("Loading your song…") shows in
-// the paper after 1 s. Its own module (route pending components are not code-split); the page
-// passes the text, so the route's entry chunk doesn't carry the message.
+// Practice loading state (27 §4, 26 §13): the screen's own regions as skeletons, so nothing moves
+// when the song arrives. `slowText` shows after 1 s. Its own module (route pending components are
+// not code-split); the page passes the text, so the route's entry chunk doesn't carry the message.
 export function PracticeLoading({ slowText }: { slowText?: string }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -82,9 +77,8 @@ export function PracticeLoading({ slowText }: { slowText?: string }) {
   )
 }
 
-// The song couldn't be loaded (27 §5.4): what happened in the reason's own words, that it is
-// often the connection and may work on a second try, and what to do: Try again, or back to the
-// library. Inside the focus shell, so its Back stays where it always is.
+// The song couldn't be loaded (27 §5.4): the reason in its own words, that it is often the
+// connection, and what to do. Inside the focus shell, so its Back stays where it always is.
 export function PracticeError({
   title,
   description,

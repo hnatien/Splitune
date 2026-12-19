@@ -11,13 +11,9 @@ import { stepSelection, useFixQueue } from './fix-mode'
 import { EDITOR_SHEET } from './layout'
 import { usePracticeUi } from './practice-store'
 
-// EditorSheet (27 §3.7.2; s47 direction §6): the Fix sections for the bar chosen by tapping a
-// chord or a "?", or by E, J / K or the pedal, on touch layouts. On phones and upright tablets a
-// sheet above the transport, at most 60 % of the height, so the bar being fixed stays in view
-// over it; on a landscape tablet a 400 px side sheet. Neither is modal: the music stays playable
-// and the keys and the pedal keep stepping through the unsure spots while it is open. The head
-// says where the spot sits in the queue, with previous and next, and the sheet has a visible
-// Close as well as its swipe.
+// EditorSheet (27 §3.7.2; s47 direction §6): the Fix sections for the chosen bar on touch layouts.
+// Not modal: the music stays playable and the keys and the pedal keep stepping through the unsure
+// spots while it is open.
 const close = () => usePracticeUi.setState({ editor: null, showOriginal: false })
 
 export function EditorSheet({ side }: { side: boolean }) {

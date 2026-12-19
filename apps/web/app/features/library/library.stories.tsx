@@ -26,12 +26,7 @@ import { libraryQuery, statsQuery, workerStatusQuery } from './queries'
 import { RevisitList } from './revisit-list'
 import { WeekStrip } from './week-strip'
 
-// Library screen states (27 §3.5, §4): the song on the stand (its cover, its waveform as the place
-// to start from, its clip and notes), the week beside the title, Worth a revisit, the songs that
-// can't be played yet as rows, and the rest as covers on a shelf; a cover's picture (the video's
-// still, the waveform round the instrument, the bare groove), the small library with no toolbar,
-// phone and tablet, empty, no results, loading, load error, offline and the worker-offline line, in
-// Dark and Light.
+// Library screen states (27 §3.5, §4), in Dark and Light.
 const meta = {
   title: 'Screens/Library',
   parameters: { layout: 'fullscreen' },

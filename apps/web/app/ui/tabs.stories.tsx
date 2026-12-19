@@ -15,9 +15,8 @@ import {
 } from './story-kit.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.tsx'
 
-// Doc 26 §12.1 `.tabs`, s47 direction §4: one rule, two looks. The selected tab is marked by the
-// ink: a 2 px ink underline in the `line` look (sections of a page or the panel), the 1.5 px ink
-// edge in the compact `pill` look (views of one thing). Never a grey capsule or track.
+// Doc 26 §12.1 `.tabs`, s47 direction §4: one rule, two looks; the ink marks the selected tab.
+// Never a grey capsule or track.
 const meta = { title: 'Base/Tabs', component: Tabs } satisfies Meta<typeof Tabs>
 export default meta
 type Story = StoryObj<typeof meta>

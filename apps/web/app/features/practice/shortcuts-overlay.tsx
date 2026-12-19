@@ -9,11 +9,8 @@ import { useKeys } from './keys-store'
 import { type Action, keysFor, LOOP_BARS, SPEED_KEYS } from './model/keymap'
 import { usePracticeUi } from './practice-store'
 
-// The `?` shortcuts overlay (27 §3.7.4, s47 direction §7), on every layout: every practice key,
-// grouped by what it is for, each row the action in words and its keys as caps (learned pedal
-// keys first), so the list reads as a reference and not as a wall of buttons. Learning a pedal is
-// in Settings → Keyboard & pedal, one link at the foot. Then the keys that work everywhere: the
-// command palette (with single keys off too), this list and undo.
+// The `?` shortcuts overlay (27 §3.7.4, s47 direction §7), on every layout. Each row is the action
+// in words with its keys as caps, so the list reads as a reference and not as a wall of buttons.
 
 type Row = { label: string; keys: string[] }
 

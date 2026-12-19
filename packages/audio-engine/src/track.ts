@@ -1,8 +1,6 @@
-// WebCodecs decoding of a stem file for the decode Workers: Mediabunny demux + AudioDecoder,
-// samples placed on the timeline by timestamp, resampled to the AudioContext rate
-// (docs/specs/11-audio-engine.md §4). AAC priming: FFmpeg's encoder writes an MP4 edit list,
-// which Mediabunny applies (the priming gets negative timestamps); AudioToolbox, which encodes
-// stems on the Mac worker, writes only the iTunes gapless record, applied here.
+// WebCodecs decoding of a stem file for the decode Workers (docs/specs/11-audio-engine.md §4).
+// AAC priming: FFmpeg's encoder writes an MP4 edit list, which Mediabunny applies; AudioToolbox,
+// which encodes stems on the Mac worker, writes only the iTunes gapless record, applied here.
 //
 // A chunk is decoded from a little before it (the decoder's pre-roll) to a little after it and
 // resampled from a margin on both sides, so its frames are the very frames of the whole stem
@@ -120,7 +118,6 @@ function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b)
 }
 
-// Frames [from, from + frames) of the timeline at the context rate as interleaved stereo Int16.
 // `from` must sit on a whole source frame (from × sourceRate / sampleRate an integer), which a
 // chunk start (whole seconds) always does.
 export async function decodeFrames(

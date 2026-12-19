@@ -17,13 +17,10 @@ import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
 import { followLabel, playheadLabel } from './display-options'
 
-// The Display and reading popover's body (Aa, 27 §3.7.4), in three hairline-divided groups:
-// Appearance; Reading (where the screen is, the reading size, the Hyperlegible font); and the
-// notation (unsure marks, with their key U, how the notation follows the music, the playhead and
-// reduced motion). The same controls as Settings → Display & practice, per device and applied at
-// once, so the music behind the popover shows each change (26 §2). Every choice is a row of
-// pills with the ink edge on the chosen one. A stored `stage` shows Dark and the distance it
-// resolved to; the store turns it into `dark` on the next change to either (26 §2).
+// The Display and reading popover's body (Aa, 27 §3.7.4): the same controls as Settings →
+// Display & practice, per device and applied at once, so the music behind shows each change
+// (26 §2). A stored `stage` shows Dark and the distance it resolved to; the store turns it
+// into `dark` on the next change to either (26 §2).
 
 function SwitchRow({
   label,

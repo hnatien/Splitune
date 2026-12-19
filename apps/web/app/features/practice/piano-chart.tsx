@@ -10,12 +10,9 @@ import { chordsInBar } from './model/view-model'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The piano chord chart (V13; 27 §3.7.3 "+ chords" for piano): a lead sheet on paper. Four bars
-// to a line between barlines, each chord written once where it changes, over its beat, then beat
-// slashes. The playhead glides through the bar on the audio clock and the beat's slash darkens
-// under it; while playing, the chart keeps the current line second from the top so the next
-// line (about a second of look-ahead and more) is always in view. Reduced motion steps the
-// playhead by beat and jumps the lines. Bars are buttons: tap A then B loops them.
+// The piano chord chart (V13; 27 §3.7.3 "+ chords" for piano): a lead sheet on paper. While
+// playing, the chart keeps the current line second from the top so the next line is always in
+// view. Reduced motion steps the playhead by beat and jumps the lines.
 
 // Confidence is the edge, never the ink (26 §5): every chord name stays ink.
 const edge: Record<ConfidenceLevel, string> = {

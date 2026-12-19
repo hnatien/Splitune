@@ -18,9 +18,7 @@ import { type MixPreset, MixPresetGroup } from './mix-preset-group.tsx'
 import { StemRow, StemRowSkeleton, StemToggle } from './stem-row.tsx'
 import { BOTH_THEMES, expectTargets, themeFrames } from './story-kit.tsx'
 
-// Doc 26 §12.2, s47 direction §6 (practice--mixer-open): the mix presets as rows with a check,
-// then one row per stem: its colour rule beside its name, M and S as inverted 48 px letter
-// toggles, and the fader with a readout that says the state in words.
+// Doc 26 §12.2, s47 direction §6 (practice--mixer-open): the fader readout says the state in words.
 const meta = { title: 'Kit/Mixer' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

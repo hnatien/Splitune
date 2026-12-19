@@ -3,13 +3,11 @@ import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 // Doc 26 §4.7, §13, s47 direction §3, §7: confirms a key or pedal action within 100 ms with one
-// quiet line naming the source and the action ("Key 4 · Loop bars 5–8", "Right pedal · Play") on
-// --raised with a hairline, for 1.2 s, with a polite announcement. Each press pops it in again.
-// It sits in the flow where the screen puts it (the top bar or the status row), never over the
-// notation, and keeps its box while hidden so nothing moves when it shows. Focus never moves and
-// the line ignores the pointer, except when it carries an action ("Pedal detected? Set it up"):
-// then it stays a little longer and its link can be clicked; keyboard users reach the same place
-// from the top bar's Keyboard & pedal button, so the link isn't a tab stop.
+// quiet line, announced politely. It never sits over the notation and keeps its box while hidden
+// so nothing moves when it shows. Focus never moves and the line ignores the pointer, except when
+// it carries an action ("Pedal detected? Set it up"): then it stays longer and its link can be
+// clicked; keyboard users reach the same place from the top bar's Keyboard & pedal button, so the
+// link isn't a tab stop.
 
 export const PEDAL_HUD_MS = 1200
 const ACTION_HUD_MS = 5000

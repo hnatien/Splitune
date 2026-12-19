@@ -30,20 +30,13 @@ const PianoHands = lazy(() =>
   import('./piano-options').then((module) => ({ default: module.PianoHands })),
 )
 
-// ChordStrip (12 §2, §4): the head of the read deck over the papers that need one (the chord
-// sheet, the lanes, piano's chart and notes; the tab prints its chord names over the staff):
-// "now → next" as type on the paper, with no rule under it. It clips to its own width, so a wide
-// piano keyboard never paints over the tools panel. The current chord follows the clock at the
-// larger reading size with its guitar shape beside it and a line under it that runs out as the
-// next chord comes; the next chords run after it as plain names, confidence by ink, dashed outline
-// and "?" (never colour alone); tap any → editor sheet. At a change the new chord arrives from
-// where Next stood and one more name joins the end of the line (the hand-off, hand-off.ts). Level
-// and capo sit at the strip's end. The names that don't fit fade out at the end, so a cut name
-// doesn't read as a shorter chord; the list's padding keeps focus rings unclipped. Piano gets its
-// own line with the voicing on a keyboard (piano-strip.tsx), except on phones; over its falling
-// notes without chords, only its hands and options. Over vocals' melody the strip follows the
-// phrases instead (phrase-strip.tsx). The page renders the strip only when it has something in
-// it (model/screen.ts).
+// ChordStrip (12 §2, §4): the head of the read deck over the papers that need one; the tab
+// prints its chord names over the staff. It clips to its own width, so a wide piano
+// keyboard never paints over the tools panel. Confidence by ink, dashed outline and "?"
+// (never colour alone). At a change the new chord arrives from where Next stood (the
+// hand-off, hand-off.ts). Names that don't fit fade out so a cut name doesn't read as a
+// shorter chord; the list's padding keeps focus rings unclipped. The page renders the strip
+// only when it has something in it (model/screen.ts).
 
 const AFTER = 6
 

@@ -1,9 +1,8 @@
 import type { AnalysisType } from '@splitune/contracts'
 import type { z } from 'zod'
 
-// The resume token of a browser upload (13 §2 step 5): the upload's ids, the parts S3 already
-// acknowledged with their ETags and — when the browser can store it — the file itself, so a reload
-// mid-transfer continues with the missing parts instead of starting over.
+// The resume token of a browser upload (13 §2 step 5): a reload mid-transfer continues with the
+// missing parts instead of starting over.
 
 export type PendingUpload = {
   uploadId: string

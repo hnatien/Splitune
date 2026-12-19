@@ -10,11 +10,9 @@ export type WeekDay = {
 const practisedOn = (days: WeekDay[]) =>
   m['library.week_label']({ n: String(days.filter((day) => day.minutes > 0).length) })
 
-// This week (27 §3.5, §5.5): a glance beside the page's title, not a panel of its own. The time
-// practised, what it came to (clean passes, the climb on a clip; a figure of nothing is left out)
-// and seven day columns. A practised day is an ink bar whose height grows with its minutes (at
-// least a quarter, so a short day still shows); a day without practice is a short --edge dash.
-// Never a streak count or a missed day. Fed by the progress data (s39, library-progress.tsx).
+// This week (27 §3.5, §5.5): a glance beside the page's title, not a panel of its own. A
+// practised day's bar is at least a quarter high, so a short day still shows. Never a
+// streak count or a missed day. Fed by the progress data (s39, library-progress.tsx).
 export function WeekStrip({
   days,
   total,

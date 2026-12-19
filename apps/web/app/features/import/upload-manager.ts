@@ -12,10 +12,8 @@ import { SplituneUploader, type UploadMeta } from './splitune-uploader'
 import { createUploadDb, type PendingUpload } from './upload-db'
 import { useUploads } from './upload-store'
 
-// Import a file or recording (13 §2): create the song on the learner's own instrument (29 §6: no
-// part is asked for; the analysis works out every part), start the presigned multipart upload, let
-// the caller open the song's waiting screen while the upload continues, then request the analysis
-// when the last part is in. Uploads interrupted by a reload resume from IndexedDB (resumePendingUploads).
+// Import a file or recording (13 §2). No part is asked for (29 §6): the analysis works out
+// every part. Uploads interrupted by a reload resume from IndexedDB (resumePendingUploads).
 
 export type ImportRequest = {
   file: File

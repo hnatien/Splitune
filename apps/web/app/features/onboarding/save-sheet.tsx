@@ -7,12 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/ui/drawer'
 import { type AuthMode, CredentialsForm } from '../auth/sign-in'
 
-// "Save your progress?" (27 §3.3 step 6): after a completed pass, a username and a password create
-// the account (or sign in to an existing one), then /start/saved claims the progress; "Not now"
-// keeps practising. Shown only while playback is stopped, so it never interrupts a pass. A centred
-// dialog from 640 px, a sheet from the bottom on phones. It opens on what is at stake: the song,
-// and the loop, speed and passes made on this device, so the account is asked for after the
-// visitor has something worth keeping, and they can see what it is.
+// "Save your progress?" (27 §3.3 step 6): after a completed pass; "Not now" keeps
+// practising. Shown only while playback is stopped, so it never interrupts a pass. It opens
+// on what is at stake, so the account is asked for after the visitor has something worth
+// keeping.
 
 export const SAVED_PATH = '/start/saved'
 

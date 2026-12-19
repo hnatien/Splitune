@@ -9,9 +9,8 @@ type DrawerContextProps = {
   swipeDirection: NonNullable<DrawerPrimitive.Root.Props['swipeDirection']>
 }
 
-// Sheets (doc 26 §12.1, s47 direction §6): a floating layer like Dialog (--raised, one hairline on
-// the edge that faces the page, the dialog radius on the corners that face it, --elevation-dialog
-// over the --scrim). On the phone the one tools panel is a bottom sheet of this kind.
+// Sheets (doc 26 §12.1, s47 direction §6): a floating layer like Dialog. On the phone the one
+// tools panel is a bottom sheet of this kind.
 const DrawerContext = React.createContext<DrawerContextProps | null>(null)
 
 function useDrawer() {

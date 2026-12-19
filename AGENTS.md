@@ -52,6 +52,9 @@ pnpm check static   # the first half alone: what the pre-merge hook and CI's `st
 - `packages/config` is an empty scaffold that nothing imports.
 - `apps/listening` is a localhost-only rating tool that uses `pg` directly; do not copy that pattern.
 
+## Comments
+- A comment names the spec (`doc 26 §12.1`) and says why, in a line or two. Never restate what the code or its classes already show (sizes, tokens, colours, layout).
+
 ## Git
 - Integration branch is `dev` (there is no `main`). Branch `impl/<NN>-<short-name>` from `dev`, never from another `impl/*` branch.
 - One Conventional Commit subject that says why; no body, no trailers. Stage files by name. Commit docs (`docs/status.md`, `docs/progress-log.md`, specs) with the code they describe.

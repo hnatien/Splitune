@@ -16,13 +16,10 @@ const AnalysisNotice = lazy(() =>
   import('./analysis-notice').then((module) => ({ default: module.AnalysisNotice })),
 )
 
-// Glance view (26 §6.3, 27 §3.7.2): a phone's Chords view, read from the music stand. From the
-// top: a failed analysis and what to do about it, if there is one, then "Now · bar 6.2" over the current chord at the largest reading size with its
-// guitar shape (for piano, its voicing on a keyboard), "Next" over the next chord a size down,
-// and one line for the loop and the speed with "Loop this bar". The current chord rises in when
-// it changes and a long name (or "No chord") shrinks to fit the width (the fit rule, 26 §6.3).
-// Everything stays inside its own region and scrolls there if a large reading size needs it, so
-// nothing runs into the song map or the transport.
+// Glance view (26 §6.3, 27 §3.7.2): a phone's Chords view, read from the music stand. A
+// long name (or "No chord") shrinks to fit the width (the fit rule, 26 §6.3). Everything
+// stays inside its own region and scrolls there if a large reading size needs it, so
+// nothing runs into the song map or transport.
 
 export function GlanceView() {
   const { view, audio, grid, player, tapBar, data, options } = usePractice()

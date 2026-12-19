@@ -13,10 +13,8 @@ import { periodLine, planName } from '../billing/plans'
 import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { usageItems, usedText } from '../settings/usage-settings'
 
-// Usage (the account menu's Usage row): what this period's allowances have used, one row each
-// ("Lite analyses … 1 of 5 used", a bar, "Resets 1 Dec"), then the plan with View plan and, on
-// Free, See Plus. Settings → Usage and Plan hold the full pages. It opens from the account control
-// (under the top bar) and hands focus back to it when it closes.
+// Usage (the account menu's Usage row). Settings → Usage and Plan hold the full pages. Focus goes
+// back to the account control when it closes.
 export function UsagePopover({
   me: initial,
   anchor,

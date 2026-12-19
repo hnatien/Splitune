@@ -15,13 +15,11 @@ import { barAt } from './model/grid'
 import { usePractice } from './practice-context'
 import { useTokens } from './score-theme'
 
-// Drums' Grid view (step 25, 21 V5): the hits of the chosen level in lanes on the beat grid, named
-// down the left as on a drum staff (cymbals and hi-hat at the top, kick at the bottom), scrolling
-// past a fixed playhead on the transport clock. Two bars are in view; with reduced motion the grid
-// turns two bars at a time and only the playhead moves. Kit-piece guesses and medium or low hits
-// are hollow and dashed, low ones also carry "?" (26 §5). A click on the grid loops bars like a tap
-// on the chart (A then B); the loop panel and the practice keys do the same from the keyboard.
-// Loads on its own when shown, outside the route's JS budget (12 §10).
+// Drums' Grid view (step 25, 21 V5): hits in lanes on the beat grid, scrolling past a fixed
+// playhead on the transport clock. Kit-piece guesses and medium or low hits are hollow and
+// dashed, low ones also carry "?" (26 §5). The loop panel and the practice keys do from the
+// keyboard what a click does. Loads on its own when shown, outside the route's JS budget
+// (12 §10).
 
 const BARS_IN_VIEW = 2
 

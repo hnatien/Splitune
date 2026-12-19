@@ -9,9 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { type Caller, caller, createTestApi, sha256Hex, signIn } from './helpers.ts'
 
-// Example songs (13 §1): visitors list them and get signed URLs for their documents and stems
-// without a session; a signed-in user claims one with the progress their device kept, and a
-// replay of the claim changes nothing. Product events (16 §2) from visitors and users.
+// Example songs (13 §1) and product events (16 §2).
 
 const FIXTURES = join(import.meta.dirname, '../../../packages/contracts/fixtures')
 const BUILD = '20261022T153000Z'

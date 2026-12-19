@@ -2,10 +2,7 @@ import { type Instrument, instrumentProfile } from '@splitune/contracts'
 import type { z } from 'zod'
 import { isPhone, type PracticeLayout } from '../layout'
 
-// What the practice screen shows (12 §2–3, 27 §3.7): from the layers that exist, the learner's
-// choices and the summary's recommendation to the paper's renderer, the view switch, the
-// chords-only banner and the chord strip. Pure, so every combination is a table test; the
-// components only render the answer.
+// What the practice screen shows (12 §2–3, 27 §3.7). Pure, so every combination is a table test.
 
 export interface Layers {
   beats: boolean

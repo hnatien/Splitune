@@ -40,15 +40,10 @@ const titleOf = (file: File) =>
 /** What stops a submit, so it can say so beside the cause and move focus there. */
 type Problem = 'no_file' | 'file' | 'duplicate' | 'link' | 'no_recording' | 'allowance'
 
-// Add song (27 §3.6; AddSong and Phone-Add): one 640 px column over the library, a full-screen
-// sheet on phones. The title with its one promise ("It opens right away"), File · Link · Record
-// as compact tabs (the last one used remembered; focus starts on the chosen tab), the source,
-// then Your part and Analysis under a hairline. The tabs stay put above the body, one scrolling
-// column whose parts keep their own height, so nothing in a tab can draw over the part rows and a
-// scroll to what a submit points at never takes the tabs out of view. The primary is never
-// disabled in advance: pressed too early it says what is missing beside it and moves focus there.
-// It opens Practice at once while the upload and the analysis carry on (27 §2 "Add a file"), and
-// an upload keeps going after the dialog closes.
+// Add song (27 §3.6; AddSong and Phone-Add). The tabs stay above the scrolling body so a scroll
+// to what a submit points at never hides them. The primary is never disabled in advance: pressed
+// too early it says what is missing and moves focus there. It opens Practice at once (27 §2
+// "Add a file"); an upload keeps going after the dialog closes.
 export default function AddSongDialog({
   me,
   tab: requested,

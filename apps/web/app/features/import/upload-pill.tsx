@@ -6,8 +6,7 @@ import { Status } from '@/ui/status'
 import { uploadPercent, useUploads } from './upload-store'
 
 // "Uploading 42 %" (27 §3.6 primary action): uploads continue in the background while the learner
-// practises; the shells show the newest unfinished one as a quiet link to its song, its state a
-// glyph and words (a ring that fills, or a struck cloud while it waits for the connection).
+// practises.
 export function UploadPill() {
   const item = useUploads((state) =>
     Object.values(state.items).find(

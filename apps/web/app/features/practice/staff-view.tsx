@@ -16,11 +16,8 @@ const AlphaTabView = lazy(() =>
   import('@splitune/notation/view').then((view) => ({ default: view.AlphaTabView })),
 )
 
-// The Staff view, drawn by the tab's alphaTab view so the cursor, current bar, loop shading, bar
-// taps and confidence marks behave the same. Piano (21 V4, ux/music-display-ui "upgrade path to
-// staff notation"): the transcribed notes on a grand staff, right hand on the treble staff and left
-// on the bass, in the song's key. Drums (step 25): the hits of the chosen level on a drum staff
-// (hands stems up, feet stems down, flams as grace notes). Loads on its own when shown, with
+// The Staff view, drawn by the tab's alphaTab view so the cursor, loop shading, bar taps and
+// confidence marks behave the same (piano: 21 V4; drums: step 25). Loads on its own, with
 // alphaTab, outside the route's JS budget (12 §10).
 
 export function StaffView({

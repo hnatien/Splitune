@@ -13,11 +13,10 @@ import { handsLabel as handsName } from './display-options'
 import { usePractice } from './practice-context'
 import { useWaitAvailability } from './wait-availability'
 
-// Piano options at the strip's end, in place of guitar's level and capo: the level (piano's levels
-// from its profile, recomputed in the Worker: "Simple" is the melody over block chords with the
-// chart's chords as triads, V13), the voicing and the hands the keyboard shows (practice defaults,
-// this device). Without chords the voicing has nothing to change, so the level and hands remain. One button names the voicing and the level, or the hands (icon only in
-// a narrow strip); it sits on the paper with the score's ink, and Stage keeps it out.
+// Piano options at the strip's end, in place of guitar's level and capo (practice defaults, this
+// device). "Simple" is the melody over block chords with the chart's chords as triads (V13).
+// Without chords the voicing has nothing to change, so the level and hands remain. It sits on the
+// paper with the score's ink, and Stage keeps it out.
 
 const PIANO = instrumentProfile('piano')
 const LEVEL_LABEL: Partial<Record<(typeof PIANO.levels)[number], () => string>> = {
@@ -119,9 +118,8 @@ export function PianoOptions({
   )
 }
 
-// Piano's Hands (27 §3.7.5): Both · Left · Right, at the head of the falling notes they change;
-// the other hand is drawn at 45 %, the audio is unchanged. One hand at a time is how a piano part
-// is learned, so it stays one press away, beside the paper and out of the top bar.
+// Piano's Hands (27 §3.7.5). One hand at a time is how a piano part is learned, so it stays one
+// press away, beside the paper and out of the top bar.
 export function PianoHands({ className }: { className?: string }) {
   const hands = usePracticeDefaults((s) => s.pianoHands)
   const update = usePracticeDefaults((s) => s.update)

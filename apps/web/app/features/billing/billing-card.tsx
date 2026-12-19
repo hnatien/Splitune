@@ -1,10 +1,8 @@
 import type * as React from 'react'
 import { useId } from 'react'
 
-// The plan block of mock checkout and the mock portal (27 §3.10): the plan as an h2, its price (or
-// renewal line) large and a muted note, then the block's own content and actions. One column with
-// space between its parts and no rules or box around them (s47 direction §1: whitespace before
-// rules).
+// The plan block of mock checkout and the mock portal (27 §3.10). No rules or box around its
+// parts (s47 direction §1: whitespace before rules).
 export function BillingCard({
   title,
   price,

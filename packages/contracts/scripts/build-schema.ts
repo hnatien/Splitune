@@ -1,9 +1,6 @@
-// Emits JSON Schema for every registered contract (run with `pnpm --filter contracts build`):
-// - schema/contracts.json: all named types under $defs; services/ml generates Pydantic models from it
-//   (and its SCHEMA_VERSION and PIPELINE_PROTOCOL constants from the x- fields)
-// - schema/<Type>.json: one self-contained schema per top-level document
-// - schema/notes-stages.json: the notes stages services/ml registers (src/instruments.ts)
-// Pass `--out <dir>` to write somewhere else (used by `pnpm contracts:check`).
+// Emits JSON Schema for every registered contract (`pnpm --filter contracts build`; `--out <dir>`
+// writes elsewhere, used by `pnpm contracts:check`). services/ml generates Pydantic models from
+// schema/contracts.json, including its SCHEMA_VERSION and PIPELINE_PROTOCOL from the x- fields.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'

@@ -2,16 +2,11 @@ import { useEffect, useRef } from 'react'
 import { type FretNote, noteGroups, rowAt, stringRows } from './fretboard.ts'
 
 // Guitar and bass Notes lanes (21 V4, step 18b; ux/music-display-ui: tab is the guitar
-// convention): one lane per string in tab order (string 1 on top), the part moving right to left
-// onto the hit line at the left edge, where the FretboardDiagram's neck continues the strings.
-// Every note carries its fret number at the reading size; a strum is one stacked shape with a
-// rule through it; chord names and bar numbers sit over the bar lines as on the tab; sustain is a tail. The
-// instrument's hue tints the notes and draws the tails; the ink outline carries the contrast, and
-// strings differ by position, never colour (26 §4.4). Uncertain notes stay untinted with the score's
-// dashed outline, low ones a "?" (26 §5); a note moved by octaves carries 8va/8vb. Drawn on a canvas from
-// the clock every frame (12 §3: the display never owns the clock); a loop's next pass is drawn
-// past its end, so the wrap never blanks; with reduced motion the lanes hold still for a page and
-// only the playhead moves.
+// convention). Strings differ by position, never colour (26 §4.4); the ink outline carries the
+// contrast. Uncertain notes stay untinted with the score's dashed outline, low ones a "?" (26 §5).
+// Drawn on a canvas from the clock every frame (12 §3: the display never owns the clock); a loop's
+// next pass is drawn past its end, so the wrap never blanks; with reduced motion the lanes hold
+// still for a page and only the playhead moves.
 
 export interface GuitarRollTheme {
   family: string

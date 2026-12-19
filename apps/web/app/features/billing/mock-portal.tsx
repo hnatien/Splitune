@@ -22,13 +22,10 @@ import {
   useRefreshMe,
 } from './plans'
 
-// Mock portal (27 §3.10, 25 §2), laid out like mock checkout: the plan (Plus or Ultra) and its
-// renewal date; cancel at period end in one tap with a confirmation line (no "are you sure" loop),
-// resume, switch monthly ↔ yearly inside the plan, then the simulations apart from them under their own heading. Every button
-// goes through the provider's webhook. Cancelling is an outline button, not the page's filled
-// one: only Resume, the action a cancelling subscriber came for, is filled. A failed payment is
-// shown with the warning glyph, never the success one, and the confirmation line takes focus so
-// a keyboard user lands on what just happened.
+// Mock portal (27 §3.10, 25 §2), laid out like mock checkout; every button goes through the
+// provider's webhook. Only Resume, the action a cancelling subscriber came for, is filled. A failed
+// payment never shows the success glyph, and the confirmation line takes focus so a keyboard user
+// lands on what just happened.
 
 function confirmation(action: PortalAction, me: MeData): { tone: StatusTone; text: string } {
   const end = me.subscription?.current_period_end

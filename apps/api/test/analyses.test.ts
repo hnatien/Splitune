@@ -15,9 +15,8 @@ import {
   userIdOf,
 } from './helpers.ts'
 
-// Orchestration without workers: the graphs POST /v1/analyses, rerun and import-url enqueue, the
-// SSE stream over job_events, worker presence and artefact URLs. test/pipeline.test.ts runs the
-// graphs through the real (mock-mode) workers.
+// Orchestration without workers; test/pipeline.test.ts runs the graphs through the real
+// (mock-mode) workers.
 
 const api = createTestApi()
 const sql = (text: string, values: unknown[] = []) => api.db.$client.query(text, values)

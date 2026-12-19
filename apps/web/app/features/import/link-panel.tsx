@@ -16,10 +16,8 @@ export const isImportableUrl = (url: string) => HttpUrl.safeParse(url.trim()).su
 /** The link field's id prefix, so a submit with a bad link can move focus to the field. */
 export const LINK_FIELD_ID = 'add-song-link'
 
-// Link tab (27 §3.6, 25 §4): paste a video or song link; the Mac downloads it and analyses it.
-// The link is checked when the field is left and when the learner submits (`checked`), and a bad
-// one says what to enter under the field with an icon (WCAG 3.3.1); submit is never disabled in
-// advance. "Also download the video" says what it costs.
+// Link tab (27 §3.6, 25 §4): the Mac downloads the link and analyses it. Submit is never disabled
+// in advance; a bad link says what to enter under the field with an icon (WCAG 3.3.1).
 export function LinkPanel({
   value,
   onChange,

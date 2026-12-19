@@ -1,9 +1,5 @@
-// Streamed stems (docs/specs/11-audio-engine.md §4): the main thread decides which chunks of
-// each stem the worklet holds — a window ahead of the playhead that follows loop wraps, a little
-// behind it, the region a seek is going to and the last loop — asks the stem's source for the
-// missing ones and frees the rest. The worklet never plays a chunk it doesn't have: it waits
-// (transport 'waiting') until the chunk arrives, so a slow decode delays sound but never
-// misplaces it.
+// Streamed stems (docs/specs/11-audio-engine.md §4). The worklet never plays a chunk it doesn't
+// have: it waits (transport 'waiting'), so a slow decode delays sound but never misplaces it.
 import type { Command } from './protocol.ts'
 
 // Decoded PCM of one stem, a chunk at a time (decode.ts `openStem`).

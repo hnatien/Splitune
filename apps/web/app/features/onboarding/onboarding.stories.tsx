@@ -15,13 +15,9 @@ import { OnboardingPage, type StartSearch } from './onboarding-page'
 import { SaveSheet } from './save-sheet'
 import { SavedPage } from './saved-page'
 
-// Onboarding (27 §3.3): /start as one configure page (what you play as tiles, how long as a
-// segmented control, both with defaults; the chosen song as a card on the dark stage with the
-// other songs under it; a song of one's own; the one primary action in a floating glass capsule;
-// all of it on one screen that doesn't scroll, from a 375 px phone to a wide screen),
-// the guide's coach card over the example's practice screen (only once the part is ready to play),
-// the "Save your progress?" dialog (a sheet on phones) and the page it lands on once signed in.
-// Each in Dark and Light, on a phone and a wide screen. Nothing reaches the network.
+// Onboarding (27 §3.3): /start, the guide's coach card, the "Save your progress?" dialog
+// and the page it lands on, each in Dark and Light, on a phone and a wide screen. Nothing
+// reaches the network.
 const meta = { title: 'Screens/Onboarding', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

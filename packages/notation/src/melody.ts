@@ -1,6 +1,5 @@
-// Geometry of the vocal Melody view (step 18c), shared by the MelodyRoll canvas and the page:
-// which pitches are in view, where the now line sits and which phrase a time belongs to. Pure, so
-// it's tested without a canvas.
+// Geometry of the vocal Melody view (step 18c), shared by the MelodyRoll canvas and the page.
+// Pure, so it's tested without a canvas.
 
 export type MelodyBand = 'high' | 'medium' | 'low'
 

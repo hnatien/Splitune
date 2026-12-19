@@ -1,8 +1,6 @@
-// Railway project `splitune`, environment production (25-personal-mode.md §1, §6): one `app`
-// service (web + API, sleeps when idle) and Postgres. No mail server: sign-in is a username and a
-// password, and Hobby blocks outbound SMTP anyway. Review with
-// `railway config plan --file infra/railway/railway.ts` and apply only what was approved; the
-// generated *.up.railway.app domains are added with `railway domain` (never written here).
+// Railway project `splitune`, production (25-personal-mode.md §1, §6). No mail server: Hobby blocks
+// outbound SMTP. Review with `railway config plan --file infra/railway/railway.ts` and apply only
+// what was approved; *.up.railway.app domains are added with `railway domain` (never written here).
 // Secrets are set with `railway variable set … --stdin` and kept by preserve().
 import { defineRailway, github, postgres, preserve, project, service } from 'railway/iac'
 

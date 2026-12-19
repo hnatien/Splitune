@@ -42,23 +42,10 @@ const VolumePanel = lazy(() =>
   import('./volume-panel').then((module) => ({ default: module.VolumePanel })),
 )
 
-// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): the controls of the play deck, the one island at the
-// bottom of the practice screen (practice-page.tsx puts the song map over it). Nothing arriving
-// ever moves it.
-//
-// Wide (fine pointers, tablets in landscape): one 72 px row in three zones. Left: the loop, one
-// capsule. With no loop it offers the loop itself, 1, 2, 4 or 8 bars from the bar that is playing,
-// one press each (the keys 1, 2, 4 and 8 do the same); with a loop it is the toggle and the loop
-// line, which opens the Loop tab. After a looped pass the pass prompt takes this place, so it
-// never covers the music. Centre: From the top, Previous bar, Play (the one filled control on the
-// screen, 64 px) and Next bar, Play in the middle of the deck from 1280 px. Right: the speed
-// capsule, then the quiet helpers (Count-in, Click, Tools, the volume), which recede while the
-// song plays untouched.
-//
-// Phones and screens under 1024 px: a status row (the loop line or the pass prompt, with the
-// loop lengths while there is no loop) over two rows, loop · count-in · speed and Tools · previous
-// · Play · next · from the top (with the click and the volume where there is room). Every
-// control keeps its own 48 px target and nothing wraps or overflows at 375 px.
+// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): the play deck's controls, the one island at the
+// bottom of the practice screen. Nothing arriving ever moves it. After a looped pass the pass
+// prompt takes the loop capsule's place, so it never covers the music. Every control keeps its
+// own 48 px target and nothing wraps or overflows at 375 px.
 
 export const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
@@ -114,9 +101,8 @@ export function useLoopPill(): { state: LoopState; text: string; detail?: string
   }
 }
 
-// The position, at the two ends of the song map as a player prints it: bar and beat of the song's
-// bars before it, the clock of the song's length after it. Each is written straight into its
-// readout once per frame when its text changes (no re-render, no layout read).
+// Each readout is written straight into its element once per frame when its text changes (no
+// re-render, no layout read).
 export function Position({ part, className }: { part: 'bars' | 'time'; className?: string }) {
   const { audio, grid, data } = usePractice()
   const main = useRef<HTMLSpanElement>(null)
@@ -429,9 +415,8 @@ function LoopControl({ ready }: { ready: boolean }) {
   )
 }
 
-// The key and pedal confirmation (26 §13), beside the music on every layout and never over it:
-// on the wide transport it sits on the key row just above the bar, on a phone at the end of the
-// status row. It shows for 1.2 s and ignores the pointer, so what is under it still takes a press.
+// The key and pedal confirmation (26 §13), beside the music on every layout and never over it.
+// It ignores the pointer, so what is under it still takes a press.
 function Hud({ className }: { className?: string }) {
   const hud = usePracticeUi((s) => s.hud)
   return (

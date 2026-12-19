@@ -1,12 +1,9 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react'
 
-// The hand-off (26 §10): at a chord change every name on the chord line travels from where it
-// stood to where it now stands. Next becomes Now by gliding to Now's place and growing to its
-// size; the names behind it close up; a name that was not on the line fades in at its end; and
-// the chord that was Now fades out where it stood. The line is measured once per change (never
-// per frame) and the moves are transforms, so nothing is laid out while it plays. Durations and
-// curves are the tokens, read from the line, so reduced motion (every duration 0) makes it
-// instant.
+// The hand-off (26 §10): at a chord change every name on the chord line travels from where it stood
+// to where it now stands. The line is measured once per change (never per frame) and the moves are
+// transforms, so nothing is laid out while it plays. Durations and curves are the tokens, read from
+// the line, so reduced motion (every duration 0) makes it instant.
 //
 // A name takes part by carrying `data-chord` (the chord's id) on an inline-flex or inline-block
 // box; the one that is Now also carries `data-chord-now`.

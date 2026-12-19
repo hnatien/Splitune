@@ -8,10 +8,9 @@ import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 import { useVideoUrl } from './video-url'
 
-// VideoPane (12 §2, 13 §6a): a URL import's downloaded video, muted (the stems are the sound),
-// slaved to the master clock — rate = engine rate, re-seek on a loop wrap or drift over 80 ms,
-// ±2 % nudges below that. The tab is the hero, so the video is a small player floating over the
-// paper's corner, opened from the status bar; it can grow, shrink and close.
+// VideoPane (12 §2, 13 §6a): muted (the stems are the sound), slaved to the master clock —
+// re-seek on a loop wrap or drift over 80 ms, ±2 % nudges below that. The tab is the hero, so
+// the video is a small floating player.
 
 const CHECK_MS = 100
 

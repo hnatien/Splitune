@@ -22,9 +22,8 @@ const TICKS = 72
 const INNER = 19
 const REACH = 24
 
-// A song with no picture of its own gets one from its sound: the waveform wrapped once around a
-// record's label, clockwise from the top, in the ink as far as the learner got. The label carries
-// the instrument. A song never decoded on any device has the bare groove.
+// A song with no picture of its own gets one from its sound; a song never decoded on any device has
+// the bare groove.
 function Groove({ song }: { song: CoverSong }) {
   const Instrument = INSTRUMENT_ICON[song.instrument]
   const levels = song.waveform ? resample(song.waveform, TICKS) : null
@@ -74,10 +73,8 @@ function Label({ instrument }: { instrument: CoverSong['instrument'] }) {
   )
 }
 
-// The video's still, cut to the square in its middle: for an album upload that is the sleeve
-// itself, without the bars the video site pads it with. The small still is always there and
-// shows at once; the sharp one fades in over it where the screen can tell (`sharp`, or a dense
-// display), and is left out when the video has none.
+// The video's still, cut to the square in its middle: for an album upload that is the
+// sleeve itself, without the bars the video site pads it with.
 function Still({
   videoId,
   sharp,
@@ -141,9 +138,8 @@ export function useStill(song: Pick<Song, 'source_url'>) {
   return { still: videoId === gone ? null : videoId, setGone }
 }
 
-// A song's cover (27 §3.5): a square, always, so the library reads as a shelf of records. It is
-// the one place the app shows colour it did not choose, and colour means the song is playable:
-// `waiting` draws it in grey. Decorative; the words beside it say what it stands for.
+// A song's cover (27 §3.5): the one place the app shows colour it did not choose, and colour means
+// the song is playable: `waiting` draws it in grey. Decorative; the words beside it say what it is.
 export function SongCover({
   song,
   sharp = false,

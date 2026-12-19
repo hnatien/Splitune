@@ -13,9 +13,8 @@ import { statsQuery, workerStatusQuery } from '../library/queries'
 import { analysis, detail, ME, STATS, WORKER_ONLINE } from '../story-fixtures'
 import type { FetchAudio } from './practice-context'
 
-// Story data for the practice screen (Screens/Practice, Screens/Onboarding): the contracts'
-// 8-bar Am–F–C–G fixture as a song whose artefacts land kind by kind, and a generated tone for
-// its audio. Nothing reaches the network.
+// Story data for the practice screen (Screens/Practice, Screens/Onboarding). Nothing reaches the
+// network.
 
 export type Kind =
   | 'beats'
@@ -154,9 +153,8 @@ const PIANO_SEGMENTS: [string, number, number, number][] = [
   ['F:min7', BAR(6), BAR(7), 0.9],
   ['G#:maj', BAR(7), 20.5, 0.9],
 ]
-// The piano part over those chords, as notes.piano: the left hand's bass on beats 1 and 3, the
-// right hand's chord on each half bar, a melody over the N.C. bar and bar 4. The unsure B♭7 half
-// bar is low confidence, the G♯m7 one medium.
+// The piano part over those chords, as notes.piano. The unsure B♭7 half bar is low confidence,
+// the G♯m7 one medium.
 type PianoBeat = [bar: number, beat: number, beats: number, pitches: number[], confidence?: number]
 const PIANO_PART: PianoBeat[] = [
   [0, 0, 1, [67]],
@@ -222,9 +220,7 @@ export const PIANO_WAIT_NOTES = {
     })),
   ),
 }
-// Guitar and bass parts for Notes (step 18b) on the same grid, as notes.guitar / notes.bass: the
-// fixture's chords strummed (a strum's strings 6 ms apart, low to high), a line that climbs to the
-// 7th–12th frets and comes back (position shifts), and a root-and-fifth bass line.
+// Guitar and bass parts for Notes (step 18b) on the same grid, as notes.guitar / notes.bass.
 type Part = [bar: number, beat: number, beats: number, pitches: number[], confidence?: number]
 const partNotes = (instrument: 'guitar' | 'bass', part: Part[], strum = 0) => ({
   ...notes,
@@ -378,10 +374,8 @@ export const BASS_LINE = partNotes(
   ]),
 )
 
-// A sung line for vocals' Melody (step 18c) on the same grid, in the fixture's A minor, as
-// notes.vocals: four phrases a bar and a half long with a rest between, the third singing the
-// first again (A, B, A′, C), sung a little off the beat as voices are. The third phrase has a
-// medium-confidence note and the last a low one (an octave slip).
+// A sung line for vocals' Melody (step 18c) in the fixture's A minor, as notes.vocals: four phrases
+// (A, B, A′, C), sung a little off the beat as voices are.
 type Sung = [pitch: number, beats: number, confidence?: number]
 const VOCAL_PHRASES: [bar: number, beat: number, Sung[]][] = [
   [
@@ -550,11 +544,8 @@ const SONG_STATS: typeof STATS = {
   ],
 }
 
-// A drum part on the same 8 bars, as notes.drums from a 5-class transcriber: kick on 1 and 3, snare
-// on 2 and 4, closed hi-hat eighths, a crash on bar 1, a fill (snare, then toms down the kit) in
-// bars 4 and 8, a snare flam in bar 6. Hi-hat, tom and cymbal pieces are guesses (`approximate`);
-// two snare hits are unsure (low) and a few hi-hats probable (medium). With `swing`, bars 5–6 swing
-// their eighths.
+// A drum part on the same 8 bars, as notes.drums from a 5-class transcriber. Hi-hat, tom and
+// cymbal pieces are guesses (`approximate`).
 const drumHits = (swing: boolean) => {
   const rows: [gm: number, t: number, confidence?: number][] = []
   for (let bar = 0; bar < 8; bar++) {

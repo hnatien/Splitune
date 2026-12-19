@@ -18,18 +18,10 @@ import { type FetchAudio, PracticeSession, usePractice } from './practice-contex
 import { PracticeLoading } from './practice-loading'
 import { showHud, usePracticeUi } from './practice-store'
 
-// Edit (27 §3.8; s47 direction §7): the full editor, reached from Fix → "Open full editor". Fix
-// mode on a page of its own: the notation, wide, and the one panel built from the Fix sections
-// (the spot header, the chord and note sections, the beat fixes, Your edits with Revert), with the
-// Fixing line, Undo / Redo and Done in the top bar beside Hear original, the key line under the
-// notation and the Fix dock below. Below 1024 px the panel sits under the notation instead of
-// beside it. Keyboard-first, with the practice key map and this device's learned pedal keys: J / K
-// and the pedal step through the unsure spots, Y accepts the suggested fix, ← / → select the
-// previous / next note, Delete removes it, Space plays the selected bars, `,` / `.` change the fix
-// speed, ⌘/Ctrl Z undoes and Shift redoes. Esc first lets go of the selected note, then leaves.
+// Edit (27 §3.8; s47 direction §7): the full editor, reached from Fix → "Open full editor".
 // Touch devices go to Practice, where the editor sheet does the same. So does a song whose
-// analysis has not finished (29 §6): its route is the waiting screen, and nothing of practice (the
-// audio engine, an artefact request) is mounted here before then.
+// analysis has not finished (29 §6): its route is the waiting screen, and nothing of
+// practice (the audio engine, an artefact request) is mounted here before then.
 
 export function EditPage({ songId, fetchAudio }: { songId: string; fetchAudio?: FetchAudio }) {
   const coarse = useMediaQuery('(pointer: coarse)', false)

@@ -17,12 +17,9 @@ import { noteName } from './model/view-model'
 import { usePractice } from './practice-context'
 import { readPianoRollTheme, useTokens } from './score-theme'
 
-// Piano's Notes view (21 V4; ux/music-display-ui "keep the roll aligned to the keys"): the
-// transcribed notes fall onto a keyboard that lights the keys sounding now, hands by lightness
-// and L/R. Two bars are in view above the keyboard, a bar of look-ahead at least (12 §3); with
-// reduced motion the roll turns a bar at a time and only the playhead moves. A click on the roll
-// loops bars like a tap on the chart (A then B); the loop panel does the same from the keyboard.
-// Loads on its own when shown, outside the route's JS budget (12 §10).
+// Piano's Notes view (21 V4; ux/music-display-ui "keep the roll aligned to the keys"). Two bars are
+// in view, a bar of look-ahead at least (12 §3); with reduced motion the roll turns a bar at a
+// time. Loads on its own when shown, outside the route's JS budget (12 §10).
 
 const BARS_IN_VIEW = 2
 // The keyboard's height in px, a share of its width, so a wide roll keeps most of the paper, and

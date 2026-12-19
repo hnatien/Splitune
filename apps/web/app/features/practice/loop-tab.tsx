@@ -29,13 +29,8 @@ import type { RestBetween } from './model/player-machine'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The Loop tab (27 §3.7.4; s47 direction §3, §7): the loop's bars with its best clean pass and
-// the loop switch (L); Bars (From / To steppers, the length 1 · 2 · 4 · 8 with ÷2 and ×2, moving
-// the loop by its own length with Shift ← / →, "Fine-tune edges" by sixteenths); the Speed ladder
-// (ladder-card.tsx; only with `v1.speed_trainer` on); Between repeats (rest, count-in with I, and
-// "Ask how each pass went", answered with C / N or the pedal); Saved clips as hairline rows, the
-// one playing marked by the ink edge, with Rename and Delete in its ⋯ menu; Clear loop. Sections
-// are set apart by hairlines, never boxed. Before the beat is found it says what it waits for.
+// The Loop tab (27 §3.7.4; s47 direction §3, §7). Sections are set apart by hairlines, never
+// boxed. The Speed ladder shows only with `v1.speed_trainer` on (ladder-card.tsx).
 
 type Clip = z.infer<typeof LoopClip>
 
@@ -405,9 +400,7 @@ function BetweenRepeats({ loop }: { loop: LoopRange }) {
   )
 }
 
-// Saved clips (27 §3.7.4): "Save this loop" names the loop being played; each named clip is a
-// hairline row (name, "bars 25–28 · best 80 %") that loops it as it was left, the one playing
-// marked by the ink edge, with Rename and Delete in its ⋯ menu.
+// Saved clips (27 §3.7.4): a clip loops as it was left.
 function SavedClips() {
   const practice = usePractice()
   const queryClient = useQueryClient()

@@ -15,24 +15,11 @@ import { INSTRUMENT_ICON } from '../library/instrument-icon'
 import { type CoverSong, SongCover } from '../library/song-cover'
 import { isMerged, type LaneState, type Span } from './model/arrival'
 
-// A song arrives (27 §3.7.3, §3.7.8, 29 §6): the song's route from the moment it is added until
-// the learner is practising their part. One screen in two modes, so what was watched while
-// waiting is what is chosen from.
-//
-// Analysing: the song (its cover, grey until it can be played, its title and the facts found so
-// far), the step being worked on in words with the time left over the one ink bar, and the lanes.
-// The song starts as one ink line. When separation starts the line comes apart into a lane per
-// instrument, each in its stem's colour; a lane then draws where its instrument plays (hollow
-// while it is being written down, filled when it is ready), and a part the song doesn't have says
-// so. Nothing here can be played: no transport, notation or audio.
-//
-// Choosing: the same lanes are the parts, as radio rows. Each says what it opens on and how sure
-// the notes are, and can be heard on its own first; the learner's instrument is chosen already,
-// and the page's one ink pill names what it starts ("Practise guitar").
-//
-// Motion marks changes only: a page opened part-way shows what is already there without
-// replaying it. Every duration is a token, so reduced motion makes each change instant and
-// stills the lines (styles.css, "A song arrives").
+// A song arrives (27 §3.7.3, §3.7.8, 29 §6): the song's route from the moment it is added
+// until the learner is practising. One screen in two modes, so what was watched while
+// waiting is what is chosen from. Nothing here can be played. Motion marks changes only: a
+// page opened part-way shows what is already there. Every duration is a token, so reduced
+// motion makes each change instant (styles.css, "A song arrives").
 
 export interface ArrivalLane {
   instrument: InstrumentName

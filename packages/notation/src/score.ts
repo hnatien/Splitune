@@ -68,10 +68,9 @@ const RHYTHM = [
   alphaTab.model.BeatSubElement.GuitarTabTuplet,
 ]
 
-// Confidence ink per note via NoteStyle (26 §5): fret number and notehead, in the token colours
-// (readColor → Color.fromJson). Every level keeps ≥4.5:1, so the ink alone never hides a digit;
-// edited notes take `--edited` (with the overlay's underline). The tab's rhythm stems and beams
-// take the faint colour per beat (BeatStyle), never CSS on alphaTab's SVG.
+// Confidence ink per note via NoteStyle (26 §5). Every level keeps ≥4.5:1, so the ink alone never
+// hides a digit. Stems and beams take the faint colour per beat (BeatStyle), never CSS on
+// alphaTab's SVG.
 export function applyInk(
   score: alphaTab.model.Score,
   noteMap: readonly NoteRef[],

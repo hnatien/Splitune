@@ -13,11 +13,8 @@ import { progressQuery } from './progress-data'
 import { useWeeklyGoal } from './progress-goal'
 import { climb, type StorySession, storyProgress } from './progress-story-data'
 
-// The Progress tab (27 §3.7.4, Practice-Piano.dc.html; s39) on the practice screen with the song's
-// clip "Chorus riff" (bars 5–6) selected: 1 session, 9 sessions, 30 days, no clean pass yet, no
-// clip selected, the Warm up chip and the Weekly goal, at 1200 (the runner's default), 1440 and
-// 1180, in Dark and Light and with increased contrast. Sessions are placed relative to the run's
-// own clock, so "Today" is today.
+// The Progress tab (27 §3.7.4, Practice-Piano.dc.html; s39). Sessions are placed relative to the
+// run's own clock, so "Today" is today.
 const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',

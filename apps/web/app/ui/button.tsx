@@ -4,12 +4,9 @@ import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/ui/spinner'
 
-// Doc 26 §12.1. Every button is a pill. Each size paints its face (`--face` tall) and pads the
-// border box out to the target with a transparent border (§8: 44 browse, 48 practice density); the
-// edge is an inset ring on the face and focus sits 2 px off the face. One `primary` per view: the
-// ink itself. `outline` is the everyday button, `quiet` the one that recedes into the chrome, and
-// `selected` an "on" state drawn as the 1.5 px ink edge (never a grey fill). Disabled keeps a
-// ≥ 3:1 edge and faint text on no fill, never an opacity fade.
+// Doc 26 §12.1. Each size pads the border box out to the target with a transparent border (§8:
+// 44 browse, 48 practice density). One `primary` per view. Disabled keeps a ≥ 3:1 edge and faint
+// text on no fill, never an opacity fade.
 const buttonStyles = cva(
   "group/button relative inline-flex shrink-0 items-center justify-center gap-2 rounded-full border-(length:--pad) border-transparent bg-clip-padding font-medium whitespace-nowrap inset-ring transition-[color,background-color,box-shadow,transform] duration-(--duration-fast) ease-standard select-none [--pad:calc((max(var(--control-size),var(--face))-var(--face))/2)] focus-visible:outline-offset-[calc(2px-var(--pad))] active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:not-data-loading:bg-transparent disabled:not-data-loading:text-faint-foreground disabled:not-data-loading:inset-ring-transparent disabled:not-data-loading:outline-1 disabled:not-data-loading:-outline-offset-(--pad) disabled:not-data-loading:outline-dashed disabled:not-data-loading:outline-edge aria-disabled:pointer-events-none aria-disabled:not-data-loading:bg-transparent aria-disabled:not-data-loading:text-faint-foreground aria-disabled:not-data-loading:inset-ring-transparent aria-disabled:not-data-loading:outline-1 aria-disabled:not-data-loading:-outline-offset-(--pad) aria-disabled:not-data-loading:outline-dashed aria-disabled:not-data-loading:outline-edge aria-invalid:inset-ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 [&_.lucide]:stroke-[1.8]",
   {

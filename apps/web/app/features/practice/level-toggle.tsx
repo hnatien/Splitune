@@ -6,9 +6,8 @@ import { NumberField } from '@/ui/number-field'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { usePractice } from './practice-context'
 
-// LevelToggle (12 §2, 07 §6): the M11 levels of the learner's instrument (guitar: chords only,
-// simplified, as transcribed; bass: roots, full; drums: core groove, simplified, as transcribed;
-// vocals: chords, simple, as sung) and guitar's capo. Either recomputes the tab in the Worker (≤ 300 ms with the render, 12 §10).
+// LevelToggle (12 §2, 07 §6): the M11 levels of the learner's instrument and guitar's capo.
+// Either recomputes the tab in the Worker (≤ 300 ms with the render, 12 §10).
 
 const LEVEL_LABEL: Record<string, () => string> = {
   chords_only: () => m['practice.level_chords'](),

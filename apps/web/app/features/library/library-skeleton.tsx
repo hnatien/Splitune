@@ -1,10 +1,9 @@
 import { m } from '@/lib/i18n'
 import { Skeleton } from '@/ui/skeleton'
 
-// Library loading state (27 §4): the final layout in skeleton form, so nothing moves when the
-// songs arrive: the title, the song on the stand (its cover beside the title, the waveform and the
-// 48 px button), a heading and the shelf's covers. Its own module: route pending components are
-// not code-split, so this must not pull in the library screen.
+// Library loading state (27 §4): the final layout in skeleton form, so nothing moves when
+// songs arrive. Its own module: route pending components are not code-split, so it must not
+// pull in the library screen.
 
 /** Covers in the shelf's grid (a first visit to a filtered view keeps the toolbar and shows these). */
 export function SongsSkeleton() {

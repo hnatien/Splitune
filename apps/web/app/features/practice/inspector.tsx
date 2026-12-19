@@ -21,13 +21,9 @@ const ProgressTab = lazy(() =>
 )
 const FixTab = lazy(() => import('./fix-tab').then((module) => ({ default: module.FixTab })))
 
-// The tools panel (27 §3.7.1, §3.7.4, 26 §12.2): the one panel the practice screen has, with the
-// tabs Loop · Mix · Progress · Fix. It is closed until asked for (Tools, X, the loop line, the
-// unsure chip, `?tab=`), so the notation keeps the width. From 1180 px it docks beside the music;
-// below that it is a drawer over the music's edge; on phones and upright tablets it is a sheet
-// above the transport, at most 60 % of the height. It never covers the transport (2.4.11) and
-// Esc closes it. The Mix tab carries a dot while the mix isn't its default (12 §7) and the Fix
-// tab the number of unsure spots, both in words for assistive technology.
+// The tools panel (27 §3.7.1, §3.7.4, 26 §12.2): closed until asked for, so the notation keeps the
+// width. It never covers the transport (2.4.11). The Mix dot and the Fix count are also given in
+// words for assistive technology (12 §7).
 
 const LABEL: Record<InspectorTab, () => string> = {
   loop: () => m['practice.tab_loop'](),

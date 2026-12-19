@@ -2,8 +2,7 @@ import { ClockIcon, CpuIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 // Doc 26 §12.2, 25 §5, 27 §3.11: the machine that runs analyses can be offline; queued songs start
-// automatically when it's back. A calm line, not an error and not a box: a glyph and the words,
-// muted while the machine is online and in the ink (with a clock) while songs wait for it.
+// automatically when it's back. A calm line, not an error and not a box.
 
 type WorkerStatusProps = {
   online: boolean

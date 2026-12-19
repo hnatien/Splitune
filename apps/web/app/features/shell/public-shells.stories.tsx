@@ -17,10 +17,8 @@ import {
 import { BareShell } from './bare-shell'
 import { MarketingShell } from './marketing-shell'
 
-// The public shells (27 §1): the marketing shell (the flat bar on the page's grid with the page
-// you are on marked by an ink line and the way in as its one filled control, the phone menu,
-// the footer's columns, signed in and out) and the bare shell of checkout and the system pages.
-// Dark and Light at 1440, 768, 375.
+// The public shells (27 §1): the marketing shell and the bare shell of checkout and the system
+// pages.
 const meta = {
   title: 'Shell/Public',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -74,9 +72,8 @@ const playBar = async (canvasElement: HTMLElement, { centred = true } = {}) => {
   await expect(others).toHaveLength(0)
   await expect(wayIn).toHaveAccessibleName('Try an example song')
   await expect(wayIn).toHaveAttribute('href', '/start')
-  // The bar stays at the top of the window: one 52 px row of frosted glass on the page's grid,
-  // so the wordmark shares the content's left edge. It draws its hairline and blurs the page
-  // through it from the top of the page on.
+  // The bar stays at the top of the window, on the page's grid so the wordmark shares the
+  // content's left edge.
   await expect(getComputedStyle(banner).position).toBe('sticky')
   const shell = banner.parentElement as HTMLElement
   await expect(
@@ -215,9 +212,8 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// Below 1024 px four links, Sign in and the way in no longer fit one row: the way in stays in the
-// bar beside the wordmark and the rest is behind Menu, with the current page checked. The pinned
-// bar stays one row.
+// Below 1024 px four links, Sign in and the way in no longer fit one row, so all but the way in
+// go behind Menu.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const banner = await canvas.findByRole('banner')

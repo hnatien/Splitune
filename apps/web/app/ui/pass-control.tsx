@@ -5,15 +5,11 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { CheckDrawIcon } from '@/ui/icons/check-draw'
 
-// Doc 26 §12.2, 27 §3.7.1, s47 direction §6–§7: "Not yet" and "Felt clean" — competence
-// evidence, never a score or streak. Two outline pills at the practice target (48), Not yet first
-// and Felt clean second, as the pedal reads them (left means again, right means go); their
-// keys (N, C) work but are not printed. It sits inside the transport, never over the music: after
-// a looped pass (`prompting`) it takes the loop line's place on wide screens, or the full-width
-// status row on phones, as "How was pass 3?" then the pair, fading in. The row wraps, so when
-// the room runs out the question takes its own line above the answers. Otherwise it shows the
-// best clean tempo before the pair; a new best draws a tick before it. Neither answer is filled:
-// Play stays the one filled control on the screen.
+// Doc 26 §12.2, 27 §3.7.1, s47 direction §6–§7: "Not yet" and "Felt clean": competence evidence,
+// never a score or streak. Not yet comes first, as the pedal reads them (left means again, right
+// means go); keys (N, C) work but are not printed. It sits inside the transport, never over the
+// music: after a looped pass (`prompting`) it takes the loop line's place on wide screens, or the
+// status row on phones. Neither answer is filled: Play stays the one filled control.
 
 type PassControlProps = {
   labels: {

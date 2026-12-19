@@ -1,6 +1,5 @@
-// Main-thread engine API (docs/specs/11-audio-engine.md). Owns the AudioContext and the
-// SplituneProcessor node, speaks the command/event protocol, and turns position reports into the
-// master clock. Public times are seconds on the decoded-PCM timeline.
+// Main-thread engine API (docs/specs/11-audio-engine.md). Public times are seconds on the
+// decoded-PCM timeline.
 import { dspUrl, processorUrl } from './assets.ts'
 import {
   heardContextTime,
@@ -250,9 +249,8 @@ export class Engine {
     return this.#awaitLoaded(stem, () => this.send({ type: 'load', stem, pcm }, [pcm.buffer]))
   }
 
-  // Streams a stem (openStem output): the worklet holds only the chunks around the playhead, the
-  // loop and a seek's target, fetched from `source` as playback moves (docs/specs/11 §4). Playback
-  // waits (transport 'waiting') where a chunk hasn't arrived yet.
+  // Streams a stem (docs/specs/11 §4): playback waits (transport 'waiting') where a chunk hasn't
+  // arrived yet.
   loadStream(stem: number, source: StemSource): Promise<void> {
     this.#streamer.remove(stem)
     const { frames, chunkFrames } = source

@@ -6,11 +6,9 @@ import {
   transposeChord,
 } from '@splitune/music-core'
 
-// The audition synth's timing (12 §4, §6 "Audition"): what to sound, and when, read from the audio
-// engine's clock. Events sit on the song's timeline (seconds on the decoded PCM); a tick maps the
-// ones coming up in a short window to AudioContext times from the heard position and the playback
-// rate, following the loop's wrap, so the synth stays on the loop at any speed without owning a
-// transport. Pure: the Web Audio side is fix-synth.ts.
+// The audition synth's timing (12 §4, §6 "Audition"), read from the audio engine's clock. A tick
+// maps upcoming events to AudioContext times following the loop's wrap, so the synth stays on the
+// loop at any speed without owning a transport. Pure: the Web Audio side is fix-synth.ts.
 
 export interface SynthEvent {
   /** Timeline seconds. */

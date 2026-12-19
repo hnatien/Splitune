@@ -56,9 +56,8 @@ interface DecodeCheck {
   path: DecodePath
 }
 
-// Decodes a fixture and compares it with the PCM it was encoded from (resampled to 48 kHz):
-// length must be the timeline length and the offset zero. The lag search spans ±4096 frames,
-// more than any encoder's priming (AAC: 1024 or 2112 at 44.1 kHz).
+// The lag search spans ±4096 frames, more than any encoder's priming (AAC: 1024 or 2112 at
+// 44.1 kHz).
 async function decode(check: DecodeCheck) {
   if (check.path === 'webcodecs' && !webCodecsAvailable()) return { skipped: 'no WebCodecs' }
   const bytes = await (await fetch(check.file)).arrayBuffer()
@@ -129,12 +128,9 @@ async function streamDecode(check: Omit<DecodeCheck, 'reference'>) {
   }
 }
 
-// Streaming through the real AudioWorklet: two 20 s stems played at 0.75× from a seek, into a
-// loop, then sent by a seek to the far end, each time as whole stems and as streamed stems fed
-// by Engine.loadStream from in-memory sources. The render stops every 0.256 s for the streamer to
-// catch up, as real time would let it. With the chunks there in time the output is the same
-// sample for sample; `starve` holds the far seek's chunks back until the next stop, so playback
-// waits for them.
+// The render stops every 0.256 s for the streamer to catch up, as real time would let it. With the
+// chunks there in time the output is the same sample for sample; `starve` holds the far seek's
+// chunks back until the next stop, so playback waits for them.
 const STREAM_SECONDS = 20
 const STEP_FRAMES = 96 * QUANTUM // 0.256 s
 const SEEK_STEP = 16 // the far seek, at 4.096 s

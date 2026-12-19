@@ -4,10 +4,9 @@ import { useSyncExternalStore } from 'react'
 import { meQuery } from '@/lib/session'
 import { usePractice } from './practice-context'
 
-// Whether piano's wait mode (21 V5) is offered on this screen. It needs piano notes on the page, a
-// browser with Web MIDI (Chromium and Firefox on desktop, Chrome on Android; never Safari or iOS:
-// feature-detected, so the button is simply absent there), the `v1.midi_wait_mode` flag and an
-// account. A plan without `midi.wait_mode` (Free, 23 §2) sees it locked.
+// Whether piano's wait mode (21 V5) is offered. Web MIDI is feature-detected (never Safari or
+// iOS), so the button is simply absent there. A plan without `midi.wait_mode` (Free, 23 §2)
+// sees it locked.
 
 const never = () => () => {}
 const hasWebMidi = () => 'requestMIDIAccess' in navigator

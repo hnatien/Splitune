@@ -32,11 +32,8 @@ function Elapsed({ since }: { since: number | undefined }) {
 // becomes a square while recording; red is the recording indicator (26 §4.3), the shape says it.
 const ROUND = 'size-21 rounded-full [--face:5.25rem]'
 
-// Record tab (27 §3.6, Phone-Add): explain before the browser asks for the microphone; then the
-// take in one column, nothing boxed: "Recording" with its dot, the timer, the input level, the
-// round Record / Stop button (R), the Count-in and Click switches, the headset hint; then the take
-// as a waveform with Play and Record again before it is used. Without recording in this browser it
-// points to a file or a link.
+// Record tab (27 §3.6, Phone-Add): explains before the browser asks for the microphone, nothing
+// boxed. Without recording in this browser it points to a file or a link.
 export function RecordPanel({
   onRecording,
   onUseTab,

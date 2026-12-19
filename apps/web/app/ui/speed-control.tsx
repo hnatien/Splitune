@@ -5,12 +5,10 @@ import { Popover, PopoverTrigger } from '@/ui/popover'
 import { LadderIcon } from '@/ui/speed-ladder'
 import { TransportButton } from '@/ui/transport-button'
 
-// Doc 26 §12.2, 27 §5.3, s47 direction §6–§7: − / readout / +, the steppers quiet 48 px circles
-// (5 %, 1 % with Shift). The readout is "70 %" over "70 BPM" in tabular figures and a fixed
-// width, so the transport never moves as the speed changes; it opens the speed
-// panel (presets and a typed field, focused on open, so S → type → Enter sets a speed). While the
-// speed ladder is on, the readout says so on the control: the ladder mark and its goal after the
-// BPM ("72 BPM · → 100"). The presets may also sit inline from `2xl` (tablet transport).
+// Doc 26 §12.2, 27 §5.3, s47 direction §6–§7: − / readout / +. The readout has a fixed width in
+// tabular figures so the transport never moves as the speed changes; it opens the speed panel,
+// focused on open, so S → type → Enter sets a speed. While the speed ladder is on, the readout
+// says so ("72 BPM · → 100"). The presets may also sit inline from `2xl` (tablet transport).
 
 export const SPEED_STEP = 5
 export const SPEED_FINE_STEP = 1

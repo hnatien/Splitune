@@ -1,8 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { create } from 'zustand'
 
-// Add song opens over the library from `/library?add=file|link|record` (27 §1 route map): the
-// button in the bar, ⌘K, `/import` and a file dropped anywhere in the app shell all lead there. A
+// Add song opens over the library from `/library?add=file|link|record` (27 §1 route map). A
 // dropped file can't travel in the URL, so it waits here until the dialog takes it.
 
 export type AddTab = 'file' | 'link' | 'record'

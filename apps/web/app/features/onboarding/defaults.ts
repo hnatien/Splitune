@@ -3,9 +3,8 @@ import type { z } from 'zod'
 import type { PracticeSearch } from '../practice/practice-context'
 import type { ExampleSong } from './examples'
 
-// What the onboarding answers set (13 §1 "Instrument + level set defaults"): the level toggle
-// (simplified for beginners, chords for "Something else"), the mix ("Your part loud"), the
-// starting speed (the example's: 70 % just started, 80 % a few songs) and the suggested loop.
+// What the onboarding answers set (13 §1 "Instrument + level set defaults"): level toggle, mix,
+// starting speed (70 % just started, 80 % a few songs) and the suggested loop.
 
 type InstrumentName = z.infer<typeof Instrument>
 type LevelName = z.infer<typeof Level>

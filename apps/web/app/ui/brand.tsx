@@ -1,10 +1,9 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// Wordmark and mark (doc 26 §11): a 28 px disc split in two by one S-shaped cut, and "splitune" in
-// lowercase. The cut is a song coming apart into parts and traces the spine of the "s". The two
-// halves are one shape turned 180° about the centre, filled in the current text colour, so the mark
-// is one colour wherever it sits. The PWA icons and favicon in public/ draw the same paths.
+// Wordmark and mark (doc 26 §11). The cut is a song coming apart into parts and traces the spine
+// of the "s". The two halves are one shape turned 180°, so the mark is one colour wherever it
+// sits. The PWA icons and favicon in public/ draw the same paths.
 
 export const MARK_PATHS = {
   /** The upper half; the lower half is the same path rotated 180° about (14, 14). */

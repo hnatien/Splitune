@@ -458,10 +458,8 @@ let lastFrame = ''
 let timer
 const theme = createTheme(interactive ? process.stdout.getColorDepth() : 1)
 
-// What the terminal answered about itself (scripts/dev/sixel.mjs). The mark is drawn as a picture
-// in the kitty graphics protocol where the terminal knows it and told its default text colour
-// (Ghostty, kitty), else as Sixel where it has that, a cell size and both default colours (Windows
-// Terminal, iTerm2); otherwise in block characters.
+// What the terminal answered about itself (scripts/dev/sixel.mjs). Without a usable image
+// protocol the mark is drawn in block characters.
 let terminal
 let markPainted = false
 const markImages = new Map()

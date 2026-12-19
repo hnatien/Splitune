@@ -3,13 +3,10 @@ import { cn } from '@/lib/utils'
 import { createIcon } from '@/ui/icons/create'
 import { PopoverTrigger } from '@/ui/popover'
 
-// Doc 26 §12.2, §12.3, s47 direction §4: the speed ladder's rungs from start to goal, 70 px tall
-// and rising to the goal. Done = the ink fill with a paper label; current = a 2 px ink edge, ink
-// label, no fill; upcoming = a hairline --edge (≥ 3:1) with a faint label, no fill. Fill, edge
-// width and label differ, so the state never rests on colour alone (forced colours draw the edges
-// as borders); the group's name says it in words ("70 percent done, 75 percent now, 80 percent
-// next"). Labels are 11 px tabular figures, never smaller. A long ladder shows the rungs around
-// the current one.
+// Doc 26 §12.2, §12.3, s47 direction §4: the speed ladder's rungs. Fill, edge width and label
+// differ, so the state never rests on colour alone (forced colours draw the edges as borders); the
+// group's name says it in words ("70 percent done, 75 percent now, 80 percent next"). Labels are
+// 11 px, never smaller. A long ladder shows the rungs around the current one.
 
 /** The most rungs drawn at once; a longer ladder shows a window around the current rung. */
 const MAX_RUNGS = 9

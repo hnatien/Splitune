@@ -3,10 +3,8 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 
-// Doc 26 §12.2, 27 §5.4, s47 direction §4: a status glyph + what happened + what it means
-// (optional) + what you can do. Status is a glyph and words, never a tinted box: the glyph's shape
-// says the tone (a cross in a circle, a triangle, an "i", a check), its hue only joins in for error
-// and success, and the title carries the meaning. Nothing here is filled or boxed.
+// Doc 26 §12.2, 27 §5.4, s47 direction §4: status is a glyph and words, never a tinted box; the
+// glyph's shape says the tone, its hue only joins in for error and success.
 
 export type StatusTone = 'error' | 'warning' | 'info' | 'success'
 

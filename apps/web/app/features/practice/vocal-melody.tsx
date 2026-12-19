@@ -12,12 +12,9 @@ import { usePractice } from './practice-context'
 import { readScoreTheme, useTokens } from './score-theme'
 import { useSpokenLabel } from './spoken-label'
 
-// Vocals' Melody view (step 18c, mockup and owner's go-ahead 2026-10-24): the sung notes as a
-// horizontal roll with phrase markers that need no lyrics (MelodyRoll), under the phrase strip.
-// About two bars are ahead of the now line, timed from the audio clock read once a frame; with
-// reduced motion the roll turns a page at a time and only the playhead moves. A tap on the notes
-// loops bars like a tap on the tab (A then B); a tap on a phrase marker loops that phrase, as L
-// does from the keyboard. Loads on its own when shown, outside the route's JS budget (12 §10).
+// Vocals' Melody view (step 18c, mockup and owner's go-ahead 2026-10-24). With reduced motion the
+// roll turns a page at a time and only the playhead moves. Loads on its own when shown, outside
+// the route's JS budget (12 §10).
 
 const BARS_AHEAD = 2
 // The screen-reader description changes at most once a second while playing.

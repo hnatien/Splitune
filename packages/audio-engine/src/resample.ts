@@ -1,6 +1,5 @@
 // Polyphase windowed-sinc resampler for the WebCodecs decode path, which decodes at the file's
-// rate (stems are 44.1 kHz) while the AudioContext runs at 48 kHz. decodeAudioData resamples
-// natively and doesn't need it.
+// rate (44.1 kHz) while the AudioContext runs at 48 kHz.
 
 const ZERO_CROSSINGS = 16
 const KAISER_BETA = 8.6
@@ -69,9 +68,8 @@ function filterFor(from: number, to: number): Filter {
   return filter
 }
 
-// Resamples one channel. Output frame n sits at input position n·from/to, so frame 0 stays
-// aligned and the length scales exactly (rounded). `allocate` provides the output array (a
-// reused buffer).
+// Output frame n sits at input position n·from/to, so frame 0 stays aligned and the length scales
+// exactly (rounded).
 export function resample(
   input: Float32Array,
   from: number,

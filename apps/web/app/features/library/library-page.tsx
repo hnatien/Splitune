@@ -79,15 +79,9 @@ function statusLabel(status: StatusFilter | undefined): string {
   }
 }
 
-// Library (27 §3.5): the title with the week beside it, the song on the stand (the one practised
-// last, its waveform and the page's one filled control), clips worth a revisit, then the songs.
-// Those that can't be played yet are rows (Needs you, Getting ready); the rest are covers on a
-// shelf, five across on a wide screen and two on a phone, 24 at a time, closing with the place for
-// the next song. In its usual order the shelf leaves out the song on the stand, which would be its
-// first. The toolbar (instrument, title search, what to show and the sort, all in the URL and each
-// naming its current value) appears once there is something to find: from seven songs, or while a
-// filter is on. The instrument choices are the parts the library's songs have (29 §5). When songs
-// are sorted, filtered, added or become ready, each travels to its new place (useGlide).
+// Library (27 §3.5). In its usual order the shelf leaves out the song on the stand, which would be
+// its first. The toolbar appears from seven songs, or while a filter is on. The instrument choices
+// are the parts the library's songs have (29 §5).
 export function LibraryPage({ search }: { search: LibrarySearch }) {
   const navigate = useNavigate({ from: '/library' })
   const openAddSong = useOpenAddSong()

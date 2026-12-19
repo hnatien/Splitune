@@ -16,9 +16,8 @@ import {
   themeFrames,
 } from './story-kit.tsx'
 
-// Doc 26 §12.1 `.range`: a 6 px pill track whose only boundary is a 1 px --edge (≥ 3:1), filled
-// with the ink up to the value; the thumb's own box is the target and paints a 20 px ink knob.
-// Always paired with steppers or a field (WCAG 2.5.7).
+// Doc 26 §12.1 `.range`: the thumb's own box is the target. Always paired with steppers or a field
+// (WCAG 2.5.7).
 
 const parts = (root: Element) => ({
   track: root.querySelector('[data-slot=slider-track]') as HTMLElement,

@@ -15,10 +15,8 @@ import { useSongState } from './use-song-state'
 
 type Song = z.infer<typeof LibrarySong>
 
-// One song on the shelf (27 §3.5): its cover, the title and "{artist} · {part}". Nothing else is
-// said of a song that is simply ready; a song that is less than that (chords only, partial, being
-// analysed again) says so under it. The whole entry opens Practice and a right-click anywhere on
-// it opens its menu. Under a mouse the cover comes forward a little and shows a play disc.
+// One song on the shelf (27 §3.5). A song that is simply ready says nothing more; a lesser one
+// (chords only, partial, analysed again) says so under it.
 export function SongTile({
   song,
   index,

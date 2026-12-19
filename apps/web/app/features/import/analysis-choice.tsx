@@ -30,10 +30,8 @@ export function analysisAvailability(me: MeData) {
   }
 }
 
-// The Full / Lite choice (27 §3.6), shared by the File, Link and Record tabs: two choice rows
-// (26 §12.1), each with what it gives and, at its end, the Welcome note or what is left. A used-up
-// allowance says "Unavailable" on its row and explains itself right under the rows, where the
-// learner acts (23 §5), with the way to the next plan up.
+// The Full / Lite choice (27 §3.6), shared by the File, Link and Record tabs (26 §12.1). A used-up
+// allowance explains itself under the rows, where the learner acts (23 §5).
 export function AnalysisChoice({
   me,
   type,

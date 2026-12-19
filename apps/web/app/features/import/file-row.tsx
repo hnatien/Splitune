@@ -24,10 +24,7 @@ function issueText(issue: PreflightIssue): string {
   }
 }
 
-// The picked file (27 §3.6, AddSong), with no box around it: the file's name, size and duration,
-// Remove, the 44 px waveform from the local decode, then each check that doesn't block as a glyph
-// and words, blocking errors with the way out (choose another file), and the duplicate notice
-// (Open it / Add anyway).
+// The picked file (27 §3.6, AddSong), with no box around it.
 export function FileRow({
   picked,
   onRemove,

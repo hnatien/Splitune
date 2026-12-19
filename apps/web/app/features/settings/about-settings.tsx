@@ -5,11 +5,8 @@ import { m } from '@/lib/i18n'
 import { ListGroup, ListRow } from '@/ui/list-row'
 import { SettingSection, SettingsPage } from './setting-row'
 
-// Settings → About (27 §3.9; no mockup): the version and build date, the font licences with their
-// texts, the provenance register, the personal-mode line, and the transcription models folded away
-// (developer provenance, not learner information: one line says how many, opening it lists each
-// with its version cut to one line, the full id on hover). Build facts come from `buildDefines()`
-// in vite.base.ts.
+// Settings → About (27 §3.9; no mockup). The transcription models are folded away: developer
+// provenance, not learner information. Build facts come from `buildDefines()` in vite.base.ts.
 
 declare const __SPLITUNE_BUILD__: {
   commit: string | null

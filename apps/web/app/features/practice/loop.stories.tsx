@@ -7,10 +7,7 @@ import { PracticePage } from './practice-page'
 import { ALL, coarse, SONG_ID, seed, storyClip, tone } from './practice-story-data'
 
 // The Loop tab (27 §3.7.4; s47 direction §3, §7) on the contracts' 8-bar fixture with bars 5–6
-// looped: the loop's bars and its switch (L), Bars (From / To, the length 1 · 2 · 4 · 8 with
-// ÷2 / ×2, moving it by its own length with Shift ← / →), Between repeats (rest, count-in with I,
-// the pass question), the Speed ladder and Saved clips as hairline rows, docked at 1440, in the
-// tablet drawer and the phone sheet, in Dark and Light.
+// looped, docked at 1440, in the tablet drawer and the phone sheet, in Dark and Light.
 const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',

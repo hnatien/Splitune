@@ -12,12 +12,9 @@ const WaveformTimeline = lazy(() =>
   import('@/ui/waveform-timeline').then((module) => ({ default: module.WaveformTimeline })),
 )
 
-// The song map (12 §2, 27 §3.7.1, Main.dc.html): your part's waveform (or the song's own audio
-// before stems), the unsure hatch, the loop band with keyboard-nudgeable edges, the now-line and
-// the ruler (bar numbers every 8 bars, seconds before the beat is known). Tap seeks to the bar's
-// downbeat and dragging across the map scrubs bar by bar; dragging a loop edge snaps to bars. No section chips until sections exist (s41b), never
-// fake ones. It is the top of the play deck (practice-page.tsx) in every layout, between the two
-// position readouts where there is room; phones keep only the compact ruler.
+// The song map (12 §2, 27 §3.7.1, Main.dc.html). No section chips until sections exist (s41b),
+// never fake ones. Top of the play deck (practice-page.tsx) in every layout; phones keep only the
+// compact ruler.
 
 export function PracticeTimeline({
   compact = false,

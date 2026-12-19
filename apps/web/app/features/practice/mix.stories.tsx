@@ -16,11 +16,8 @@ import {
   tone,
 } from './practice-story-data'
 
-// The Mix tab with every stem (27 §3.7.4, Practice-Mix.dc.html; s40b) on the practice screen:
-// six stems with Rhythm only, the fixture's run (guitar, drums, other: no Rhythm only, a Rough
-// drum stem), the two-channel fallback (your part and the Band), solo, mute, Rhythm only, the
-// helpers (click level, Hear the chords), Reset mix and "Use as default", at 1440 and 1180, in
-// Dark and Light and with increased contrast; and the phone mini-mixer (27 §3.7.2, Phone-Tools).
+// The Mix tab with every stem (27 §3.7.4, Practice-Mix.dc.html; s40b) and the phone mini-mixer
+// (27 §3.7.2, Phone-Tools), at 1440 and 1180, in Dark and Light and with increased contrast.
 const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',

@@ -5,9 +5,8 @@ import { Wordmark } from '@/ui/brand'
 import { SystemBanners } from '../system/system-banners'
 import { SkipLink } from './skip-link'
 
-// Bare shell (27 §1, 26 §7): mock checkout, the mock portal and the system pages. The wordmark and
-// the system banners on the page's own grid (the marketing shell's), then one column of at most
-// 480 px that reads from the top rather than floating in the middle of an empty viewport.
+// Bare shell (27 §1, 26 §7): mock checkout, the mock portal and the system pages. The column
+// reads from the top rather than floating in the middle of an empty viewport.
 export function BareShell({ children }: { children: React.ReactNode }) {
   return (
     <div data-density="browse" className="flex min-h-dvh flex-col bg-background">

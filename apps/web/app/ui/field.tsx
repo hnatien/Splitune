@@ -6,10 +6,8 @@ import { cn } from '@/lib/utils'
 import { Label } from '@/ui/label'
 import { Separator } from '@/ui/separator'
 
-// Forms (doc 26 §12.1, s47 direction §6): one column, labels above fields, each field saving on its
-// own. An error sits under its field with an icon and words. A choice whose whole row is the label
-// (FieldLabel around a Field) is a ChoiceRow in all but markup: a --border-strong edge at rest and
-// the 1.5 px ink edge when its control is checked, never a fill.
+// Forms (doc 26 §12.1, s47 direction §6): one column, labels above fields, each field saving on
+// its own. A choice whose whole row is the label is a ChoiceRow in all but markup: never a fill.
 
 function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
   return (

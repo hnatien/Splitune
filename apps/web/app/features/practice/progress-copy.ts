@@ -2,9 +2,8 @@ import { formatRelativeDate } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { type ChartPoint, trend } from './model/progress-metrics'
 
-// Words for progress (27 §5.3, §5.5), shared by the Progress tab and the library: the charts' text
-// alternatives, practice time ("18 min", "1 h 20") and session dates. Plain numbers, no streaks,
-// no missed days; a speed that went down is "went from", never a loss.
+// Words for progress (27 §5.3, §5.5), shared by the Progress tab and the library. Plain numbers,
+// no streaks, no missed days; a speed that went down is "went from", never a loss.
 
 const NBSP = ' '
 

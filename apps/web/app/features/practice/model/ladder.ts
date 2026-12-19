@@ -1,10 +1,8 @@
 import type { SpeedTrainer } from '@splitune/contracts'
 import type { z } from 'zod'
 
-// The speed ladder (21 V1, 12 §5): a loop's speed climbs from Start to Goal one step at a time,
-// up after a number of clean passes, back down after misses in a row. Pure rules over the clip's
-// trainer, so the player machine, the Loop tab and the tests share them. The ladder is an
-// adjustable default, never presented as science: every number here is a setting.
+// The speed ladder (21 V1, 12 §5): pure rules over the clip's trainer, shared by the player
+// machine, the Loop tab and the tests. An adjustable default, never presented as science.
 
 export type Trainer = z.infer<typeof SpeedTrainer>
 

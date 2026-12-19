@@ -8,10 +8,8 @@ import { usePalette } from '../shell/palette-store'
 import { usePracticeUi } from './practice-store'
 import { useVideoUrl } from './video-url'
 
-// The ⋯ popover (27 §3.7.1, §3.7.2), quiet rows: Keyboard shortcuts on every
-// layout, Open full editor on desktop (signed in), search on phones (where the top bar has no
-// room for its button), the floating video player when the song has a downloaded video (closed by
-// default), and Keyboard & pedal settings.
+// The ⋯ popover (27 §3.7.1, §3.7.2), quiet rows. Search is here on phones, where the top bar has
+// no room for its button.
 export function MorePanel({
   desktop,
   editor,

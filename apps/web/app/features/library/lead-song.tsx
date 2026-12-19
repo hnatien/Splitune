@@ -25,11 +25,9 @@ export type LeadSummary = {
   notes: { label: string; lead: boolean }[]
 }
 
-// The song on the stand (27 §3.5): the one practised last, large, in the light of its own cover
-// (the still blurred until only its colour is left, thin enough that every word keeps its
-// contrast). Its waveform is where to start from: it opens at the place the learner stopped, and
-// the page's one filled control says where practice will begin as that place is moved ("Resume at
-// 1:01", "Start from 2:10"). The section is named "Pick up where you left off" for assistive tech.
+// The song on the stand (27 §3.5): the one practised last. The blurred still is thin enough
+// that every word keeps its contrast. The section is named "Pick up where you left off" for
+// assistive tech.
 export function LeadSong({
   song,
   summary,

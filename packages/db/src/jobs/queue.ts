@@ -108,11 +108,9 @@ export async function enqueue(
   })
 }
 
-// Locks the next runnable job for `runner`: queued, due, every dependency done, every soft
-// dependency finished (done, failed or cancelled), unpinned or pinned to `host`, and of a protocol
-// the worker understands; lowest priority number first, then oldest. SKIP LOCKED lets concurrent
-// claimers pass over each other's rows, so each job is handed to exactly one worker. Returns
-// undefined when nothing is runnable.
+// Locks the next runnable job for `runner`: lowest priority number first, then oldest. SKIP
+// LOCKED lets concurrent claimers pass over each other's rows, so each job is handed to
+// exactly one worker.
 export async function claim(
   db: Executor,
   runner: JobRunner,

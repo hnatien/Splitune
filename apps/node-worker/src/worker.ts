@@ -6,11 +6,9 @@ import { errorName, executeJob, type Services } from './execute.ts'
 import { DELETE_ACCOUNT_KIND, EXPORT_KIND } from './privacy.ts'
 import type { Scheduler } from './scheduler.ts'
 
-// One slot claiming `finalize` and `delete_prefix` jobs (runner `node`), plus the privacy jobs when
-// the worker has its maintenance login: sleeps until NOTIFY jobs_node or the poll interval,
-// heartbeats its job, writes worker_heartbeats every 30 s and re-queues stale jobs of crashed
-// workers. The lifecycle scheduler, if any, ticks beside it. stop() finishes the running job and
-// scheduled run before resolving.
+// One slot claiming `finalize` and `delete_prefix` jobs (runner `node`), plus the privacy jobs
+// when the worker has its maintenance login. stop() finishes the running job and scheduled run
+// before resolving.
 
 export const KINDS = ['finalize', 'delete_prefix']
 export const PRIVACY_KINDS = [EXPORT_KIND, DELETE_ACCOUNT_KIND]

@@ -4,10 +4,7 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/ui/kbd'
 
-// Menus (doc 26 §12.1): a floating layer (--raised, one hairline, 14 px corners,
-// --elevation-popover). Items are 44 px rows (48 in practice density) with 10 px corners inside the
-// 14 px popup; the highlighted item steps to --hover and keyboard focus adds the ink outline inside
-// it. A chosen item carries a check, never a fill.
+// Menus (doc 26 §12.1). A chosen item carries a check, never a fill.
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />

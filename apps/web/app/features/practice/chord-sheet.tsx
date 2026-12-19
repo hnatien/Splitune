@@ -28,10 +28,8 @@ const DrumNotes = lazy(() =>
   import('./drum-notes').then((module) => ({ default: module.DrumNotes })),
 )
 
-// Chords-only sheet (27 §3.7.3 "+ chords", and the chords_only fallback): bars with their chords,
-// the current bar ruled, tap to loop. Piano reads the chord chart instead, or its notes (the
-// falling notes, or the staff when chosen); guitar and bass their Notes when chosen; vocals their
-// melody; drums their grid (or the drum staff when chosen). They come through this chunk so the route's JS carries one lazy import for all of them
+// Chords-only sheet (27 §3.7.3 "+ chords", and the chords_only fallback). The other parts'
+// papers come through this chunk so the route's JS carries one lazy import for all of them
 // (12 §10).
 export function ChordSheet({
   paper,
@@ -194,9 +192,8 @@ function BarSheet({
   )
 }
 
-// A chord on the sheet (26 §5): always ink and set as charts print it (♭ and ♯, the quality
-// raised); "probably" adds a dotted edge, "unsure" a dashed edge and a "?", both named for screen
-// readers; with the marks hidden it is plain ink.
+// A chord on the sheet (26 §5): always ink and set as charts print it; the marks are named
+// for screen readers.
 function SheetChord({ chord, marks }: { chord: ChordModel; marks: boolean }) {
   const mark = marks && chord.confidence !== 'high'
   return (

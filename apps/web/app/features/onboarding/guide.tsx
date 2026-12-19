@@ -14,16 +14,10 @@ import { examplesQuery } from './examples'
 import { guestStore } from './guest-store'
 import { type Answers, partOf, useStepViewed } from './song-parts'
 
-// The guide on a visitor's example song (27 §3.3, 13 §1, s47 direction), inside its practice
-// screen (loaded by the practice route for ?guide). One tip at a time, a small card in the page's
-// flow above the song map with a dot for each of the four steps, so it never covers the music,
-// the transport or a control. Nothing shows while the song opens: the practice screen loads the
-// way it does for any song (its loading screen, then the transport waiting on the audio), and the
-// card opens into its place only once the part is ready to play. First what will play and that
-// Play (or Space) starts it (no autoplay); once playing, the loop it set; after a pass, how to
-// mark it. Each line goes with "Got it" or Escape and does not come back. After a
-// completed pass, once playback has stopped, "Save your progress?" (never mid-pass); dismissed, it
-// stays one line away.
+// The guide on a visitor's example song (27 §3.3, 13 §1, s47 direction). A card in the
+// page's flow above the song map, so it never covers the music, the transport or a control.
+// It opens into its place only once the part is ready to play. "Save your progress?" shows
+// after a completed pass, once playback has stopped (never mid-pass).
 
 const BUSY = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
@@ -226,12 +220,9 @@ export function OnboardingGuide() {
           ref={box}
           role="status"
           data-slot="onboarding-guide"
-          // First in the practice page's column, above the song map: it takes its own room and
-          // covers nothing. A card with what the step is about (its mark, its words) and where the
-          // visitor is in the four (hear it, loop it, mark a pass, keep it); each new line rises
-          // into the same place. The actions never wrap under the words, so on a phone the card
-          // stays as short as it can. It opens its room as it arrives, so the song map below glides
-          // down rather than jumping.
+          // First in the practice page's column: it takes its own room and covers nothing. It opens
+          // that room as it arrives, so the song map below glides down rather than jumping. The
+          // actions never wrap under the words, so on a phone the card stays as short as it can.
           className="guide-reveal shrink-0"
         >
           <div className="min-h-0 overflow-hidden px-2 pt-2 pb-1 sm:px-3">

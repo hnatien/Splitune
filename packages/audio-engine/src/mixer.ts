@@ -1,6 +1,5 @@
-// Mute/solo resolve to per-stem gains on the main thread (docs/specs/11-audio-engine.md
-// §2): with any stem soloed only soloed stems sound, at their solo gain (stems.json
-// `gain_to_unity_db`); otherwise muted stems are silent.
+// Mute/solo resolve to per-stem gains on the main thread (docs/specs/11-audio-engine.md §2); solo
+// gain is stems.json `gain_to_unity_db`.
 
 export interface MixerChannel {
   // Linear volume from the mixer fader.

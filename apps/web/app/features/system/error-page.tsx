@@ -6,12 +6,10 @@ import { Button, buttonVariants } from '@/ui/button'
 import { BareShell } from '../shell/bare-shell'
 import { SystemMessage, SystemText, useSignedIn } from './system-message'
 
-// System pages (27 §3.11): the 404 with its quiet number, and the error boundary with a copyable
-// error id. The id is logged with the error so a report can be matched to it; the message itself
-// is never shown. The way out fits who is reading: the library when signed in, the home page (and
-// the example song) when not, so a visitor is never sent to a page that bounces them to sign in.
-// The messages stand alone so a route group can show them inside its own shell (the marketing
-// pages keep their navigation); the pages put them in the bare shell.
+// System pages (27 §3.11). The error id is logged with the error so a report can be matched to
+// it; the message itself is never shown. The way out fits who is reading, so a visitor is never
+// sent to a page that bounces them to sign in. The messages stand alone so a route group can
+// show them inside its own shell.
 
 export function NotFoundMessage() {
   const signedIn = useSignedIn()

@@ -2,11 +2,8 @@ import { PauseIcon, RepeatIcon } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// Doc 26 §12.2, s47 direction §6: the loop line in the transport, a 48 px pill ("Bars 5–8 · 70 %"
-// with an optional second line, "pass 2 · rest 1 beat"). States differ by edge, icon and words,
-// never by colour or a fill: off (a hairline edge, muted text: "No loop · tap two bars"), armed
-// (a dashed ink edge: bar A tapped, waiting for B), active (the 1.5 px ink edge, ink text) and
-// resting (active with a pause icon).
+// Doc 26 §12.2, s47 direction §6: the loop line in the transport. States differ by edge, icon and
+// words, never by colour or a fill.
 
 export type LoopState = 'off' | 'armed' | 'active' | 'resting'
 

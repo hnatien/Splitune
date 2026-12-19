@@ -12,9 +12,7 @@ export type RevisitClip = {
 }
 
 // "Worth a revisit" (27 §3.5): up to three clips not played for 5 days or more that have a best
-// clean tempo, side by side, each with its song's cover, opening Practice on that clip
-// (`renderLink` gives the link element around its name). Fed by the progress data (s39,
-// library-progress.tsx).
+// clean tempo. Fed by the progress data (s39, library-progress.tsx).
 export function RevisitList({
   clips,
   renderLink,

@@ -3,9 +3,9 @@ import { MinusIcon, PlusIcon } from 'lucide-react'
 import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
-// Each step half is a control-size box (44 browse, 48 practice: the target, §8) whose transparent
-// border pads its 36 × 38 face into the 40 px well; negative margins keep the well 40 tall (V12).
-// The face's corners follow the well's (10 px), so the hover step sits concentric inside it.
+// Each step half is a control-size box (§8) whose transparent border pads its face into the 40 px
+// well; negative margins keep the well 40 tall (V12). The face's corners follow the well's, so the
+// hover step sits concentric inside it.
 const STEP =
   '-my-[calc((var(--control-size)-2.5rem)/2)] grid size-control place-items-center rounded-[calc(var(--radius-field)+var(--pad))] border-x-(length:--pad-x) border-y-(length:--pad) border-transparent bg-clip-padding text-muted-foreground transition-colors duration-(--duration-fast) ease-standard [--pad-x:calc((var(--control-size)-2.25rem)/2)] [--pad:calc((var(--control-size)-2.375rem)/2)] hover:bg-hover hover:text-foreground focus-visible:outline-offset-[calc(-1*var(--pad-x))] data-disabled:bg-transparent data-disabled:text-faint-foreground [&_svg]:size-4 [&_.lucide]:stroke-[1.8]'
 

@@ -1,9 +1,7 @@
 import type { ToneRequest, ToneResponse } from './piano-tone.worker'
 
-// The hero piano's sound (hero-piano.tsx): the modelled notes of piano-tone.ts, rendered in a
-// worker when the sound is first switched on and played through Web Audio. A voice is the note's
-// buffer through a filter that opens with how hard the key was struck, placed left or right as
-// the key is on the keyboard, in a small room. Made only after the visitor's own gesture, so
+// The hero piano's sound (hero-piano.tsx): the notes of piano-tone.ts, rendered in a worker
+// when the sound is first switched on. Made only after the visitor's own gesture, so
 // nothing sounds before they ask (27 §3.1).
 
 export interface PianoVoice {

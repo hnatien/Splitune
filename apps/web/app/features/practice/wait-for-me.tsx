@@ -14,11 +14,7 @@ import { usePractice } from './practice-context'
 import { showHud } from './practice-store'
 import type { WaitAvailability } from './wait-availability'
 
-// "Wait for me" (21 V5, 27 §3.7.5): with a MIDI keyboard plugged in, the song stops at each note
-// of the piano part until those keys are held, then goes on. One toggle in the transport, loaded
-// on demand (12 §10 route budget); the screen's status line says what it hears. The
-// hands being practised (Piano options) are the ones it waits for, and the level's notes are the
-// ones it expects, so it works the same over the falling notes, the staff and the chart.
+// "Wait for me" (21 V5, 27 §3.7.5), loaded on demand (12 §10 route budget).
 //
 // The gate holds the audio engine itself and leaves the player's state alone: the screen stays
 // "playing" while it waits, so Pause, the loop and the speed keep their meaning.

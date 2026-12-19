@@ -11,8 +11,7 @@ import { type QuantizeOptions, quantizeNotes } from '../quantize/quantize.ts'
 import type { Beats, Chords, CorrectionOp, Notes } from '../types.ts'
 import { type Hand, type HandSplitOptions, splitHands } from './hands.ts'
 
-// The piano counterpart of buildTab (21 V4), called by the web Worker: effective artefacts
-// (corrections) → quantize → one sounding note per key at a time → hand split → level. The result is
+// The piano counterpart of buildTab (21 V4), called by the web Worker. The result is
 // renderer-independent: a falling-notes roll reads the times, the grand staff its alphaTex.
 
 export interface PianoCorrections {

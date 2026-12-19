@@ -20,11 +20,8 @@ import { AccountDeleted } from './account-deleted'
 import { ErrorPage, NotFoundPage } from './error-page'
 import { UnsupportedBrowser } from './unsupported'
 
-// System pages and banners (27 §3.11, s47 direction §1): 404, the error boundary with a copyable
-// error id, unsupported browser and the page after an account was deleted (15 §4), each a plain
-// message with one primary action and a way out that fits who is reading; and the banners every
-// shell shows (offline, the in-app-browser hint, "A new version is ready", the iOS install hint),
-// each one quiet line with a glyph, never a tinted bar. Dark and Light at 1440, 768 and 375.
+// System pages and banners (27 §3.11, s47 direction §1; 15 §4 for the deleted-account page).
+// Dark and Light at 1440, 768 and 375.
 const meta = {
   title: 'Screens/System',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },

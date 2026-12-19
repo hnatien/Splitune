@@ -17,13 +17,10 @@ import {
   Statement,
 } from './page-kit'
 
-// Help (27 §3.2): how the product behaves, asked before signing up. Built like Home: two-tone
-// headings on the content edge, cells joined by hairlines, nothing that moves, only the close
-// centred. It opens on the one question a visitor can't answer anywhere else until the practice
-// screen turns them away, will it run here?, checked with the app's own probe
-// (lib/capabilities.ts, the one that sends a browser to /unsupported) beside the versions it
-// needs. Then the common questions in four topics, and the way to write to us when there is one.
-// Every answer states what the code does today; what isn't built is said to be not built.
+// Help (27 §3.2): how the product behaves, asked before signing up. It opens on "will it
+// run here?", checked with the app's own probe (lib/capabilities.ts, the one that sends a
+// browser to /unsupported). Every answer states what the code does today; what isn't built
+// is said to be not built.
 
 const SECTION = 'py-20 sm:py-28'
 

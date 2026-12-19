@@ -1,8 +1,6 @@
-// Keyboard diagram (V13 chord chart: left-hand bass, right-hand chord): a piano keyboard with the
-// chord's keys pressed, in the keyboard tokens of every appearance. Hands differ in lightness and
-// carry an L or R on the key (26 §5: never colour alone); middle C can be labelled so the eye
-// finds its place. Keys cross-fade when the chord changes, so the notes two chords share stay lit.
-// The svg's width and height are its intrinsic size: set one in CSS and the other follows.
+// Keyboard diagram (V13 chord chart). Hands carry an L or R on the key (26 §5: never colour
+// alone). Keys cross-fade when the chord changes, so the notes two chords share stay lit. The
+// svg's width and height are its intrinsic size: set one in CSS and the other follows.
 
 export interface KeyboardDiagramProps {
   /** MIDI pitches pressed by each hand. */

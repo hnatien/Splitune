@@ -1,7 +1,6 @@
 import { createIcon } from './create'
 
-// Custom music icons on Lucide's grid (24 px, 1.8 px stroke, round caps and joins), doc 26 §11:
-// sizes 16 / 20 / 24 / 28 like Lucide's. Like Lucide icons they are decorative: the control that
+// Custom music icons on Lucide's grid (doc 26 §11). Decorative like Lucide's: the control that
 // uses one carries the text or aria-label.
 
 /** Foot pedal (page-turner / footswitch) — keyboard & pedal settings, PedalHud. */

@@ -13,9 +13,8 @@ import { PartSwitcher } from './part-switcher'
 import { usePractice } from './practice-context'
 import { chooseView } from './practice-store'
 
-// The top bar's own controls, loaded on demand (12 §10 route budget): in the centre the part
-// switcher (27 §3.7.7; phones have it in the ⋯ panel) and the view switch (27 §3.7.5; piano's
-// Hands stand at the head of the paper, piano-options.tsx); and the legend chip (26 §5).
+// The top bar's own controls, loaded on demand (12 §10 route budget): the part switcher
+// (27 §3.7.7), the view switch (27 §3.7.5) and the legend chip (26 §5).
 
 export function StatusControls({ layout }: { layout: PracticeLayout }) {
   const screen = useScreen(layout)
@@ -79,9 +78,6 @@ export function StatusLegend() {
   )
 }
 
-// Tab / Notes / Chords (the tab, the lanes onto the neck, the chord sheet; the glance view on phone
-// portrait); piano's Chart / Notes / Staff (the chord chart, the falling notes, the grand staff);
-// drums' Grid / Staff / Chords; vocals' Melody / Chords.
 // Choosing a notation over a chords-only recommendation is the banner's "Show tab anyway";
 // choosing the chords takes it back, so the banner returns and the chords are what's saved.
 function ViewSwitch({

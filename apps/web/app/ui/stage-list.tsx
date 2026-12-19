@@ -6,20 +6,12 @@ import { CircleCheckDrawIcon } from '@/ui/icons/check-draw'
 import { Progress, ProgressLabel } from '@/ui/progress'
 import { ProgressRing } from '@/ui/status'
 
-// Doc 26 §12.2, §13, 27 §3.7.3: the overall bar with "Analysing your song" and the ETA beside it
-// (left out where the caller draws its own, as the waiting screen does), then the stages in order. Each stage is a Status-style glyph (done: a circled check in --success;
-// running: the ring that fills; waiting: a dashed circle; a fallback: a triangle; failed: a crossed
-// circle in --destructive), no filled dots, then the stage's name (faint while waiting), a detail
-// line naming the artefact it leaves ("84 BPM in 4/4, starts on a pickup bar") and its status in
-// words ("Done", "about 2 min", "Waiting"). Only the running stage opens its detail on a line of
-// its own; a finished one says its result beside its name and a waiting one keeps its detail
-// folded, so the list holds one height through the run and fits one screen. Motion marks the
-// handoff only: a stage that changes state after the list first rendered pops its new glyph in (a
-// finished one draws its tick and its result rises beside its name), its name brightens from
-// faint, and the running ring turns while it works; a page opened
-// mid-run shows what is already done without replaying it. Reduced motion makes each change
-// instant and stills the ring. The list is not a live region; callers announce stage milestones
-// once.
+// Doc 26 §12.2, §13, 27 §3.7.3: the overall bar, then the stages in order, each a Status-style
+// glyph and words, no filled dots. Only the running stage opens its detail; a finished one says its
+// result beside its name and a waiting one keeps it folded, so the list holds one height through
+// the run and fits one screen. Motion marks the handoff only: a page opened mid-run shows what is
+// done without replaying it, and reduced motion makes each change instant and stills the ring.
+// The list is not a live region; callers announce stage milestones once.
 
 export type StageStatus = 'queued' | 'running' | 'done' | 'fallback' | 'failed'
 

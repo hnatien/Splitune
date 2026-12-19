@@ -55,9 +55,8 @@ const pianoPickup = pianoNotes([
   [40, 3, 5],
 ])
 
-// A sung line as [pitch, onset_s, offset_s] at 120 BPM (a beat is 0.5 s): a phrase, a rest, then
-// the phrase again with a scoop into its first note (58), an ornament trailing its fourth (66)
-// and a syllable repeated on one pitch (64, 64).
+// A sung line as [pitch, onset_s, offset_s] at 120 BPM (a beat is 0.5 s): a phrase, a rest,
+// then the phrase again with a scoop, an ornament and a syllable repeated on one pitch.
 const sungLine = makeNotes(
   (
     [

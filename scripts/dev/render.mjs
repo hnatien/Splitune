@@ -117,9 +117,8 @@ function tracebackDetail(exc, root) {
   return detail
 }
 
-// One child output line for display: `{ level, text, detail }`, or null for lines that only repeat
-// what the service row shows. The workers log one JSON object per line; it becomes its message and
-// remaining fields, with ids cut to 8 characters and durations in seconds.
+// One child output line for display, or null for lines that only repeat what the service row
+// shows.
 export function parseLogLine(raw, { root } = {}) {
   const text = sanitize(raw).trimEnd()
   if (text.startsWith('{')) {

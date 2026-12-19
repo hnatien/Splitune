@@ -21,12 +21,8 @@ import {
 import { usePractice } from './practice-context'
 import { stemKind } from './stem-names'
 
-// The phone mini-mixer (27 §3.7.2; s47 direction §6): the Tools sheet's Mix opens on it. The
-// presets as pills (the one in play has the ink edge), then two rows, "{part} · your part" and
-// "Band" (every other stem as one fader that keeps their balance), each a stepped fader (a tap on
-// the track sets it, 3 dB steps) with M and S as 48 px letter toggles; a row that isn't heard
-// while the other is soloed says so and dims. The click is one switch away, and "All {n} stems"
-// opens the full Mix tab.
+// The phone mini-mixer (27 §3.7.2; s47 direction §6): the Tools sheet's Mix opens on it. "Band" is
+// every other stem as one fader that keeps their balance; "All {n} stems" opens the full Mix tab.
 
 const STEP_DB = 3
 

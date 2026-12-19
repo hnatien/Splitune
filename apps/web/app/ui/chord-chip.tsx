@@ -3,14 +3,9 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 // Doc 26 §5, §12.2, s47 direction §4. Chips are music, so they sit on the page with ink in every
-// appearance, and every chord name stays ink whatever its confidence. Confidence is ordinal and
-// never hue alone: "Probably" adds a 1.5 px dotted box in `--conf-medium-edge`; "Unsure" a 1.5 px
-// dashed box and a "?" in `--conf-low-edge`, the only place the unsure hue appears; "Edited" a
-// 2 px underline in `--edited`. With uncertainty hidden the name is plain ink. In the strip
-// (`name`) the chords are plain names; the current chord is the same type at the larger reading
-// size, with no wash or box: the strip draws the line under it, which runs out as the next chord
-// comes. The one chip open in the editor (`selected`) has the 1.5 px ink edge. `pill` is the Now column's
-// "Then" chip: a pill with a hairline edge at `--read-chord`, painted inside a 48 px box (26 §8).
+// appearance, and every chord name stays ink whatever its confidence: confidence is ordinal and
+// never hue alone. `--conf-low-edge` is the only place the unsure hue appears. `pill` is the Now
+// column's "Then" chip, painted inside a 48 px box (26 §8).
 
 export type ChordTiming = 'past' | 'current' | 'upcoming'
 
@@ -132,9 +127,8 @@ function ChordChip({
   )
 }
 
-// A chord name set as charts print it (26 §12.2): real ♭ and ♯, the quality raised and smaller
-// than the root (minor's "m" on the line), a slash bass after it ("E♭maj7", "Am7/G"). Text the pattern doesn't know ("N.C.",
-// "?") is shown as it is. Screen readers get the same text, glyphs included ("E flat maj 7").
+// A chord name set as charts print it (26 §12.2). Text the pattern doesn't know ("N.C.", "?") is
+// shown as it is. Screen readers get the same text, glyphs included ("E flat maj 7").
 
 const NAME = /^([A-G])([b#]*)([^/]*)(?:\/([A-G])([b#]*))?$/
 

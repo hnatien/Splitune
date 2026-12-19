@@ -1,7 +1,5 @@
-// The light entry: types, the chord, keyboard and fretboard diagrams, the falling-notes roll, the
-// guitar lanes, the drum grid and the vocal melody roll. The alphaTab view and its helpers live in
-// `@splitune/notation/view`, loaded lazily on the practice route (12 §10: alphaTab outside the
-// route's JS budget).
+// The light entry. The alphaTab view and its helpers live in `@splitune/notation/view`, loaded
+// lazily on the practice route (12 §10: alphaTab outside the route's JS budget).
 
 export type {
   AlphaTabViewHandle,

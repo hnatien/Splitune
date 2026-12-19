@@ -22,10 +22,8 @@ import {
 } from './story-kit.tsx'
 import { WorkerStatus } from './worker-status.tsx'
 
-// Doc 26 §12.2, §13, 27 §4–§5.4, s47 direction §4: feedback is a glyph and words. Stage lists,
-// inline errors, banners, the worker's state and the empty state have no box and no tint; the
-// glyph's shape says the state, hue joins in only for success and failure, and the one filled
-// control in a view is its next step.
+// Doc 26 §12.2, §13, 27 §4–§5.4, s47 direction §4: feedback is a glyph and words, no box or tint;
+// hue joins in only for success and failure.
 const meta = { title: 'Kit/Feedback' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

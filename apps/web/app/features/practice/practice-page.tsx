@@ -219,10 +219,8 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
   )
 }
 
-// The play deck: the one island of the screen, inset from the edges on the paper. The song map
-// is its top, between the bar and the clock where there is room for them, and the transport (or
-// Fix mode's dock) its foot. It stands where the loading screen's deck rose into place, so the
-// song arrives without the controls moving.
+// The play deck stands where the loading screen's deck rose into place, so the song arrives
+// without the controls moving.
 function Deck({
   ref,
   layout,
@@ -317,9 +315,7 @@ function useQuiet(playing: boolean) {
   return quiet
 }
 
-// The music: a strip where the paper needs one (the lanes' chord, the chord sheet's Now and Next,
-// piano's keyboard, the phrases), then the notation from edge to edge; on a phone's Chords view,
-// the glance view. In Fix mode a tap selects the bar or the note instead of looping (27 §3.7.4).
+// In Fix mode a tap selects the bar or the note instead of looping (27 §3.7.4).
 function Stage({ layout, fixing }: { layout: PracticeLayout; fixing: boolean }) {
   const { view } = usePractice()
   const screen = useScreen(layout)
@@ -434,9 +430,8 @@ function useSheetFix(compact: boolean) {
   }, [compact, wanted, view])
 }
 
-// The visual count-in (27 §3.7.4, 26 §10): the beat number at display size in --foreground in the
-// middle of the notation with "Count-in · beat 3 of 4" under it — a number, not a flash, so it
-// stays under 3 changes a second at any tempo that matters, and static under reduced motion.
+// The visual count-in (27 §3.7.4, 26 §10): a number, not a flash, so it stays under 3 changes a
+// second at any tempo that matters, and static under reduced motion.
 function CountInCounter() {
   const { state, grid, audio } = usePractice()
   const beat = usePracticeUi((s) => s.beat)

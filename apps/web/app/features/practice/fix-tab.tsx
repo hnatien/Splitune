@@ -14,11 +14,8 @@ import { useFix } from './fix-store'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The Fix tab (27 §3.7.4; s47 direction §7): the spot header (where the selection sits in the
-// queue, K / J), the selected spot's chord and note sections, the metronome fixes and Your edits,
-// divided by hairlines. With nothing marked unsure it says so with the ready glyph; the metronome
-// fixes and the history stay. The arrows step through the spots while focus is in the tab (not in
-// a field), as J / K and the pedal do everywhere.
+// The Fix tab (27 §3.7.4; s47 direction §7). The arrows step through the spots while focus
+// is in the tab (not in a field), as J / K and the pedal do everywhere.
 export function FixTab({
   fullEditor = true,
   empty = m['practice.fix_empty'](),

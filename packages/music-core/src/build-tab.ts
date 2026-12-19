@@ -28,9 +28,7 @@ import type {
 } from './types.ts'
 import { MUSIC_CORE_VERSION } from './version.ts'
 
-// The one entry point the finalize worker and the web Worker both call:
-// effective artefacts (corrections) → bass octave fix → transposition → quantize → level →
-// fret DP → same-string duration clipping → Tab + alphaTex.
+// The one entry point the finalize worker and the web Worker both call.
 
 export interface TabCorrections {
   notes?: readonly CorrectionOp[]

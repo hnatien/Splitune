@@ -14,12 +14,8 @@ import { FocusShell } from './focus-shell'
 import { MarketingShell } from './marketing-shell'
 import { type PaletteAction, parseLoopQuery, usePalette, usePaletteActions } from './palette-store'
 
-// The shells (27 §1): the app shell's one top bar (from 1024 px the wordmark, Search, Add song and
-// the account, with the way back in the wordmark's place inside Settings; below that 48 px and the
-// bottom bar), the account menu, the "Drop to add" overlay, the ⌘K palette (open, results, a
-// registered loop action, empty, offline), the marketing shell's phone Menu and the focus shell, in
-// Dark and Light. Phone and tablet stories set the viewport global, so the same breakpoints apply
-// as in the app.
+// The shells (27 §1). Phone and tablet stories set the viewport global, so the same breakpoints
+// apply as in the app.
 const meta = {
   title: 'Screens/Shell',
   parameters: { layout: 'fullscreen' },
@@ -287,9 +283,8 @@ export const UsagePopoverPhoneDaylight: Story = {
   play: playUsagePhone,
 }
 
-// Below 1024 px: the 48 px top bar (the wordmark, search, account) and the bottom bar Library ·
-// Add song · Settings, where Add song is a tab like the others (no filled pill competing with the
-// page's own primary) and the current tab has an ink line.
+// Below 1024 px Add song is a tab like the others, so no filled pill competes with the page's
+// own primary.
 const playPhone: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const nav = await canvas.findByRole('navigation', { name: 'Main' })

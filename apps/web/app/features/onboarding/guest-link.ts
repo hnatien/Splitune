@@ -11,12 +11,11 @@ import type { z } from 'zod'
 import type { ApiClient, LocalProcedures } from '@/lib/api'
 import type { GuestLoop, GuestStore } from './guest-store'
 
-// A visitor's example songs (13 §1), answered on the device: the song and its finished analysis
-// come from GET /v1/examples, documents and stems are signed by GET /v1/examples/{id}/url, and
-// everything the practice screen saves (resume state, loops, passes, edits) goes to the guest
-// database until the first sign-in claims it. Registered for the rest of the page once a visitor
-// practises (practice-sync's outbox may flush as the page goes) and by the claim itself. Same procedures and shapes as the API, so the
-// practice screen needs no special case.
+// A visitor's example songs (13 §1), answered on the device: everything the practice screen
+// saves goes to the guest database until the first sign-in claims it. Registered once a
+// visitor practises (practice-sync's outbox may flush as the page goes) and by the claim
+// itself. Same procedures and shapes as the API, so the practice screen needs no special
+// case.
 
 type ExampleT = z.infer<typeof Example>
 

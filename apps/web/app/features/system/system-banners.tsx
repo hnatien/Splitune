@@ -18,13 +18,10 @@ import { Banner } from '@/ui/status-message'
 
 const INSTALL_HINT_KEY = 'splitune.install-hint'
 
-// Page-level notices every shell shows under its bar (27 §3.11, s47 direction §1): offline, the
-// in-app-browser hint, "A new version is ready" (held back while audio plays, so a reload never
-// cuts into practice) and, in the app shell, the iOS "Add to Home Screen" hint. Each is one quiet
-// line with a hairline under it, never a tinted bar: the state's glyph (the struck cloud of
-// Status' "offline", the check of "ready", the warning triangle, the "i"), the words, and at most
-// one outline action. The UA is read only for the in-app banner (24 §4), after hydration so server
-// and client markup match.
+// Page-level notices every shell shows under its bar (27 §3.11, s47 direction §1). "A new version
+// is ready" is held back while audio plays, so a reload never cuts into practice. Each is one
+// quiet line, never a tinted bar. The UA is read only for the in-app banner (24 §4), after
+// hydration so server and client markup match.
 export function SystemBanners({ installHint = false }: { installHint?: boolean }) {
   const online = useOnline()
   const [inApp, setInApp] = useState(false)

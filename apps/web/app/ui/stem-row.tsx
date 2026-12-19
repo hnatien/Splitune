@@ -9,12 +9,8 @@ import { Status } from '@/ui/status'
 import { Toggle } from '@/ui/toggle'
 import { WithTooltip } from '@/ui/tooltip'
 
-// Doc 26 §4.4, §12.2, s47 direction §6: one row per stem. A 4 px rule in the stem's colour runs
-// beside its name (colour is never the only cue: the name is always there), "Your part" and
-// "Rough" as plain labels after it, then M and S as inverted 48 px letter toggles (on = the ink
-// fill, off = a hairline circle) and under them the fader with its readout. The readout says the
-// state in words as well as the level: "+6 dB", "Muted", "Not heard" (another stem is soloed),
-// "−6 dB · solo". A stem that isn't heard dims its name and readout to faint text, never by
+// Doc 26 §4.4, §12.2, s47 direction §6: one row per stem. Colour is never the only cue: the name
+// is always there. A stem that isn't heard dims its name and readout to faint text, never by
 // opacity. A tap on the fader's track sets it and the readout opens a stepper, so nothing needs a
 // drag (WCAG 2.5.7). `StemToggle` is the same M/S toggle, for the phone Tools sheet.
 

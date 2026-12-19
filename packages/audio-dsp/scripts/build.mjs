@@ -1,6 +1,6 @@
 // Builds dist/dsp.wasm in the pinned Emscripten image and checks it against dsp.wasm.sha256, so
 // every machine and CI produce the same bytes. `--update` records a new hash after a deliberate
-// change to the C++ sources, the flags or the image.
+// change.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'

@@ -55,10 +55,8 @@ function useAddSongKey(open: () => void) {
 }
 
 // App shell (26 §7, 27 §1): one top bar over one column, at every width, as in Practice. The app
-// has one home and what hangs off it, so there is nothing for a sidebar to list: the bar holds the
-// way home (the wordmark; inside Settings, from 1024 px, "Back to library"), then Search, Add song
-// and the account. Below 1024 px Add song and Settings are in the bottom bar, under the thumb. It
-// mentions the processing machine only when that is off. A file dropped anywhere opens Add song.
+// has one home and what hangs off it, so there is nothing for a sidebar to list. It mentions the
+// processing machine only when that is off.
 export function AppShell({ me, children }: { me: MeData; children: React.ReactNode }) {
   useClaimOnSignIn()
   const pathname = useRouterState({ select: (state) => state.location.pathname })

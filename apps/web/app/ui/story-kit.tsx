@@ -3,8 +3,7 @@ import type * as React from 'react'
 import { expect } from 'storybook/test'
 
 // Shared pieces for the base-component stories (docs/specs/28-ui-quality-and-design-review.md §2,
-// §3): both themes side by side, a labelled grid of states, and the target-size probe. Stories
-// only; nothing in the app imports this.
+// §3). Stories only; nothing in the app imports this.
 
 /** Story globals: the story twice, in Dark and Light subtrees (preview.tsx). */
 export const BOTH_THEMES = { appearance: 'side-by-side' } as const

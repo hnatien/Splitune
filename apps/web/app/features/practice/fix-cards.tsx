@@ -41,20 +41,12 @@ import { type ChordModel, chordsInBar, type NoteModel, spelledNote } from './mod
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The Fix components (26 §5, §12.2; 27 §3.7.4; s47 direction §7): the spot header (FixQueue)
-// with where the selection sits in the queue and previous / next (K / J); the chord section — the
-// guess, how often a guess like it is wrong, the other likely chords as frequencies with "Hear over
-// the loop" and Use (AlternativeRow), Type a chord and Split; the note section — the notes of the
-// bar, "or play it as", String and Fret, Length, It's right, Delete note, Report wrong; and the
-// metronome fixes with their consequence line. The Fix tab, the touch editor sheet and the full
-// editor are built from them. Sections are divided by hairlines, never boxed.
-//
-// Confidence is shape, never hue alone: unsure is a dashed edge and "?", probably a dotted edge,
-// edited a 2 px underline, and every digit and chord name stays ink. The suggested fix of the spot
-// (its first alternative, else "It's right") carries `data-fix-primary` and the Y key: Y and
-// the button are one path. `data-fix-focus` marks the spot's first action, which a key's
-// selection focuses so Enter hears or confirms it. Every change is a correction op, applied at
-// once, named in the toast with Undo.
+// The Fix components (26 §5, §12.2; 27 §3.7.4; s47 direction §7), shared by the Fix tab,
+// the touch editor sheet and the full editor. Confidence is shape, never hue alone; every
+// digit and chord name stays ink. The suggested fix of the spot carries `data-fix-primary`
+// and the Y key: Y and the button are one path. `data-fix-focus` marks the spot's first
+// action, which a key's selection focuses so Enter hears or confirms it. Every change is a
+// correction op, applied at once, named in the toast with Undo.
 
 /** The bar as the UI names it (1-based; the pickup by name). */
 export const barLabel = (bar: number) => (bar < 0 ? m['practice.pickup']() : String(bar + 1))
@@ -457,8 +449,7 @@ function Guess({ chord, edited }: { chord: ChordModel; edited: boolean }) {
 }
 
 // A chord or note of the selection: a pill painted inside the practice target. Its edge says its
-// confidence (dashed and "?" unsure, dotted probably, the hairline when sure); the chosen one has
-// the 1.5 px ink edge. Text stays ink.
+// confidence; text stays ink.
 function Chip({
   selected,
   confidence = 'high',

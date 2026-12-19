@@ -17,8 +17,7 @@ import {
   userIdOf,
 } from './helpers.ts'
 
-// Privacy self-service (15 §4) through the API, with the real node worker (its maintenance login)
-// doing the work: "Download my data" and "Delete my account" (re-auth required). Plus the
+// Privacy self-service (15 §4) with the real node worker (its maintenance login). Also the
 // analytics privacy rules (16 §6) and the typed flags (16 §5) at the API boundary.
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url))

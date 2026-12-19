@@ -1,14 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { keyboardKeys } from './keyboard-diagram.tsx'
 
-// Falling-notes roll (21 V4; ux/music-display-ui: keep the roll aligned to the keys). Notes fall
-// towards the now line at the bottom edge, where a KeyboardDiagram with the same `from`/`to` sits,
-// so each note lands on its key. Hands differ in lightness, shape and outline and carry L or R
-// (26 §5: never colour alone): the left hand's notes are square with a heavier ink outline, the
-// right hand's rounded with a staff outline; the outline, not the fill, is what meets 3:1 on the
-// paper and the loop band. Uncertain notes get the score's dashed outline, low ones a "?" too. Drawn on a
-// canvas from the clock every frame (the display never owns the clock, 12 §3); with reduced
-// motion the window holds still for a page and only the playhead moves.
+// Falling-notes roll (21 V4; ux/music-display-ui: keep the roll aligned to the keys). A
+// KeyboardDiagram with the same `from`/`to` sits at the now line, so each note lands on its key.
+// Hands differ in lightness, shape and outline and carry L or R (26 §5: never colour alone); the
+// outline, not the fill, is what meets 3:1 on the paper and the loop band. Drawn on a canvas from
+// the clock every frame (12 §3); with reduced motion the window holds still for a page and only
+// the playhead moves.
 
 export type RollBand = 'high' | 'medium' | 'low'
 

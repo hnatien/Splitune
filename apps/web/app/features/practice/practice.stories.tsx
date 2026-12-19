@@ -639,9 +639,8 @@ const loopActive: NonNullable<Story['play']> = async ({ canvasElement }) => {
   // Every layout: the transport's pill (the glance view repeats it on phones).
   await expect((await canvas.findAllByText(/Loop · bars 5–6/))[0]).toBeVisible()
   await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
-  // One bracket over the looped bars of their system, its badge on the first — not a rule round
-  // each bar; the washes sit beneath the score. The bracket comes after alphaTab's layout, which
-  // once took longer than waitFor's 1 s default on CI (Chromium, 2026-12-07).
+  // The bracket comes after alphaTab's layout, which once took longer than waitFor's 1 s default
+  // on CI (Chromium, 2026-12-07).
   await waitFor(
     () => expect(canvasElement.querySelectorAll('[data-slot=loop-bracket]')).toHaveLength(1),
     { timeout: 10_000 },
@@ -1493,9 +1492,8 @@ export const PianoNotesSimpleDaylight: Story = {
   },
 }
 
-// A MIDI keyboard for the stories: `requestMIDIAccess` answers with one input, and `press` and
-// `lift` send its note-on and note-off messages. Chromium has no virtual MIDI device to drive
-// (docs/research/web-midi-wait-mode.md), so the browser's own entry point is replaced.
+// Chromium has no virtual MIDI device to drive (docs/research/web-midi-wait-mode.md), so the
+// browser's own `requestMIDIAccess` is replaced.
 function storyKeyboard() {
   const input = Object.assign(new EventTarget(), { name: 'Story keys', state: 'connected' })
   const access = Object.assign(new EventTarget(), { inputs: new Map([['story', input]]) })
@@ -2005,9 +2003,8 @@ export const Edit: Story = {
   },
 }
 
-// Guitar and bass Notes (step 18b): the part on lanes in tab order, moving onto a neck that lights
-// the fingers sounding now. The clock is scripted with → (a bar at a time), so what the neck shows
-// is checked against the bar it should be on.
+// Guitar and bass Notes (step 18b). The clock is scripted with → (a bar at a time), so what the
+// neck shows is checked against the bar it should be on.
 const guitarNotes = async (canvasElement: HTMLElement) => {
   const canvas = await playable(canvasElement)
   const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 20_000 })
@@ -3092,8 +3089,6 @@ export const PianoHandsLeft: Story = {
 }
 
 // ── The speed ladder and saved clips (27 §3.7.4, 12 §5, Main.dc.html; s37) ──────────────────────
-// The song opens on its saved clip "Chorus riff" (bars 5–6) with the Loop tab showing; the clip's
-// stored trainer puts the ladder where each story needs it.
 type Trainer = NonNullable<StoryClip['trainer']>
 const BRIDGE = storyClip(2, 'Bridge bends', 3, 4, { best_clean_tempo_pct: 65 })
 const ladderScreen = (trainer: Trainer | null, patch: Patch = {}) =>

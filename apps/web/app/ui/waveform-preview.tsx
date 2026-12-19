@@ -1,8 +1,7 @@
 import { cn } from '@/lib/utils'
 
-// Static waveform of a picked file (27 §3.6 file row; the song card's 28 px preview, 26 §12.2):
-// one rounded bar per peak, mirrored around the centre line, in --waveform-peak (V7: opaque,
-// ≥ 3:1). The interactive WaveformTimeline is step 12's.
+// Static waveform of a picked file (27 §3.6 file row; the song card's preview, 26 §12.2), in
+// --waveform-peak (V7: opaque, ≥ 3:1). The interactive WaveformTimeline is step 12's.
 
 type WaveformPreviewProps = {
   /** Peak |sample| per bin, 0–1. */

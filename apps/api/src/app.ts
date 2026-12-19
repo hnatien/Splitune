@@ -54,8 +54,7 @@ const MAX_CSP_REPORT_BYTES = 64 * 1024
 const SETTLE_INTERVAL_MS = 10 * 60_000
 
 // The API as a Hono app: runs standalone (src/server.ts) or is mounted by the web server under
-// the same origin (25-personal-mode.md §1). Routes: /v1/* (oRPC), /v1/auth/* (Better Auth),
-// /v1/openapi.json, /internal/health, /internal/ready, the billing webhook and the dev clock.
+// the same origin (25-personal-mode.md §1).
 export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
   const log = createLogger(config.logLevel)
   const hashUser = userHasher(config.authSecret)

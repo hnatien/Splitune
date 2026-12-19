@@ -4,9 +4,8 @@ import { cn } from '@/lib/utils'
 import { Label } from '@/ui/label'
 import { Switch } from '@/ui/switch'
 
-// A setting that is on or off, as a row inside a panel section (26 §12.1): the label and an
-// optional line under it on the left, the switch on the right, a practice-size target. The line
-// under the label describes the switch, so a screen reader hears it after the name.
+// A setting that is on or off, as a row inside a panel section (26 §12.1). The hint describes the
+// switch, so a screen reader hears it after the name.
 export function SwitchRow({
   label,
   hint,

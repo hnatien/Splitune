@@ -4,23 +4,20 @@ import { playwright } from '@vitest/browser-playwright'
 import { defineConfig, mergeConfig, type TestProjectInlineConfiguration } from 'vitest/config'
 import viteConfig from './vite.base.ts'
 
-// `unit`: plain Node tests. `storybook`: every story rendered as a test in Chromium and WebKit
-// with axe (a11y.test = 'error'), per docs/specs/28-ui-quality-and-design-review.md §2.
+// `storybook` runs every story as a test in Chromium and WebKit with axe (a11y.test = 'error'),
+// per docs/specs/28-ui-quality-and-design-review.md §2.
 //
-// The two browsers run one after the other (`sequence.groupOrder`), and WebKit one story file at a
-// time. With files in parallel, Playwright's WebKit content process was killed part-way ("The
-// webkit page crashed while running tests"), which either aborted the run or left it waiting
-// forever (Windows, 2026-11-09, 21 GB free: crashes in 2 of 4 runs at two files at a time and with
-// Chromium alongside; none in 3 runs at one file, 512 stories in about 190 s). Project names
-// must be unique, so WebKit's project is `storybook-webkit`; its browser keeps the name
-// `storybook (webkit)`, and `--project=storybook*` (`test:stories`) selects both.
+// The browsers run one after the other, and WebKit one story file at a time: with files in
+// parallel, Playwright's WebKit content process was killed part-way ("The webkit page crashed while
+// running tests"), aborting the run or leaving it waiting forever (Windows, 2026-11-09, 21 GB free:
+// crashes in 2 of 4 runs at two files at a time; none in 3 runs at one file). Project names must be
+// unique, so WebKit's project is `storybook-webkit` and `--project=storybook*` selects both.
 //
-// Playwright's WebKit build for Windows has no Web Audio (no AudioContext at all), so every story
-// that waits for the practice screen's Play button ran out its 15 s there: 237 stories, an hour.
-// PW_WEBKIT_WS_ENDPOINT runs the WebKit project in a Playwright server elsewhere, reaching this
-// machine's Vite server through Playwright's loopback tunnel; `test:stories` (scripts/stories.mjs)
-// starts one in the Linux Playwright image when the local build cannot play, and the project's
-// global setup (scripts/stories-webkit.mjs) stops a direct run that could only time out.
+// Playwright's WebKit build for Windows has no Web Audio, so every story that waits for the
+// practice screen's Play button ran out its 15 s there: 237 stories, an hour. PW_WEBKIT_WS_ENDPOINT
+// runs the WebKit project in a Playwright server elsewhere; `test:stories` (scripts/stories.mjs)
+// starts one in the Linux image, and the global setup (scripts/stories-webkit.mjs) stops a direct
+// run that could only time out.
 const {
   PW_WEBKIT_WS_ENDPOINT: webkitEndpoint,
   CI: ci,

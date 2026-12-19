@@ -29,13 +29,10 @@ import {
   type Trigger,
 } from './plans'
 
-// Upgrade sheet (27 §3.10): opened from a lock at a point of action (23 §5). What the next plan up
-// adds (Plus from Free, with the way to compare it with Ultra; Ultra from Plus), its
-// monthly and yearly prices as equal choice rows (monthly chosen), "Cancel anytime in one tap",
-// then Continue to checkout as the one filled control with "Not now" after it, never between the
-// choice and the action. A dialog with a close button on wide screens and a bottom sheet on
-// phones (s47 direction §6). If the prices don't load, the benefits stay, the failure is said in
-// place of the choice with Try again, and Continue says it is unavailable and why.
+// Upgrade sheet (27 §3.10): opened from a lock at a point of action (23 §5). "Not now"
+// never sits between the choice and the action. Dialog on wide screens, bottom sheet on
+// phones (s47 direction §6). If the prices don't load, the benefits stay and Continue says
+// why it is unavailable.
 
 function Benefits({
   tier,

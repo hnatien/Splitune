@@ -4,9 +4,8 @@ import { cn } from '@/lib/utils'
 import { ADD_SONG_KEY, useOpenAddSong } from '../import/add-song-state'
 import { glideName } from './song-transition'
 
-// The place on the shelf for the next song (27 §3.5): the drop target's own look (a dashed --edge
-// and no fill, as in Add song's file zone) at a cover's size, saying what the page takes; pressing
-// it opens Add song. Alone on the shelf it is a band across the page instead of one square.
+// The place on the shelf for the next song (27 §3.5). Alone on the shelf it is a band
+// across the page.
 export function AddSongTile({ wide, alone = false }: { wide: boolean; alone?: boolean }) {
   const openAddSong = useOpenAddSong()
   return (

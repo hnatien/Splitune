@@ -15,15 +15,9 @@ import { usePianoVoicings } from './piano-voicing'
 import { usePractice } from './practice-context'
 
 // The chord line for piano (V13): "now → next" as type, with the hands on a keyboard where the
-// paper has none of its own. The current chord with the line under it that runs out as the next
-// one comes, and the bar's beats; its voicing (left hand bass, right hand chord, L and R on the
-// keys and below them); then the next chord with how many beats away it is and a small keyboard,
-// so the change is seen coming (sight-readers look about a second ahead); then the two after it.
-// At a change the new chord arrives from where Next stood (the hand-off, hand-off.ts). Narrow
-// lines drop the extras from the end. Over the falling notes, which have their own keyboard and
-// are what is read, the voicings stay off and the chords are set one size down. The hands and the
-// options stand at the line's end, beside the paper they change. Loads with the strip, outside
-// the route budget.
+// paper has none of its own. The next chord comes with a small keyboard so the change is seen
+// coming (sight-readers look about a second ahead). Over the falling notes, which have their own
+// keyboard, the voicings stay off. Loads with the strip, outside the route budget.
 
 const EPS = 1e-3
 // Beyond this many beats the next change is named by its bar.

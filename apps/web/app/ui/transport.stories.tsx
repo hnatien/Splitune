@@ -30,11 +30,7 @@ import { SpeedControl } from './speed-control.tsx'
 import { expectTargets, StateGrid } from './story-kit.tsx'
 import { TransportButton } from './transport-button.tsx'
 
-// The practice transport as the s47 direction sets it (§6): the transport keys and Play (the one
-// filled control, 64 px) with the bar readout on the left; the loop toggle and the loop line in
-// the centre, replaced by the pass prompt after a looped pass; count-in, speed and Mix on the
-// right. Every other control is a quiet 48 px circle or pill with no key printed on it.
-// On a phone the groups wrap into rows.
+// The practice transport as the s47 direction sets it (§6). No key is printed on any control.
 const meta = { title: 'Kit/Transport' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

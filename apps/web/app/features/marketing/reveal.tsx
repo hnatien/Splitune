@@ -1,12 +1,9 @@
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 
-// A block of a public page that arrives once, as it is scrolled to (27 §3.1): it rises as it
-// fades in (styles.css, [data-reveal]). The server renders it plainly visible. Once the page is
-// interactive, a block still below the screen is hidden until it is scrolled to; a block already
-// on screen is left alone, so nothing that can be seen ever disappears, and a block that takes
-// the focus is there at once, without the rise. Under reduced motion, and
-// without IntersectionObserver, nothing is hidden at all.
+// A block of a public page that arrives once, as it is scrolled to (27 §3.1). The server renders it
+// visible, so nothing that can be seen ever disappears; under reduced motion, and without
+// IntersectionObserver, nothing is hidden at all.
 
 /** How far into the screen a block is before it arrives, as a share of the screen's height. */
 const INTO_VIEW = 0.12

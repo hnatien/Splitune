@@ -12,11 +12,8 @@ import { useSongState } from './use-song-state'
 
 type Song = z.infer<typeof LibrarySong>
 
-// A song that can't be played yet (27 §3.5): a row, not a cover on the shelf. Its small cover is
-// grey until the song is ready, then the title, the state as a glyph and words with the sentence
-// that explains it (always whole, never cut off), at most one action (Try again, Re-create stems)
-// and the menu. A song being worked on fills a line along the row's foot. The row opens the song's
-// own page, which says the same at length.
+// A song that can't be played yet (27 §3.5): a row, not a cover on the shelf. The sentence
+// explaining its state is always whole, never cut off.
 export function SongRow({
   song,
   workerOffline = false,

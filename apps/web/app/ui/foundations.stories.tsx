@@ -48,11 +48,8 @@ import {
   themeFrames,
 } from './story-kit.tsx'
 
-// Foundations (docs/specs/26-design-system.md §4–§11, s47 direction §4–§5, 28 §2): the token
-// system as it resolves live in the current appearance, contrast, distance and motion settings.
-// Twelve role-numbered grey steps per theme, the roles that read each one, the contrast every pair
-// is held to, type by role, reading sizes, targets, radii, the two shadows, motion, status and
-// stems, increased contrast and Stage.
+// Foundations (docs/specs/26-design-system.md §4–§11, s47 direction §4–§5, 28 §2): the tokens as
+// they resolve live in the current appearance, contrast, distance and motion settings.
 
 const meta = { title: 'Foundations/Overview', parameters: { layout: 'padded' } } satisfies Meta
 export default meta

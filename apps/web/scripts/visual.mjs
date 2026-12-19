@@ -1,8 +1,6 @@
-// Visual regression (28 §4): `node scripts/visual.mjs --image <playwright image> [--update]
-// [--no-build] [playwright args…]`. Builds Storybook, starts a Playwright server inside the pinned
-// Linux image (so every machine renders the same pixels), and runs playwright.visual.config.ts
-// against it; the browsers reach the static Storybook on this machine through Playwright's
-// loopback tunnel. PW_VISUAL_WS_ENDPOINT skips the container (a server already running).
+// Visual regression (28 §4): Storybook is rendered in a Playwright server inside the pinned Linux
+// image so every machine gets the same pixels. PW_VISUAL_WS_ENDPOINT skips the container (a
+// server already running).
 import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { startPlaywrightServer, takeImage } from './playwright-server.mjs'

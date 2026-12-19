@@ -4,11 +4,8 @@ import { legalPages, UPDATED } from './legal-content'
 import { GRID, SectionRow, Statement } from './page-kit'
 import { useCurrentSection } from './use-current-section'
 
-// Legal pages (27 §3.2): the site's other pages, quieter. The same ground and the same centred
-// headline, with the full last-updated date under it; the contents as the row held under the bar
-// that Instruments and Help use, the section being read marked in it (aria-current); and a 72 ch
-// reading column. Section heads are in the heading role, a step above the body, so they never
-// outweigh their one or two sentences.
+// Legal pages (27 §3.2): the site's other pages, quieter. Section heads are a step above
+// the body, so they never outweigh their one or two sentences.
 
 const UPDATED_DATE = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',

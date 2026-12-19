@@ -3,23 +3,14 @@ import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-// Doc 26 §4.7, §12.2, s47 direction §3, §6: the song map. Section chips over the waveform (a chip
-// loops its section; 24 px tall on fine pointers, 44 on coarse ones; the looped section's chip has
-// a 2 px ink line), then a 30 px row of waveform bars from your part (or the song before stems) on
-// a canvas: unplayed bars in `--waveform-peak`, the part already played in the stronger
-// `--waveform-played`, and the bars inside the loop in the ink. The loop is an ink-edged band
-// (`--loop-fill` beneath the bars, 2 px `--loop-edge` edges), the playhead a 2 px ink line that
-// follows the audio clock, and unsure bars a striped band above the waveform (a pattern, never
-// colour alone, 26 §5). Without sections a ruler names the bars every 8 bars (or the seconds before
-// the beat is known). The loop's edges are ≥ 44 px handles that the arrow keys nudge (dragging is
-// the secondary way). Tap seeks and a drag across the map scrubs (the caller snaps it to bars);
-// pointer capture keeps it going past the edges. The waveform is drawn when its data changes;
-// during playback only the playhead moves (transform) and the played part is revealed by a clip on
-// a second canvas, so no frame reads layout (28 §3.1). The loop band eases in, out and between
-// ranges over --duration-base (straight to the end state under reduced motion). `compact` (phone
-// landscape, 27 §3.7.2) keeps the band and the playhead over bar ticks in 32 px. The canvas is
-// decorative for assistive tech: seeking and the loop are reachable through the transport, the
-// section chips and the handles' keys.
+// Doc 26 §4.7, §12.2, s47 direction §3, §6: the song map. Unsure bars are a striped band: a
+// pattern, never colour alone (26 §5). The loop's edges are ≥ 44 px handles that the arrow keys
+// nudge (dragging is the secondary way); pointer capture keeps a scrub going past the edges. The
+// waveform is drawn when its data changes; during playback only the playhead moves (transform)
+// and the played part is revealed by a clip on a second canvas, so no frame reads layout (28 §3.1).
+// The loop band eases over --duration-base (straight to the end state under reduced motion).
+// `compact` (phone landscape, 27 §3.7.2). The canvas is decorative for assistive tech: seeking and
+// the loop are reachable through the transport, the section chips and the handles' keys.
 
 export interface TimelineLane {
   id: string

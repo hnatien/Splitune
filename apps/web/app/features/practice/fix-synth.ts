@@ -6,11 +6,10 @@ import {
   SynthScheduler,
 } from './model/synth-schedule'
 
-// The audition synth (12 §4, §6 "Audition"; "Hear the chords" reuses it): a soft pluck for the
-// transcribed notes and a softer held tone for a chord, scheduled from the audio engine's clock
-// (model/synth-schedule.ts), so it stays on the loop at any speed. It plays into the engine's
-// helpers input, so it sounds with the stems, outside their mixer, through the master volume and
-// the limiter at 0 dBFS (12 §7).
+// The audition synth (12 §4, §6 "Audition"; "Hear the chords" reuses it), scheduled from the audio
+// engine's clock (model/synth-schedule.ts), so it stays on the loop at any speed. It plays into the
+// engine's helpers input: with the stems, outside their mixer, through the master volume and the
+// limiter at 0 dBFS (12 §7).
 
 export interface SynthClock {
   /** The engine's context and its helpers input, once the first play created the engine. */

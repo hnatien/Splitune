@@ -19,17 +19,13 @@ import {
   usePracticeUi,
 } from './practice-store'
 
-// InputMapper (12 §8, 27 §3.7.6): keyboard and page-turner pedals drive every practice action.
-// Handled keys never scroll the page (preventDefault), focus stays where it is, and each action
-// is confirmed by the PedalHud as "{source} · {action}" within 100 ms. Learned keys come from
-// Settings → Keyboard & pedal or the shortcuts overlay. ↑/↓ never change speed (model/keymap.ts),
-// and with single keys off only chords, pedal keys and learned keys act (WCAG 2.1.4); ⌘K / Ctrl K
-// is the shell's (palette-launcher) and works either way.
-//
-// The pedal's two sides mean "again" (left) and "go" (right), and the moment decides what that
-// is: after a looped pass they answer it (Not yet, Felt clean); in Fix they step through the
-// unsure spots; otherwise left goes back to the loop's start (or back a bar) and right plays or
-// pauses. `pedalMeaning` is that table, shown live in the transport.
+// InputMapper (12 §8, 27 §3.7.6): keyboard and page-turner pedals drive every practice
+// action. Handled keys never scroll the page (preventDefault); the PedalHud confirms each
+// within 100 ms. ↑/↓ never change speed (model/keymap.ts), and with single keys off only
+// chords, pedal keys and learned keys act (WCAG 2.1.4); ⌘K / Ctrl K is the shell's
+// (palette-launcher) and works either way.  The pedal's sides mean "again" (left) and "go"
+// (right); the moment decides what that is. `pedalMoment` is that table, shown live in the
+// transport.
 
 const PEDAL_KEYS = new Set(['PageUp', 'PageDown'])
 
@@ -131,10 +127,9 @@ export function useInputMapper({
       showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
     }
 
-    // J, K and E (12 §8). With the tools panel that is Fix mode, which holds the queue of unsure
-    // spots. Touch layouts fix in the editor sheet: open, it steps through the same queue; closed,
-    // J or K opens it on the first unsure spot (practice-page's useSheetFix), and E on the bar
-    // that's playing.
+    // J, K and E (12 §8). With the tools panel that is Fix mode. Touch layouts fix in the editor sheet:
+    // open, it steps through the same queue; closed, J or K opens it on the first unsure spot
+    // (practice-page's useSheetFix), and E on the bar that's playing.
     const stepUnsure = (action: 'nextUnsure' | 'previousUnsure' | 'fixBar') => {
       const { grid } = practice
       if (!grid) return
@@ -304,9 +299,7 @@ export function useInputMapper({
           )
           return
         }
-        // Fix (12 §4, §8): J / K step through the unsure spots and E takes the bar that's
-        // playing. With the panel that is Fix mode, which holds the queue; touch layouts open
-        // the bar in the editor sheet.
+        // Fix (12 §4, §8): see stepUnsure.
         case 'nextUnsure':
         case 'previousUnsure':
         case 'fixBar':

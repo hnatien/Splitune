@@ -1,15 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import { type FretWindow, INLAYS, rowAt, spaceAt, stringRows, wireAt } from './fretboard.ts'
 
-// The neck beside the guitar and bass Notes lanes (step 18b): strings in tab order (string 1 on
-// top) on the lanes' rows, so each lane runs on into its string; a window of five to nine frets
-// spaced like a real neck, the nut or capo when it starts at the first fret. Fingers sounding now
-// are ink dots with their fret number, as on chord diagrams, ringed in the instrument's hue; the
-// next shape shows faintly (dashed) so the hand can move early, and a cue names the fret when the
-// next note leaves the window. Strings differ by position and name, never colour (26 §4.4).
-// Moving to a new window glides (--duration-slow, standard easing; none with reduced motion, nor
-// after a seek); left-handed players get the mirror image, numbers unmirrored (12 §3). The svg is
-// drawn in CSS pixels at its given size.
+// The neck beside the guitar and bass Notes lanes (step 18b): strings in tab order on the lanes'
+// rows, so each lane runs on into its string. Strings differ by position and name, never colour
+// (26 §4.4). The window glides to a new position (none with reduced motion, nor after a seek);
+// left-handed players get the mirror image, numbers unmirrored (12 §3).
 
 export interface FretPosition {
   /** 1 = the highest string. */
@@ -55,9 +50,9 @@ const RING: Keyframe[] = [
   { transform: 'scale(1.6)', opacity: 0 },
 ]
 
-// A small ring that grows and fades once when mounted (240 ms), the landing acknowledgement: well
-// under 20 mm and a small luminance change (26 §10). Web Animations start on mount, where SMIL
-// would start at the document's time zero; they can't take var(), so --ease-enter is read here.
+// The landing acknowledgement: well under 20 mm and a small luminance change (26 §10). Web
+// Animations start on mount, where SMIL would start at the document's time zero; they can't take
+// var(), so --ease-enter is read here.
 function Ring({ r, color }: { r: number; color: string }) {
   const ring = useRef<SVGCircleElement>(null)
   useEffect(() => {

@@ -7,10 +7,7 @@ import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { LevelToggle, levelLabel } from './level-toggle'
 import { usePractice } from './practice-context'
 
-// Level and capo (12 §2), at the end of the key row under the tab and of the strip over the
-// other papers: one quiet button names the level (and the capo when one is set); the level toggle
-// and, for guitar, the capo field open in a popover. Bass and drums have levels but no capo.
-// Stage keeps the chrome out.
+// Level and capo (12 §2). Bass and drums have levels but no capo. Stage keeps the chrome out.
 export function ScoreTools({ capo }: { capo: boolean }) {
   const { options, data } = usePractice()
   const title = capo ? m['practice.level_and_capo']() : m['practice.level']()

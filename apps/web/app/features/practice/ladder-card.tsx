@@ -20,12 +20,9 @@ import {
 } from './model/ladder'
 import { usePractice } from './practice-context'
 
-// The Speed ladder section of the Loop tab (27 §3.7.4, Main.dc.html; 12 §5), a panel section set
-// off by a hairline rather than a card: the switch, the rungs
-// from start to goal, what the next clean pass does, and a chip per setting that opens its
-// stepper (Start, Goal, Step, clean passes; More: back down after misses, count-in before each
-// pass, at the goal). Every number is the learner's to change: the ladder is a default, not a
-// method. It loads with the Loop tab, outside the practice route's budget.
+// The Speed ladder section of the Loop tab (27 §3.7.4, Main.dc.html; 12 §5). Every number is the
+// learner's to change: the ladder is a default, not a method. It loads with the Loop tab, outside
+// the practice route's budget.
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 

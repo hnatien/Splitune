@@ -28,12 +28,9 @@ import { MockPortal } from './mock-portal'
 import { billingOrpc, plansQuery } from './plans'
 import { UpgradeSheet } from './upgrade-sheet'
 
-// Billing (27 §3.10; 23 §5): the upgrade sheet for Plus and for Ultra (a dialog on wide screens, a
-// sheet on phones); mock checkout (ready, Ultra bought from Plus, expired link) and portal (active
-// on Plus and Ultra, cancelling, past due), in Dark and Light at
-// 1440, 768 and 375. Pricing is in pricing.stories.tsx and Settings → Plan in
-// settings/plan.stories.tsx. No card fields anywhere (25 §2): every story checks there is no text
-// input at all.
+// Billing (27 §3.10; 23 §5), in Dark and Light at 1440, 768 and 375. Pricing is in
+// pricing.stories.tsx and Settings → Plan in settings/plan.stories.tsx. No card fields anywhere
+// (25 §2): every story checks there is no text input at all.
 const meta = {
   title: 'Screens/Billing',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },

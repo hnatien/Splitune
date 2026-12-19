@@ -5,10 +5,8 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { Spinner } from '@/ui/spinner'
 
-// Doc 26 §12.1 (`.toast`), §13: a floating layer (--raised, one hairline, 14 px corners,
-// --elevation-popover) that confirms and offers Undo; an error's hairline is --destructive beside
-// its glyph. A toast with an action never auto-dismisses, and a toast is never the only place an
-// error appears.
+// Doc 26 §12.1 (`.toast`), §13: confirms and offers Undo. A toast with an action never
+// auto-dismisses, and a toast is never the only place an error appears.
 const manager = ToastPrimitive.createToastManager()
 
 type ToastOptions = Parameters<typeof manager.add>[0]

@@ -23,9 +23,7 @@ import {
 import { TransportButton } from './transport-button.tsx'
 
 // Doc 26 §8, §12.2 TransportButton and SpeedControl, s47 direction §6: Play is the one filled
-// control, a 64 px ink circle; every other control is a quiet 48 px circle (a pill once a label
-// shows). On and active are the 1.5 px ink edge, never a fill; disabled keeps a ≥ 3:1
-// edge and says why.
+// control. On and active are never a fill; disabled keeps a ≥ 3:1 edge and says why.
 const meta = { title: 'Kit/TransportButton' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

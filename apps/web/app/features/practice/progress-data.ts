@@ -4,11 +4,9 @@ import { orpc } from '@/lib/api'
 import { onPracticeChange, pendingPractice } from './model/practice-sync'
 import { PROGRESS_DAYS, type Progress, withPending } from './model/progress-metrics'
 
-// Progress data (s39) for the Progress tab and the library's strips: GET /v1/progress for the last
-// 31 days of every song (one cache entry both screens share; the service worker keeps the last
-// answer for offline use, like the library's), plus the passes this device hasn't sent yet. A
-// new pass refreshes the outbox part at once and the server part once it has been sent; a view
-// that mounts asks again.
+// Progress data (s39), shared by the Progress tab and the library's strips: one cache entry, and
+// the service worker keeps the last answer for offline use. A new pass refreshes the outbox part
+// at once and the server part once it has been sent.
 
 export const progressQuery = orpc.practice.progress.queryOptions({
   input: { days: PROGRESS_DAYS },

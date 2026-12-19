@@ -1,16 +1,13 @@
-// Real songs through the running app (`pnpm dev:all`): one fresh account per song, with a random
-// password that is never kept: the saved session is what reopens it (a Free
-// account's Welcome analysis is a full one), the app's own Add song dialog, then the practice
-// screen. Used for the end-to-end checks of each instrument; evidence lands in --out.
+// Real songs through the running app (`pnpm dev:all`), for the end-to-end checks of each
+// instrument; evidence lands in --out. One fresh account per song with a random password that is
+// never kept: the saved session reopens it (a Free account's Welcome analysis is a full one).
 //
 //   node apps/web/scripts/real-songs.mjs upload --out <dir> --instrument drums <file>...
 //   node apps/web/scripts/real-songs.mjs shots  --out <dir> [--only <id>]
 //   node apps/web/scripts/real-songs.mjs stats  --out <dir>
 //
-// `upload` writes <out>/runs.json (song URL, session, timings; gitignored: it holds the local
-// sessions); `shots` reopens each song and screenshots every view and level in Dark and Light at
-// desktop and phone size into <out>/all/ (gitignored: the chosen few are copied up by hand);
-// `stats` writes what each analysis says about the part.
+// runs.json and <out>/all/ are gitignored: runs.json holds the local sessions, and the chosen few
+// shots are copied up by hand.
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, resolve } from 'node:path'

@@ -14,17 +14,10 @@ import {
   wholeWindow,
 } from './melody.ts'
 
-// Vocal Melody roll (step 18c, mockup docs/specs/assets/18c): the sung notes as a horizontal
-// piano-roll, time left to right onto a now line a fifth of the way in (what was just sung stays
-// in view), pitch upwards against a rail that shows the key: out-of-key rows faintly shaded, the
-// tonic ruled, the pitch being sung ringed. Notes carry their name or scale degree when they fit;
-// consecutive notes of a phrase are joined, so the melody's shape reads at a glance. Phrase
-// markers run along the top (a tap loops one) with a breath mark where each ends; chord names over
-// bar numbers sit under them. The pitch window follows what's on screen (an octave at least,
-// eased) or holds the whole song. Confidence as everywhere (26 §5): sure notes tinted with the
-// vocal hue and outlined in ink, unsure ones paper with the dashed outline, low ones "?" for a
-// name. Drawn from the clock every frame (12 §3); a loop's next pass is drawn past its end; with
-// reduced motion the roll holds still for a page and only the playhead moves.
+// Vocal Melody roll (step 18c, mockup docs/specs/assets/18c). Confidence as everywhere (26 §5):
+// unsure notes get the dashed outline, low ones "?" for a name. Drawn from the clock every frame
+// (12 §3); a loop's next pass is drawn past its end; with reduced motion the roll holds still for
+// a page and only the playhead moves.
 
 export interface MelodyRollTheme {
   family: string

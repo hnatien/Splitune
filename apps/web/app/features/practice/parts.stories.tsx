@@ -25,11 +25,8 @@ import {
 } from './practice-story-data'
 
 // The song's parts (27 §3.7.7, 29 §6) and the waiting screen (27 §3.7.3) on the fixture song as a
-// band analysed once: guitar, bass and vocals found, no piano and no drums. The part switcher's
-// states (ready, chords only, the absent line, one part, an older song and its "Find the other
-// parts"), the switch itself (the audio is never asked for again, the loop and the speed stay,
-// each part's view comes back) and the waiting screen (nothing to play, then one move to
-// practice). Audio is a generated tone; nothing reaches the network.
+// band analysed once: guitar, bass and vocals found, no piano and no drums. Audio is a generated
+// tone; nothing reaches the network.
 
 const VIEWPORTS = {
   desktop1440: {

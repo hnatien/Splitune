@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-// Record yourself (13 §3, 24 §3): getUserMedia with processing off → MediaRecorder in the first
-// MIME type this browser supports (WebM/Opus in Chromium and Firefox, MP4/AAC in Safari), an input
-// level meter and an optional count-in click.
+// Record yourself (13 §3, 24 §3): processing off; WebM/Opus in Chromium and Firefox, MP4/AAC in
+// Safari, so the MIME type is the first one this browser supports.
 
 const MIME_TYPES = [
   'audio/webm;codecs=opus',

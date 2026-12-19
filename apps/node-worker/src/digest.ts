@@ -5,12 +5,10 @@ import nodemailer from 'nodemailer'
 import type { LifecycleConfig } from './config.ts'
 import type { LifecycleServices } from './lifecycle.ts'
 
-// Daily digest (16 §4 at personal scale): yesterday's failures, the queue backlog, disk growth
-// (database, bucket, the Mac's ML cache and dumps), the R2 bucket against its 10 GB-month free tier
-// (25 §1), the age of the last database dump and workers that are offline or kept analyses
-// waiting. Counts, sizes and machine codes only — no titles, emails or keys. It runs whether or not
-// email is configured: its findings go to schedule_runs and, when there is something to look at,
-// to a structured warning in the log; email is one more way to read them.
+// Daily digest (16 §4 at personal scale), with the R2 bucket against its 10 GB-month free tier
+// (25 §1). Counts, sizes and machine codes only: no titles, emails or keys. It runs whether or not
+// email is configured: findings go to schedule_runs and, when there is something to look at, to a
+// structured warning in the log.
 
 type Digest = LifecycleConfig['digest']
 type Facts = Awaited<ReturnType<typeof queue.lifecycle.digestFacts>>

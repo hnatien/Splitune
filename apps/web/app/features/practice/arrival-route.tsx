@@ -53,13 +53,11 @@ const ResumeFilePrompt = lazy(() =>
 const retryUpload = (songId: string) =>
   import('../import/upload-manager').then((uploads) => uploads.retryUpload(songId))
 
-// The song's route until the learner is practising (27 §3.7.3, §3.7.8, 29 §6): the focus shell
-// with the way back and the arrival screen, first while the analysis is queued or running, then
-// (a song with more than one part, opened for the first time) to choose the part. No practice
-// provider is mounted, so there is no audio engine and no stem or notes request; what it reads
-// are the small documents the analysis has finished so far (the beat, the chords' key, where each
-// instrument plays), which the practice screen then finds in the cache. A part is heard only when
-// the learner asks for it. Loads on demand, outside the route's JS budget.
+// The song's route until the learner is practising (27 §3.7.3, §3.7.8, 29 §6). No practice
+// provider is mounted, so there is no audio engine and no stem or notes request; it reads
+// the small documents the analysis has finished so far, which practice then finds in the
+// cache. A part is heard only when the learner asks. Loads on demand, outside the route's
+// JS budget.
 
 const label = (row: WaitingRow, songLevel: boolean) =>
   row.id === 'notes' && row.total > 1

@@ -18,15 +18,10 @@ import { usePracticeUi } from './practice-store'
 import { stemKind, stemName } from './stem-names'
 import { VolumeFields } from './volume-panel'
 
-// The Mix tab (27 §3.7.4; s47 direction §8): the presets as a list of rows with a check (Your part
-// loud · Minus-one · Original · Rhythm only, the last when bass and drums are stems of their own;
-// none checked when the mix matches no preset); one row per stem in mixer order with your part
-// first and named ("Band" for the mix-minus when the stems aren't the whole song). While a stem is
-// soloed every other row says "Not heard" and dims its name and readout, so solo reads by more
-// than its filled S. Then Helpers (the click and its level, Hear the chords), the master volume
-// (this device), Reset mix and "Use as default for {part}". A limiter keeps the master at or below
-// 0 dBFS whatever the mix (12 §7). Before the stems it says what it waits for; once they have been
-// removed it says so. The tablet drawer and the phone's "All stems" show the same body.
+// The Mix tab (27 §3.7.4; s47 direction §8). "Band" is the mix-minus when the stems aren't the
+// whole song. While a stem is soloed every other row says "Not heard", so solo reads by more than
+// its filled S. A limiter keeps the master at or below 0 dBFS whatever the mix (12 §7). The tablet
+// drawer and the phone's "All stems" show the same body.
 
 function gloss(preset: MixPreset, part: string): string {
   switch (preset) {

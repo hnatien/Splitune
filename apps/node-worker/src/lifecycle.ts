@@ -109,9 +109,8 @@ export async function refreshYoutubeData(s: LifecycleServices, now = new Date())
   }
 }
 
-// Operational rows past their retention (15 §3, 16 §6): progress events of ended analyses, ended
-// account jobs, expired rate-limit windows and product events. Deleted in batches; one audit entry
-// with the counts.
+// Operational rows past their retention (15 §3, 16 §6), deleted in batches; one audit entry with
+// the counts.
 export async function pruneRetention(s: LifecycleServices, now = new Date()) {
   const { lifecycle } = queue
   const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)

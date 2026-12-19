@@ -3,13 +3,9 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { ExampleSong } from './examples'
 
-// The example song coming apart (/start's song card): four lanes that begin as one mix, glide to
-// their own rows, then the learner's lane lights in its stem colour while the others step back,
-// and a playhead sweeps the loop the practice screen will open on. It is a picture of what
-// Splitune does with the song, not a measurement of it: the envelopes are drawn from the
-// example's id (the same every render) and the loop sits where it reads best. Everything it says
-// is in the card's text, so the picture is hidden from assistive tech. It plays once per song
-// (the key is the example) and under reduced motion simply shows its last frame.
+// The example song coming apart (/start's song card): a picture of what Splitune does, not
+// a measurement. Everything it says is in the card's text, so it is hidden from assistive
+// tech. It plays once per song and under reduced motion shows its last frame.
 
 const LANES = ['vocals', 'guitar', 'bass', 'drums'] as const
 type Lane = (typeof LANES)[number]

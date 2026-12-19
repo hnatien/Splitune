@@ -1,10 +1,7 @@
 import { cn } from '@/lib/utils'
 
-// Doc 26 §4.7, §10, §12.2 (V9): the beat pulse. One dot per beat of the bar (meter-aware): the
-// downbeat is a square, the others round, so the downbeat reads by shape; beats played are filled
-// `--beat-done`, upcoming ones an outline in `--beat-slot`, and the current beat is the ink
-// (`--beat-now`) with a 2 px ink ring around it, so "now" differs from "played" by shape as well
-// as tone. A small dot, never a flash (2.3.1).
+// Doc 26 §4.7, §10, §12.2 (V9): the beat pulse. The downbeat is a square and "now" has a ring, so
+// each differs from "played" by shape as well as tone. A small dot, never a flash (2.3.1).
 
 const SIZES = {
   sm: 'size-3.5',

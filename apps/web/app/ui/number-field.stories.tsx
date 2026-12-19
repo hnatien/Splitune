@@ -31,9 +31,8 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Doc 26 §12.1 `.stepper`: a field-shaped 40 px well (10 px corners) whose only boundary is a 1 px
-// --edge (≥ 3:1), the value in tabular figures; each step half is a 44 × 44 box (48 in practice
-// density) around its 36 px face (V12).
+// Doc 26 §12.1 `.stepper`: each step half is a 44 × 44 box (48 in practice density) around its
+// 36 px face (V12).
 const well = (root: HTMLElement) =>
   root.querySelector('[data-slot=number-field] > div > div') as HTMLElement
 

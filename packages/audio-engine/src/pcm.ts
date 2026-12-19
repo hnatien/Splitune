@@ -1,6 +1,5 @@
-// Decoded channels → the engine's stem format: interleaved stereo Int16 at the context rate,
-// exactly `frames` long (docs/specs/11-audio-engine.md §4), plus waveform levels. The engine
-// holds a stem in CHUNK_SECONDS chunks, so a streamed stem keeps only a window in memory.
+// Decoded channels → the engine's stem format (docs/specs/11-audio-engine.md §4), plus waveform
+// levels. Chunking lets a streamed stem keep only a window in memory.
 
 export const PEAK_BLOCK = 512
 // Whole seconds, so a chunk starts on a whole source frame at any integer source rate and the

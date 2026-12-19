@@ -4,10 +4,8 @@ import { useId } from 'react'
 import { meQuery } from '@/lib/session'
 import { cn } from '@/lib/utils'
 
-// A system page's message (27 §3.11, s47 direction §1): a plain message with no card or box
-// around it. It sits at the top of its column under the wordmark, not floating in the middle of an
-// empty viewport: an optional quiet marker (the 404 numeral), a one-sentence h1, what it means in
-// muted text, then one primary action and at most one quiet way out.
+// A system page's message (27 §3.11, s47 direction §1): no card or box. It sits at the top of its
+// column, not floating in the middle of an empty viewport.
 export function SystemMessage({
   title,
   marker,

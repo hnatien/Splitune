@@ -1,6 +1,5 @@
-// SplituneProcessor: the AudioWorklet shell around ProcessorCore. Loaded with
-// audioWorklet.addModule(); dsp.wasm arrives compiled in processorOptions because the worklet
-// scope can't fetch.
+// SplituneProcessor: the AudioWorklet shell around ProcessorCore. dsp.wasm arrives compiled in
+// processorOptions because the worklet scope can't fetch.
 import { ProcessorCore } from './core.ts'
 import {
   type Command,

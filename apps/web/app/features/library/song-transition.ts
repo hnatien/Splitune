@@ -1,9 +1,7 @@
 import type { CSSProperties } from 'react'
 
-// Going between the library and a song (27 §3.5, 26 §10). Pressing a song marks its entry; the
-// "song-open" view transition lifts that cover towards the learner while the waveform of the lead
-// travels to the song map in Practice, and "song-close" plays it back. The names are given in
-// styles.css, only during such a transition. A browser without transition types cross-fades.
+// Going between the library and a song (27 §3.5, 26 §10). The names are given in styles.css, only
+// during such a transition. A browser without transition types cross-fades.
 
 type Place = { pathname: string } | undefined
 

@@ -1,17 +1,11 @@
 // Hands-busy input (12 §8, 27 §3.7.6): one key or one pedal press for every practice action.
 // Matching is on KeyboardEvent.key, which pedals report as the key they emulate (PageDown,
-// ArrowRight, …); Shift with an arrow or a digit is its own key ("Shift+ArrowLeft", "Shift+7"),
-// read from the physical digit so it works on every layout.
+// ArrowRight, …); Shift with a digit is read from the physical digit so it works on every layout.
 //
-// A two-button pedal sends Page Up and Page Down. Left means again and right means go, and what
-// that is depends on the moment (input-mapper.ts): play or pause and back to the loop's start;
-// after a looped pass, Felt clean and Not yet; in Fix, the next and previous unsure spot.
-//
-// A loop is one key: 1, 2, 4 or 8 loops that many bars from the bar that's playing, and Shift
-// with ← or → moves the loop by its own length. Speed is `,` / `.` (Shift: 1 %) and Shift with
-// 5 … 0 for 50 … 100 %. ↑ and ↓, which most pedals send out of the box, never change speed:
-// until a pedal is set up they only say "Pedal detected? Set it up". Character keys can be
-// switched off (WCAG 2.1.4); the non-character keys pedals send and learned keys keep working.
+// What the pedal's Page Up and Page Down do depends on the moment (input-mapper.ts). ↑ and ↓,
+// which most pedals send out of the box, never change speed: until a pedal is set up they only say
+// "Pedal detected? Set it up". Character keys can be switched off (WCAG 2.1.4); the
+// non-character keys pedals send and learned keys keep working.
 
 import { CONTROLS, pointerFocus } from './pointer-focus'
 

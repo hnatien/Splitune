@@ -5,11 +5,8 @@ import { chordOf, chordUnsure, guitarBar, type Level } from '../riff'
 import { Move } from './loop'
 import type { Track } from './track'
 
-// How it works' tab (27 §3.2): the example riff's guitar part as the app writes it, in markup, so
-// its text keeps its size at any width: a narrow figure shows fewer bars, never smaller digits.
-// Strings 1 (high e, top line) to 6; the bar's number and chord stand over it, and the eighths are
-// beamed in pairs under it. The transcription's doubts keep the app's marks: a dotted outline on a
-// note that is probably right, a dashed one and a question mark on an unsure one.
+// How it works' tab (27 §3.2): the example riff's guitar part in markup, so its text keeps
+// its size at any width: a narrow figure shows fewer bars, never smaller digits.
 
 /** A string's row, shared with whatever lies over the staff (a playhead, a wave, the loop). */
 export const ROW = '[--row:1.25rem] md:[--row:1.375rem] lg:[--row:2rem]'

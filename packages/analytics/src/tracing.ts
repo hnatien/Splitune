@@ -1,10 +1,8 @@
 import { type Attributes, type Span, SpanStatusCode, trace } from '@opentelemetry/api'
 
 // Optional OpenTelemetry traces (16 §1; personal mode: a local grafana/otel-lgtm container, or
-// Railway tracing on `app`). Off unless OTEL_EXPORTER_OTLP_ENDPOINT is set; then spans go to
-// <endpoint>/v1/traces over OTLP/HTTP. The SDK is only imported then. Span attributes carry ids,
-// stages and machine codes, never URLs (presigned URLs are credentials) or user content. Spans of
-// one analysis share the `analysis_id` attribute across the API and the workers.
+// Railway tracing on `app`). Span attributes carry ids, stages and machine codes, never URLs
+// (presigned URLs are credentials) or user content.
 
 export async function startTracing(
   serviceName: string,

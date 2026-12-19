@@ -2,9 +2,8 @@ import type { RollBand } from './piano-roll.tsx'
 
 // Fretboard geometry for guitar and bass Notes (21 V4, step 18b): shared by the lanes (GuitarRoll)
 // and the neck beside them (FretboardDiagram) so each string's lane continues its string on the
-// neck. Frets are spaced like a real neck (each a twelfth root of two shorter), compressed so the
-// first twelve stay usable; the neck shows a window of five to nine frets that follows the part,
-// one key per half bar, and starts moving a little before the notes that need it.
+// neck. Frets are compressed so the first twelve stay usable; the window starts moving a little
+// before the notes that need it.
 
 export interface FretNote {
   id: string

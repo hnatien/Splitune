@@ -20,10 +20,8 @@ import {
 import { Toggle } from './toggle.tsx'
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx'
 
-// Doc 26 §12.1 `.chip` (Toggle) and ToggleGroup, s47 direction §3–§4: "on" is the 1.5 px ink edge
-// with ink text and aria-pressed, never a grey fill; `dot` adds a hollow dot that fills when on;
-// `invert` fills the ink for the one- and two-letter toggles (M, S). A group is pills side by side
-// with no track behind them; with `indicator` its one ink edge slides to the new choice.
+// Doc 26 §12.1 `.chip` (Toggle) and ToggleGroup, s47 direction §3–§4: "on" is never a grey fill;
+// `invert` is for the one- and two-letter toggles (M, S).
 const meta = { title: 'Base/Toggle', component: Toggle } satisfies Meta<typeof Toggle>
 export default meta
 type Story = StoryObj<typeof meta>

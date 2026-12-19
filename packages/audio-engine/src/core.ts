@@ -1,8 +1,5 @@
 // The AudioWorklet processor's logic without the AudioWorkletProcessor shell, so tests can drive
-// it in Node: applies commands (now or at a scheduled frame), renders blocks through dsp.wasm,
-// adds the helpers' input (sounds made on the main thread, like the chord synth) after the
-// stretch, limits the sum at 0 dBFS, and turns DSP events into protocol events stamped with
-// AudioContext frames.
+// it in Node. Helpers' input (sounds made on the main thread) is added after the stretch.
 import { Dsp, DspEventType, instantiateDsp, Transport as TransportCode } from './dsp.ts'
 import { PeakLimiter } from './limiter.ts'
 import { chunkFrames } from './pcm.ts'

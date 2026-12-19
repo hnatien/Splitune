@@ -1,6 +1,5 @@
-// Chord diagram (07 §6 chords_only level: "chord strip + diagrams"): a fretboard box in chart
-// orientation (low string on the left, nut at the top), in the current ink. Left-handed players
-// get the mirror image (12 §3: diagrams and fretboards mirror; tab text doesn't).
+// Chord diagram (07 §6 chords_only level). Left-handed players get the mirror image (12 §3:
+// diagrams and fretboards mirror; tab text doesn't).
 
 export interface ChordDiagramProps {
   /** Index 0 = string 1 (highest); frets relative to the capo; null = not played. */

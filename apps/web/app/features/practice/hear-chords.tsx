@@ -3,10 +3,9 @@ import { FixSynth } from './fix-synth'
 import { chordEvents, chordVoicing, type SynthEvent } from './model/synth-schedule'
 import { usePractice } from './practice-context'
 
-// "Hear the chords" (12 §7, 27 §3.7.4): the audition synth (s38) plays every transcribed chord on
-// each beat it covers, voiced as the learner would play it, scheduled from the engine's clock and
-// played into its helpers input, so it follows loops and speed and goes through the master volume
-// and the limiter. Loaded when switched on; Fix mode's own synth takes over while fixing.
+// "Hear the chords" (12 §7, 27 §3.7.4): the audition synth (s38) is scheduled from the engine's
+// clock into its helpers input, so it follows loops and speed, the master volume and the limiter.
+// Loaded when switched on; Fix mode's own synth takes over while fixing.
 
 export function HearChords() {
   const practice = usePractice()

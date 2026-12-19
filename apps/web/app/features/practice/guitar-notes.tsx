@@ -26,14 +26,10 @@ import { usePractice } from './practice-context'
 import { readGuitarRollTheme, useTokens } from './score-theme'
 import { useSpokenLabel } from './spoken-label'
 
-// Guitar and bass Notes (step 18b, direction A chosen by the owner 2026-10-24): the part in tab
-// order on lanes that run on into the strings of a neck at the left, moving right to left onto
-// it; the neck lights the fingers sounding now and shows the next shape faintly, re-framing a
-// little early when the hand has to move. One bar is in view (a bar of look-ahead, 12 §3), timed
-// from the audio clock read once a frame, the same clock as the tab cursor and chord strip; with
-// reduced motion the lanes turn a bar at a time and only the playhead moves. A tap on the lanes
-// loops bars like a tap on the tab (A then B); the loop panel does the same from the keyboard.
-// Loads on its own when shown, outside the route's JS budget (12 §10).
+// Guitar and bass Notes (step 18b, direction A chosen by the owner 2026-10-24). One bar is
+// in view (a bar of look-ahead, 12 §3), timed from the audio clock read once a frame, the
+// same clock as the tab cursor and chord strip. Loads on its own when shown, outside the
+// route's JS budget (12 §10).
 
 const BARS_IN_VIEW = 1
 // The neck's width: a share of the paper's, wider on phones where the lanes have less height.

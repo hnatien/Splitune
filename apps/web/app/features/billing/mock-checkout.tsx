@@ -19,11 +19,8 @@ import {
   useRefreshMe,
 } from './plans'
 
-// Mock checkout (27 §3.10, 25 §2): the demo line, the plan and its price, and three buttons that
-// make the mock provider act, ranked by weight: success (the one filled control) sends the real
-// webhook event, declined and cancel create nothing. A declined card says so where it happened and
-// leaves the three outcomes to pick again. Ultra bought from Plus says that it starts today in
-// place of Plus. No card fields, ever.
+// Mock checkout (27 §3.10, 25 §2): success sends the real webhook event, declined and cancel
+// create nothing. No card fields, ever.
 
 type Outcome = 'success' | 'declined' | 'cancel'
 

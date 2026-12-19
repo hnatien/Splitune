@@ -13,10 +13,7 @@ import {
 import { AuthShell } from './auth-shell'
 import { AuthScreen } from './sign-in'
 
-// Auth screens (27 §3.4) in the auth shell, in Dark and Light at 1440, 768 and 375: sign in and
-// create an account with a username and a password, the field errors (focus moves to the first),
-// Google when configured, and the way to the example song for whoever arrived by mistake. One
-// narrow column on the bare page at every screen size, the other mode a full-width pill below it.
+// Auth screens (27 §3.4) in the auth shell, in Dark and Light at 1440, 768 and 375.
 const meta = {
   title: 'Screens/Auth',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },

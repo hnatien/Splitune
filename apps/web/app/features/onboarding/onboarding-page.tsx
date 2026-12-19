@@ -22,16 +22,10 @@ import { type ExampleSong, exampleFor, examplesFor, examplesQuery } from './exam
 import { exampleMeta, partOf, useStepViewed } from './song-parts'
 import { SongSplit } from './song-split'
 
-// Onboarding /start (27 §3.3, 13 §1): one page, then the song, laid out like a product's
-// configure page. The questions sit on the left as large, calm choices (what you play as tiles,
-// how long as one segmented control whose ink pill glides to the answer); the song they lead to
-// stays in view on the right as a card on the dark stage, the song coming apart into its parts
-// with yours lit, and what practice will open on (part, bars, speed) in large numbers. The one
-// primary action floats at the bottom in a glass capsule that always says what it will do, so a
-// visitor who keeps the defaults is one tap from the practice screen and one more (Play) from
-// hearing their part. The reading distance is not asked: practice's display options change it.
-// A song of one's own (file, link or recording) goes through Add song, after creating an account
-// when signed out. The answers and the song live in the URL (Back and reload keep them).
+// Onboarding /start (27 §3.3, 13 §1): one page, then the song. The reading distance is not
+// asked: practice's display options change it. A song of one's own goes through Add song,
+// after creating an account when signed out. The answers and the song live in the URL (Back
+// and reload keep them).
 
 type InstrumentName = z.infer<typeof Instrument>
 type LevelName = z.infer<typeof Level>
@@ -136,10 +130,8 @@ export function OnboardingPage({
   const ownId = useId()
 
   return (
-    // The page is exactly the screen: nothing scrolls. The questions, the song and the action are
-    // all in view at once, and the song's picture takes whatever height is left over. Only if a
-    // screen is too short for even that (a phone on its side) does the middle scroll, above the
-    // action, never the page.
+    // The page is exactly the screen: nothing scrolls. Only if a screen is too short for that
+    // (a phone on its side) does the middle scroll, above the action, never the page.
     <FocusShell exit={!signedIn} fill>
       <div className="mx-auto flex min-h-0 w-full max-w-onboarding flex-1 flex-col">
         <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-8">

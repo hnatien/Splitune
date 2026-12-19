@@ -67,11 +67,9 @@ function cachedSongs(client: ReturnType<typeof useQueryClient>): Song[] {
   return [...seen.values()]
 }
 
-// Command palette (27 §3.12, 26 §12.2): a dialog with the 52 px search field and results grouped
-// Songs, Clips and Actions, each action with its key where it has one; ↑/↓ move, Enter runs. The
-// selected row carries the 1.5 px ink edge and its Enter key (never a grey fill); hover is the only
-// wash. Songs come from the library search, or from the cache when offline. Clips and practice
-// actions are the ones the current screen registered (`usePaletteActions`).
+// Command palette (27 §3.12, 26 §12.2). The selected row carries the ink edge and its Enter key
+// (never a grey fill); hover is the only wash. Songs come from the library search, or from the
+// cache when offline.
 export default function CommandPalette() {
   const setOpen = usePalette((s) => s.setOpen)
   const registered = usePalette((s) => s.registered)

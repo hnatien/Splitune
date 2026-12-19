@@ -22,9 +22,8 @@ import {
 } from './fixtures.ts'
 import { BOTH_THEMES, expectTargets, StateGrid, themeFrames } from './story-kit.tsx'
 
-// Doc 26 §5, §12.2, s47 direction §4: chord chips and the confidence key. Every chord name and
-// digit stays ink; Probably is a dotted box, Unsure a dashed box and a "?" in --conf-low-edge (the
-// only place the unsure hue appears), Edited a 2 px underline; hidden marks leave plain ink.
+// Doc 26 §5, §12.2, s47 direction §4: chord chips and the confidence key. Names and digits stay
+// ink; the unsure hue appears only in the "?" (--conf-low-edge).
 const meta = { title: 'Kit/Chords and confidence' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

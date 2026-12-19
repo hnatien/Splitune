@@ -388,10 +388,8 @@ export function PracticeSession({
       : ''
   const musicState = useMusic(input, musicKey)
 
-  // A switch of part (29 §6) is prepared before it is shown: the next part's music is computed
-  // while the part before it stays on screen, whole, and the screen moves once it is there. So the
-  // notation never drops to the chords in between, and no part's notation stands under another
-  // part's name.
+  // A switch of part (29 §6) is prepared before it is shown, so the notation never drops to the
+  // chords in between and no part's notation stands under another part's name.
   const ahead = data.ahead
   // What the next part opens with: its level and capo, and whether on its notation (not chords).
   const [aheadPlan, setAheadPlan] = useState({ options, paper: false })

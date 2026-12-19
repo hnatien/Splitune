@@ -1,6 +1,4 @@
-// Streamed stems through the real AudioWorklet in each browser engine (docs/specs/11 §4): the
-// same samples as whole stems across chunk boundaries, a loop wrap and a far seek, and a seek
-// that has to wait for its chunks starting exactly on its target.
+// Streamed stems through the real AudioWorklet in each browser engine (docs/specs/11 §4).
 import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {

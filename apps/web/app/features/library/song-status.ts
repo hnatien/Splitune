@@ -1,11 +1,9 @@
 import type { LibrarySong } from '@splitune/contracts'
 import type { z } from 'zod'
 
-// The one status a library row shows (27 §3.5): Ready · Partial · Analysing n/m · Queued ·
-// Chords only · Stems expired · Failed, plus the two states before any analysis exists. Rows are
-// grouped by what the song needs (s47 direction §6): getting ready, needs you, ready to practise.
-// A song that has a finished analysis stays ready while a newer one runs (29 §6): it is practised
-// on the finished one, and `again` says what the new run is for.
+// The one status a library row shows (27 §3.5). Rows are grouped by what the song needs
+// (s47 direction §6). A song with a finished analysis stays ready while a newer one runs
+// (29 §6): it is practised on the finished one, and `again` says what the new run is for.
 
 type Song = z.infer<typeof LibrarySong>
 

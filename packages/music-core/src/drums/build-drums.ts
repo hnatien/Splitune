@@ -6,10 +6,9 @@ import { type DrumLevel, drumsAtLevel } from '../level/drums.ts'
 import { type QuantizeOptions, quantizeDrumHits } from '../quantize/quantize.ts'
 import type { Beats, CorrectionOp, DrumHit, DrumNotes } from '../types.ts'
 
-// The drum counterpart of buildPianoScore (step 25), called by the web Worker: effective beats
-// (corrections) → quantizeDrumHits (flams kept as flams) → level → hands/feet voices and the
-// drum staff's alphaTex. The editor has no drum editing in this step, so only beat corrections
-// apply; drum ops would join CorrectionOp when it gets some.
+// The drum counterpart of buildPianoScore (step 25), called by the web Worker. The editor has no
+// drum editing in this step, so only beat corrections apply; drum ops would join CorrectionOp when
+// it gets some.
 
 export interface DrumCorrections {
   beats?: readonly CorrectionOp[]

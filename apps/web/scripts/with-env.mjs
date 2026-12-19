@@ -1,6 +1,5 @@
-// `node scripts/with-env.mjs NAME=value … <command> [args…]`: runs a package script's command with
-// extra environment variables on every OS (cmd.exe, which runs package scripts on Windows, has no
-// `NAME=value command` form).
+// cmd.exe, which runs package scripts on Windows, has no `NAME=value command` form, so this sets
+// the variables on every OS.
 import { spawnSync } from 'node:child_process'
 
 const args = process.argv.slice(2)

@@ -1,16 +1,9 @@
 import { useEffect, useRef } from 'react'
 
-// Drum grid (step 25, 21 V5): one lane per part of the kit, cymbals and hi-hat at the top and the
-// kick at the bottom, as on a drum staff, with time running left to right on the beat grid. The
-// playhead stays a quarter of the way in and the hits scroll past it; with reduced motion the
-// window holds still for a page and only the playhead moves. Bar lines carry their numbers, beat
-// lines are faint, the loop is a shaded band with edges.
-// Hits are filled blocks. An unsure hit (a kit-piece guess, or a medium or low confidence) is drawn
-// hollow with the score's dashed outline, a low one also gets a "?", so certainty never rests on
-// colour alone (26 §5). A flam has a small grace block just before it. Inside a lane the kit piece
-// shows as a letter (open hi-hat "o", crash "C", ride "R", high/mid/floor tom "H"/"M"/"F") when
-// the lane holds more than one piece. Drawn on a canvas from the clock every frame (the display
-// never owns the clock, 12 §3).
+// Drum grid (step 25, 21 V5). With reduced motion the window holds still for a page and only the
+// playhead moves. An unsure hit is hollow with the score's dashed outline, a low one also gets a
+// "?", so certainty never rests on colour alone (26 §5). Drawn on a canvas from the clock every
+// frame (the display never owns the clock, 12 §3).
 
 export type DrumLane = 'cymbals' | 'hihat' | 'toms' | 'snare' | 'kick'
 

@@ -1,9 +1,7 @@
 import { barStart, guitarBar, LOOP_BARS, PIANO_NOTES } from '../riff'
 
-// The example song's waveforms for How it works' figures (27 §3.2): an envelope for each stem over
-// bars 5 to 8, and the mix as their energies added, so the song on the page is made of exactly the
-// lanes it comes apart into. Each plucked eighth of the guitar's wave stands where its fret number
-// stands in the tab of the same bars.
+// The example song's waveforms for How it works' figures (27 §3.2). Each plucked eighth of the
+// guitar's wave stands where its fret number stands in the tab of the same bars.
 
 export const STEMS = ['vocals', 'guitar', 'bass', 'piano', 'drums'] as const
 export type Stem = (typeof STEMS)[number]

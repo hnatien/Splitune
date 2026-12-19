@@ -1,9 +1,8 @@
 import type { AnalyticsEvent } from '@splitune/contracts'
 import type { z } from 'zod'
 
-// Typed track() (16 §2): the event taxonomy is AnalyticsEvent in @splitune/contracts, so web and
-// API send exactly what POST /v1/events accepts. Events are batched briefly and sent together;
-// analytics is best effort, so a batch that can't be sent is dropped rather than retried.
+// Typed track() (16 §2): web and API send exactly what POST /v1/events accepts. Analytics is best
+// effort, so a batch that can't be sent is dropped rather than retried.
 
 export const VERSION = '0.0.0'
 

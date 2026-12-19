@@ -5,10 +5,8 @@ import { cuePhrase, loopedPhrase, phraseAtTime, phraseEntry, phraseLoop } from '
 import type { PlayerContext, PlayerEvent } from './player-machine'
 import { spelledNote } from './view-model'
 
-// The practice screen's moves through the song (12 §2, step 18c): restart, a bar or a sung phrase
-// back and forward (a phrase loop moves with the phrase), loop a phrase, cue its first note. Plain
-// functions over the player's snapshot and a few ports, so the rules are tested with a fake engine;
-// the provider wires the ports to the machine, the audio and the HUD.
+// The practice screen's moves through the song (12 §2, step 18c). Plain functions over the
+// player's snapshot and a few ports, so the rules are tested with a fake engine.
 
 /** What the HUD says after a move; the provider words it. Bars and phrases are 1-based. */
 export type Hud =

@@ -33,10 +33,8 @@ function Bars({ levels, className }: { levels: number[]; className: string }) {
   )
 }
 
-// The song's waveform as the place to start from (27 §3.5): ink up to the playhead, grey after
-// it, the clip being worked on as a bracket over its bars. It is a slider: press or drag anywhere,
-// or use the arrow keys, and the button beside it says where practice will start; Enter starts.
-// The place the learner stopped keeps a tick, and pressing near it goes back to exactly there.
+// The song's waveform as the place to start from (27 §3.5): a slider. Pressing near the tick of the
+// place the learner stopped goes back to exactly there.
 export function StartPoint({
   levels,
   bars,

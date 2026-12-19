@@ -18,9 +18,7 @@ import {
 } from './story-kit.tsx'
 import { WaveformPreview } from './waveform-preview.tsx'
 
-// Import (27 §3.6): the drop zone is the --panel well with a dashed --edge that turns into a solid
-// ink edge over the wash while a file is dragged; Full or Lite is a pair of ChoiceRows (the 1.5 px
-// ink edge and a check on the chosen one); the picked file's waveform is the opaque peak grey.
+// Import (27 §3.6): the drop zone, Full or Lite as ChoiceRows, and the picked file's waveform.
 const meta = { title: 'Kit/Import' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>

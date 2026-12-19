@@ -5,10 +5,8 @@ import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { SPEED_FINE_STEP } from '@/ui/speed-control'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 
-// SpeedControl's panel (doc 26 §12.2, s47 direction §7): the presets 50 · 60 · 70 · 75 · 80 · 90 ·
-// 100 as pills (the current one has the ink edge), a typed field focused on open, and the speed
-// ladder's goal in words while it is on. The presets alone may also sit inline in the transport
-// from `2xl` (tablets).
+// SpeedControl's panel (doc 26 §12.2, s47 direction §7). The presets alone may also sit inline in
+// the transport from `2xl` (tablets).
 
 export const SPEED_PRESETS = [50, 60, 70, 75, 80, 90, 100] as const
 

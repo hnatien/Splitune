@@ -1,15 +1,11 @@
-// Draws the root README's banner, `.github/readme/banner-dark.svg` and `banner-light.svg`: the
-// mark and wordmark, then a song's waveform passing through the mark and coming apart into four
-// stem lanes, the guitar lit as "your part", with a playhead sweeping across them.
+// Draws the root README's banner, `.github/readme/banner-dark.svg` and `banner-light.svg`.
 //
 //   node scripts/readme-banner.mjs
 //
-// The SVGs are generated: change this script and run it, never edit them by hand. The README shows
-// one or the other through <picture> and prefers-color-scheme, so each theme has its own file.
-// GitHub shows the SVG as an image, so it can't load fonts: Figtree is embedded from
-// apps/web/public/fonts. Colours are the DESIGN.md tokens (page, hairlines, ink and the stem
-// colours of each theme), converted from oklch to hex for the viewers that lack oklch(). The
-// playhead stops (and stays at 42 %) when the viewer asks for reduced motion.
+// The SVGs are generated: change this script and run it, never edit them by hand. GitHub shows
+// the SVG as an image, so it can't load fonts: Figtree is embedded from apps/web/public/fonts.
+// Colours are the DESIGN.md tokens, converted from oklch to hex for the viewers that lack
+// oklch(). The playhead stops (and stays at 42 %) when the viewer asks for reduced motion.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

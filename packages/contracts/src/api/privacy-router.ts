@@ -3,9 +3,8 @@ import { TrackInput } from './analytics.ts'
 import { DataExportState, DeleteMeOutput } from './privacy.ts'
 import { procedureBase as base } from './router.ts'
 
-// Privacy self-service (15 §4) and product events (16 §2) in contracts of their own, like billing:
-// only Settings → Privacy loads the privacy client, and the browser posts events with a plain
-// fetch, so no other screen (practice, 10 §9 budget) carries these schemas or the event taxonomy.
+// Privacy self-service (15 §4) and product events (16 §2), apart like billing: no other screen
+// (practice, 10 §9 budget) carries these schemas or the event taxonomy.
 export const privacyContract = {
   me: {
     export: base
