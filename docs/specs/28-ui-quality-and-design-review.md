@@ -17,7 +17,7 @@ Rewritten in place in step s31a (2026-11-08), edited in s46 (2026-11-17) and bro
 - **Storybook 10.6** in `apps/web`: every `app/ui` and `packages/notation` component and every screen has one story per state, rendered under an Appearance (Dark / Light / Stage) × Contrast × Density × Distance × Reduced-motion toolbar; axe runs with `test: 'error'` and the WCAG 2.2 tags; `test:stories` runs them in Chromium and WebKit.
 - **Token tests** fail the build if any pair in `26` §4.6 drops below its WCAG minimum in any of the six contexts, leaves sRGB gamut, if two stem colours fall under 12 ΔE2000 under simulated CVD, or if any two surfaces of a ramp reach 3:1 (so a grey fill can never be a state).
 - **The token lint** fails on raw colours, palette classes, any name s47 retired, a weight other than 400 or 500, a removed focus outline and one-off motion.
-- **The visual source is the code**: screens are reviewed against `26`, the tokens and Storybook in both themes. The `redesign/mockups/` and the s31c fidelity probe (§5.1) are history.
+- **The visual source is the code**: screens are reviewed against `26`, the tokens and Storybook in both themes. The mockups and the s31c fidelity probe (§5.1) are history.
 - **Measured acceptance for the practice screen:** the notation gets at least 70 % of 1440×900 and 55 % of 375×812 in the default state; a 4-bar loop at 70 % with a count-in is three keys; nothing overflows or overlaps at 375 px.
 - **Accessibility gates:** target-size probe (64 for Play, 48 for every other practice control, 44 everywhere else, 88 in Stage, 24 only for song-map section chips on a fine pointer), focus-not-obscured probe, keyboard-only journeys, single-key shortcuts off, reduced-motion runs, no flash over 3/s, colour-not-alone review.
 - **Performance gate:** Long Animation Frames, forced layout and p75 practice-action latency on the practice screen in Chromium with CPU throttling.
@@ -32,8 +32,6 @@ Rewritten in place in step s31a (2026-11-08), edited in s46 (2026-11-17) and bro
 | `packages/notation` | `AlphaTabView` and overlay, rolls, grids, keyboard and fretboard diagrams |
 | `apps/web/.storybook/` | Storybook config, decorators, test setup |
 | `apps/web/e2e/` | Playwright E2E, a11y, focus, target, perf specs; `e2e/visual/` with baselines in `__screenshots__/` |
-| `scripts/redesign/` | Mockup harness (s31c): renders `redesign/mockups/*.dc.html` to PNGs (ignored folder) and exposes the probe helper; history from s46 |
-| `redesign/mockups/` | The Night Rehearsal mockups and `splitune.css`; historical from s46 (not a visual source) and **read-only** for every step |
 
 Rule: a feature that needs a new visual pattern adds it to `app/ui` with stories first, then uses it.
 
@@ -139,7 +137,7 @@ Run on the changed screens (and every screen in s45). Record pass/fail in the st
 - [ ] §3.1 gate green; route budget green.
 
 ### 5.1 Mockup fidelity procedure
-*History (s32–s38). From s46 the mockups are no longer the visual source (`26` §4.9) and this procedure gates no step; it is kept for the record and for reading earlier step reports.*
+*History (s32–s38). From s46 the mockups are no longer the visual source (`26` §4.9) and this procedure gates no step; it is kept for the record and for reading earlier step reports. `redesign/` and `scripts/redesign/` have since been removed; both are in git history (`git show 096b9d2^:<path>` for `redesign/`).*
 
 1. **References.** `scripts/redesign` (s31c) renders each `redesign/mockups/*.dc.html` (with its `renderVals()` defaults) at 1440 × 900, 1180 × 820 and 390 × 844 in the mockups' two looks (`look` = "Night Rehearsal" and "Daylight", the s31a theme names) into an ignored folder. Mockups are never edited.
 2. **Pairing.** Compare the app's story or route (same fixture data where possible) with the reference that has the same layout:

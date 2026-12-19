@@ -68,9 +68,6 @@ node scripts/check-ui-tokens.mjs --path apps/web/app/features/practice --path ap
 pnpm --filter @splitune/web typecheck && pnpm --filter @splitune/web test
 pnpm --filter @splitune/web test:stories
 pnpm --filter @splitune/web build && pnpm --filter @splitune/web budget --enforce && pnpm --filter @splitune/web css-floor
-node scripts/redesign/render-mockups.mjs --file Stand --file Phone-Practice --file Phone-Tools --file Settings-Pedal
-node scripts/redesign/probe.mjs Stand --look night --touch --select '<anchor>'
-node scripts/redesign/probe.mjs 'http://localhost:6006/iframe.html?id=<story>&viewMode=story&globals=distance:floor' --look night --width 390 --height 844 --touch --select '#storybook-root <anchor>'
 cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test e2e/phone-fit.spec.ts
 cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test e2e/perf-practice.spec.ts --project chromium   # compare the tablet context
 cd apps/web && E2E_SMOKE=1 UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test

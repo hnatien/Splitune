@@ -22,7 +22,6 @@ Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), the last one
 - `docs/specs/26-design-system.md` §3 (Music Stand roles deleted in s45), §4.5, §4.9, §8, §10, §12.3; `docs/specs/27-screens-flows-and-content.md` §3.1 honesty gates, §4, §5.6–§5.7; `docs/specs/12-practice-screen-and-notation.md` §9–§10.
 - **`redesign/report.md` "Acceptance criteria"** (the table below), "Research and testing gates", "Risks".
 - Every step report in the run folder (`<run>/reports/s32.md` … `s44.md`) and their review files: open items, G4 placements, deferred mounts, "Notes for docs".
-- `scripts/redesign/README.md`.
 
 ## What exists (verify before you start; on `dev` after s43, s44 being deferred)
 - Each screen step regenerated only its own visual rows; rows for new screens (Add song dialog, Stand view, Tools sheet, Fix mode, Getting ready, command palette, Sign in, Pricing, system states) don't exist yet in `apps/web/e2e/visual/screens.spec.ts`.
@@ -61,7 +60,7 @@ Every acceptance criterion of the redesign is met and shown: automated ones by g
 | Music-stand reading test, rubric (28 §6, §7) | Decision rule for the Practice default theme; ≥ 2 on every rubric item | — | **G5** / G4 |
 
 2. **Gates in code:** the a11y `runOnly` tags in Storybook and E2E; new E2E specs for keyboard-only journeys (sign in → library → Add song → practice loop → Felt clean; settings; Fix), focus not obscured, target sizes on every screen and layout (desktop, tablet Stand and full, phone glance and landscape, Fix mode), reduced motion, feedback timing, token membership (computed colours are resolved tokens of the active context, 28 §3); the perf spec asserts the §3.1 gate against the committed baseline.
-3. **Design QA** (28 §5, §5.1) on every screen at the §5.1 widths in both themes (and increased contrast for Practice Tab): a fidelity report per board with mismatch counts and every remaining difference in tolerance or 26 §4.9, the checklist pass/fail per screen for the rows an agent can check (the human-only rows — readable from 0.75 m / 1.5 m without leaning in, hit reliably with a knuckle while holding a pick in 10 tries with ≥ 9 hits — go to G4/G5 in Deliverable 8, never self-assessed), and a rubric draft for G4 (screenshots to `<run>/reports/s45/`).
+3. **Design QA** (28 §5) on every screen at 1440, 1180 and 390 in both themes (and increased contrast for Practice Tab): every difference from 26 and Storybook, the checklist pass/fail per screen for the rows an agent can check (the human-only rows — readable from 0.75 m / 1.5 m without leaning in, hit reliably with a knuckle while holding a pick in 10 tries with ≥ 9 hits — go to G4/G5 in Deliverable 8, never self-assessed), and a rubric draft for G4 (screenshots to `<run>/reports/s45/`).
 4. **Music Stand removal:** delete the old roles and primitives, `--target-sm`, the score-surface code paths and any variant only Music Stand used; the token test proves none is defined; `DisplaySettings.score_surface` keeps reporting `match` (contract unchanged, 26 §2).
 5. **Honesty gates and copy** (27 §3.1): flip every claim whose step shipped (s37 ladder, s40b "Every stem has its own fader." and Add song's "a mixer for every stem", s42 beat lights, s43 Stand view); retire keys no code uses; copy-keys test green.
 6. **Full visual matrix** (28 §4): every row of the matrix (Home, Library with progress, Add song with a file, Settings → Display & practice at 390 / 1180 / 1440 in both themes; Practice Tab with loop and ladder, Chords + Mix, Fix mode, Getting ready at 1180 / 1440; phone glance and Tools sheet at 390; Stand view at 1180 touch; Practice Tab increased contrast; system states, Sign in, Pricing), Chromium and WebKit, regenerated **after G4** with every diff image shown and the intended differences listed.
@@ -86,7 +85,6 @@ pnpm --filter @splitune/web test:stories
 pnpm --filter @splitune/web build && pnpm --filter @splitune/web budget --enforce && pnpm --filter @splitune/web css-floor
 cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test                      # full matrix
 cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test e2e/perf-practice.spec.ts --project chromium
-node scripts/redesign/render-mockups.mjs && node scripts/redesign/probe.mjs <board> --look <night|daylight> --width <w> --select '<anchor>'
 pnpm --filter @splitune/web e2e:visual:update                    # after G4 only; Docker
 pnpm --filter @splitune/web e2e:visual
 ```

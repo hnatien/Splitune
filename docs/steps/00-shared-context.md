@@ -33,7 +33,7 @@ If two docs disagree, the order above wins. If your work forces a decision to ch
 If a pinned line has moved (new major, or a package is broken), choose the latest stable that fits, note it in your summary, and update `docs/specs/00-tech-stack.md`.
 
 ## Rules beyond `CLAUDE.md`
-- **UI:** the black-and-white system of `docs/specs/26-design-system.md` as rebuilt in s47 ("calm workspace"), in both themes, Dark and Light. Screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5. Where a step prompt written before s46 says "Night Rehearsal", amber or Instrument Sans, docs 26–28 and the code win; the mockups in `redesign/` are for structure only.
+- **UI:** the black-and-white system of `docs/specs/26-design-system.md` as rebuilt in s47 ("calm workspace"), in both themes, Dark and Light. Screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5. Where a step prompt written before s46 says "Night Rehearsal", amber or Instrument Sans, docs 26–28 and the code win; the mockups are for structure only (git history, see "Redesign steps").
 - **Practice route JS budget:** 320 KB gzip (`pnpm --filter @splitune/web budget --enforce`; `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`), measured 311.3 KB after s51. New practice UI loads lazily outside it; report before/after bytes built the same way. Raising it needs the owner.
 - **Timeline and corrections:** `docs/specs/05-analysis-schema.md`. **Browsers:** `docs/specs/24-browser-compatibility.md`.
 
@@ -53,6 +53,8 @@ Ask the user only for decisions that are genuinely theirs: spending money, creat
 
 ## Redesign steps (s41b–s45)
 What is left of the redesign that began as "Night Rehearsal" (s32–s40b and s41a are done; s46 and s47 replaced its look). The steps run one at a time, in the order of `docs/steps/README.md`. The environment and the known failures the prompts mention are the last two sections of this file.
+
+`redesign/` and `scripts/redesign/` have been removed. Read the report, research and mockups the prompts name with `git show 096b9d2^:<path>`. The mockup renderer and probe no longer exist: review against doc 26 and Storybook instead.
 
 **Decisions the prompts cite by number** (numbers not listed here belonged to finished steps):
 - **D1:** the 390 px renders of the desktop-only mockup boards (Main, Practice-*) aren't phone references. Phone QA compares against the Phone-* boards, tablet QA against Stand; structure only.
