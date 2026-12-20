@@ -516,6 +516,23 @@ describe('static scales', () => {
     expect(theme('--text-tile')).toBe('clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem)')
     expect(theme('--text-statement')).toBe('clamp(2rem, 1rem + 4.2vw, 4rem)')
     expect(theme('--text-headline')).toBe('clamp(2.5rem, 1.1rem + 6vw, 5rem)')
+    // The public pages in bands: the paragraph under a title, a card's title, a band's heading
+    // and the page's title, which is 42 px on a phone and 72 px from 1024 px.
+    expect(theme('--text-deck')).toBe('clamp(1.125rem, 1.03rem + 0.4vw, 1.375rem)')
+    expect(theme('--text-scene')).toBe('clamp(1.5rem, 1.3rem + 0.9vw, 2rem)')
+    expect(theme('--text-chapter')).toBe('clamp(2rem, 1.4rem + 2.6vw, 3.25rem)')
+    expect(theme('--text-show')).toBe('clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem)')
+    expect(
+      ['deck', 'scene', 'chapter', 'show'].map((step) => [
+        theme(`--text-${step}--font-weight`),
+        theme(`--text-${step}--letter-spacing`),
+      ]),
+    ).toEqual([
+      ['400', '-0.01em'],
+      ['500', '-0.02em'],
+      ['500', '-0.03em'],
+      ['500', '-0.035em'],
+    ])
     // Tracking tightens with size and never passes −0.035em.
     expect(
       [

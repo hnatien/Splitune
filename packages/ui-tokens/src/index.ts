@@ -151,6 +151,11 @@ export const COMPONENT_TOKENS = [
   '--hud-fg',
   '--stage',
   '--piano-felt',
+  '--plate-teal',
+  '--plate-violet',
+  '--plate-lime',
+  '--plate-sand',
+  '--plate-sky',
 ] as const
 
 export const READING_TOKENS = [

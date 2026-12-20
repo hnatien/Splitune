@@ -131,6 +131,25 @@
   --text-headline--line-height: 1.05;
   --text-headline--font-weight: 600;
   --text-headline--letter-spacing: -0.035em;
+  /* The public pages as rebuilt in bands (27 §3): a page's title (72 px on a desktop, 42 on a
+     phone), a band's heading (52 to 32), a card's or a tab's title (32 to 24) and the paragraph
+     under a title (22 to 18), at the app's own two weights. */
+  --text-deck: clamp(1.125rem, 1.03rem + 0.4vw, 1.375rem);
+  --text-deck--line-height: 1.45;
+  --text-deck--font-weight: 400;
+  --text-deck--letter-spacing: -0.01em;
+  --text-scene: clamp(1.5rem, 1.3rem + 0.9vw, 2rem);
+  --text-scene--line-height: 1.15;
+  --text-scene--font-weight: 500;
+  --text-scene--letter-spacing: -0.02em;
+  --text-chapter: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --text-chapter--line-height: 1.08;
+  --text-chapter--font-weight: 500;
+  --text-chapter--letter-spacing: -0.03em;
+  --text-show: clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem);
+  --text-show--line-height: 1.04;
+  --text-show--font-weight: 500;
+  --text-show--letter-spacing: -0.035em;
 
   /* Shape (§9): controls are pills (`rounded-full`); every other radius is named by what it
      rounds, and a child's never exceeds its parent's. */
@@ -236,6 +255,8 @@
   --container-reading: 72ch;
   --container-page: 1200px;
   --container-bare: 480px;
+  /* The public pages' column (27 §3): its margins grow with the screen (page-kit.tsx, `SITE`). */
+  --container-site: 90rem;
 }
 
 @theme inline {
@@ -351,6 +372,11 @@
   --color-hud-fg: var(--hud-fg);
   --color-stage: var(--stage);
   --color-piano-felt: var(--piano-felt);
+  --color-plate-teal: var(--plate-teal);
+  --color-plate-violet: var(--plate-violet);
+  --color-plate-lime: var(--plate-lime);
+  --color-plate-sand: var(--plate-sand);
+  --color-plate-sky: var(--plate-sky);
 }
 
 /* Static scales read by components and by readToken() (targets, durations, layers). */
