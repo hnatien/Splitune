@@ -1,11 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end journeys against the production build (`pnpm --filter @splitune/web build`) with the
-// mock-mode Mac workers (e2e/global-setup.ts): Chromium, Firefox and WebKit on desktop, plus phone
-// and tablet viewports (docs/specs/24-browser-compatibility.md §6). Projects run one after
-// another: they share one server, one Mac worker pair and the per-IP sign-in limit.
-// The full matrix runs nightly; E2E_SMOKE=1 (`e2e:smoke`, every PR) runs the core journeys on the
-// three desktop engines (18 §1).
+// mock-mode workers (e2e/global-setup.ts), kept to what only a real browser on the built app can
+// catch (18 §1, docs/research/e2e-audit.md). Projects run one after another: they share one
+// server, one worker pair and the per-IP sign-in limit.
+// Nightly: Chromium, Firefox and WebKit on desktop, and the practice screen on an iPad (24 §6).
+// E2E_SMOKE=1 (`e2e:smoke`, every push and PR): the tests tagged @smoke on Chromium and WebKit.
 export const APP_URL = 'http://localhost:3000'
 // Firefox doesn't start on macOS 27, and Playwright's WebKit for Windows has no Web Audio:
 // PW_FIREFOX_WS_ENDPOINT and PW_WEBKIT_WS_ENDPOINT run them in the Linux Playwright image (as the
@@ -19,15 +19,14 @@ const {
 const remote = (wsEndpoint: string | undefined) =>
   wsEndpoint ? { connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' } } : {}
 const smoke = E2E_SMOKE === '1'
-// Import → analysis → practice (loop at 70 %, count-in), onboarding, delete song and account: the
-// release-gate flows of 24 §6 that aren't billing.
-const SMOKE_SPECS = ['journey', 'practice', 'onboarding', 'account'].map((s) => `**/${s}.spec.ts`)
-const DESKTOP = ['chromium', 'firefox', 'webkit']
+const SMOKE = ['chromium', 'webkit']
 
 export default defineConfig({
   testDir: './e2e',
-  // The visual matrix has its own config (playwright.visual.config.ts, run in Docker).
-  testIgnore: 'visual/**',
+  // The visual matrix (playwright.visual.config.ts, in Docker) and the performance budgets and
+  // recordings (playwright.perf.config.ts, `perf` and `perf:record`) have their own configs.
+  testIgnore: ['visual/**', 'perf/**'],
+  ...(smoke ? { grep: /@smoke/ } : {}),
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
@@ -43,16 +42,12 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], ...remote(firefoxEndpoint) } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], ...remote(webkitEndpoint) } },
-    { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },
-    { name: 'mobile-safari', use: { ...devices['iPhone 15'], ...remote(webkitEndpoint) } },
-    // The practice screen's primary place: a tablet on a music stand, landscape (12 §1); and
-    // an Android tablet in portrait.
+    // The practice screen's primary place, a tablet on a music stand in landscape (12 §1): touch
+    // turns the editor into a sheet. Phone layouts are the stories' and the visual baselines'.
     {
       name: 'tablet-safari',
+      testMatch: 'practice.spec.ts',
       use: { ...devices['iPad Pro 11 landscape'], ...remote(webkitEndpoint) },
     },
-    { name: 'tablet-chrome', use: { ...devices['Galaxy Tab S4'] } },
-  ]
-    .filter((project) => !smoke || DESKTOP.includes(project.name))
-    .map((project) => (smoke ? { ...project, testMatch: SMOKE_SPECS } : project)),
+  ].filter((project) => !smoke || SMOKE.includes(project.name)),
 })

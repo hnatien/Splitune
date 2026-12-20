@@ -67,13 +67,13 @@ export async function signIn(page: Page, label: string): Promise<string> {
   const username = e2eUsername(label)
   await page.goto('/library')
   await expect(page).toHaveURL(/\/auth\/sign-in/)
-  await page.getByRole('link', { name: 'Create an account' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click()
   await expect(page).toHaveURL(/\/auth\/sign-up/)
   // The URL changes before the sign-up form replaces the sign-in one: typing earlier fills the
   // old form, and the username is gone when the new one mounts.
   await expect(page.getByRole('form', { name: 'Create an account' })).toBeVisible()
   await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password').fill(E2E_PASSWORD)
+  await page.getByRole('textbox', { name: 'Password' }).fill(E2E_PASSWORD)
   await submitPastRateLimit(page, page.getByRole('button', { name: 'Create account' }))
   await expect(page).toHaveURL(/\/library/)
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
@@ -85,13 +85,9 @@ export async function signIn(page: Page, label: string): Promise<string> {
 
 // A song with several parts opens on the part picker the first time (27 §3.7.8), and the mock
 // workers give every song every part. A spec about something else starts the part chosen already
-// (the learner's own instrument) whenever the picker is in its way; a spec about the picker
-// itself takes that help away first with `keepPartPicker`.
+// (the learner's own instrument) whenever the picker is in its way; the picker itself is the
+// stories' (parts.stories.tsx).
 const partPicker = (page: Page) => page.locator('[data-slot=part-picker]')
-
-export async function keepPartPicker(page: Page) {
-  await page.removeLocatorHandler(partPicker(page))
-}
 
 // WebKit logs a fetch to the app's own origin that a navigation cancels as "/localhost:3000/v1/…
 // due to access control checks": the API, and on a slower link the DSP's wasm and the page's own
@@ -130,20 +126,6 @@ export function collectErrors(page: Page): string[] {
   return errors
 }
 
-const BLANK_PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-
-/**
- * A song added by a video link asks the video site for its still in the library (27 §3.5). The
- * tests' video does not exist and they don't call out: answer with a blank image, which the tile
- * treats as no still, so it shows the song's waveform or a bare groove.
- */
-export async function stubVideoStills(page: Page) {
-  await page.route('https://i.ytimg.com/**', (route) =>
-    route.fulfill({ contentType: 'image/png', body: Buffer.from(BLANK_PNG, 'base64') }),
-  )
-}
-
 /** No serious or critical axe violations (WCAG 2.2 AA rules) on the current page. */
 export async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -175,41 +157,6 @@ export async function expectNoHorizontalScroll(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
-}
-
-/**
- * Billing pages never render card fields, even fake ones (25 §2): no text-like input, select or
- * textarea at all, and nothing that names or autocompletes card data. `scope` limits the scan to
- * part of the page (the upgrade sheet over Add song, whose dialog is open under it). Returns how
- * many form controls it found (radios only).
- */
-export async function expectNoCardInputs(page: Page, scope: string | Locator = 'body') {
-  const root = typeof scope === 'string' ? page.locator(scope).first() : scope
-  const scan = await root.evaluate((element) => {
-    const controls = [...element.querySelectorAll('input, select, textarea')]
-    const textLike = controls.filter(
-      (el) =>
-        !(el instanceof HTMLInputElement && ['radio', 'checkbox', 'hidden'].includes(el.type)),
-    )
-    const cardish = controls.filter((el) => {
-      const attrs = ['name', 'id', 'autocomplete', 'placeholder', 'aria-label']
-        .map((name) => el.getAttribute(name) ?? '')
-        .join(' ')
-      return /\bcc-|card|cvc|cvv|expir|iban|account.?number/i.test(attrs)
-    })
-    return {
-      controls: controls.length,
-      textLike: textLike.map((el) => el.outerHTML.slice(0, 120)),
-      cardish: cardish.map((el) => el.outerHTML.slice(0, 120)),
-    }
-  })
-  expect(scan.textLike).toEqual([])
-  expect(scan.cardish).toEqual([])
-  test.info().annotations.push({
-    type: 'card-input scan',
-    description: `${new URL(page.url()).pathname} ${String(scope)}: ${scan.controls} form controls, 0 card or text inputs`,
-  })
-  return scan.controls
 }
 
 /**

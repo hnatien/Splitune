@@ -154,8 +154,8 @@ jobs:
     name: Build, budgets, E2E, Lighthouse
     needs: wasm
     runs-on: ubuntu-24.04
-    # The nightly full matrix runs about twice as long as a pull request.
-    timeout-minutes: 90
+    # The nightly matrix and performance budgets run about twice as long as a pull request.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,7 +164,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           python: "true"
-          browsers: chromium firefox webkit
+          # Firefox only for the nightly matrix (docs/research/e2e-audit.md).
+          browsers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium firefox webkit' || 'chromium webkit' }}
           ffmpeg: "true"
           wasm: "true"
 
@@ -197,27 +198,33 @@ jobs:
           docker compose -f infra/docker-compose.yml up -d --wait postgres seaweedfs
           docker compose -f infra/docker-compose.yml run --rm seaweedfs-init
 
-      # The practice suite plays audio in a real AudioContext: Firefox needs an output device,
-      # which the runner hasn't (Chromium and WebKit fall back to a fake one themselves).
+      # The practice suite plays audio in a real AudioContext: Firefox (nightly only) needs an output
+      # device, which the runner hasn't (Chromium and WebKit fall back to a fake one themselves).
       - name: Audio output for Firefox (PulseAudio null sink)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=null
           pactl set-default-sink null
 
-      # Pull requests and pushes: the smoke subset (import → analysis → practice at 70 % with
-      # count-in, edits, onboarding, delete song and account) on Chromium, Firefox and WebKit.
+      # Pull requests and pushes: the tests tagged @smoke (upload → analysis → ready, delete, the
+      # practice screen opening, play, a loop with count-in at 70 %, a pass, the mix, edits that
+      # persist, no console errors) on Chromium and WebKit.
       - name: E2E smoke (Playwright)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
         run: pnpm --filter @splitune/web e2e:smoke
 
-      # Nightly: every spec (adds billing, PWA, forced browser fallbacks, accessibility across
-      # appearances) on Chromium, Firefox, WebKit, Pixel 7, iPhone 15, iPad Pro 11 and Galaxy Tab.
+      # Nightly: every spec (adds onboarding, the PWA, forced browser fallbacks, keyboard-only and
+      # 200 % text, security headers) on Chromium, Firefox and WebKit, and practice on an iPad.
       - name: E2E full matrix (Playwright)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: pnpm --filter @splitune/web e2e
+
+      # Nightly: the frame, cursor, key-to-HUD and capo budgets on Chromium (e2e/perf/budgets.spec.ts).
+      - name: Performance budgets (Playwright)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: pnpm --filter @splitune/web perf
 
       # Runs on the built app whatever E2E said.
       - name: Lighthouse CI (Home, mobile)

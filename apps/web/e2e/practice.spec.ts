@@ -2,16 +2,15 @@ import { expect, type Page, test } from '@playwright/test'
 import { collectErrors, expectAccessible, passQuestion, signIn, wav } from './helpers'
 
 // Step 12 acceptance (prompt 12): the practice screen with the mock-mode artefacts (the contracts'
-// 8-bar Am–F–C–G fixture at 100 BPM) and the real audio engine. Desktop and tablet projects run
-// the practice journey; phones check the glance view (their Chords view). Every layout opens on
-// the tab (s47). Timings are attached to the test results.
+// 8-bar Am–F–C–G fixture at 100 BPM) and the real audio engine, on the desktop engines and the
+// iPad (touch: the editor sheet). A window at a phone's width gets the phone layout (layout.ts), so
+// the glance view is checked there. Timings are `perf`'s (docs/research/e2e-audit.md).
 
 test.describe.configure({ mode: 'serial' })
 
 let page: Page
 let errors: string[]
 let songUrl = ''
-let mobile = false // a phone: two transport rows and the glance view for Chords (practice/layout.ts)
 let desktop = true // a fine pointer: the tools panel docks from 1180 px (27 §3.7.1)
 
 const transport = () => page.getByRole('toolbar', { name: 'Playback' })
@@ -43,7 +42,6 @@ const noteName = async (locator: import('@playwright/test').Locator) =>
 
 test.beforeAll(async ({ browser }, info) => {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = info.project.use
-  mobile = Boolean(isMobile) && Math.min(viewport?.width ?? 0, viewport?.height ?? 0) <= 640
   desktop = !hasTouch
   const context = await browser.newContext({
     reducedMotion: 'reduce',
@@ -78,7 +76,7 @@ async function ready() {
   await expect(mixControl()).toBeEnabled()
 }
 
-test('a song waits for its analysis, then opens in practice', async () => {
+test('a song waits for its analysis, then opens in practice', { tag: '@smoke' }, async () => {
   await page.goto('/import')
   await page.getByRole('tab', { name: 'File' }).click()
   await page
@@ -87,207 +85,145 @@ test('a song waits for its analysis, then opens in practice', async () => {
   await page.getByRole('button', { name: 'Start practising' }).click()
   await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
   songUrl = new URL(page.url()).pathname
-  // The waiting screen holds the route until the analysis has finished (29 §6; waiting.spec.ts
-  // checks what it leaves out), then the practice screen opens complete.
+  // The waiting screen holds the route until the analysis has finished (29 §6; the Waiting*
+  // stories in parts.stories.tsx check what it leaves out), then the practice screen opens complete.
   await expect(page.locator('[data-slot=waiting-screen]')).toBeVisible()
   await ready()
   expect(errors).toEqual([])
 })
 
-test('play, loop bars 3–4 with a count-in, 70 %, felt clean by keyboard, mix and edits persist', async ({
-  browserName,
-}, info) => {
-  test.skip(mobile, 'the phone layouts are checked below')
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+test(
+  'play, loop bars 3–4 with a count-in, 70 %, felt clean by keyboard, mix and edits persist',
+  { tag: '@smoke' },
+  async ({ browserName }, info) => {
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 
-  // Tap bar A, then bar B (single pointer, WCAG 2.5.7).
-  await page.locator('[data-slot=bar-target][data-bar="2"]').first().click()
-  await expect(loopBadge()).toHaveAccessibleName(/tap the last bar/)
-  await page.locator('[data-slot=bar-target][data-bar="3"]').first().click()
-  await expect(loopBadge()).toHaveAccessibleName('Loop · bars 3–4')
+    // Tap bar A, then bar B (single pointer, WCAG 2.5.7).
+    await page.locator('[data-slot=bar-target][data-bar="2"]').first().click()
+    await expect(loopBadge()).toHaveAccessibleName(/tap the last bar/)
+    await page.locator('[data-slot=bar-target][data-bar="3"]').first().click()
+    await expect(loopBadge()).toHaveAccessibleName('Loop · bars 3–4')
 
-  // Keyboard only from here: pause, slow to 70 %, play again from the loop with the count-in.
-  await page.locator('#main').focus()
-  await page.keyboard.press('Space')
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
-  // ↓ never changes speed (12 §8): before a pedal is set up it asks for one.
-  await page.keyboard.press('ArrowDown')
-  await expect(page.locator('[data-slot=pedal-hud]')).toContainText('Pedal detected? Set it up')
-  await expect(speedReadout()).toHaveAccessibleName(/^Speed: 100\s%/)
-  // Speed is , and . (5 %; Shift 1 %).
-  for (let i = 0; i < 6; i++) await page.keyboard.press(',')
-  await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
-  await page.keyboard.press('Space')
-  await expect(page.locator('[data-slot=count-in]')).toBeVisible()
-  await expect(page.locator('[data-slot=count-in]')).toBeHidden({ timeout: 10_000 })
-  // Bars 3–4 last 4.8 s at 100 %, 6.9 s at 70 %: then the transport asks how the pass went.
-  await expect(passQuestion(page, 1)).toHaveAccessibleName(/^Pass 1 at 70\s%/, {
-    timeout: 20_000,
-  })
+    // Keyboard only from here: pause, slow to 70 %, play again from the loop with the count-in.
+    await page.locator('#main').focus()
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+    // ↓ never changes speed (12 §8): before a pedal is set up it asks for one.
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('[data-slot=pedal-hud]')).toContainText('Pedal detected? Set it up')
+    await expect(speedReadout()).toHaveAccessibleName(/^Speed: 100\s%/)
+    // Speed is , and . (5 %; Shift 1 %).
+    for (let i = 0; i < 6; i++) await page.keyboard.press(',')
+    await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
+    await page.keyboard.press('Space')
+    await expect(page.locator('[data-slot=count-in]')).toBeVisible()
+    await expect(page.locator('[data-slot=count-in]')).toBeHidden({ timeout: 10_000 })
+    // Bars 3–4 last 4.8 s at 100 %, 6.9 s at 70 %: then the transport asks how the pass went.
+    await expect(passQuestion(page, 1)).toHaveAccessibleName(/^Pass 1 at 70\s%/, {
+      timeout: 20_000,
+    })
 
-  const synced = page.waitForResponse(
-    (r) => r.url().includes('/v1/practice/sync') && r.request().method() === 'POST' && r.ok(),
-  )
-  await page.keyboard.press('c')
-  await expect(page.getByText('Key C · Felt clean').first()).toBeVisible()
-  await synced
-  await page.keyboard.press('Space')
-
-  // Mix: the Minus-one preset (27 §3.7.4).
-  await openMix()
-  await page.getByRole('radio', { name: /^Minus-one/ }).click()
-  await expect(page.getByRole('radio', { name: /^Minus-one/ })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
-  await page.keyboard.press('Escape')
-
-  // Edit a chord (typed) and a note (fret +1) from the Fix tab (desktop) or the editor sheet
-  // (touch), and report one as wrong.
-  const corrections = page.waitForResponse(
-    (r) => /\/v1\/artefacts\/.+\/corrections/.test(r.url()) && r.request().method() === 'POST',
-  )
-  await editChord()
-  const editor = editorScope()
-  await expect(editor.getByLabel('Type a chord')).toBeVisible()
-  await editor.getByLabel('Type a chord').fill('Dm')
-  await editor.getByLabel('Type a chord').press('Enter')
-  await expect(page.getByText('Edit saved').first()).toBeVisible()
-  expect((await corrections).ok()).toBe(true)
-  await editor.getByRole('button', { name: NOTE }).first().click()
-  const selected = editor.getByRole('button', { name: NOTE, pressed: true })
-  const before = await noteName(selected)
-  await editor.getByRole('button', { name: 'Fret up' }).click()
-  await expect(selected).not.toHaveText(before)
-  await editor.getByRole('button', { name: 'Report wrong' }).first().click()
-  await expect(page.getByText('Thanks — this helps').first()).toBeVisible()
-  const edited = await noteName(selected)
-  await page.keyboard.press('Escape')
-  // The chord sheet (Chords) shows the edit; then back to the tab.
-  const view = page.getByRole('group', { name: 'View' })
-  await view.getByRole('button', { name: 'Chords' }).click()
-  await expect(page.locator('[data-slot=sheet-chord]', { hasText: /^Dm/ }).first()).toBeVisible()
-  await view.getByRole('button', { name: 'Tab' }).click()
-
-  // Resume state is a debounced PATCH of the whole player_state.
-  const songId = songUrl.split('/')[2] ?? ''
-  await expect
-    .poll(
-      async () => {
-        const song = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
-          player_state: { speed_pct?: number; selected_loop_id?: string | null; mix?: object }
-        }
-        return [
-          song.player_state.speed_pct,
-          Boolean(song.player_state.selected_loop_id),
-          JSON.stringify(song.player_state.mix ?? {}).includes('"muted":true'),
-        ]
-      },
-      { timeout: 10_000 },
+    const synced = page.waitForResponse(
+      (r) => r.url().includes('/v1/practice/sync') && r.request().method() === 'POST' && r.ok(),
     )
-    .toEqual([70, true, true])
-  await page.reload()
-  await ready()
-  await expect(loopBadge()).toHaveAccessibleName(/^Loop · bars 3–4/)
-  await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
-  await openMix()
-  await expect(page.getByRole('radio', { name: /^Minus-one/ })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
-  await page.keyboard.press('Escape')
-  await editChord()
-  await expect(editorScope().getByRole('button', { name: edited })).toBeVisible()
-  await page.keyboard.press('Escape')
+    await page.keyboard.press('c')
+    await expect(page.getByText('Key C · Felt clean').first()).toBeVisible()
+    await synced
+    await page.keyboard.press('Space')
 
-  // report_wrong is stored with the chord artefact's overlay.
-  const detail = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
-    artefacts: { id: string; kind: string }[]
-  }
-  const ops = await Promise.all(
-    detail.artefacts
-      .filter((a) => a.kind === 'chords' || a.kind.startsWith('notes.'))
-      .map(async (a) => {
-        const body = (await (
-          await page.request.get(`/v1/artefacts/${a.id}/corrections`)
-        ).json()) as {
-          ops: { op: { op: string } }[]
-        }
-        return body.ops.map((o) => o.op.op)
-      }),
-  )
-  expect(ops.flat()).toEqual(expect.arrayContaining(['set_chord', 'set_note', 'report_wrong']))
-  info.annotations.push({ type: `stored ops (${browserName})`, description: ops.flat().join(', ') })
-})
+    // Mix: the Minus-one preset (27 §3.7.4).
+    await openMix()
+    await page.getByRole('radio', { name: /^Minus-one/ }).click()
+    await expect(page.getByRole('radio', { name: /^Minus-one/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await page.keyboard.press('Escape')
 
-test('the cursor follows the audio clock', async ({ browserName }, info) => {
-  test.skip(mobile, 'desktop measurement')
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(page.locator('[data-slot=count-in]')).toBeVisible()
-  await expect(page.locator('[data-slot=count-in]')).toBeHidden({ timeout: 10_000 })
-  // Per animation frame: the time the cursor was drawn for, against the clock's advance.
-  const samples = await page.evaluate(
-    () =>
-      new Promise<{ ts: number; time: number }[]>((resolve) => {
-        const out: { ts: number; time: number }[] = []
-        const cursor = document.querySelector('[data-slot=notation-cursor]')
-        const tick = (ts: number) => {
-          out.push({ ts, time: Number(cursor?.getAttribute('data-time')) })
-          if (out.length < 240) requestAnimationFrame(tick)
-          else resolve(out)
-        }
-        requestAnimationFrame(tick)
-      }),
-  )
-  await page.getByRole('button', { name: 'Pause', exact: true }).click()
-  const rate = 0.7
-  const frameMs = 1000 / 60
-  // Within a loop pass (no wrap), the drawn time advances by rate × elapsed real time.
-  const errorsMs: number[] = []
-  for (let i = 1; i < samples.length; i++) {
-    const a = samples[i - 1] as { ts: number; time: number }
-    const b = samples[i] as { ts: number; time: number }
-    const advanced = (b.time - a.time) * 1000
-    if (advanced < -100) continue
-    errorsMs.push(Math.abs(advanced - rate * (b.ts - a.ts)))
-  }
-  errorsMs.sort((x, y) => x - y)
-  const worst = errorsMs.at(-1) ?? 0
-  const p95 = errorsMs[Math.floor(errorsMs.length * 0.95)] ?? 0
-  info.annotations.push({
-    type: `cursor vs clock (${browserName})`,
-    description: `frames ${errorsMs.length}, p95 ${p95.toFixed(2)} ms, worst ${worst.toFixed(2)} ms of audio (one frame at ${rate}× = ${(rate * frameMs).toFixed(2)} ms)`,
-  })
-  // The criterion is desktop Chrome on a real machine (prompt 12); the other engines report their
-  // numbers, and so does Chromium on CI, a shared headless runner rather than the desktop the
-  // criterion is about (p95 13.38 ms there, 2026-12-07). Run this spec on the Mac for the check.
-  const { CI } = process.env
-  if (browserName === 'chromium' && !CI) {
-    expect(p95).toBeLessThanOrEqual(rate * frameMs)
-  }
-})
+    // Edit a chord (typed) and a note (fret +1) from the Fix tab (desktop) or the editor sheet
+    // (touch), and report one as wrong.
+    const corrections = page.waitForResponse(
+      (r) => /\/v1\/artefacts\/.+\/corrections/.test(r.url()) && r.request().method() === 'POST',
+    )
+    await editChord()
+    const editor = editorScope()
+    await expect(editor.getByLabel('Type a chord')).toBeVisible()
+    await editor.getByLabel('Type a chord').fill('Dm')
+    await editor.getByLabel('Type a chord').press('Enter')
+    await expect(page.getByText('Edit saved').first()).toBeVisible()
+    expect((await corrections).ok()).toBe(true)
+    await editor.getByRole('button', { name: NOTE }).first().click()
+    const selected = editor.getByRole('button', { name: NOTE, pressed: true })
+    const before = await noteName(selected)
+    await editor.getByRole('button', { name: 'Fret up' }).click()
+    await expect(selected).not.toHaveText(before)
+    await editor.getByRole('button', { name: 'Report wrong' }).first().click()
+    await expect(page.getByText('Thanks — this helps').first()).toBeVisible()
+    const edited = await noteName(selected)
+    await page.keyboard.press('Escape')
+    // The chord sheet (Chords) shows the edit; then back to the tab.
+    const view = page.getByRole('group', { name: 'View' })
+    await view.getByRole('button', { name: 'Chords' }).click()
+    await expect(page.locator('[data-slot=sheet-chord]', { hasText: /^Dm/ }).first()).toBeVisible()
+    await view.getByRole('button', { name: 'Tab' }).click()
 
-test('a capo change recomputes and redraws the tab', async ({ browserName }, info) => {
-  test.skip(mobile, 'desktop control')
-  const notation = page.locator('[data-slot=notation]')
-  const previous = await notation.getAttribute('data-update-ms')
-  // The capo is in the level and capo popover at the end of the key row under the tab.
-  await page
-    .getByRole('button', { name: /^Level and capo/ })
-    .last()
-    .click()
-  await page.getByRole('button', { name: 'Capo up' }).click()
-  await expect(notation).not.toHaveAttribute('data-update-ms', previous ?? '')
-  const ms = Number(await notation.getAttribute('data-update-ms'))
-  info.annotations.push({ type: `capo → tab redrawn (${browserName})`, description: `${ms} ms` })
-  expect(ms).toBeLessThanOrEqual(300)
-  await page.getByRole('button', { name: 'Capo down' }).click()
-  await page.keyboard.press('Escape')
-})
+    // Resume state is a debounced PATCH of the whole player_state.
+    const songId = songUrl.split('/')[2] ?? ''
+    await expect
+      .poll(
+        async () => {
+          const song = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
+            player_state: { speed_pct?: number; selected_loop_id?: string | null; mix?: object }
+          }
+          return [
+            song.player_state.speed_pct,
+            Boolean(song.player_state.selected_loop_id),
+            JSON.stringify(song.player_state.mix ?? {}).includes('"muted":true'),
+          ]
+        },
+        { timeout: 10_000 },
+      )
+      .toEqual([70, true, true])
+    await page.reload()
+    await ready()
+    await expect(loopBadge()).toHaveAccessibleName(/^Loop · bars 3–4/)
+    await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
+    await openMix()
+    await expect(page.getByRole('radio', { name: /^Minus-one/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await page.keyboard.press('Escape')
+    await editChord()
+    await expect(editorScope().getByRole('button', { name: edited })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // report_wrong is stored with the chord artefact's overlay.
+    const detail = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
+      artefacts: { id: string; kind: string }[]
+    }
+    const ops = await Promise.all(
+      detail.artefacts
+        .filter((a) => a.kind === 'chords' || a.kind.startsWith('notes.'))
+        .map(async (a) => {
+          const body = (await (
+            await page.request.get(`/v1/artefacts/${a.id}/corrections`)
+          ).json()) as {
+            ops: { op: { op: string } }[]
+          }
+          return body.ops.map((o) => o.op.op)
+        }),
+    )
+    expect(ops.flat()).toEqual(expect.arrayContaining(['set_chord', 'set_note', 'report_wrong']))
+    info.annotations.push({
+      type: `stored ops (${browserName})`,
+      description: ops.flat().join(', '),
+    })
+  },
+)
 
 test("guitar's Notes follow the clock and go back to the tab", async () => {
-  test.skip(mobile, 'phones keep the glance view')
   const view = page.getByRole('group', { name: 'View' })
   await view.getByRole('button', { name: 'Notes' }).click()
   const notes = page.getByRole('region', { name: 'Notes', exact: true })
@@ -307,12 +243,10 @@ test("guitar's Notes follow the clock and go back to the tab", async () => {
 })
 
 test('the practice screen is accessible', async () => {
-  test.skip(mobile, 'phones below')
   await expectAccessible(page)
 })
 
 test('on the desktop editor, a chord and a note edit persist', async () => {
-  test.skip(mobile, 'the editor is desktop-first')
   await page.goto(`${songUrl.replace(/\/practice$/, '/edit')}`)
   if (test.info().project.use.hasTouch) {
     // Touch devices edit in practice's editor sheet (27 §3.8), covered above: /edit sends them
@@ -356,8 +290,12 @@ test('on the desktop editor, a chord and a note edit persist', async () => {
   await expect(page.getByText('Am7').first()).toBeVisible()
 })
 
-test('on a phone the glance view shows the chord, bar and speed', async () => {
-  test.skip(!mobile, 'phones only')
+test("at a phone's width the glance view follows the music", async () => {
+  // The editor test above may have left the editor; the stored view is the tab.
+  test.skip(!desktop, 'a fine pointer at a phone width; an iPad never gets that narrow')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(`${songUrl}?view=tab`)
+  await ready()
   const view = page.getByRole('group', { name: 'View' })
   await view.getByRole('button', { name: 'Chords' }).click()
   const glance = page.getByRole('region', { name: 'Current chord', exact: true })
@@ -370,63 +308,54 @@ test('on a phone the glance view shows the chord, bar and speed', async () => {
     timeout: 30_000,
   })
   await expectAccessible(page)
+  const size = test.info().project.use.viewport
+  if (size) await page.setViewportSize(size)
 })
 
-// The music leads (26 §1.2, s47 direction §2): on a ready song the notation takes at least 70 % of
-// a 1440 × 900 viewport and 55 % of a 375 × 812 one, and the transport keeps every control whole,
-// side by side and at least 44 px, with nothing past its edge.
-test('the notation leads and the transport fits', async ({ browserName }, info) => {
-  const size = mobile ? { width: 375, height: 812 } : desktop ? { width: 1440, height: 900 } : null
-  test.skip(size === null, 'measured on the desktop and phone projects')
-  if (!size) return
-  await page.setViewportSize(size)
-  // The tab on every layout; the phone test before this one may have left Chords as the
-  // song's stored view.
-  await page.goto(`${songUrl}?view=tab`)
+// The part on screen rides the debounced resume PATCH with the player state (29 §6); the switch
+// itself (loop, speed, no audio asked for) is the `Switching` story's.
+test('the song opens next time on the part it was left on', async () => {
+  await page.goto(songUrl)
   await ready()
-  const notation = await page.locator('[data-slot=notation]').boundingBox()
-  const share = (notation?.height ?? 0) / size.height
-  info.annotations.push({
-    type: `notation share at ${size.width}×${size.height} (${browserName})`,
-    description: `${(share * 100).toFixed(1)} %`,
-  })
-  expect(share).toBeGreaterThanOrEqual(mobile ? 0.55 : 0.7)
-
-  const bar = transport()
-  expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  const edge = await bar.boundingBox()
-  const controls = await bar.locator('button, [role=slider]').evaluateAll((elements) =>
-    elements
-      .filter((el) => (el as HTMLElement).offsetParent !== null)
-      .map((el) => {
-        const r = el.getBoundingClientRect()
-        return {
-          name: el.getAttribute('aria-label') ?? el.textContent ?? '',
-          left: r.left,
-          top: r.top,
-          right: r.right,
-          bottom: r.bottom,
-        }
-      }),
-  )
-  expect(controls.length).toBeGreaterThan(0)
-  for (const c of controls) {
-    expect(c.right - c.left, c.name).toBeGreaterThanOrEqual(44)
-    expect(c.bottom - c.top, c.name).toBeGreaterThanOrEqual(44)
-    expect(c.left, c.name).toBeGreaterThanOrEqual((edge?.x ?? 0) - 0.5)
-    expect(c.right, c.name).toBeLessThanOrEqual((edge?.x ?? 0) + (edge?.width ?? 0) + 0.5)
-    expect(c.right, c.name).toBeLessThanOrEqual(size.width + 0.5)
+  const part = (name: string) => page.getByRole('button', { name: `Part: ${name}` })
+  const saved = (instrument: string) =>
+    page.waitForRequest(
+      (request) =>
+        request.method() === 'PATCH' &&
+        /\/v1\/songs\/[0-9a-f-]+$/.test(new URL(request.url()).pathname) &&
+        (request.postDataJSON() as { instrument?: string } | null)?.instrument === instrument,
+    )
+  const choose = async (from: string, to: string) => {
+    const patched = saved(to.toLowerCase())
+    await part(from).click()
+    await page.getByRole('menuitemradio', { name: new RegExp(`^${to}`) }).click()
+    await expect(part(to)).toBeVisible()
+    await patched
   }
-  for (const [i, a] of controls.entries()) {
-    for (const b of controls.slice(i + 1)) {
-      const overlap =
-        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
-        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
-      expect(overlap, `${a.name} / ${b.name}`).toBe(false)
-    }
-  }
+  await choose('Guitar', 'Bass')
+  await page.reload()
+  await ready()
+  await expect(part('Bass')).toBeVisible()
+  await choose('Bass', 'Guitar')
 })
 
-test('no console errors', async () => {
+// ⌘K / Ctrl K, typed into where it opens, loops bars (12 §8): a signed-in song only (a visitor's
+// example has no palette).
+test('the command palette loops typed bars', async () => {
+  test.skip(!desktop, 'a keyboard shortcut')
+  await page.goto(songUrl)
+  await ready()
+  await page.locator('#main').focus()
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByRole('dialog')
+  await expect(palette).toBeVisible()
+  await page.keyboard.type('loop 3-4')
+  await expect(palette.getByText('Loop bars 3–4')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(palette).toBeHidden()
+  await expect(loopBadge()).toHaveText(/^Loop · bars 3–4/)
+})
+
+test('no console errors', { tag: '@smoke' }, async () => {
   expect(errors).toEqual([])
 })

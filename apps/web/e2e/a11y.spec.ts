@@ -1,72 +1,20 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import {
   collectErrors,
-  expectAccessible,
   expectNoHorizontalScroll,
   openExample,
   passQuestion,
   projectContext,
   signIn,
-  wav,
 } from './helpers'
 
-// Step 16's accessibility pass (18 §5, 28 §5): axe (WCAG 2.2 AA, no serious or critical) on the
-// core pages in every appearance, with the OS asking for more contrast and (Chromium) Windows
-// forced colours; the practice loop by keyboard and pedal keys alone; reduced motion; and 200 %
-// text on the library and practice screens. Violation counts are attached to the results.
-
-type Mode = {
-  name: string
-  appearance: 'light' | 'dark' | 'stage'
-  /** The OS setting (prefers-contrast: more); the app follows it by default. */
-  moreContrast?: boolean
-  forcedColors?: boolean
-}
-
-const MODES: Mode[] = [
-  { name: 'Light', appearance: 'light' },
-  { name: 'Dark', appearance: 'dark' },
-  { name: 'Stage', appearance: 'stage' },
-  { name: 'Light, more contrast', appearance: 'light', moreContrast: true },
-  { name: 'Dark, more contrast', appearance: 'dark', moreContrast: true },
-  { name: 'Stage, more contrast', appearance: 'stage', moreContrast: true },
-  { name: 'forced colours', appearance: 'light', forcedColors: true },
-]
-
-const PAGES = [
-  { path: '/', heading: /./ },
-  { path: '/pricing', heading: /./ },
-  { path: '/instruments', heading: /./ },
-  { path: '/benchmarks', heading: /./ },
-  { path: '/help', heading: /./ },
-  { path: '/library', heading: /./ },
-  { path: '/import', heading: /./ },
-  { path: '/settings/display', heading: /./ },
-  { path: '/settings/account', heading: 'Account' },
-  { path: '/settings/usage', heading: 'Usage' },
-  { path: '/settings/plan', heading: 'Plan' },
-  { path: '/settings/keyboard', heading: /./ },
-  { path: '/settings/about', heading: 'About' },
-]
+// Step 16's accessibility pass (18 §5, 28 §5) where only the built app can show it: the whole
+// way from Home to a loop, its passes, speed, mute, an own loop and the mixer by keyboard and pedal
+// keys alone (real focus order across routes), and 200 % text on the library and practice screens.
+// axe in every appearance is the stories' (every story runs axe, in Chromium and WebKit), and
+// reduced motion is the `ReducedMotionPlaying` story (docs/research/e2e-audit.md).
 
 const PHONE_WIDTH = 640
-
-/** The stored display choice, read by the head script before first paint (26 §2). */
-async function preparePage(page: Page, mode: Mode) {
-  await page.addInitScript((appearance) => {
-    localStorage.setItem('splitune.display', JSON.stringify({ appearance }))
-  }, mode.appearance)
-  await page.emulateMedia({
-    contrast: mode.moreContrast ? 'more' : 'no-preference',
-    forcedColors: mode.forcedColors ? 'active' : 'none',
-  })
-}
-
-async function expectMode(page: Page, mode: Mode) {
-  const root = page.locator('html')
-  await expect(root).toHaveAttribute('data-appearance', mode.appearance)
-  await expect(root).toHaveAttribute('data-contrast', mode.moreContrast ? 'more' : 'normal')
-}
 
 /** The accessible name (or text) of the focused element; empty when nothing is focused. A
  * transport control's printed label is aria-hidden beside its name, so it is left out. */
@@ -108,134 +56,6 @@ async function tabTo(page: Page, name: RegExp, limit = 60) {
   }
   throw new Error(`Tab never reached ${name}`)
 }
-
-// The transport's Tools button names the mix in play (27 §3.7.1), "Tools" before the stems.
-const TOOLS = /^(Tools|Your part loud|Minus-one|Rhythm only|Original)\b/
-
-test.describe('axe in every appearance', () => {
-  test.describe.configure({ mode: 'serial' })
-
-  let context: BrowserContext
-
-  test.beforeAll(async ({ browser }) => {
-    context = await projectContext(browser, { serviceWorkers: 'block' })
-    const page = await context.newPage()
-    await signIn(page, 'a11y')
-    // A populated library.
-    await page.goto('/import')
-    await page.getByRole('tab', { name: 'File' }).click()
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({ name: 'Axe check.wav', mimeType: 'audio/wav', buffer: wav(3) })
-    // The page hears that its upload is complete before it is closed. Closed sooner (the server
-    // has the analysis first on a slow link), the next page finishes the upload again and the
-    // API's expected 409 lands in its console.
-    const completed = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        /\/v1\/uploads\/[^/]+\/complete$/.test(new URL(response.url()).pathname),
-    )
-    await page.getByRole('button', { name: 'Start practising' }).click()
-    await expect(page).toHaveURL(/\/practice/)
-    await completed
-    await expect
-      .poll(
-        async () =>
-          (
-            (await (await page.request.get('/v1/songs')).json()) as {
-              items: { latest_analysis: object | null }[]
-            }
-          ).items.filter((song) => song.latest_analysis !== null).length,
-        { timeout: 30_000 },
-      )
-      .toBe(1)
-    await page.close()
-  })
-
-  test.afterAll(async () => {
-    await context?.close()
-  })
-
-  for (const mode of MODES) {
-    test(`core pages: ${mode.name}`, async ({ browserName }) => {
-      test.skip(
-        Boolean(mode.forcedColors) && browserName !== 'chromium',
-        'forced colours are emulated in Chromium only',
-      )
-      const page = await context.newPage()
-      const errors = collectErrors(page)
-      await preparePage(page, mode)
-      const counts: string[] = []
-      for (const { path, heading } of PAGES) {
-        await page.goto(path)
-        await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible()
-        await expectMode(page, mode)
-        counts.push(`${path} ${await expectAccessible(page)}`)
-        await expectNoHorizontalScroll(page)
-      }
-      if (mode.forcedColors) {
-        // The focus ring survives forced colours (system colours, 26 §7).
-        await page.goto('/library')
-        const control = await tabTo(page, /\S/)
-        expect(
-          await control.evaluate((el) => {
-            const style = getComputedStyle(el)
-            return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0
-          }),
-        ).toBe(true)
-      }
-      test.info().annotations.push({
-        type: `axe minor/moderate (${mode.name})`,
-        description: counts.join(', '),
-      })
-      expect(errors).toEqual([])
-      await page.close()
-    })
-  }
-
-  test('every core page reflows at 320 px (WCAG 1.4.10)', async () => {
-    const page = await context.newPage()
-    await page.setViewportSize({ width: 320, height: 640 })
-    const overflow: Record<string, number> = {}
-    for (const { path, heading } of PAGES) {
-      await page.goto(path)
-      await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible()
-      overflow[path] = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      )
-    }
-    expect(overflow).toEqual(Object.fromEntries(PAGES.map(({ path }) => [path, 0])))
-    await page.close()
-  })
-
-  for (const mode of MODES) {
-    test(`practice (example song, loop playing then paused): ${mode.name}`, async ({
-      browser,
-      browserName,
-    }) => {
-      test.skip(
-        Boolean(mode.forcedColors) && browserName !== 'chromium',
-        'forced colours are emulated in Chromium only',
-      )
-      const visitor = await projectContext(browser)
-      const page = await visitor.newPage()
-      const errors = collectErrors(page)
-      await preparePage(page, mode)
-      const play = await openExample(page)
-      await expectMode(page, mode)
-      await play.click()
-      await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-      await page.getByRole('button', { name: 'Pause', exact: true }).click()
-      const count = await expectAccessible(page)
-      test.info().annotations.push({
-        type: `axe minor/moderate (practice, ${mode.name})`,
-        description: String(count),
-      })
-      expect(errors).toEqual([])
-      await visitor.close()
-    })
-  }
-})
 
 test.describe('keyboard and pedal only', () => {
   test('onboarding to a loop, passes, speed, mute, a new loop and the mixer without a pointer', async ({
@@ -307,40 +127,6 @@ test.describe('keyboard and pedal only', () => {
     await expect(page.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('radiogroup', { name: 'Mix' })).toBeVisible()
     expect(errors).toEqual([])
-    await context.close()
-  })
-})
-
-test.describe('reduced motion', () => {
-  test('nothing animates on the practice screen while playing and with the mixer open', async ({
-    browser,
-  }) => {
-    test.skip(Boolean(test.info().project.use.hasTouch), 'one desktop check per engine')
-    const context = await projectContext(browser, { reducedMotion: 'reduce' })
-    const page = await context.newPage()
-    const play = await openExample(page)
-    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce')
-    expect(
-      await page.evaluate(() =>
-        ['--duration-fast', '--duration-base', '--duration-slow'].map((name) =>
-          Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)),
-        ),
-      ),
-    ).toEqual([0, 0, 0])
-    await play.click()
-    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-    // Tools opens the closed tools panel; the mixer is its Mix tab (27 §3.7.1).
-    await page.getByRole('button', { name: TOOLS }).click()
-    await page.getByRole('tab', { name: /^Mix/ }).click()
-    await expect(page.getByRole('radiogroup', { name: 'Mix' })).toBeVisible()
-    // CSS animations and transitions all end at once (26 §10); the score cursor moves by script.
-    const running = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((a) => a.playState === 'running')
-        .map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? ''}`),
-    )
-    expect(running).toEqual([])
     await context.close()
   })
 })

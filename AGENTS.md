@@ -51,7 +51,7 @@ pnpm check static   # the first half alone: what the pre-merge hook and CI's `st
     ```
     When a story you changed has a baseline (its name in `apps/web/e2e/visual/*.spec.ts`), also `pnpm --filter @splitune/web e2e:visual --project=chromium -g "<name>"` (Docker, about 30 s).
   - **Large**, 15 min or more, so run the long ones in the background: anything shared or global (an `app/ui/` component, `app/styles.css`, `packages/ui-tokens`, `.storybook/`, a route, loader or form flow), or the UI and another package together. `pnpm check`; every story, `pnpm --filter @splitune/web test:stories` (about 2.5 min); `pnpm --filter @splitune/web e2e:visual` (Docker, Chromium and WebKit: 13 min on an Apple-silicon Mac, where the amd64 image is emulated); `pnpm --filter @splitune/web e2e:smoke` when a flow changed. A baseline that differs because you meant it to: `e2e:visual:update`, look at the new PNGs and commit them with the code.
-- Leave WebKit (`test:stories --webkit`), `build` with the budget, the full `e2e` matrix and Lighthouse to `/finish-step` and CI unless asked.
+- Leave WebKit (`test:stories --webkit`), `build` with the budget, the full `e2e` matrix, the performance budgets (`perf`) and Lighthouse to `/finish-step` and CI unless asked.
 - Never weaken, skip or delete a test to get a green run. If something cannot be verified here (a real device, a GPU), say so.
 
 ## Generated files: regenerate, never edit

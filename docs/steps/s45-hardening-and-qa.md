@@ -13,7 +13,7 @@ Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), the last one
 | Hard deps | all above (s32–s44 merged, G3 passed for s40a and s41a) |
 | Gates | **G4** (owner, screen-wave reviews on devices; the full visual baselines are regenerated only after it), **G5** (owner, human-only checks) |
 | Owned globs | cross-cutting: the files in the next row; anything else needs the owner's OK |
-| Owned files | **Tokens:** `packages/ui-tokens/src/*` (delete the Music Stand roles and primitives doc 26 no longer lists, `--target-sm`, the paper surface; add the 28 §3 "Music Stand role still defined" check to `tokens.test.ts`). **Components:** `apps/web/app/ui/**` (remove variants and code paths that only served Music Stand, for example `data-score`). **Storybook:** `apps/web/.storybook/preview.tsx` (a11y `runOnly` tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`, 28 §2). **E2E:** `apps/web/e2e/a11y.spec.ts` and `e2e/helpers.ts` updates, new specs for keyboard-only journeys, focus not obscured, target sizes on every screen, reduced motion, feedback timing, token membership and colour-vision screenshots; `apps/web/e2e/perf-practice.spec.ts` (gate assertions against the committed baseline, which never changes). **Visual:** `apps/web/e2e/visual/**` (the full 28 §4 matrix and every baseline). **Copy:** `apps/web/messages/en.json` and `apps/web/app/copy-keys.test.ts` for the 27 §3.1 honesty-gate flips (Home, Pricing, Add song's "a mixer for every stem") and retiring unused keys. **Lint:** `scripts/check-ui-tokens.mjs` (widen s33's extended 28 §3 rules from `apps/web/app/ui/**` to all of `apps/web/app` once every screen is restyled). **Fixtures:** `apps/web/app/features/story-fixtures.ts` if the matrix needs fixtures. **Brand:** `apps/web/public/icons/**`, `apps/web/public/favicon.svg`, `apps/web/scripts/render-icons.mjs` if s33 didn't do them. **Mounts left by earlier steps** (for example s44's Notify button). **Docs:** implementation-note sections in `docs/specs/{12,21,26,27,28}-*.md` (and 26 §6.1's font record after the owner's legibility check) |
+| Owned files | **Tokens:** `packages/ui-tokens/src/*` (delete the Music Stand roles and primitives doc 26 no longer lists, `--target-sm`, the paper surface; add the 28 §3 "Music Stand role still defined" check to `tokens.test.ts`). **Components:** `apps/web/app/ui/**` (remove variants and code paths that only served Music Stand, for example `data-score`). **Storybook:** `apps/web/.storybook/preview.tsx` (a11y `runOnly` tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`, 28 §2). **E2E:** `apps/web/e2e/a11y.spec.ts` and `e2e/helpers.ts` updates, new specs for keyboard-only journeys, focus not obscured, target sizes on every screen, reduced motion, feedback timing, token membership and colour-vision screenshots; `apps/web/e2e/perf/practice-record.spec.ts` (gate assertions against the committed baseline, which never changes). **Visual:** `apps/web/e2e/visual/**` (the full 28 §4 matrix and every baseline). **Copy:** `apps/web/messages/en.json` and `apps/web/app/copy-keys.test.ts` for the 27 §3.1 honesty-gate flips (Home, Pricing, Add song's "a mixer for every stem") and retiring unused keys. **Lint:** `scripts/check-ui-tokens.mjs` (widen s33's extended 28 §3 rules from `apps/web/app/ui/**` to all of `apps/web/app` once every screen is restyled). **Fixtures:** `apps/web/app/features/story-fixtures.ts` if the matrix needs fixtures. **Brand:** `apps/web/public/icons/**`, `apps/web/public/favicon.svg`, `apps/web/scripts/render-icons.mjs` if s33 didn't do them. **Mounts left by earlier steps** (for example s44's Notify button). **Docs:** implementation-note sections in `docs/specs/{12,21,26,27,28}-*.md` (and 26 §6.1's font record after the owner's legibility check) |
 | Effort | xhigh |
 
 ## Before you start
@@ -25,7 +25,7 @@ Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), the last one
 
 ## What exists (verify before you start; on `dev` after s43, s44 being deferred)
 - Each screen step regenerated only its own visual rows; rows for new screens (Add song dialog, Stand view, Tools sheet, Fix mode, Getting ready, command palette, Sign in, Pricing, system states) don't exist yet in `apps/web/e2e/visual/screens.spec.ts`.
-- `apps/web/e2e/perf-practice.spec.ts` records measurements and `apps/web/e2e/perf-baseline.json` holds the s32 baseline of the pre-redesign screen (verify both paths; s32's report names them).
+- `apps/web/e2e/perf/practice-record.spec.ts` (formerly `e2e/perf-practice.spec.ts`) records measurements and `apps/web/e2e/perf/perf-baseline.json` holds the s32 baseline of the pre-redesign screen (verify both paths; s32's report names them).
 - Music Stand roles still defined in `packages/ui-tokens` (doc 26 §3 allowed them until now); `--target-sm` retired but present.
 - Today (`0c3d5c3`) `apps/web/e2e/a11y.spec.ts` uses `@axe-core/playwright`; the Storybook a11y config is in `apps/web/.storybook/preview.tsx`.
 
@@ -55,7 +55,7 @@ Every acceptance criterion of the redesign is met and shown: automated ones by g
 | Loop efficiency | Loop in ≤ 2 actions, < 3 s; app open to first audible pass < 10 s | E2E counts actions and times both on the dev stack | Automated (proxy) + human task round (28 §6, G4/G5) |
 | Pedals | A pair in < 30 s with AirTurn modes 2, 3, 5 and the three iRig modes, on iPadOS Safari, Android Chrome and desktop | Scripted key-sequence E2E per mode's keys | Automated (keys) + **G5** (hardware matrix) |
 | Wake lock | Screen doesn't dim for 15 min in a tab and the installed PWA | — | **G5** |
-| Perf (28 §3.1) | No LoAF from playhead, song-map or roll code; no forced layout from app scripts in steady playback; p75 action latency ≤ 100 ms; ≤ 10 % worse than the s32 baseline | `perf-practice.spec.ts` gate vs `perf-baseline.json` | Automated |
+| Perf (28 §3.1) | No LoAF from playhead, song-map or roll code; no forced layout from app scripts in steady playback; p75 action latency ≤ 100 ms; ≤ 10 % worse than the s32 baseline | `perf/practice-record.spec.ts` gate vs `perf/perf-baseline.json` | Automated |
 | Bundle | Practice route ≤ 320 KB gzip | `budget --enforce` | Automated |
 | Music-stand reading test, rubric (28 §6, §7) | Decision rule for the Practice default theme; ≥ 2 on every rubric item | — | **G5** / G4 |
 
@@ -84,7 +84,7 @@ UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm contracts:check && pnp
 pnpm --filter @splitune/web test:stories
 pnpm --filter @splitune/web build && pnpm --filter @splitune/web budget --enforce && pnpm --filter @splitune/web css-floor
 cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test                      # full matrix
-cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test e2e/perf-practice.spec.ts --project chromium
+cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test -c playwright.perf.config.ts --project record
 pnpm --filter @splitune/web e2e:visual:update                    # after G4 only; Docker
 pnpm --filter @splitune/web e2e:visual
 ```

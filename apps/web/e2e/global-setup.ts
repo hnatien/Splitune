@@ -74,8 +74,6 @@ export default async function setup() {
   const url = new URL(adminUrl)
   url.pathname = `/${name}`
   const databaseUrl = url.toString()
-  // Specs that check what the API stored (billing.spec.ts: queue priority) read it here.
-  Object.assign(process.env, { E2E_DATABASE_URL: databaseUrl })
   await runMigrations(databaseUrl)
   execFileSync(process.execPath, [join(REPO, 'packages/db/scripts/roles.ts')], {
     env: { ...process.env, DATABASE_URL: databaseUrl },
@@ -109,7 +107,7 @@ export default async function setup() {
       env: {
         ...env,
         NODE_WORKER_DATABASE_URL: roleUrl('node_worker', DB_NODE_WORKER_PASSWORD),
-        // Privacy jobs (account.spec.ts) on this database; the local .env's maintenance login
+        // Maintenance and privacy jobs on this database: the local .env's maintenance login
         // would point the scheduler and deletions at the dev database. No dumps, no digest.
         NODE_WORKER_MAINTENANCE_DATABASE_URL: roleUrl('maintenance', DB_MAINTENANCE_PASSWORD),
         PG_DUMP_DIR: '',
@@ -156,8 +154,6 @@ export default async function setup() {
       BETTER_AUTH_URL: APP_URL,
       LOG_LEVEL: 'warn',
       EXAMPLES_MANIFEST: examplesManifest,
-      // billing.spec.ts moves the billing clock past a period end.
-      ENABLE_DEV_CLOCK: 'true',
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   })

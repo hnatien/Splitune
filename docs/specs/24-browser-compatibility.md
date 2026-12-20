@@ -46,7 +46,7 @@ Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade laye
 | OPFS, Background Fetch, `navigator.vibrate`, Web Share Target | partial | v1 offline and haptics, not built | none |
 | `getUserMedia` + MediaRecorder | All Tier 1 (WebM/Opus in Chromium/Firefox, MP4/AAC in Safari) | Record yourself | first supported MIME via `isTypeSupported`; no `MediaRecorder` → the Record tab says so |
 
-`e2e/fallbacks.spec.ts` (all projects) removes `AudioDecoder`, `outputLatency`, `setSinkId`, Wake Lock, Media Session, `audioSession`, Web MIDI and Opus before the app loads and requires the example to still loop (decode through `decodeAudioData`, clock on `getOutputTimestamp`/`currentTime`), the tip to appear and no stem request to name Opus. Missing AudioWorklet or SIMD → `/unsupported` naming it.
+`e2e/fallbacks.spec.ts` (Chromium, Firefox, WebKit) removes `AudioDecoder`, `outputLatency`, `setSinkId`, Wake Lock, Media Session, `audioSession`, Web MIDI and Opus before the app loads and requires the example to still loop (decode through `decodeAudioData`, clock on `getOutputTimestamp`/`currentTime`), the tip to appear and no stem request to name Opus. Missing AudioWorklet or SIMD → `/unsupported` naming it.
 
 ## 4. Known browser-specific issues
 | Browser | Issue | Mitigation |
@@ -71,14 +71,14 @@ The IFrame Player API works in all Tier 1 browsers **because we set no COEP/COOP
 | Layer | Tooling |
 |---|---|
 | Unit/component | Vitest (browser mode, Playwright providers): Chromium, Firefox, WebKit |
-| E2E | Playwright projects: Chromium, Firefox, WebKit, Pixel 7, iPhone 15, `tablet-safari` (iPad Pro 11 landscape), `tablet-chrome` (Galaxy Tab S4 portrait). On touch tablets `/edit` redirects to practice (`27` §3.8) |
+| E2E | Playwright projects, nightly: Chromium, Firefox, WebKit, and `tablet-safari` (iPad Pro 11 landscape, `practice.spec` only: on touch tablets `/edit` redirects to practice, `27` §3.8). Every push and PR: the `@smoke` tests on Chromium and WebKit. Phones and the Android tablet have no project under personal mode (spec 25): phone layouts are stories at phone widths with axe in Chromium and WebKit plus the phone visual baselines, and the owner's own phone and iPad are the device check (`docs/research/e2e-audit.md`) |
 | Audio offline-render | `OfflineAudioContext` in all three engines |
 | Floor run (`pnpm --filter @splitune/web e2e:floor`, Docker) | Chromium 111 and WebKit 16.4 (`playwright:v1.31.0-focal`), Firefox 128 (`v1.46.0-jammy`): tokens resolve, AudioWorklet + SIMD present, `/unsupported` renders; WebKit 16.4 and Firefox 128 reach a slowed loop. Playwright's Chromium 111 is an open-source build **without AAC**, so its stems can't decode |
 | Real devices | iPhone, iPad, mid-range Android (Chrome + Samsung Internet), Windows, macOS: loop seam, 0.5× quality, count-in timing, Bluetooth offset, interruptions, pedal keys |
 
 - Playwright's WebKit is not Safari: release sign-off needs real Safari on macOS and iOS.
 - Playwright's Firefox does not start on the owner's macOS 27: run Firefox suites against a Playwright server in `mcr.microsoft.com/playwright:v1.64.1-noble` (`connectOptions` + `exposeNetwork: '<loopback>'`; `packages/audio-engine/README.md`). CI runs it natively.
-- **Release gate:** no Tier 1 failure in import → analysis → practice (loop at 70 %, count-in, mixer, tab cursor sync), billing checkout, account deletion.
+- **Release gate** (personal mode): smoke green on Chromium and WebKit and the nightly matrix green: import → analysis → practice (loop at 70 %, count-in, mixer, edits), the fallbacks, the PWA, keyboard-only practice; `perf` within its budgets (tab cursor sync); then the owner's phone and iPad by ear. Billing checkout is mocked (spec 25) and covered by the API's billing tests; account deletion by the API's privacy tests and the settings stories.
 
 ## Open questions
 - Opus `decodeAudioData` behaviour in Safari 26/27 (unverified).

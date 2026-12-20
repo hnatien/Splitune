@@ -113,7 +113,7 @@ test('signing up from "Save your progress?" keeps the loop and the pass', async 
   await expect(sheet).toBeVisible()
   await expectAccessible(page)
   await sheet.getByLabel('Username').fill(e2eUsername('onboarding'))
-  await sheet.getByLabel('Password').fill(E2E_PASSWORD)
+  await sheet.getByRole('textbox', { name: 'Password' }).fill(E2E_PASSWORD)
   await submitPastRateLimit(page, sheet.getByRole('button', { name: 'Create account' }))
   await expect(page).toHaveURL(/\/start\/saved/)
   await expect(page.getByRole('heading', { name: 'Your progress is saved' })).toBeVisible({

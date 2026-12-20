@@ -1,19 +1,10 @@
 import { expect, type Page, test } from '@playwright/test'
-import {
-  collectErrors,
-  expectAccessible,
-  expectNoHorizontalScroll,
-  projectContext,
-  signIn,
-  stubVideoStills,
-  wav,
-} from './helpers'
+import { collectErrors, expectAccessible, expectNoHorizontalScroll, signIn, wav } from './helpers'
 
-// Step 10 acceptance (prompt 10), with Add song as a dialog over the library (s34, 27 §3.6): sign
-// up with a username and a password → add a short audio file → stages progress → ready in the
-// library (the song on the stand, as the one opened last); a link shows its progress; delete
-// works; an upload survives a reload mid-transfer; no console (CORS) errors; axe on landing,
-// library and Add song.
+// The owner's way in (step 10, 27 §3.6): sign up → add a short audio file → the analysis runs →
+// practice opens and the song is on the library's stand; delete works; an upload survives a reload
+// mid-transfer; no console error from the sign-in page on (CORS and hydration included). Landing,
+// the empty library and a link import's waiting screen are stories (docs/research/e2e-audit.md).
 
 test.describe.configure({ mode: 'serial' })
 
@@ -59,45 +50,14 @@ test.beforeAll(async ({ browser }, info) => {
     ...(baseURL ? { baseURL } : {}),
   })
   page = await context.newPage()
-  await stubVideoStills(page)
-  await signIn(page, 'journey')
-  // From here on: the sign-in helper waits out the shared per-IP limit (429s it handles).
+  // From the first page on: the sign-in page renders on the server too, so a hydration mismatch
+  // there shows up here.
   errors = collectErrors(page)
+  await signIn(page, 'journey')
 })
 
 test.afterAll(async () => {
   await page.context().close()
-})
-
-test('landing page is accessible and leads to the example', async ({ browser }) => {
-  // A visitor is offered the example song; signed in, the same place opens the library (27 §3.1).
-  const visitor = await (await projectContext(browser)).newPage()
-  await visitor.goto('/')
-  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
-    'Bring any song. Practise just your part.',
-  )
-  await expect(
-    visitor.getByRole('main').getByRole('link', { name: 'Try an example song' }).first(),
-  ).toHaveAttribute('href', '/start')
-  await expectAccessible(visitor)
-  await visitor.context().close()
-
-  await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Bring any song. Practise just your part.',
-  )
-  await expect(
-    page.getByRole('main').getByRole('link', { name: 'Open your library' }).first(),
-  ).toHaveAttribute('href', '/library')
-  await expectAccessible(page)
-})
-
-test('the empty library is accessible', async () => {
-  await page.goto('/library')
-  await expect(
-    page.getByRole('heading', { name: 'Bring the first song you want to learn' }),
-  ).toBeVisible()
-  await expectAccessible(page)
 })
 
 // `/import` redirects to `/library?add=file`, which opens Add song (27 §1 route map).
@@ -110,7 +70,7 @@ async function pickFile(name: string, buffer: Buffer) {
   await expect(page.getByRole('img', { name: new RegExp(`Waveform of ${name}`) })).toBeVisible()
 }
 
-test('a short file uploads, analyses and shows as ready', async () => {
+test('a short file uploads, analyses and shows as ready', { tag: '@smoke' }, async () => {
   await pickFile('Riff in A minor.wav', wav(3))
   const start = page.getByRole('button', { name: 'Start practising' })
   await expect(start).toBeEnabled()
@@ -136,36 +96,6 @@ test('a short file uploads, analyses and shows as ready', async () => {
   ).toBeVisible()
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
-})
-
-test('a link import shows its download and analysis progress', async () => {
-  await page.goto('/library?add=link')
-  await page.getByRole('tab', { name: 'Link' }).click()
-  await page
-    .getByLabel('Link to a video or song')
-    .fill('https://www.youtube.com/watch?v=h_N0-H49R6I')
-  // The mock workers finish a Lite run in about a second, so the waiting screen is up for
-  // moments: watch for its download step (the step in words over the bar, with what it does
-  // under it: 27 §3.7.3) from before the client-side navigation to practice.
-  await page.evaluate(() => {
-    const seen = window as unknown as { downloadRow?: string }
-    const observer = new MutationObserver(() => {
-      const step = [...document.querySelectorAll('[data-slot=waiting-screen] h2')].find((h2) =>
-        h2.textContent?.includes('Downloading'),
-      )
-      const row = step?.parentElement?.parentElement
-      if (!row?.textContent?.includes('From the link you added')) return
-      seen.downloadRow = row.textContent ?? ''
-      observer.disconnect()
-    })
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true })
-  })
-  await page.getByRole('button', { name: 'Add and analyse' }).click()
-  await expect(page).toHaveURL(/\/songs\/[0-9a-f-]+\/practice/)
-  await expect(finished()).toBeVisible({ timeout: 90_000 })
-  // "Downloading" with "From the link you added" under it, as the waiting screen's step.
-  const row = await page.evaluate(() => (window as unknown as { downloadRow?: string }).downloadRow)
-  expect(row).toMatch(/Downloading.*From the link you added/)
 })
 
 test('an upload interrupted by a reload resumes instead of restarting', async () => {
@@ -226,7 +156,7 @@ test('an upload interrupted by a reload resumes instead of restarting', async ()
   expect(afterReload.filter((url) => /partNumber=[23](&|$)/.test(url)).length).toBe(2)
 })
 
-test('delete removes the song', async () => {
+test('delete removes the song', { tag: '@smoke' }, async () => {
   await page.goto('/library')
   const menu = page.getByRole('button', { name: 'More for Riff in A minor' })
   await menu.click()
@@ -237,6 +167,6 @@ test('delete removes the song', async () => {
   await expect(menu).toHaveCount(0)
 })
 
-test('no console errors, CORS included', async () => {
+test('no console errors, CORS and hydration included', { tag: '@smoke' }, async () => {
   expect(errors).toEqual([])
 })

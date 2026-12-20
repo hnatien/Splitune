@@ -2,17 +2,18 @@ import { expect, test } from '@playwright/test'
 
 // Step 16's security pass (17 §5, §9) against the built server: the document's headers and CSP
 // nonce, the headers on static files (served by Nitro before app/server.ts) and on the API, and a
-// violation that is blocked and reported to /internal/csp-report.
+// violation that is blocked and reported to /internal/csp-report. Headers come from the server
+// whatever the browser, so they are checked once, in Chromium; how a violation is reported differs
+// by engine, so that test runs in every project.
 
-test.beforeEach(({ isMobile }) => {
-  test.skip(isMobile, 'headers and CSP are the same for every device')
-})
+const once = () => test.skip(test.info().project.name !== 'chromium', 'the same for every browser')
 
 const header = (headers: Record<string, string>, name: string) => headers[name] ?? ''
 
 test('the document is served with a nonce CSP, reporting and the security headers', async ({
   request,
 }) => {
+  once()
   const response = await request.get('/')
   const headers = response.headers()
   const csp = header(headers, 'content-security-policy')
@@ -38,26 +39,14 @@ test('the document is served with a nonce CSP, reporting and the security header
   test.info().annotations.push({ type: 'csp', description: csp })
 })
 
-test('static files and the API carry nosniff and a referrer policy', async ({ request }) => {
+test('static files and the API carry nosniff, a referrer policy and their caching', async ({
+  request,
+}) => {
+  once()
   const html = await (await request.get('/')).text()
   const script = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   expect(script).toBeTruthy()
-  for (const path of [script ?? '', '/sw.js', '/manifest.webmanifest']) {
-    const headers = (await request.get(path)).headers()
-    expect(header(headers, 'x-content-type-options'), path).toBe('nosniff')
-    expect(header(headers, 'referrer-policy'), path).toBe('strict-origin-when-cross-origin')
-  }
-  const api = await request.get('/v1/me')
-  expect(api.status()).toBe(401)
-  expect(header(api.headers(), 'x-content-type-options')).toBe('nosniff')
-  expect(header(api.headers(), 'cache-control')).toBe('no-store')
-})
-
-test('self-hosted fonts and icons are cached as immutable, hashed assets too', async ({
-  request,
-}) => {
-  const html = await (await request.get('/')).text()
-  const script = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+  // Hashed scripts, self-hosted fonts and icons are cached as immutable.
   for (const path of [
     script ?? '',
     '/fonts/Figtree.woff2',
@@ -70,12 +59,19 @@ test('self-hosted fonts and icons are cached as immutable, hashed assets too', a
     const headers = response.headers()
     expect(header(headers, 'cache-control'), path).toMatch(/max-age=31536000.*immutable/)
     expect(header(headers, 'x-content-type-options'), path).toBe('nosniff')
+    expect(header(headers, 'referrer-policy'), path).toBe('strict-origin-when-cross-origin')
   }
   // Files that keep their name across deploys are revalidated.
   for (const path of ['/sw.js', '/manifest.webmanifest']) {
     const headers = (await request.get(path)).headers()
     expect(header(headers, 'cache-control'), path).not.toContain('immutable')
+    expect(header(headers, 'x-content-type-options'), path).toBe('nosniff')
+    expect(header(headers, 'referrer-policy'), path).toBe('strict-origin-when-cross-origin')
   }
+  const api = await request.get('/v1/me')
+  expect(api.status()).toBe(401)
+  expect(header(api.headers(), 'x-content-type-options')).toBe('nosniff')
+  expect(header(api.headers(), 'cache-control')).toBe('no-store')
 })
 
 test('a resource the policy forbids is blocked and reported', async ({ page, browserName }) => {

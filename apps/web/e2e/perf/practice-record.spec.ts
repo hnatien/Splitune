@@ -11,7 +11,7 @@ import {
   type Page,
   test,
 } from '@playwright/test'
-import { openExample } from './helpers'
+import { openExample } from '../helpers'
 
 // Practice-screen performance record (28 §3.1, 12 §10): what s35 and s45 compare against. On the
 // example song's practice screen in Chromium with the CPU slowed 4× (CDP), per context:
@@ -29,9 +29,9 @@ import { openExample } from './helpers'
 // as the spread. PERF_PRACTICE_MACHINE names the machine and PERF_PRACTICE_NOTES says what else
 // was running; both land in the JSON.
 //
-//   PERF_PRACTICE_OUT=e2e/perf-baseline.json PERF_PRACTICE_MACHINE='…' PERF_PRACTICE_NOTES='…' \
-//   UV_PROJECT_ENVIRONMENT=<ML venv> UV_NO_SYNC=1 \
-//     pnpm exec playwright test e2e/perf-practice.spec.ts --project chromium
+//   PERF_PRACTICE_OUT=e2e/perf/perf-baseline.json PERF_PRACTICE_MACHINE='…' PERF_PRACTICE_NOTES='…' \
+//   UV_PROJECT_ENVIRONMENT=<ML venv> UV_NO_SYNC=1 pnpm exec playwright test -c playwright.perf.config.ts --project record
+// (`pnpm --filter @splitune/web perf:record` without the variables).
 
 /**
  * Every control the record drives or waits for, in one place: a step that renames one updates it
@@ -498,7 +498,6 @@ const results: Record<ContextName, Run[]> = { desktop: [], tablet: [] }
 for (const name of Object.keys(CONTEXTS) as ContextName[]) {
   for (let run = 1; run <= RUNS; run++) {
     test(`practice perf record: ${name}, run ${run} of ${RUNS}`, async ({ browser }, info) => {
-      test.skip(info.project.name !== 'chromium', 'LoAF, Event Timing and CDP are Chromium-only')
       test.setTimeout(300_000)
       results[name].push(await recordRun(browser, name, run, info.project.use.baseURL))
     })
@@ -528,7 +527,6 @@ function git(args: string[]): string {
 }
 
 test.afterAll(async ({ browser }, info) => {
-  if (info.project.name !== 'chromium') return
   const names = Object.keys(CONTEXTS) as ContextName[]
   // A partial record never overwrites a complete one.
   if (names.some((name) => results[name].length < RUNS)) return
