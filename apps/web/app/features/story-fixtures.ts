@@ -121,7 +121,13 @@ export const PLANS = {
     { plan: 'ultra_monthly', tier: 'ultra', interval: 'month', price_minor: 1999, currency: 'USD' },
     { plan: 'ultra_yearly', tier: 'ultra', interval: 'year', price_minor: 15999, currency: 'USD' },
   ] satisfies z.infer<typeof BillingPlan>[],
-  allowances: { welcome: 1, free_lite_per_month: 5, plus_full_per_period: 15 },
+  allowances: {
+    welcome: 1,
+    free_lite_per_month: 5,
+    plus_full_per_period: 15,
+    plus_lite_fair_use: 200,
+    ultra_fair_use: 1000,
+  },
 }
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`

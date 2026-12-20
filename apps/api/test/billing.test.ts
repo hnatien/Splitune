@@ -174,7 +174,13 @@ describe('plans', () => {
           currency: 'USD',
         },
       ],
-      allowances: { welcome: 1, free_lite_per_month: 5, plus_full_per_period: 15 },
+      allowances: {
+        welcome: 1,
+        free_lite_per_month: 5,
+        plus_full_per_period: 15,
+        plus_lite_fair_use: 200,
+        ultra_fair_use: 1000,
+      },
     })
   })
 })

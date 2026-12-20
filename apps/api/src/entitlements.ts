@@ -1,12 +1,14 @@
 import {
   type AnalysisCapDetails,
   type EntitlementKey,
+  intervalOf,
   type Plan,
   tierOf,
   type Usage,
 } from '@splitune/contracts'
 import type { Repositories, Subscription, UsageCharge, UsageKind } from '@splitune/db'
 import type { z } from 'zod'
+import { addMonths } from './billing/provider.ts'
 
 // Plans and allowances of 23-plans-free-and-paid.md and 14-auth-billing-and-entitlements.md §2:
 // `entitlements()` is a pure function of the cached subscription, the user's usage_ledger, the
@@ -93,22 +95,27 @@ export interface UsagePeriod {
   resetsAt: Date | null
 }
 
+const day = (date: Date) => date.toISOString().slice(0, 10)
+
 // Free: calendar month in UTC (the user's time zone is not stored yet). Plus and Ultra: the
-// subscription period.
+// subscription period, and on a yearly plan the month of it that holds `now`, counted from the day
+// the period began: allowances are monthly whatever the billing interval (23 §2, §3).
 export function usagePeriod(
   plan: PlanName,
   subscription: Subscription | undefined,
   now: Date,
 ): UsagePeriod {
   if (plan !== 'free' && subscription?.currentPeriodStart) {
-    return {
-      start: subscription.currentPeriodStart.toISOString().slice(0, 10),
-      resetsAt: subscription.currentPeriodEnd,
-    }
+    const { currentPeriodStart: start, currentPeriodEnd: end } = subscription
+    if (intervalOf(plan) === 'month') return { start: day(start), resetsAt: end }
+    let month = 0
+    while (month < 11 && addMonths(start, month + 1) <= now) month++
+    const next = addMonths(start, month + 1)
+    return { start: day(addMonths(start, month)), resetsAt: end && end < next ? end : next }
   }
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-  return { start: start.toISOString().slice(0, 10), resetsAt: next }
+  return { start: day(start), resetsAt: next }
 }
 
 // Queue priority (lower runs first): Plus has priority processing and Ultra runs ahead of Plus

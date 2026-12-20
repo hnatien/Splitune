@@ -31,10 +31,9 @@ export class WebhookRejected extends Error {
 
 const DAY_MS = 86_400_000
 
-// One billing interval later, in UTC; the day is clamped to the target month's length
+// `months` later, in UTC; the day is clamped to the target month's length
 // (31 Jan + 1 month = 28/29 Feb).
-export function addInterval(date: Date, plan: PaidPlanName): Date {
-  const months = intervalOf(plan) === 'year' ? 12 : 1
+export function addMonths(date: Date, months: number): Date {
   const y = date.getUTCFullYear()
   const m = date.getUTCMonth() + months
   const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
@@ -49,6 +48,10 @@ export function addInterval(date: Date, plan: PaidPlanName): Date {
     ),
   )
 }
+
+// One billing interval later.
+export const addInterval = (date: Date, plan: PaidPlanName): Date =>
+  addMonths(date, intervalOf(plan) === 'year' ? 12 : 1)
 
 export const daysBetween = (from: Date, to: Date) =>
   Math.max(0, Math.floor((to.getTime() - from.getTime()) / DAY_MS))

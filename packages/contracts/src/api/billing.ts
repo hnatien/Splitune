@@ -14,6 +14,9 @@ export const PlanAllowances = z.object({
   welcome: z.number().int().nonnegative(),
   free_lite_per_month: z.number().int().nonnegative(),
   plus_full_per_period: z.number().int().nonnegative(),
+  // The fair-use bounds behind "no monthly limit" (23 §7), published wherever that is said.
+  plus_lite_fair_use: z.number().int().nonnegative(),
+  ultra_fair_use: z.number().int().nonnegative(),
 })
 
 export const BillingPlansOutput = z.object({

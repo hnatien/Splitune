@@ -96,6 +96,31 @@ describe('usagePeriod', () => {
       resetsAt: new Date('2026-11-05T00:00:00Z'),
     })
   })
+
+  it('uses each month of a yearly period, counted from the day it began', () => {
+    const yearly = subscription({
+      plan: 'paid_yearly',
+      currentPeriodStart: new Date('2026-03-31T09:00:00Z'),
+      currentPeriodEnd: new Date('2027-03-31T09:00:00Z'),
+    })
+    expect(usagePeriod('paid_yearly', yearly, new Date('2026-04-10T00:00:00Z'))).toEqual({
+      start: '2026-03-31',
+      resetsAt: new Date('2026-04-30T09:00:00Z'),
+    })
+    // The day is clamped to a shorter month and comes back in a longer one.
+    expect(usagePeriod('paid_yearly', yearly, now)).toEqual({
+      start: '2026-09-30',
+      resetsAt: new Date('2026-10-31T09:00:00Z'),
+    })
+    // A month starts at the instant the last one resets.
+    expect(usagePeriod('paid_yearly', yearly, new Date('2026-10-31T09:00:00Z')).start).toBe(
+      '2026-10-31',
+    )
+    expect(usagePeriod('ultra_yearly', yearly, new Date('2027-03-30T00:00:00Z'))).toEqual({
+      start: '2027-02-28',
+      resetsAt: new Date('2027-03-31T09:00:00Z'),
+    })
+  })
 })
 
 describe('limitsFrom', () => {
@@ -231,6 +256,21 @@ describe('entitlements', () => {
   it('reports reset dates of the period', () => {
     expect(ent(undefined, []).usage.lite.resets_at).toBe('2026-11-01T00:00:00.000Z')
     expect(ent(subscription(), []).usage.full.resets_at).toBe('2026-11-05T00:00:00.000Z')
+  })
+
+  it('gives a yearly plan its allowance again each month', () => {
+    const yearly = subscription({
+      plan: 'paid_yearly',
+      currentPeriodStart: new Date('2026-03-31T09:00:00Z'),
+      currentPeriodEnd: new Date('2027-03-31T09:00:00Z'),
+    })
+    const spent = ent(yearly, [units('full_analysis', '2026-08-31', 15)])
+    expect(spent.usage.full).toEqual({
+      used: 0,
+      cap: 15,
+      resets_at: '2026-10-31T09:00:00.000Z',
+    })
+    expect(ent(yearly, [units('full_analysis', '2026-09-30', 15)]).usage.full.used).toBe(15)
   })
 })
 

@@ -45,6 +45,8 @@ export const billing = {
         welcome: limits.welcomeLifetime,
         free_lite_per_month: limits.freeLitePerPeriod,
         plus_full_per_period: limits.plusFullPerPeriod,
+        plus_lite_fair_use: limits.plusLiteFairUse,
+        ultra_fair_use: limits.ultraFairUse,
       },
     }
   }),
