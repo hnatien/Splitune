@@ -251,15 +251,19 @@ test.describe('keyboard and pedal only', () => {
     const errors = collectErrors(page)
     expect(width).toBeGreaterThan(PHONE_WIDTH)
 
-    // Onboarding by Tab and Enter.
-    await page.goto('/start')
-    await expect(page.getByRole('heading', { level: 1, name: 'Your first song' })).toBeVisible()
-    await expect(page.getByRole('radio', { name: /^Guitar/ })).toBeChecked()
-    await (await tabTo(page, /^Start practising/)).press('Enter')
-    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    // Onboarding by Tab and Enter: Home's "Try an example song" opens /start, Start practising
+    // opens the example, and that key press starts the loop by itself (27 §3.3); where the browser
+    // holds the sound back, Play.
+    await page.goto('/')
+    await (await tabTo(page, /^Try an example song$/)).press('Enter')
+    await expect(page).toHaveURL(/\/start$/)
+    await (await tabTo(page, /^Start practising$/)).press('Enter')
+    const guide = page.locator('[data-slot=onboarding-guide] [role=status]')
+    await expect(guide).toHaveText(/ go round at |Press Play or Space to start\.$/, {
       timeout: 90_000,
     })
-    await (await tabTo(page, /^Play$/)).press('Enter')
+    if ((await guide.innerText()).includes('Press Play'))
+      await (await tabTo(page, /^Play$/)).press('Enter')
 
     // The suggested loop at 70 %; from here the keys a page-turner pedal sends (12 §8).
     const badge = page.getByRole('button', { name: /^Loop · bars \d+–\d+/ })
@@ -275,13 +279,12 @@ test.describe('keyboard and pedal only', () => {
     await expect(page.getByText('Your part muted').first()).toBeVisible()
     await page.keyboard.press('PageUp')
     await expect(page.getByText('From the top of the loop').first()).toBeVisible()
-    // Stopping offers "Save your progress?" (a modal sheet, 13 §1): Escape closes it.
+    // Stopping offers saving in the guide's strip (13 §1), never a sheet over the music.
     await page.keyboard.press('Space')
-    const save = page.getByRole('dialog', { name: 'Save your progress?' })
     const play = page.getByRole('button', { name: 'Play', exact: true })
-    await expect(save.or(play)).toBeVisible()
-    if (await save.isVisible()) await page.keyboard.press('Escape')
     await expect(play).toBeVisible()
+    await expect(guide).toHaveText(/^Pass done\. Save/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // A loop of their own: Tab into the tab's bars (one tab stop; arrows move between bars,
     // 12 §8), arrow to bar 2, Enter, arrow to bar 3, Enter.

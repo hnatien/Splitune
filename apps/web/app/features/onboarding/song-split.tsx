@@ -5,7 +5,8 @@ import type { ExampleSong } from './examples'
 
 // The example song coming apart (/start's song card): a picture of what Splitune does, not
 // a measurement. Everything it says is in the card's text, so it is hidden from assistive
-// tech. It plays once per song and under reduced motion shows its last frame.
+// tech. It plays once per song, nothing in it loops (so it needs no pause), and under reduced
+// motion it shows its last frame.
 
 const LANES = ['vocals', 'guitar', 'bass', 'drums'] as const
 type Lane = (typeof LANES)[number]
@@ -158,7 +159,10 @@ function Lane({ values, own, colour }: { values: number[]; own: boolean; colour:
               width: `${((LOOP.to - LOOP.from) / BINS) * 100}%`,
             }}
           >
-            <span className="song-split-playhead absolute inset-y-0 left-0 w-0.5 rounded-full bg-foreground" />
+            {/* The sweep moves this box across the loop (transform), the playhead at its edge. */}
+            <span className="song-split-playhead absolute inset-0">
+              <span className="absolute inset-y-0 left-0 w-0.5 rounded-full bg-foreground" />
+            </span>
           </span>
         </>
       )}

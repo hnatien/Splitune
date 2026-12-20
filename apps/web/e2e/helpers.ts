@@ -235,13 +235,16 @@ export async function projectContext(
 }
 
 /**
- * Onboarding's way into the example song without signing in (13 §1): /start with its defaults
- * (guitar, just started, the suggested song), then "Start practising". Returns the practice
- * screen's Play once the audio is decoded.
+ * Onboarding's way into the example song without signing in (13 §1): /start picks the song for the
+ * defaults (guitar, just started) and Start practising opens it. The practice URL is then loaded
+ * afresh, with no press to start the sound, so it waits for Play. Returns the practice screen's
+ * Play once the audio is decoded.
  */
 export async function openExample(page: Page) {
   await page.goto('/start')
   await page.getByRole('button', { name: 'Start practising' }).click()
+  await page.waitForURL(/\/songs\/[0-9a-f-]+\/practice\?/, { timeout: 30_000 })
+  await page.goto(page.url())
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 90_000 })
   return play

@@ -510,9 +510,9 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
 
 /* Onboarding's song card (/start, song-split.tsx): the example as one mix that comes apart. The
    lanes glide from the mix's row to their own on a no-bounce spring, one after another; then the
-   learner's lane lights in its stem colour, the others step back, and the loop appears with a
-   playhead going round it. Each phase waits for the one before, so the eye follows one thing at a
-   time. Under reduced motion (every duration 0) the card is simply its last frame. */
+   learner's lane comes up to full strength, the others step back, and the loop appears with a
+   playhead crossing it once. Transform and opacity only; nothing repeats. Under reduced motion
+   (every duration 0) the card is simply its last frame. */
 .song-split-lane {
   animation: song-split-out calc(var(--duration-glide) * 1.6) var(--ease-glide) backwards;
   animation-delay: calc(var(--duration-base) + var(--i, 0) * var(--stagger) * 2);
@@ -547,7 +547,7 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
 }
 @keyframes song-split-light {
   from {
-    color: var(--edge);
+    opacity: 0.35;
   }
 }
 .song-split-loop {
@@ -562,21 +562,21 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   }
 }
 .song-split-playhead {
-  animation: song-split-sweep calc(var(--duration-slower) * 6) linear infinite;
-  animation-delay: calc(var(--duration-glide) * 3);
   opacity: 0;
+  animation: song-split-sweep calc(var(--duration-slower) * 6) linear;
+  animation-delay: calc(var(--duration-glide) * 3);
 }
 @keyframes song-split-sweep {
   0% {
     opacity: 1;
-    left: 0;
+    transform: translateX(0);
   }
   96% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    left: calc(100% - 2px);
+    transform: translateX(calc(100% - 2px));
   }
 }
 .song-split-glow {
@@ -590,62 +590,16 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   }
 }
 
-/* Onboarding's floating action (/start): the control layer over the page, as glass. A fill of the
-   raised surface the content shows through, blurred and saturated, a hairline and a soft shadow;
-   it rises into place once, after the page. Under reduced transparency or increased contrast it is
-   simply the raised surface with its edge. */
-.start-bar-glass {
-  background-color: color-mix(in oklab, var(--raised) 72%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    var(--elevation-popover);
-  animation: start-bar-enter var(--duration-glide) var(--ease-glide) backwards;
-  animation-delay: calc(var(--stagger) * 8);
+/* The guide on an example song (onboarding, guide.tsx): it arrives with the practice screen and
+   fades in over it, opacity only, so nothing under it moves (design_reference/claude-products §6).
+   A ring leaves the Play mark a few times, then stops, pointing at what to press without moving
+   anything that can be pressed. Reduced motion (every duration 0) shows both at rest. */
+.guide-strip {
+  animation: guide-strip-in var(--duration-slow) var(--ease-enter) backwards;
 }
-@keyframes start-bar-enter {
+@keyframes guide-strip-in {
   from {
     opacity: 0;
-    transform: translateY(1.5rem) scale(0.98);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .start-bar-glass {
-    background-color: var(--raised);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-[data-contrast="more"] .start-bar-glass {
-  background-color: var(--raised);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow:
-    inset 0 0 0 1px var(--edge),
-    var(--elevation-popover);
-}
-@media (prefers-contrast: more) {
-  :root:not([data-contrast]) .start-bar-glass {
-    background-color: var(--raised);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-/* The guide's first step (onboarding, guide.tsx): a ring leaves the Play mark a few times, then
-   stops, pointing at what to press without moving anything that can be pressed. */
-/* The guide opens its own room as it arrives (grid rows 0fr → 1fr), so what is under it glides
-   down instead of jumping; its card rises into that room. */
-.guide-reveal {
-  display: grid;
-  grid-template-rows: 1fr;
-  animation: guide-reveal var(--duration-glide) var(--ease-glide) both;
-}
-
-@keyframes guide-reveal {
-  from {
-    grid-template-rows: 0fr;
   }
 }
 

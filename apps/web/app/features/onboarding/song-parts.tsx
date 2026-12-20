@@ -2,7 +2,6 @@ import type { Instrument, Level } from '@splitune/contracts'
 import { useEffect } from 'react'
 import type { z } from 'zod'
 import { analytics } from '@/lib/analytics'
-import { formatDuration } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import type { ExampleSong } from './examples'
 
@@ -26,13 +25,6 @@ const PART_LABEL = {
 /** "guitar riff", "bass line", "drum groove". */
 export function partOf(example: ExampleSong): string {
   return PART_LABEL[example.part]()
-}
-
-/** The example's meta line: artist · part · length. */
-export function exampleMeta(example: ExampleSong): string {
-  return [example.artist, partOf(example), formatDuration(example.duration_s)]
-    .filter(Boolean)
-    .join(' · ')
 }
 
 export function useStepViewed(

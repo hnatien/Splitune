@@ -29,9 +29,19 @@ export function examplesFor(examples: ExampleSong[], instrument: string | null):
   return own.length > 0 ? own : guitar.length > 0 ? guitar : examples
 }
 
+/** Whether an instrument has no examples of its own and is offered the guitar ones (13 §1). */
+export function borrowsGuitar(examples: ExampleSong[], instrument: string | null): boolean {
+  return (
+    instrument !== 'guitar' &&
+    !examples.some((e) => e.instrument === instrument) &&
+    examples.some((e) => e.instrument === 'guitar')
+  )
+}
+
 /**
  * The example for the onboarding answers: of the instrument's examples, chords for someone who
- * just started and the riff otherwise.
+ * just started and the riff otherwise. An instrument that borrows the guitar ones always gets the
+ * chords: practice opens them chords only (defaults.ts `tabLevelFor`), whatever the level.
  */
 export function exampleFor(
   examples: ExampleSong[],
@@ -39,6 +49,6 @@ export function exampleFor(
   level: string | null,
 ): ExampleSong | undefined {
   const pool = examplesFor(examples, instrument)
-  const part = level === 'just_started' ? 'rhythm' : 'riff'
+  const part = level === 'just_started' || borrowsGuitar(examples, instrument) ? 'rhythm' : 'riff'
   return pool.find((e) => e.part === part) ?? pool[0]
 }

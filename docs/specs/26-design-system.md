@@ -242,6 +242,15 @@ The practice screen (`27` §3.7.1) moves only to say what changed, each move onc
 | The play deck | the screen arrived | rises 16 px and fades in once, on the loading screen; the real deck then stands in the same place without moving |
 | Count-in | the beat | the number steps in on each beat |
 
+Onboarding's `/start` (`27` §3.3) moves the same way, once each, with `transform` and `opacity` alone (`styles.css` "Onboarding's song card", `start-page.tsx` `useSlide`):
+
+| Motion | What it says | How |
+|---|---|---|
+| The song comes apart | what Splitune does to a song | the four lanes glide out of the mix's row on `ease-glide`, one after another; their names fade in, the others step back as the learner's lane comes up, the loop appears and a playhead crosses it once. It plays once per song, so it needs no pause; under reduced motion it is its last frame |
+| A picker's menu | the answers | opens upward from the toolbar and closes on a pick (the popover tokens) |
+| A picker changes width | a new answer | the controls after it slide from where they stood to their new place (measured before the change, moved by `transform`); the action at the row's end never moves |
+| A state resolves | loading, failed, empty, loaded | nothing moves: each state sits in a frame of the card's own size |
+
 ## 11. Iconography and brand marks
 
 Lucide at a 1.8 stroke, 20 px in controls and 16 px in small ones, plus the custom set in `apps/web/app/ui/icons`. Icons take `currentColor`. The wordmark is a logotype and sits outside the type scale.

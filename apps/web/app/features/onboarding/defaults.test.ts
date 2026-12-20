@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { answersOf, examplePractice, tabLevelFor } from './defaults'
-import { type ExampleSong, exampleFor, examplesFor } from './examples'
+import { borrowsGuitar, type ExampleSong, exampleFor, examplesFor } from './examples'
 
 const example = {
   instrument: 'guitar',
@@ -56,7 +56,9 @@ describe('exampleFor', () => {
     expect(exampleFor(examples, 'guitar', 'just_started')?.id).toBe('rhythm')
     expect(exampleFor(examples, 'guitar', 'few_songs')?.id).toBe('riff')
     expect(exampleFor(examples, 'bass', 'just_started')?.id).toBe('bass')
-    expect(exampleFor(examples, 'other', null)?.id).toBe('riff')
+    // Borrowing the guitar ones, any level gets the chords: practice opens them chords only.
+    expect(exampleFor(examples, 'other', null)?.id).toBe('rhythm')
+    expect(exampleFor(examples, 'piano', 'returning')?.id).toBe('rhythm')
     expect(exampleFor([], 'guitar', null)).toBeUndefined()
   })
 
@@ -67,6 +69,14 @@ describe('exampleFor', () => {
     expect(examplesFor([song('bass', 'bass', 'bass_line')], 'other').map((e) => e.id)).toEqual([
       'bass',
     ])
+  })
+
+  it('says which instruments borrow the guitar examples', () => {
+    expect(borrowsGuitar(examples, 'other')).toBe(true)
+    expect(borrowsGuitar(examples, 'drums')).toBe(true)
+    expect(borrowsGuitar(examples, 'guitar')).toBe(false)
+    expect(borrowsGuitar(examples, 'bass')).toBe(false)
+    expect(borrowsGuitar([song('bass', 'bass', 'bass_line')], 'other')).toBe(false)
   })
 
   it('gives piano, drums and vocals their own example once there is one', () => {

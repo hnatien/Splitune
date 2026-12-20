@@ -1,3 +1,4 @@
+import { ExampleId, Instrument, Level } from '@splitune/contracts'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
 import { z } from 'zod'
@@ -26,11 +27,15 @@ const Search = z.object({
   tab: z.enum(['loop', 'mix', 'progress', 'fix']).optional().catch(undefined),
   // Seconds into the song: the place picked on the library's waveform (27 §3.5).
   at: z.coerce.number().min(0).optional().catch(undefined),
-  // Onboarding's steps 4–5 over an example song (27 §3.3).
-  guide: z.boolean().optional().catch(undefined),
+  // An example song opened from "Try an example song" (27 §3.3): which one, and the answers it was
+  // chosen for (what you play, how long you've played). The guide shows while they are here.
+  example: ExampleId.optional().catch(undefined),
+  instrument: Instrument.optional().catch(undefined),
+  played: Level.optional().catch(undefined),
 })
 
-// Visitors only: the onboarding guide loads on demand, outside the route's JS budget (12 §10).
+// The example flow only: the onboarding guide loads on demand, outside the route's JS budget
+// (12 §10).
 const OnboardingGuide = lazy(() =>
   import('@/features/onboarding/guide').then((module) => ({ default: module.OnboardingGuide })),
 )
@@ -76,13 +81,19 @@ function PracticeRouteError({ reset }: { reset: () => void }) {
 
 function Practice() {
   const { songId } = Route.useParams()
-  const { guide, ...search } = Route.useSearch()
+  const { example, instrument, played, ...search } = Route.useSearch()
   const { guest } = Route.useRouteContext()
+  // Another example from the guide's Change sheet is a fresh practice screen on its own loop,
+  // speed and level (27 §3.3), even when it is the same song for another instrument.
+  const key = example && `${example}:${instrument}:${played}`
   return (
-    <PracticePage songId={songId} search={search} guest={guest}>
-      {guest && guide && (
+    <PracticePage key={key || undefined} songId={songId} search={search} guest={guest}>
+      {example && (
         <Suspense fallback={null}>
-          <OnboardingGuide />
+          <OnboardingGuide
+            exampleId={example}
+            answers={{ instrument: instrument ?? null, level: played ?? null }}
+          />
         </Suspense>
       )}
     </PracticePage>

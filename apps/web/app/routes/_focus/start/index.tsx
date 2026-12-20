@@ -1,19 +1,15 @@
-import { ExampleId, Instrument, Level } from '@splitune/contracts'
+import { Instrument, Level } from '@splitune/contracts'
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect } from 'react'
 import { z } from 'zod'
-import { answersOf } from '@/features/onboarding/defaults'
-import { guestStore } from '@/features/onboarding/guest-store'
-import { OnboardingPage } from '@/features/onboarding/onboarding-page'
+import { StartPage } from '@/features/onboarding/start-page'
 import { m } from '@/lib/i18n'
 
-// Onboarding (27 §3.3, 13 §1): one page of answers and the first song. The answers and the chosen
-// song are search params, so Back and reload keep them; links from the earlier step-by-step flow
-// (?step=) land on the same page.
+// /start (27 §3.3): the learner gives two answers, Splitune picks the song, and it opens playing.
+// Links may name the answers (/start?instrument=bass from the instrument pages); earlier links
+// with ?step= or ?song= land here too and keep only the answers.
 const Search = z.object({
   instrument: Instrument.optional().catch(undefined),
   level: Level.optional().catch(undefined),
-  song: ExampleId.optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_focus/start/')({
@@ -26,25 +22,12 @@ function Start() {
   const { me } = Route.useRouteContext()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { instrument, level } = answersOf(search)
-  // The answers in effect (the defaults until changed), and when this visitor first arrived (time
-  // to first loop, 16 §2), for the claim.
-  useEffect(() => {
-    if (me) return
-    void guestStore.all('profile').then(([profile]) =>
-      guestStore.put('profile', {
-        id: 'me',
-        instrument,
-        level,
-        landedAt: profile?.landedAt ?? Date.now(),
-      }),
-    )
-  }, [me, instrument, level])
   return (
-    <OnboardingPage
+    <StartPage
       search={search}
-      signedIn={Boolean(me)}
       go={(next) => void navigate({ search: next, replace: true })}
+      signedIn={Boolean(me)}
+      profile={me ? { instrument: me.primary_instrument, level: me.level } : undefined}
     />
   )
 }
