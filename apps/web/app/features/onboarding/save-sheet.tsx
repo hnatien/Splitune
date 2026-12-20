@@ -1,16 +1,16 @@
-import { CloudUploadIcon } from 'lucide-react'
 import { useState } from 'react'
 import { m } from '@/lib/i18n'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { Button } from '@/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/ui/drawer'
-import { type AuthMode, CredentialsForm } from '../auth/sign-in'
+import { type AuthMode, CredentialsForm, OTHER_LINK, OtherMode, SmallPrint } from '../auth/sign-in'
 
 // "Save your progress?" (27 §3.3 step 6): after a completed pass; "Not now" keeps
 // practising. Shown only while playback is stopped, so it never interrupts a pass. It opens
 // on what is at stake, so the account is asked for after the visitor has something worth
-// keeping.
+// keeping. Under that it is the auth card (27 §3.4): the form, what continuing agrees to, the
+// way to the other mode.
 
 export const SAVED_PATH = '/start/saved'
 
@@ -36,36 +36,33 @@ export function SaveSheet({
   const wide = useMediaQuery('(min-width: 40rem)')
   const signUp = mode === 'sign-up'
   const form = (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {summary && <Summary summary={summary} />}
       <CredentialsForm key={mode} mode={mode} next={SAVED_PATH} idPrefix="save" />
-      <div className="flex flex-col gap-2">
-        <p className="flex flex-wrap items-center gap-x-1 text-body-sm text-muted-foreground">
-          {signUp ? m['auth.have_account']() : m['auth.new_here']()}
-          <Button variant="link" size="sm" onClick={() => setMode(signUp ? 'sign-in' : 'sign-up')}>
+      <SmallPrint />
+      <div className="flex flex-col border-t border-border pt-2">
+        <OtherMode mode={mode}>
+          <Button
+            variant="link"
+            size="sm"
+            className={OTHER_LINK}
+            onClick={() => setMode(signUp ? 'sign-in' : 'sign-up')}
+          >
             {signUp ? m['auth.sign_in_title']() : m['auth.sign_up_title']()}
           </Button>
-        </p>
+        </OtherMode>
         <Button variant="quiet" block onClick={onClose}>
           {m['start.not_now']()}
         </Button>
       </div>
     </div>
   )
-  const mark = (
-    <span
-      aria-hidden
-      className="mb-2 flex size-12 animate-pop-in items-center justify-center rounded-full bg-raised text-foreground inset-ring inset-ring-border [&_svg]:size-5.5 [&_svg]:stroke-[1.7]"
-    >
-      <CloudUploadIcon />
-    </span>
-  )
   if (wide) {
     return (
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
         <DialogContent className="gap-6">
-          <DialogHeader>
-            {mark}
+          {/* Centred like the card under it and the phone's sheet; there is no corner close. */}
+          <DialogHeader className="items-center pr-0 text-center">
             <DialogTitle>{m['start.save_title']()}</DialogTitle>
             <DialogDescription>{m['start.save_body']()}</DialogDescription>
           </DialogHeader>
@@ -79,7 +76,6 @@ export function SaveSheet({
       <DrawerContent>
         <div className="flex min-h-0 flex-col gap-6 overflow-y-auto">
           <DrawerHeader>
-            {mark}
             <DrawerTitle>{m['start.save_title']()}</DrawerTitle>
             <DrawerDescription>{m['start.save_body']()}</DrawerDescription>
           </DrawerHeader>

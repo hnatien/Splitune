@@ -7,6 +7,8 @@ export const authClient = createAuthClient({
   baseURL: typeof window === 'undefined' ? 'http://splitune.internal' : window.location.origin,
   basePath: '/v1/auth',
   plugins: [usernameClient()],
+  // Better Auth keeps the `fetch` it finds at load; looked up per call, a story can answer for the API.
+  fetchOptions: { customFetchImpl: (input, init) => fetch(input, init) },
 })
 
 // apps/api/src/auth.ts USERNAME_* and PASSWORD_MIN_LENGTH; the server checks them again.

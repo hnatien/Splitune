@@ -1,16 +1,20 @@
 import { Link } from '@tanstack/react-router'
+import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
 import { authClient, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from '@/lib/auth-client'
 import { m } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/ui/field'
 import { Input } from '@/ui/input'
 import { InlineError } from '@/ui/status-message'
+import { ARROW_LINK, CARD, LinkArrow } from '../marketing/page-kit'
 
 // Sign in and create an account (27 §3.4, 25 personal mode): a username and a password, nothing
-// to confirm by email. The same form serves the auth pages and "Save your progress?".
+// to confirm by email, so nothing can reset a password either. The same form serves the auth
+// pages and "Save your progress?".
 
 export type AuthMode = 'sign-in' | 'sign-up'
 
@@ -45,8 +49,8 @@ export async function authenticate(
   return m['system.error']()
 }
 
-// The credential fields are 52 px tall, a step above the 44 px browse control: the form is the page.
-const FIELD = 'min-h-13'
+// The fields are as tall as the button under them, so the card's controls share one height.
+const FIELD = 'min-h-12'
 
 interface Problems {
   username?: string | undefined
@@ -83,6 +87,7 @@ function problemsFor(problem: string): Problems | undefined {
  * controlled field would be reset to its empty state on the first render after hydration).
  * Submit is never disabled in advance; on submit focus moves to the first field with a problem
  * (s47 direction §6), and while the request runs the button keeps its label beside a spinner.
+ * The password can be shown: a mistyped one cannot be reset.
  */
 export function CredentialsForm({
   mode,
@@ -98,11 +103,14 @@ export function CredentialsForm({
   const [problems, setProblems] = useState<Problems>({})
   const [failure, setFailure] = useState<string | undefined>()
   const [sending, setSending] = useState(false)
+  const [shown, setShown] = useState(false)
   const errorId = useId()
   const usernameId = `${idPrefix}-username`
   const passwordId = `${idPrefix}-password`
   const usernameErrorId = `${errorId}-username`
   const passwordErrorId = `${errorId}-password`
+  const usernameHintId = `${errorId}-username-hint`
+  const passwordHintId = `${errorId}-password-hint`
   const signUp = mode === 'sign-up'
   const usernameInvalid = Boolean(problems.username || problems.both)
 
@@ -133,7 +141,12 @@ export function CredentialsForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form
+      noValidate
+      onSubmit={submit}
+      aria-label={signUp ? m['auth.sign_up_title']() : m['auth.sign_in_title']()}
+      className="flex flex-col gap-4"
+    >
       <Field data-invalid={usernameInvalid || undefined}>
         <FieldLabel htmlFor={usernameId}>{m['auth.username_label']()}</FieldLabel>
         <Input
@@ -147,35 +160,59 @@ export function CredentialsForm({
           maxLength={USERNAME_MAX}
           aria-invalid={usernameInvalid || undefined}
           aria-describedby={
-            problems.username ? usernameErrorId : problems.both ? passwordErrorId : undefined
+            problems.username
+              ? usernameErrorId
+              : problems.both
+                ? passwordErrorId
+                : signUp
+                  ? usernameHintId
+                  : undefined
           }
           onChange={() => setProblems((p) => ({ ...p, username: undefined, both: undefined }))}
         />
         {signUp && !problems.username && (
-          <FieldDescription>{m['auth.username_hint']()}</FieldDescription>
+          <FieldDescription id={usernameHintId}>{m['auth.username_hint']()}</FieldDescription>
         )}
         {problems.username && <FieldError id={usernameErrorId}>{problems.username}</FieldError>}
       </Field>
       <Field data-invalid={problems.password ? true : undefined}>
         <FieldLabel htmlFor={passwordId}>{m['auth.password_label']()}</FieldLabel>
-        <Input
-          ref={passwordField}
-          id={passwordId}
-          className={FIELD}
-          type="password"
-          autoComplete={signUp ? 'new-password' : 'current-password'}
-          maxLength={PASSWORD_MAX}
-          aria-invalid={problems.password ? true : undefined}
-          aria-describedby={problems.password ? passwordErrorId : undefined}
-          onChange={() => setProblems((p) => ({ ...p, password: undefined, both: undefined }))}
-        />
+        <div className="relative">
+          <Input
+            ref={passwordField}
+            id={passwordId}
+            className={cn(FIELD, 'pr-13')}
+            type={shown ? 'text' : 'password'}
+            autoComplete={signUp ? 'new-password' : 'current-password'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={PASSWORD_MAX}
+            aria-invalid={problems.password ? true : undefined}
+            aria-describedby={
+              problems.password ? passwordErrorId : signUp ? passwordHintId : undefined
+            }
+            onChange={() => setProblems((p) => ({ ...p, password: undefined, both: undefined }))}
+          />
+          <Button
+            type="button"
+            variant="quiet"
+            size="icon-sm"
+            aria-label={m['auth.show_password']()}
+            aria-pressed={shown}
+            onClick={() => setShown((now) => !now)}
+            className="absolute top-1/2 right-0.5 -translate-y-1/2"
+          >
+            {shown ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
+          </Button>
+        </div>
         {signUp && !problems.password && (
-          <FieldDescription>{m['auth.password_hint']()}</FieldDescription>
+          <FieldDescription id={passwordHintId}>{m['auth.password_hint']()}</FieldDescription>
         )}
         {problems.password && <FieldError id={passwordErrorId}>{problems.password}</FieldError>}
       </Field>
       {failure && <InlineError title={failure} />}
-      <Button type="submit" variant="primary" size="lg" block loading={sending} className="mt-1">
+      <Button type="submit" variant="primary" size="lg" block loading={sending}>
         {signUp ? m['auth.submit_sign_up']() : m['auth.submit_sign_in']()}
       </Button>
     </form>
@@ -185,83 +222,133 @@ export function CredentialsForm({
 // The terms keep the small print's colour; the underline marks them as links.
 const SMALL_LINK = 'underline underline-offset-4 hover:text-foreground'
 
+/** What continuing agrees to: under the form's button wherever an account can be made. */
+export function SmallPrint({ className }: { className?: string }) {
+  return (
+    <p className={cn('text-center text-caption text-pretty text-muted-foreground', className)}>
+      {m['auth.small_print']()}{' '}
+      <Link to="/legal/$page" params={{ page: 'terms' }} className={SMALL_LINK}>
+        {m['legal.terms_title']()}
+      </Link>{' '}
+      {m['auth.and']()}{' '}
+      <Link to="/legal/$page" params={{ page: 'privacy' }} className={SMALL_LINK}>
+        {m['legal.privacy_title']()}
+      </Link>{' '}
+      {m['auth.small_print_end']()}
+    </p>
+  )
+}
+
+/** The answer's own padding, so it stands a word's space after the question. */
+export const OTHER_LINK = 'px-1'
+
+/** The way to the other mode: the question, then `children`, the link or button that answers it. */
+export function OtherMode({ mode, children }: { mode: AuthMode; children: React.ReactNode }) {
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-x-1 text-body-sm text-muted-foreground">
+      {mode === 'sign-up' ? m['auth.have_account']() : m['auth.new_here']()}
+      {children}
+    </p>
+  )
+}
+
 /**
- * The sign-in or sign-up page (27 §3.4): one narrow column on the bare page, nothing framed. The
- * heading and its lead, the form with its one filled control, Google under it as an equal button
- * when configured, then a hairline and the way to the other mode as a full-width outline button.
- * Wherever an account is offered (the sign-up lead, the question over the way to sign up) it
- * says no email is needed. The terms sit at the foot of the page. The column rises in once.
+ * The sign-in or sign-up page (27 §3.4; the pattern is claude.ai's sign-in page,
+ * design_reference/claude-com/sign-in.md): a promise and its line, then one card that holds every
+ * way in, in one order: Google when configured, the fields, the one filled control, what
+ * continuing agrees to and, under a hairline, the way to the other mode. Under the card, the
+ * example song for whoever wants no account yet. Nothing here moves on arrival: the form is
+ * what the visitor came for. `failure` is what went wrong before this page loaded.
  */
 export function AuthScreen({
   mode,
   next,
   google,
+  failure,
 }: {
   mode: AuthMode
   next: string
   google: boolean
+  failure?: string | undefined
 }) {
   const signUp = mode === 'sign-up'
+  const [problem, setProblem] = useState(failure)
+  const [leaving, setLeaving] = useState(false)
+
+  const withGoogle = async () => {
+    setProblem(undefined)
+    setLeaving(true)
+    // A sign-in that Google or the visitor ends comes back to this page, which says so.
+    const { error } = await authClient.signIn.social({
+      provider: 'google',
+      callbackURL: next,
+      errorCallbackURL: `/auth/${mode}?next=${encodeURIComponent(next)}`,
+    })
+    if (!error) return
+    setLeaving(false)
+    setProblem(m['auth.google_failed']())
+  }
+
   return (
-    <>
-      <div className="my-auto flex animate-rise-in flex-col gap-8 py-10 sm:py-16">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-display text-balance">
-            {signUp ? m['auth.sign_up_title']() : m['auth.sign_in_title']()}
-          </h1>
-          <p className="text-body text-pretty text-muted-foreground">
-            {signUp ? m['auth.sign_up_lead']() : m['auth.sign_in_lead']()}
-            {signUp && (
-              <>
-                {' '}
-                <span>{m['auth.no_email']()}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="flex flex-col gap-3">
-          <CredentialsForm mode={mode} next={next} />
-          {google && (
-            <Button
-              variant="outline"
-              size="lg"
-              block
-              onClick={() => authClient.signIn.social({ provider: 'google', callbackURL: next })}
-            >
+    <div
+      className={cn(
+        'my-auto flex flex-col items-center gap-7 py-6 sm:gap-8 sm:py-10',
+        // Under 60rem of height (1440×900, 1024×768) the whole card, Google and the hints
+        // included, stays on the first screen.
+        '[@media(max-height:60rem)]:gap-4 [@media(max-height:60rem)]:py-2',
+      )}
+    >
+      <div className="flex flex-col items-center gap-3 text-center">
+        <h1 className="text-chapter text-balance">
+          {signUp ? m['auth.sign_up_head']() : m['auth.sign_in_head']()}
+        </h1>
+        <p className="max-w-[36ch] text-deck text-balance text-muted-foreground">
+          {signUp ? m['auth.sign_up_lead']() : m['auth.sign_in_lead']()}
+          {signUp && (
+            <>
+              {' '}
+              <span>{m['auth.no_email']()}</span>
+            </>
+          )}
+        </p>
+      </div>
+      <div
+        data-slot="auth-card"
+        className={cn(
+          CARD,
+          'flex w-full max-w-md flex-col gap-4 p-5 sm:p-7 [@media(max-height:60rem)]:p-5',
+        )}
+      >
+        {problem && <InlineError title={problem} className="py-0" />}
+        {google && (
+          <>
+            <Button variant="outline" size="lg" block loading={leaving} onClick={withGoogle}>
               {m['auth.google']()}
             </Button>
-          )}
-        </div>
-        <div className="flex flex-col gap-3 border-t border-border pt-6">
-          <p className="text-body-sm text-muted-foreground">
-            {signUp ? (
-              m['auth.have_account']()
-            ) : (
-              <>
-                {m['auth.new_here']()} <span>{m['auth.no_email']()}</span>
-              </>
-            )}
-          </p>
-          <Link
-            to={signUp ? '/auth/sign-in' : '/auth/sign-up'}
-            search={{ next }}
-            className={buttonVariants({ variant: 'outline', size: 'lg', block: true })}
-          >
-            {signUp ? m['auth.sign_in_title']() : m['auth.sign_up_title']()}
-          </Link>
+            <p className="text-center text-label-sm text-muted-foreground">{m['auth.or']()}</p>
+          </>
+        )}
+        <CredentialsForm mode={mode} next={next} />
+        <SmallPrint />
+        <div className="border-t border-border pt-2">
+          <OtherMode mode={mode}>
+            <Link
+              to={signUp ? '/auth/sign-in' : '/auth/sign-up'}
+              search={{ next }}
+              className={cn(buttonVariants({ variant: 'link', size: 'sm' }), OTHER_LINK)}
+            >
+              {signUp ? m['auth.sign_in_title']() : m['auth.sign_up_title']()}
+            </Link>
+          </OtherMode>
         </div>
       </div>
-      <p className="pb-6 text-body-sm text-pretty text-muted-foreground">
-        {m['auth.small_print']()}{' '}
-        <Link to="/legal/$page" params={{ page: 'terms' }} className={SMALL_LINK}>
-          {m['legal.terms_title']()}
-        </Link>{' '}
-        {m['auth.and']()}{' '}
-        <Link to="/legal/$page" params={{ page: 'privacy' }} className={SMALL_LINK}>
-          {m['legal.privacy_title']()}
-        </Link>{' '}
-        {m['auth.small_print_end']()}
+      <p className="flex flex-wrap items-center justify-center gap-x-2 text-body-sm text-muted-foreground">
+        {m['auth.example_lead']()}
+        <Link to="/start" className={cn(ARROW_LINK, 'text-foreground')}>
+          {m['home.cta_example']()}
+          <LinkArrow />
+        </Link>
       </p>
-    </>
+    </div>
   )
 }

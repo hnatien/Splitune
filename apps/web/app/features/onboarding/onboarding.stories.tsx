@@ -466,55 +466,80 @@ const saveSheet = () => (
   </AppStory>
 )
 
-/** From 640 px a centred dialog: username, password, one filled button, and "Not now". */
-export const SaveProgress: Story = {
-  render: saveSheet,
-  play: async () => {
+/**
+ * The auth card under what is at stake (27 §3.3 step 6, §3.4): the form, one filled button, what
+ * continuing agrees to, then under a hairline the way to the other mode and "Not now". No mark
+ * over the title. `slot` is the dialog from 640 px, the sheet from the bottom on a phone.
+ */
+const playSave =
+  (slot: 'dialog-content' | 'drawer-popup'): NonNullable<Story['play']> =>
+  async () => {
     const sheet = await within(document.body).findByRole('dialog', { name: 'Save your progress?' })
-    await expect(sheet).toHaveAttribute('data-slot', 'dialog-content')
+    await expect(sheet).toHaveAttribute('data-slot', slot)
+    const inSheet = within(sheet)
+    await expect(sheet.querySelector('svg:not(button svg)')).toBeNull()
     // What is at stake comes first: the song, its loop, speed and passes.
-    const summary = within(within(sheet).getByRole('region', { name: 'Ill Fate' }))
+    const summary = within(inSheet.getByRole('region', { name: 'Ill Fate' }))
     await waitFor(() => expect(summary.getByText('3–6')).toBeVisible())
     await waitFor(() => expect(summary.getByText('70 %')).toBeVisible())
     await waitFor(() => expect(summary.getByText('2')).toBeVisible())
-    await userEvent.type(within(sheet).getByLabelText('Username'), 'ab')
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Create account' }))
-    await expect(within(sheet).getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true')
-    // Visible once the dialog has faded in: WebKit gets here while it is still transparent.
-    await waitFor(() =>
-      expect(within(sheet).getByRole('button', { name: 'Not now' })).toBeVisible(),
+    // Centred like the card under it, with no mark over the title.
+    const title = inSheet.getByRole('heading', { name: 'Save your progress?' })
+    await expect(getComputedStyle(title).textAlign).toBe('center')
+    await expect(inSheet.getByLabelText('Password')).toHaveAccessibleDescription(
+      /there's no reset\.$/,
     )
-    await expect(filled(sheet)).toHaveLength(1)
-    // An existing account signs in instead.
-    const switchMode = within(sheet).getByRole('button', { name: 'Sign in' })
+    await userEvent.type(inSheet.getByLabelText('Username'), 'ab')
+    const submit = inSheet.getByRole('button', { name: 'Create account' })
+    await userEvent.click(submit)
+    await expect(inSheet.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true')
+    // Visible once the dialog has faded in: WebKit gets here while it is still transparent.
+    const notNow = inSheet.getByRole('button', { name: 'Not now' })
+    await waitFor(() => expect(notNow).toBeVisible())
+    await expect(filled(sheet)).toEqual([submit])
+    // Under the button, what continuing agrees to; then the other mode, then "Not now".
+    const terms = inSheet.getByRole('link', { name: 'Terms' })
+    await expect(terms).toHaveAttribute('href', '/legal/terms')
+    await expect(inSheet.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
+      'href',
+      '/legal/privacy',
+    )
+    const switchMode = inSheet.getByRole('button', { name: 'Sign in' })
+    await expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      terms.getBoundingClientRect().top,
+    )
+    await expect(terms.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      switchMode.getBoundingClientRect().top,
+    )
+    await expect(switchMode.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      notNow.getBoundingClientRect().top,
+    )
     // Measured once the dialog has finished scaling in.
     await waitFor(() => expectTargets([switchMode]))
+    // An existing account signs in instead.
     await userEvent.click(switchMode)
-    await expect(within(sheet).getByLabelText('Password')).toHaveAttribute(
+    await expect(inSheet.getByLabelText('Password')).toHaveAttribute(
       'autocomplete',
       'current-password',
     )
+    await expect(inSheet.getByRole('button', { name: 'Sign in' })).toBeVisible()
     await waitFor(() =>
-      expect(within(sheet).getByRole('button', { name: 'Create an account' })).toBeVisible(),
+      expect(inSheet.getByRole('button', { name: 'Create an account' })).toBeVisible(),
     )
-  },
-}
-export const SaveProgressDaylight: Story = { render: saveSheet, globals: LIGHT }
+  }
+
+/** From 640 px a centred dialog. */
+export const SaveProgress: Story = { render: saveSheet, play: playSave('dialog-content') }
+export const SaveProgressDaylight: Story = { ...SaveProgress, globals: LIGHT }
 
 /** On a phone, a sheet from the bottom. */
 export const SaveProgressPhone: Story = {
   render: saveSheet,
   globals: PHONE,
-  play: async () => {
-    const sheet = await within(document.body).findByRole('dialog', { name: 'Save your progress?' })
-    await expect(sheet).toHaveAttribute('data-slot', 'drawer-popup')
-    await waitFor(() =>
-      expect(within(sheet).getByRole('button', { name: 'Not now' })).toBeVisible(),
-    )
-  },
+  play: playSave('drawer-popup'),
 }
 export const SaveProgressPhoneDaylight: Story = {
-  render: saveSheet,
+  ...SaveProgressPhone,
   globals: { ...PHONE, ...LIGHT },
 }
 
