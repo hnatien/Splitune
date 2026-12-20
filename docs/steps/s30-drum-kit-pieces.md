@@ -38,7 +38,7 @@ Read `docs/steps/00-shared-context.md`, then:
   - **Web and notation:**
     - `packages/notation/src/drum-grid.tsx`: `DRUM_LANES` is a fixed list.
     - `packages/notation/src/alphatab-view.tsx`.
-    - `apps/web/app/features/practice/`: `model/mixer.ts` (two stems, part + mix-minus, until s40b makes it multi-stem), `mix-tab.tsx` (the inspector's Mix tab; the phone drawer `mixer-drawer.tsx` shows the same body), `drum-notes.tsx` and `chord-sheet.tsx` (the drum views), `input-mapper.ts` (keyboard and pedal), `practice.stories.tsx`, `practice-story-data.ts`.
+    - `apps/web/app/features/practice/`: `model/mixer.ts` (two stems, part + mix-minus, until s40b makes it multi-stem), `mix-tab.tsx` (the inspector's Mix tab; `mini-mixer.tsx` is the compact mixer it opens from, and phones show `PhoneMix` in `inspector.tsx`), `drum-notes.tsx` and `chord-sheet.tsx` (the drum views), `input-mapper.ts` (keyboard and pedal), `practice.stories.tsx`, `practice-story-data.ts`.
     - `apps/web/app/ui/`: `stem-row.tsx`, `mix-preset-group.tsx` (the Mix tab's building blocks).
     - `packages/audio-engine/src/dsp.ts`: `MAX_STEMS = 8`.
     - `apps/web/messages/en.json`.

@@ -37,7 +37,7 @@ const rung = (frame: HTMLElement, text: string) =>
     (node) => node.textContent === text,
   ) as HTMLElement
 
-/** Doc 26 §12.2, s47 §4: 70 done, 75 current, the rest upcoming, rising to the goal. Done is the
+/** Doc 26 §12.2, §4.5: 70 done, 75 current, the rest upcoming, rising to the goal. Done is the
  * ink fill, current a 2 px ink edge with no fill, upcoming a hairline --edge (≥ 3:1) with no fill:
  * each state differs by fill and edge width, never by a grey fill or colour alone. */
 export const LadderClimbing: Story = {

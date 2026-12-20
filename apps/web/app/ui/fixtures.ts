@@ -166,7 +166,7 @@ export function surfaceOf(element: Element): string {
 }
 
 /**
- * How an "on" state is drawn (s47 §4): the width of its ink edge (an inset ring in --selected),
+ * How an "on" state is drawn (26 §4.5): the width of its ink edge (an inset ring in --selected),
  * that ink's contrast against the surface the control sits on, and the alpha of its own fill.
  */
 export function inkEdgeOf(element: Element): { width: number; contrast: number; fill: number } {

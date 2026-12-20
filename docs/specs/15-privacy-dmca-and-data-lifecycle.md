@@ -7,9 +7,8 @@ title: Privacy, DMCA operations and data lifecycle
 Personal mode (`25-personal-mode.md`): copyright and legal processes are out of scope, so no DMCA program, counsel parameters or launch checklist exist. If Splitune is ever opened to the public, that work starts from scratch. What runs: the lifecycle jobs (§3) as disk hygiene, and privacy self-service (§4).
 
 ## 1. Lawful-input guardrails
-- Upload needs a required warranty checkbox (`rights_warranty`, stored as `uploads.rights_warranty_at`; 422 `rights_warranty_required`).
-- A YouTube link only opens an embed and prompts for the user's own file; the server has no code path that takes a URL as audio input (`13`). No "rip/download from YouTube" copy.
-- Watching the embed is never gated; entitlement checks never wrap the embed component.
+- Personal mode has no rights checkbox (`13`): `rights_warranty` is optional on upload and, when sent, is stored as `uploads.rights_warranty_at`.
+- A pasted URL is downloaded by the worker (`yt-dlp`, `13` §4, `25`); there is no YouTube embed.
 - No public sharing of stems, tabs or analyses; signed URLs are per request and expire.
 
 ## 3. Data lifecycle jobs

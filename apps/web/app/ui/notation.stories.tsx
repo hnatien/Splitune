@@ -86,7 +86,7 @@ const rendered = async (canvasElement: HTMLElement) => {
   return canvas
 }
 
-/** Confidence by shape (26 §5, s47 §4): Probably a dotted --conf-medium-edge box, Unsure a dashed
+/** Confidence by shape (26 §5): Probably a dotted --conf-medium-edge box, Unsure a dashed
  * box with a "?" in --conf-low-edge, the only place the unsure hue appears, ≥ 4.5:1 on the paper. */
 const marksByShape: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await rendered(canvasElement)
