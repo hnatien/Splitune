@@ -54,12 +54,12 @@ const SELECTORS = {
   // The stem faders ("Volume Guitar", "Volume Band"), not the master "Volume".
   fader: { role: 'slider', name: /^Volume / },
   countIn: { css: '[data-slot=count-in]' },
-  // The visitor's example offers to save progress the first time playback stops after a pass.
-  saveProgress: { role: 'dialog', name: /^Save your progress\?$/ },
+  // The visitor's example offers saving in the guide's strip once playback stops after a pass.
+  guide: { css: '[data-slot=onboarding-guide]' },
   notNow: { role: 'button', name: /^Not now$/ },
 } as const satisfies Record<
   string,
-  { role: 'button' | 'slider' | 'dialog' | 'tab'; name: RegExp } | { css: string }
+  { role: 'button' | 'slider' | 'tab'; name: RegExp } | { css: string }
 >
 
 type Selector = (typeof SELECTORS)[keyof typeof SELECTORS]
@@ -444,18 +444,18 @@ async function recordRun(
       await edge.focus()
       await page.keyboard.press(i % 2 === 0 ? 'ArrowRight' : 'ArrowLeft')
     })
-    // The first stop after a pass opens the save sheet once; it is dismissed before measuring, so
-    // every measured press is the transport's own work.
+    // The first stop after a pass offers saving in the guide's strip (27 §3.3); it is declined
+    // before measuring, so every measured press is the transport's own work.
     await press(find(page, SELECTORS.pause))
-    const save = find(page, SELECTORS.saveProgress)
+    const notNow = find(find(page, SELECTORS.guide), SELECTORS.notNow)
     if (
-      await save.waitFor({ timeout: 5_000 }).then(
+      await notNow.waitFor({ timeout: 5_000 }).then(
         () => true,
         () => false,
       )
     ) {
-      await press(find(save, SELECTORS.notNow))
-      await expect(save).toBeHidden()
+      await press(notNow)
+      await expect(notNow).toBeHidden()
     }
     // An even number of presses from paused, so it ends paused.
     latency.playPause = await latencies(page, async () => {

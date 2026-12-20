@@ -76,7 +76,7 @@ test('music-core recomputes and redraws a capo change on a slowed tablet CPU', a
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-  // The example's card closes once its audio starts; then stop to work on the score.
+  // Play the example, then stop to work on the score.
   await (await openExample(page)).click()
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   const notation = page.locator('[data-slot=notation]')
