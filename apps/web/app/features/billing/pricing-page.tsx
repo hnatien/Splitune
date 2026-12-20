@@ -36,7 +36,6 @@ import {
   DEFAULT_INTERVAL,
   type Interval,
   type PaidTierName,
-  type Plan,
   plansOf,
   tierOfMe,
 } from './plans'
@@ -326,6 +325,7 @@ function PlanCard({
   builds,
   points,
   order,
+  level = 2,
 }: {
   tier: Tier
   current: boolean
@@ -337,8 +337,11 @@ function PlanCard({
   builds?: Tier
   points: string[]
   order: number
+  /** Its heading's level: under the page's title, or under a band's heading. */
+  level?: 2 | 3
 }) {
   const id = useId()
+  const Heading = level === 3 ? 'h3' : 'h2'
   return (
     <section
       aria-labelledby={id}
@@ -351,14 +354,14 @@ function PlanCard({
       <div className="flex flex-col gap-5">
         <TierMark tier={tier} />
         <div className="flex flex-col gap-2">
-          <h2 id={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-scene">
+          <Heading id={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-scene">
             {TIER_NAME[tier]()}
             {current && (
               <Status kind="ready" className="tracking-normal">
                 {m['billing.current_plan']()}
               </Status>
             )}
-          </h2>
+          </Heading>
           <p className="max-w-[36ch] text-lead text-pretty text-muted-foreground">{lead}</p>
         </div>
       </div>
@@ -531,26 +534,140 @@ const faq = ({ allowances }: Plans) => [
   { q: m['pricing.faq_free_q'](), a: m['pricing.faq_free_a']() },
 ]
 
+/** A paid plan's price for the period, as the provider sets it. */
+function priceOf(plans: Plans, tier: PaidTierName, interval: Interval): string {
+  const plan = plansOf(plans.plans, tier).find((p) => p.interval === interval)
+  return plan ? formatPrice(plan.price_minor, plan.currency) : ''
+}
+
+const perOf = (interval: Interval) =>
+  interval === 'year' ? m['pricing.per_year_suffix']() : m['pricing.per_month_suffix']()
+
+const fairUseOf = ({ allowances }: Plans) =>
+  m['pricing.fair_use']({
+    plus: COUNT.format(allowances.plus_lite_fair_use),
+    ultra: COUNT.format(allowances.ultra_fair_use),
+  })
+
+/**
+ * The period switch, the three cards and the lines under them: the pricing page's opening, and
+ * the plans under the auth page's form (claude.ai/login's way). `onChoose` makes every card's
+ * action the one way back to that form, so a page whose visitor has no account yet keeps one
+ * action; without it the cards buy, manage or point to the example song.
+ */
+export function PlanChoice({
+  me,
+  plans,
+  interval,
+  onInterval,
+  onChoose,
+  level = 2,
+}: {
+  me: MeData | null
+  plans: Plans
+  interval: Interval
+  onInterval: (interval: Interval) => void
+  onChoose?: () => void
+  level?: 2 | 3
+}) {
+  const mine = me === null ? undefined : tierOfMe(me)
+  const per = perOf(interval)
+  const choose = onChoose && (
+    <Button variant="primary" size="lg" block className={NARROW} onClick={onChoose}>
+      {m['auth.get_started']()}
+    </Button>
+  )
+  return (
+    <div className="flex flex-col items-center gap-10">
+      <IntervalSwitch value={interval} onChange={onInterval} className="arrive" />
+      <div className="grid w-full gap-4 md:grid-cols-3 md:gap-3 lg:gap-5">
+        <PlanCard
+          tier="free"
+          order={1}
+          level={level}
+          current={mine === 'free'}
+          price={m['pricing.free_price']()}
+          note={m['pricing.free_price_note']()}
+          lead={m['pricing.free_lead']()}
+          points={[
+            m['pricing.free_point_welcome']({ count: String(plans.allowances.welcome) }),
+            m['pricing.free_point_lite']({ count: String(plans.allowances.free_lite_per_month) }),
+            m['pricing.free_point_tools'](),
+          ]}
+          action={
+            choose ??
+            (mine && mine !== 'free' ? (
+              <PartOf tier="free" mine={mine} />
+            ) : me ? (
+              <Link to="/library" className={ACTION}>
+                {m['system.go_library']()}
+              </Link>
+            ) : (
+              <Link to="/start" className={ACTION}>
+                {m['home.cta_example']()}
+              </Link>
+            ))
+          }
+        />
+        <PlanCard
+          tier="plus"
+          order={2}
+          level={level}
+          current={mine === 'plus'}
+          price={priceOf(plans, 'plus', interval)}
+          per={per}
+          note={paidNote(me, 'plus')}
+          lead={m['pricing.plus_lead']()}
+          builds="free"
+          points={[
+            m['pricing.plus_point_full']({
+              count: String(plans.allowances.plus_full_per_period),
+            }),
+            m['pricing.plus_point_lite'](),
+            m['pricing.plus_point_extra'](),
+            m['pricing.plus_point_priority'](),
+          ]}
+          action={choose ?? <PaidAction me={me} tier="plus" interval={interval} />}
+        />
+        <PlanCard
+          tier="ultra"
+          order={3}
+          level={level}
+          current={mine === 'ultra'}
+          price={priceOf(plans, 'ultra', interval)}
+          per={per}
+          note={paidNote(me, 'ultra')}
+          lead={m['pricing.ultra_lead']()}
+          builds="plus"
+          points={[
+            m['pricing.ultra_point_unlimited'](),
+            m['pricing.ultra_point_instruments'](),
+            m['pricing.ultra_point_priority'](),
+            m['pricing.ultra_point_stems'](),
+          ]}
+          action={choose ?? <PaidAction me={me} tier="ultra" interval={interval} />}
+        />
+      </div>
+      <div
+        style={{ '--i': 4 } as React.CSSProperties}
+        className="arrive flex max-w-[64ch] flex-col gap-2 text-center text-body-sm text-pretty text-muted-foreground"
+      >
+        <p>{fairUseOf(plans)}</p>
+        <p>{m['pricing.fine_print']()}</p>
+      </div>
+    </div>
+  )
+}
+
 export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) {
   const [interval, chooseInterval] = useState<Interval>(DEFAULT_INTERVAL)
-  const mine = me === null ? undefined : tierOfMe(me)
-  const priced = (tier: PaidTierName): Plan | undefined =>
-    plansOf(plans.plans, tier).find((p) => p.interval === interval)
-  const price = (tier: PaidTierName) => {
-    const plan = priced(tier)
-    return plan ? formatPrice(plan.price_minor, plan.currency) : ''
-  }
-  const per = interval === 'year' ? m['pricing.per_year_suffix']() : m['pricing.per_month_suffix']()
+  const per = perOf(interval)
   const heads: { tier: Tier; price: string; per: string }[] = [
     { tier: 'free', price: m['pricing.free_price'](), per: '' },
-    { tier: 'plus', price: price('plus'), per },
-    { tier: 'ultra', price: price('ultra'), per },
+    { tier: 'plus', price: priceOf(plans, 'plus', interval), per },
+    { tier: 'ultra', price: priceOf(plans, 'ultra', interval), per },
   ]
-
-  const fairUse = m['pricing.fair_use']({
-    plus: COUNT.format(plans.allowances.plus_lite_fair_use),
-    ultra: COUNT.format(plans.allowances.ultra_fair_use),
-  })
+  const fairUse = fairUseOf(plans)
 
   useEffect(() => {
     if (me?.plan === 'free') analytics.track('paywall_viewed', { trigger: 'pricing' })
@@ -562,84 +679,8 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
         <Title />
       </header>
 
-      <div
-        className={cn(
-          SITE,
-          'flex flex-col items-center gap-10 pt-10 pb-24 sm:pt-12 sm:pb-32 lg:pb-40',
-        )}
-      >
-        <IntervalSwitch value={interval} onChange={chooseInterval} className="arrive" />
-        <div className="grid w-full gap-4 md:grid-cols-3 md:gap-3 lg:gap-5">
-          <PlanCard
-            tier="free"
-            order={1}
-            current={mine === 'free'}
-            price={m['pricing.free_price']()}
-            note={m['pricing.free_price_note']()}
-            lead={m['pricing.free_lead']()}
-            points={[
-              m['pricing.free_point_welcome']({ count: String(plans.allowances.welcome) }),
-              m['pricing.free_point_lite']({ count: String(plans.allowances.free_lite_per_month) }),
-              m['pricing.free_point_tools'](),
-            ]}
-            action={
-              mine && mine !== 'free' ? (
-                <PartOf tier="free" mine={mine} />
-              ) : me ? (
-                <Link to="/library" className={ACTION}>
-                  {m['system.go_library']()}
-                </Link>
-              ) : (
-                <Link to="/start" className={ACTION}>
-                  {m['home.cta_example']()}
-                </Link>
-              )
-            }
-          />
-          <PlanCard
-            tier="plus"
-            order={2}
-            current={mine === 'plus'}
-            price={price('plus')}
-            per={per}
-            note={paidNote(me, 'plus')}
-            lead={m['pricing.plus_lead']()}
-            builds="free"
-            points={[
-              m['pricing.plus_point_full']({
-                count: String(plans.allowances.plus_full_per_period),
-              }),
-              m['pricing.plus_point_lite'](),
-              m['pricing.plus_point_extra'](),
-              m['pricing.plus_point_priority'](),
-            ]}
-            action={<PaidAction me={me} tier="plus" interval={interval} />}
-          />
-          <PlanCard
-            tier="ultra"
-            order={3}
-            current={mine === 'ultra'}
-            price={price('ultra')}
-            per={per}
-            note={paidNote(me, 'ultra')}
-            lead={m['pricing.ultra_lead']()}
-            builds="plus"
-            points={[
-              m['pricing.ultra_point_unlimited'](),
-              m['pricing.ultra_point_instruments'](),
-              m['pricing.ultra_point_priority'](),
-              m['pricing.ultra_point_stems'](),
-            ]}
-            action={<PaidAction me={me} tier="ultra" interval={interval} />}
-          />
-        </div>
-        <div
-          style={{ '--i': 4 } as React.CSSProperties}
-          className="arrive flex max-w-[64ch] flex-col gap-2 text-center text-body-sm text-pretty text-muted-foreground"
-        >
-          <p>{fairUse}</p>
-          <p>{m['pricing.fine_print']()}</p>
-        </div>
+      <div className={cn(SITE, 'pt-10 pb-24 sm:pt-12 sm:pb-32 lg:pb-40')}>
+        <PlanChoice me={me} plans={plans} interval={interval} onInterval={chooseInterval} />
       </div>
 
       <Band labelledBy="kinds" ground="alt" className="flex flex-col gap-12 sm:gap-16">

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { plansQuery } from '../billing/plans'
 import {
   DAYLIGHT,
   DESKTOP,
@@ -13,6 +14,7 @@ import {
   TABLET,
   VIEWPORTS,
 } from '../marketing/story-checks'
+import { PLANS } from '../story-fixtures'
 import { AuthShell } from './auth-shell'
 import { AuthScreen } from './sign-in'
 
@@ -29,7 +31,10 @@ type Mode = 'sign-in' | 'sign-up'
 const screen =
   (mode: Mode, { google = false, failure }: { google?: boolean; failure?: string } = {}) =>
   () => (
-    <AppStory path={`/auth/${mode}`}>
+    <AppStory
+      path={`/auth/${mode}`}
+      seed={(client) => client.setQueryData(plansQuery.queryKey, PLANS)}
+    >
       <AuthShell>
         <AuthScreen mode={mode} next="/library" google={google} failure={failure} />
       </AuthShell>
@@ -106,7 +111,10 @@ const playScreen =
     await expect(username.getBoundingClientRect().height).toBe(48)
     await expect(password.getBoundingClientRect().height).toBe(48)
     await expect(submit.getBoundingClientRect().height).toBe(48)
-    await expect(filledControls(canvasElement)).toEqual([submit])
+    const door = canvasElement.querySelector('[data-slot=auth-door]') as HTMLElement
+    await expect(filledControls(door)).toEqual([submit])
+    // The bar's way back to the form waits until the form has left the screen.
+    await expect(within(bar).queryByRole('button', { name: 'Get started' })).toBeNull()
     // No Google button unless it is configured.
     await expect(inCard.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
 
@@ -128,7 +136,7 @@ const playScreen =
     )
 
     // Under the card, the example song for whoever wants no account yet.
-    const example = canvas.getByRole('link', { name: 'Try an example song' })
+    const example = within(door).getByRole('link', { name: 'Try an example song' })
     await expect(example).toHaveAttribute('href', '/start')
     await expect(example.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       card.getBoundingClientRect().bottom,
@@ -154,12 +162,27 @@ const playScreen =
       await expect(half.getBoundingClientRect().left).toBeGreaterThanOrEqual(
         card.getBoundingClientRect().right,
       )
-      // The first screen holds the whole page.
-      if (root.clientHeight >= 900) await expect(root.scrollHeight).toBe(root.clientHeight)
+      // The first screen holds the whole door.
+      if (root.clientHeight >= 900) {
+        await expect(door.getBoundingClientRect().bottom).toBeLessThanOrEqual(root.clientHeight)
+      }
     } else {
       await expect(half).not.toBeVisible()
       await expect(half.childElementCount).toBe(0)
     }
+
+    // Under the door (claude.ai/login): the plans, whose every action leads back to the form,
+    // then the questions an account raises, then the site's footer.
+    const plans = await canvas.findByRole('region', { name: 'Explore plans.' })
+    const cards = within(plans).getAllByRole('heading', { level: 3 })
+    await expect(cards.map((card) => card.textContent)).toEqual(['Free', 'Plus', 'Ultra'])
+    const actions = within(plans).getAllByRole('button', { name: 'Get started' })
+    await expect(actions).toHaveLength(3)
+    await expect(within(plans).queryAllByRole('link', { name: /Get (Plus|Ultra)/ })).toHaveLength(0)
+    const questions = canvas.getByRole('region', { name: 'Common questions.' })
+    await expect(within(questions).getByText('What if I forget my password?')).toBeInTheDocument()
+    await expect(questions.compareDocumentPosition(plans)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+    await expect(canvas.getByRole('contentinfo')).toBeInTheDocument()
     await noSidewaysScroll(canvasElement)
   }
 
@@ -213,6 +236,41 @@ export const SignInStill: Story = {
   },
 }
 
+/**
+ * Below the door the bar takes the way back to the form; it, and every plan's action, scrolls up
+ * and puts the cursor in the first field.
+ */
+const playBackToForm: Play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  const bar = canvasElement.querySelector('header') as HTMLElement
+  const username = await canvas.findByLabelText('Username')
+  const plans = await canvas.findByRole('region', { name: 'Explore plans.' })
+
+  plans.scrollIntoView({ block: 'start' })
+  const back = await within(bar).findByRole('button', { name: 'Get started' })
+  await waitFor(() => expect(back).toBeVisible())
+  await expect(filledControls(bar)).toEqual([back])
+  await userEvent.click(back)
+  await waitFor(() => expect(username).toHaveFocus())
+
+  const [, plus] = within(plans).getAllByRole('button', { name: 'Get started' }) as HTMLElement[]
+  plus?.scrollIntoView({ block: 'center' })
+  await userEvent.click(plus as HTMLElement)
+  await waitFor(() => expect(username).toHaveFocus())
+  await waitFor(() => expect(within(bar).queryByRole('button', { name: 'Get started' })).toBeNull())
+}
+// Under reduced motion the way back is a jump, not a smooth scroll the test runner can't finish.
+export const SignInBackToForm: Story = {
+  render: screen('sign-in'),
+  globals: { ...DESKTOP, ...STILL },
+  play: playBackToForm,
+}
+export const SignUpBackToFormPhoneDaylight: Story = {
+  render: screen('sign-up'),
+  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
+  play: playBackToForm,
+}
+
 /** Google, when configured, stands first in the card, an "or" between it and the fields. */
 const playGoogle: Play = async ({ canvasElement }) => {
   const card = canvasElement.querySelector('[data-slot=auth-card]') as HTMLElement
@@ -226,7 +284,8 @@ const playGoogle: Play = async ({ canvasElement }) => {
     username.getBoundingClientRect().top,
   )
   await expect(google.getBoundingClientRect().height).toBe(48)
-  await expect(filledControls(canvasElement)).toHaveLength(1)
+  const door = canvasElement.querySelector('[data-slot=auth-door]') as HTMLElement
+  await expect(filledControls(door)).toHaveLength(1)
   await noSidewaysScroll(canvasElement)
 }
 export const SignInWithGoogle: Story = {
@@ -359,7 +418,8 @@ export const SignInSending: Story = {
     const submit = canvas.getByRole('button', { name: 'Sign in' })
     await waitFor(() => expect(submit).toHaveAttribute('aria-busy', 'true'))
     await expect(submit).toHaveTextContent('Sign in')
-    await expect(filledControls(canvasElement)).toEqual([submit])
+    const door = canvasElement.querySelector('[data-slot=auth-door]') as HTMLElement
+    await expect(filledControls(door)).toEqual([submit])
   },
 }
 
