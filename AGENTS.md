@@ -36,8 +36,22 @@ pnpm check static   # the first half alone: what the pre-merge hook and CI's `st
 ```
 - pytest leaves out the tests marked `models` (they load real weights): run those only on a worker machine, with `uv run --no-sync pytest -m models`.
 - The node-worker `pg-dump` test skips itself without `pg_dump` and `pg_restore` (PostgreSQL 18 client) on PATH: say so when it skipped. Failures that are not yours: `docs/steps/00-shared-context.md`, "Known failures on `dev`".
-- A change only to the web UI (`apps/web/app`, `packages/ui-tokens`: components, styles, copy, stories) needs, in place of `pnpm check`: `pnpm check static`, `pnpm --filter @splitune/web test`, then the UI check below. Run the full `pnpm check` when anything else changed.
-- UI check, about a minute: `pnpm --filter @splitune/web test:stories <changed story files>` (Chromium), then `pnpm --filter @splitune/web shots` (screenshots of the changed stories, phone and desktop × Light and Dark, with an `index.html`) and look at them. Leave WebKit (`--webkit`), every story file, `e2e:visual`, `e2e` and `build` to `/finish-step` and CI unless asked: CI runs them with the bundle budget, Lighthouse and the dependency audit.
+- A change only to the web UI (`apps/web/app`, `packages/ui-tokens`: components, styles, copy, stories) runs its tier below in place of `pnpm check`. Size it by what the change reaches, not by the lines it changed; when unsure, take the larger tier. Then open the PNGs `shots` wrote (or its `index.html`) and say what you saw.
+  - **Small**, about 20 s: copy, spacing, an icon or a token in one screen or feature component; no new state, no logic, nothing other screens use.
+    ```bash
+    pnpm --filter @splitune/web typecheck
+    pnpm --filter @splitune/web test:stories <story file> -t "<story name>"
+    pnpm --filter @splitune/web shots <story id> [<story id> ...]
+    ```
+  - **Medium**, 1–2 min: a new or changed state, interaction or logic, or several components of one feature.
+    ```bash
+    pnpm check static && pnpm --filter @splitune/web test
+    pnpm --filter @splitune/web test:stories <changed story files>
+    pnpm --filter @splitune/web shots <changed story files>     # add --viewports phone,tablet,desktop when the layout changed
+    ```
+    When a story you changed has a baseline (its name in `apps/web/e2e/visual/*.spec.ts`), also `pnpm --filter @splitune/web e2e:visual --project=chromium -g "<name>"` (Docker, about 30 s).
+  - **Large**, 15 min or more, so run the long ones in the background: anything shared or global (an `app/ui/` component, `app/styles.css`, `packages/ui-tokens`, `.storybook/`, a route, loader or form flow), or the UI and another package together. `pnpm check`; every story, `pnpm --filter @splitune/web test:stories` (about 2.5 min); `pnpm --filter @splitune/web e2e:visual` (Docker, Chromium and WebKit: 13 min on an Apple-silicon Mac, where the amd64 image is emulated); `pnpm --filter @splitune/web e2e:smoke` when a flow changed. A baseline that differs because you meant it to: `e2e:visual:update`, look at the new PNGs and commit them with the code.
+- Leave WebKit (`test:stories --webkit`), `build` with the budget, the full `e2e` matrix and Lighthouse to `/finish-step` and CI unless asked.
 - Never weaken, skip or delete a test to get a green run. If something cannot be verified here (a real device, a GPU), say so.
 
 ## Generated files: regenerate, never edit

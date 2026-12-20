@@ -5,6 +5,8 @@ description: Launch Splitune locally and check a change in the running app (web 
 
 # Run Splitune and check a change
 
+A change you can see in a story (look, copy, a component's states) needs no running app: its tier in AGENTS.md "Check your work" (`shots` of the stories you changed, seconds) is the check. Start the app for what stories cannot show: data from the API, a route or loader, sign-in, a flow across screens.
+
 1. **Start the stack and the web app** (Docker must be running). One command starts compose (Postgres :5432, SeaweedFS S3 :8333), applies migrations to the local database and serves the app:
    ```bash
    pnpm dev:web
@@ -20,7 +22,6 @@ description: Launch Splitune locally and check a change in the running app (web 
 4. **Exercise the change** in the browser: the route you changed, in both themes (Dark and Light) when it is UI, with the keyboard as well as the pointer. Read the browser console and the server log for errors.
 5. **What needs more than the web app:**
    - An analysis that really runs (decode → separate → notes → finalize) needs the workers: `pnpm dev:all` instead of `pnpm dev:web`. The ML worker loads model weights and uses the GPU; ask before starting it on a machine that also serves production.
-   - Screenshots of the changed screens without the app: `pnpm --filter @splitune/web shots` (Storybook stories in Chromium, no stack, about a minute). Prefer this when the change is visual only.
    - One component in isolation: Storybook, `pnpm --filter @splitune/web storybook` at `http://localhost:6006`.
    - A scripted browser check: `pnpm --filter @splitune/web e2e:smoke` (it builds and serves the app itself on port 3000, so stop `pnpm dev:web` first).
 6. **Stop what you started** (the dev server by its task or process id) and leave the compose containers running. Ports 3000 and 6006 are shared by every worktree: one running app or browser test run at a time.
