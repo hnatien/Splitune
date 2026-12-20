@@ -3004,6 +3004,37 @@ export const ReducedMotion: Story = {
   },
 }
 
+/** Reduced motion while the loop plays and the mixer is open: every CSS animation and transition
+ * ends at once (26 §10); the cursor moves by script, not CSS. Taken over from e2e's a11y spec
+ * (docs/research/e2e-audit.md). */
+export const ReducedMotionPlaying: Story = {
+  beforeEach: () => {
+    useDisplay.getState().update({ motion: 'reduce' })
+    return () => useDisplay.getState().update({ motion: 'system' })
+  },
+  globals: { motion: 'reduce' },
+  render: screen(ALL, {}, { loop: '5-6', tab: 'mix' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const doc = canvasElement.ownerDocument
+    await expect(doc.documentElement).toHaveAttribute('data-motion', 'reduce')
+    await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
+    await canvas.findByRole('button', { name: 'Pause' })
+    await expect(
+      await canvas.findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 }),
+    ).toBeVisible()
+    const running = doc
+      .getAnimations()
+      .filter((animation) => animation.playState === 'running')
+      .map(
+        (animation) =>
+          `${animation.constructor.name} ${(animation as CSSAnimation).animationName ?? ''}`,
+      )
+    await expect(running).toEqual([])
+    await userEvent.click(canvas.getByRole('button', { name: 'Pause' }))
+  },
+}
+
 /** Playhead style Block: a small block on the beat, for anyone who finds the line glaring. */
 export const PlayheadBlock: Story = {
   beforeEach: () => {

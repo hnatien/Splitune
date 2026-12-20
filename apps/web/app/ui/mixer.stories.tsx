@@ -266,6 +266,40 @@ export const GainByKeyboard: Story = {
   },
 }
 
+/** Every level is reachable without a drag (WCAG 2.5.7): one press on the track sets the fader
+ * where it lands, and the readout's stepper moves it a decibel at a time. Taken over from e2e's
+ * mixer spec (docs/research/e2e-audit.md). */
+export const GainWithoutDrag: Story = {
+  render: () => <Mixer />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const slider = canvas.getByRole('slider', { name: 'Volume Drums' })
+    const track = row(canvasElement, 'Drums').querySelector(
+      '[data-slot=slider-track]',
+    ) as HTMLElement
+    const box = track.getBoundingClientRect()
+    const press = (clientX: number) =>
+      userEvent.pointer([
+        {
+          keys: '[MouseLeft>]',
+          target: track,
+          coords: { clientX, clientY: box.y + box.height / 2 },
+        },
+        { keys: '[/MouseLeft]', target: track },
+      ])
+    // The track's ends are the range's ends (GAIN_RANGE, −30…+6 dB).
+    await press(box.x + 1)
+    await expect(slider).toHaveAttribute('aria-valuenow', '-30')
+    await press(box.x + box.width - 1)
+    await expect(slider).toHaveAttribute('aria-valuenow', '6')
+    await userEvent.click(readout(canvasElement, 'Drums'))
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('button', { name: 'Quieter Drums' }))
+    await userEvent.click(body.getByRole('button', { name: 'Quieter Drums' }))
+    await expect(slider).toHaveAttribute('aria-valuenow', '4')
+  },
+}
+
 /** Long names truncate; the tags, M/S and the readout keep their room and their 48 px. */
 export const LongStemNames: Story = {
   render: () => <Mixer long />,

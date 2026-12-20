@@ -510,6 +510,33 @@ export const WaitingListeningLight: Story = {
 }
 export const WaitingListeningPhone: Story = { ...WaitingListening, globals: PHONE }
 
+// A song added by a link: the download is its first step, and the step says where the audio
+// comes from (27 §3.7.3). Taken over from e2e's journey, where the mock workers' second-long
+// download left the step on screen for moments (docs/research/e2e-audit.md).
+const DOWNLOADING: NonNullable<Patch['songLevel']> = {
+  ...LISTENING,
+  url_import: { status: 'running' },
+  decode: { status: 'pending' },
+  beats: { status: 'pending' },
+}
+
+export const WaitingDownloading: Story = {
+  render: screen([], { running: true, songLevel: DOWNLOADING, fresh: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByRole(
+        'heading',
+        { level: 2, name: m['stage.url_import']() },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible()
+    await expect(canvas.getByText(m['stage.detail.url_import']())).toBeVisible()
+    await noPractice(canvasElement)
+  },
+}
+
 /** While the parts are written down each lane says how far its own is: the guitar ready and
  * drawn where it plays, the bass being transcribed, the voice waiting, and no piano. */
 export const WaitingWriting: Story = {
