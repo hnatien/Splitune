@@ -10,43 +10,23 @@ Source: `docs/specs/25-personal-mode.md`. It **overrides** conflicting guidance 
 - **Copyright and licensing are out of scope.** Any model or dataset may be used; URL import via `yt-dlp` is allowed; the licence register is a provenance record, not a gate.
 
 ## Current state
-Before you start, read `docs/status.md` (its "Production" and "Waiting on the owner" sections too) and the entries of `docs/progress-log.md` that bear on your step (entries before s49 are in `docs/progress-log-archive/`; search by heading, don't read a whole file). Some log headings use ad-hoc numbers that are not step numbers (log "Step 18" is piano work for s19): `docs/README.md` "Numbers and names" explains.
+Before you start, read `docs/status.md` (its "Production" and "Waiting on the owner" sections too) and the entries of `docs/progress-log.md` that bear on your step (search by heading, don't read the whole file; entries before s49 are in git history, `docs/README.md` says how). Ad-hoc work is mapped to steps in `docs/status.md`, "Ad-hoc work".
 
 ## The owner
 The owner doesn't play an instrument. Never plan work that needs the owner to play, record a performance or transcribe by ear; use datasets, published tabs/scores, virtual MIDI, recorded reference audio through a speaker, and scripted tests instead. The owner can choose songs, look at screens and run things on their devices.
 
-## Where the truth lives
-1. `docs/specs/25-personal-mode.md` — current mode
-2. `docs/specs/README.md` — index and binding rules
-3. The spec(s) in `docs/specs/` named in your prompt (`29-song-level-analysis.md` overrides the specs it lists)
-4. Research docs in `docs/research/` (evidence and rationale), cross-linked from the specs
-
-If two docs disagree, the order above wins. If your work forces a decision to change, update the relevant doc in the same change and say so in your summary.
-
-## Stack (pinned lines; re-verify exact versions with `npm view <pkg> version` / PyPI before installing)
-- **TS:** Node 24 LTS, pnpm 12, Turborepo 2, TypeScript 7 (`tsc`) + `@typescript/typescript6` for tools needing the TS API, Biome 2.5, Vitest 5, Playwright 1.64.
-- **Web:** TanStack Start 1.x (Vite 8), React 19.3 + React Compiler, Tailwind v4, shadcn/ui CLI v4 on Base UI, XState 5, Zustand 5, TanStack Query 5, alphaTab 1.8 (`@coderline/alphatab`), Mediabunny, Serwist, Uppy 6.
-- **API:** Hono 4 + oRPC 1 + Zod 4, Better Auth 1.7, Drizzle ORM 0.45 + drizzle-kit, PostgreSQL 18.
-- **Audio:** custom AudioWorklet + Signalsmith Stretch C++ compiled to WASM (Emscripten, SIMD, no threads). No cross-origin isolation (it breaks the YouTube embed in Safari/Firefox).
-- **ML:** Python 3.12, uv 0.13 workspace, ruff, pyright, pytest 9, PyTorch 2.14.1 (MPS on the Mac), ONNX Runtime 1.31, FFmpeg 8.1, beat_this 1.1.0, basic-pitch 0.4.0 (run its bundled ONNX; install **without** TensorFlow), python-audio-separator 0.44.x, yt-dlp + Deno + yt-dlp-ejs.
-
-If a pinned line has moved (new major, or a package is broken), choose the latest stable that fits, note it in your summary, and update `docs/specs/00-tech-stack.md`.
+## Stack gotchas
+Versions are in `package.json` and `services/ml/pyproject.toml`; check the latest stable before adding a dependency. Not visible there: no cross-origin isolation (it breaks the YouTube embed in Safari and Firefox); basic-pitch runs its bundled ONNX and is installed **without** TensorFlow; the Signalsmith WASM build is SIMD without threads.
 
 ## Rules beyond `CLAUDE.md`
 - **UI:** the black-and-white system of `docs/specs/26-design-system.md` as rebuilt in s47 ("calm workspace"), in both themes, Dark and Light. Screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5. Where a step prompt written before s46 says "Night Rehearsal", amber or Instrument Sans, docs 26–28 and the code win; the mockups are for structure only (git history, see "Redesign steps").
 - **Practice route JS budget:** 320 KB gzip (`pnpm --filter @splitune/web budget --enforce`; `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`), measured 311.3 KB after s51. New practice UI loads lazily outside it; report before/after bytes built the same way. Raising it needs the owner.
 - **Timeline and corrections:** `docs/specs/05-analysis-schema.md`. **Browsers:** `docs/specs/24-browser-compatibility.md`.
 
-## Verification (required)
-- Run `pnpm check` (lock files, contracts and migrations drift, lint, typecheck, then every test; `pnpm check static` is the part without tests), the builds relevant to your step, and any verification commands listed in your prompt. Report the exact commands and results.
-- Never claim something works if you didn't run it. If something can't be verified (a real device, a GPU you don't have), say so plainly.
-- Don't weaken or skip tests to get a green run; fix the cause.
-
-## Git and progress
-- Work on a new branch `impl/<NN>-<short-name>` from the latest `dev` (there is no `main`), never from another `impl/*` branch. Commit when verification passes, using Conventional Commits that explain *why*. Don't push, open PRs or merge unless the user asks.
-- `docs/` is tracked: commit spec, step-prompt, `docs/status.md` and `docs/progress-log.md` changes with the step they describe. If git ignores a new file under `docs/` (an old `.git/info/exclude` rule on the owner's machine), add it with `git add -f`.
-- Append an entry to the end of `docs/progress-log.md`: date, step number and name, what was built, deviations from the docs and why, verification commands and results, known gaps, what the next step needs to know. Keep it to what a later agent can't read from the code or the commit. Then update the step's row in `docs/status.md` (open items only).
-- When a step is done and merged, delete its prompt from `docs/steps/` and its row from `docs/steps/README.md`.
+## Progress
+- Commit spec, step-prompt, `docs/status.md` and `docs/progress-log.md` changes with the step they describe. If git ignores a new file under `docs/` (an old `.git/info/exclude` rule on the owner's machine), add it with `git add -f`.
+- Append an entry to the end of `docs/progress-log.md`: date, step, what was built, deviations from the docs and why, verification commands and results, known gaps, what the next step needs. Only what a later agent can't read from the code or the commit. Then update the step's row in `docs/status.md` (open items only).
+- When a step is merged, delete its prompt from `docs/steps/` and its row from `docs/steps/README.md`.
 
 ## When you are blocked
 Ask the user only for decisions that are genuinely theirs: spending money, creating Railway or Cloudflare resources, choosing between product options the docs leave open. Otherwise pick the most reasonable default, record it in `docs/progress-log.md`, and continue.
@@ -94,7 +74,6 @@ What is left of the redesign that began as "Night Rehearsal" (s32–s40b and s41
 - **The shared ML venv** `D:/Projects/Splitune/services/ml/.venv` holds CUDA torch: never `uv sync` it. Contracts commands and e2e's mock ML worker use it read-only through `UV_PROJECT_ENVIRONMENT=D:/Projects/Splitune/services/ml/.venv UV_NO_SYNC=1` (the prompts write `<shared ML venv>`).
 - **Shells:** package scripts run under cmd.exe, so set env vars in Git Bash before `pnpm exec`, e.g. `cd apps/web && E2E_SMOKE=1 pnpm exec playwright test`.
 - **Weights and data:** never fetch model weights (the owner does) and never connect to a production database or bucket.
-- **Commits:** subject only (no body, no trailers).
 - **Ports are fixed** (vite/e2e 3000, Storybook 6006, visual 6106/3334), so run one browser test run at a time.
 
 ## Known failures on `dev`

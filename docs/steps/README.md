@@ -2,7 +2,7 @@
 
 One prompt per **open** step, each run by a fresh agent session in the repo root. Every prompt sends the agent to `00-shared-context.md` first, then to the specs it needs, and ends with acceptance criteria and the verification to run and report. What is done: `docs/status.md`. How the numbering works: `docs/README.md`.
 
-The prompt of a finished step is deleted (its record is its row in `docs/status.md` and its progress-log entries; the prompt itself: `git log --diff-filter=D --name-only -- docs/steps`). s31a–s31c, s46 and s52–s57 never had a prompt file.
+A finished step's prompt is deleted; so is the prompt of a step whose only open items are the owner's (s07, s15a, s16, s17, s28, s29: those items are in `docs/status.md`, "Waiting on the owner"). Deleted prompts: `git log --diff-filter=D --name-only -- docs/steps`.
 
 ## How to run a step
 Start a new session in the repo root and send:
@@ -16,14 +16,8 @@ The agent works on a new branch `impl/NN-<name>` from the latest `dev`. When it 
 ## Open steps
 | Step | Prompt | Needs | Not in parallel with |
 |---|---|---|---|
-| s07 | `s07-separation.md` — only the P1 listening ratings are left (owner) | — | — |
-| s15a | `s15a-ui-polish-and-design-qa.md` — only the usability round and real devices are left (owner) | — | — |
-| s16 | `s16-compat-a11y-hardening.md` — only real devices are left (owner) | — | — |
-| s17 | `s17-deploy-railway-and-mac.md` — only the signed-in device smoke test and real sleep/wake are left (owner; **asks before spending**) | — | — |
 | s18 | `s18-v1-practice-depth.md` — transpose/capo, fingerings, tuning presets, record-and-compare, metronome (the speed trainer shipped in s37, sections in s41a/s41b) | — | the redesign steps s41b–s43 (practice screen) |
 | s20 | `s20-v1-mic-offline-export-native.md` — P5, tuner, mic scoring, offline, export, lyrics, sideload | s18 recommended | — |
-| s28 | `s28-separation-evaluation.md` — built; listening ratings are left (owner) | — | — |
-| s29 | `s29-separation-improvements.md` — built; the owner's listening session decides the vocals head and SW shift averaging | — | — |
 | s30 | `s30-drum-kit-pieces.md` — kick/snare/toms/cymbals stems (DrumSep 5- vs 6-stem), piece channels on the mixer (designed in doc 27 first), lane focus (**stops for the owner's OK on plan, storage, external code and the production flag**) | — | steps changing the separation map |
 | s41b | `s41b-section-chips.md` — section chips in the song map, loop a section, rename | — | other practice-screen steps |
 | s42 | `s42-beat-pulse-sound-delay.md` — beat pulse V9 (≤ 3 changes/s), vibrate, tap-along sound delay (−150…+500 ms) | s41b | — |

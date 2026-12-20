@@ -10,7 +10,7 @@ web
 
 Time-poor hobbyists learning an instrument who want to play songs, not finish a curriculum. They practise in 15–30 minute sessions at home, with the instrument in their hands and a phone, tablet or laptop on a stand or desk, so they cannot tap precisely and often read from a distance.
 
-In priority order (`docs/research/users/personas.md`):
+In priority order:
 
 1. **Adult beginner guitarist** learning covers. Knows a few open chords, reads tab slowly, cannot hear single parts in a mix.
 2. **Self-taught bassist** learning the actual bass line for a band. Cannot hear the bass in the mix and distrusts online tabs.
@@ -30,7 +30,7 @@ Success is the learner playing their part cleanly at a higher speed than last ti
 
 ## Positioning
 
-Other products do one step each: stems, auto-tabs, practice players or fixed curricula. Splitune takes a performance the learner chose, isolates their part, gives notation that says how sure it is, and builds the practice loop around it. Trust is the difference: users' strongest complaints about neighbours are wrong tabs, muddy stems and surprise billing, not missing features (`docs/research/users/voice-of-customer-pain-points.md`).
+Other products do one step each: stems, auto-tabs, practice players or fixed curricula. Splitune takes a performance the learner chose, isolates their part, gives notation that says how sure it is, and builds the practice loop around it. Trust is the difference: users' strongest complaints about neighbours are wrong tabs, muddy stems and surprise billing, not missing features.
 
 ## Operating Context
 
@@ -39,7 +39,7 @@ Other products do one step each: stems, auto-tabs, practice players or fixed cur
 - **Practice setting:** hands busy; device on a music stand, desk or floor. Every practice action works from the keyboard or a page-turner pedal. Stand view is the tablet layout.
 - **Practice unit:** a bounded, bar-snapped loop with self-assessed passes (Felt clean / Not yet) and a speed ladder that steps up after clean passes.
 - **Processing:** analysis runs on the owner's own machine. When it is off, new songs wait in a queue and say so; already-analysed songs still work.
-- **Docs:** `docs/specs/` 00–28 are the build specs; 25 (personal mode) overrides the rest. `docs/status.md` says what is built.
+- **Docs:** `docs/specs/` 00–29 are the build specs; 25 (personal mode) overrides the rest. `docs/status.md` says what is built.
 
 ## Capabilities and Constraints
 
@@ -62,7 +62,7 @@ Other products do one step each: stems, auto-tabs, practice players or fixed cur
 
 ## Evidence on Hand
 
-- **Research:** `docs/research/` (users, market, UX, ML, legal; 2026-10-20).
+- **Decisions:** D1–D13 in `docs/research/product/recommendations-and-decisions.md`.
 - **Model evaluations:** prototype and gate results in `services/ml/eval/results/`.
 - **Example songs:** MUSDB18-HQ excerpts listed in `apps/api/examples.json`.
 - **Absent, never to be invented:** customers, testimonials, press, user counts, usability-test results (the usability round and real-device checks are still open), validated pricing, and any accuracy claim beyond the measured eval numbers.

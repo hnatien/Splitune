@@ -14,7 +14,7 @@ Input: a step prompt path under `docs/steps/` (or a task description) and the ch
 2. Read each changed file in full, and the callers or tests you need to judge it.
 3. Report only gaps in correctness against the prompt and the specs:
    - an acceptance criterion that is not met, or is met only in the happy path;
-   - behaviour that contradicts a spec section (cite it, for example "doc 05 §3");
+   - behaviour that contradicts a spec section (cite it, for example "doc 29 §3.2");
    - a contract crossing a process boundary that is not a Zod schema in `packages/contracts`, or generated files that do not match their source;
    - a user-scoped query that does not go through a repository helper taking `userId`;
    - a test that was weakened, skipped or deleted, or a claim in `docs/progress-log.md` that the code does not support;
