@@ -108,6 +108,11 @@ const screen =
     </AppStory>
   )
 
+/** Found and on screen. Screens, panels and banners fade in from nothing, so an element is found
+ * a frame before it can be seen, later in WebKit and under a full run: wait for it. */
+const appears = (element: HTMLElement) =>
+  waitFor(() => expect(element).toBeVisible(), { timeout: 5_000 })
+
 const playable = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
@@ -246,7 +251,7 @@ const transportWhole = async (canvasElement: HTMLElement) => {
 const layoutHolds = async (canvasElement: HTMLElement, share: number | null, bars: number) => {
   const canvas = await playable(canvasElement)
   const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
-  await waitFor(() => expect(tab).toBeVisible())
+  await appears(tab)
   const view = canvasElement.ownerDocument.defaultView as Window
   if (share !== null) {
     const notation = canvasElement.querySelector('[data-slot=notation]') as HTMLElement
@@ -338,9 +343,7 @@ export const Loading: Story = {
     )
     await expect(Math.round(island.getBoundingClientRect().left)).toBe(12)
     await expect(Math.round(transport.getBoundingClientRect().height)).toBe(72)
-    await expect(
-      await canvas.findByText('Loading your song…', undefined, { timeout: 3_000 }),
-    ).toBeVisible()
+    await appears(await canvas.findByText('Loading your song…', undefined, { timeout: 3_000 }))
   },
 }
 
@@ -355,9 +358,9 @@ export const LoadingPhone: Story = {
   play: async ({ canvasElement }) => {
     const transport = canvasElement.querySelector('[data-slot=loading-transport]') as HTMLElement
     await expect(transport.getBoundingClientRect().height).toBeGreaterThan(100)
-    await expect(
+    await appears(
       await within(canvasElement).findByText('Loading your song…', undefined, { timeout: 3_000 }),
-    ).toBeVisible()
+    )
   },
 }
 
@@ -681,7 +684,7 @@ const loopFromHere: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(
     within(lengths).getByRole('button', { name: m['practice.loop_from_here']({ bars: '2' }) }),
   )
-  await expect(await dock.findByRole('button', { name: /^Loop · bars 1–2/ })).toBeVisible()
+  await appears(await dock.findByRole('button', { name: /^Loop · bars 1–2/ }))
   await expect(canvasElement.querySelector('[data-slot=loop-lengths]')).toBeNull()
   await expect(dock.getByRole('button', { name: 'Loop', pressed: true })).toBeVisible()
 }
@@ -880,11 +883,11 @@ export const StemsExpired: Story = {
   render: screen(ALL, { stemsPurged: true }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByText(
         'The stems for this song were removed after 180 days unused. Your loops and edits are safe.',
       ),
-    ).toBeVisible()
+    )
     await expect(canvas.getByRole('button', { name: 'Re-create stems' })).toBeVisible()
   },
 }
@@ -1215,9 +1218,7 @@ export const GlancePhoneDaylight: Story = {
   globals: { appearance: 'light', ...PHONE_375 },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(
-      await canvas.findByRole('region', { name: 'Current chord' }, { timeout: 10_000 }),
-    ).toBeVisible()
+    await appears(await canvas.findByRole('region', { name: 'Current chord' }, { timeout: 10_000 }))
     await expect(canvas.getByRole('button', { name: 'Loop this bar' })).toBeVisible()
   },
 }
@@ -1236,7 +1237,7 @@ export const Glance: Story = {
   globals: { distance: 'floor' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('region', { name: 'Current chord' })).toBeVisible()
+    await appears(await canvas.findByRole('region', { name: 'Current chord' }))
   },
 }
 
@@ -1289,7 +1290,7 @@ export const Piano: Story = {
     await expect(element.querySelectorAll('ol[data-line]')).toHaveLength(2)
     await expect(canvas.getByText(/E♭ major/)).toBeVisible()
     // The strip's keyboards: now (empty under N.C.) and the next chord's voicing (wide strips).
-    await expect(await canvas.findByRole('img', { name: 'No chord' })).toBeVisible()
+    await appears(await canvas.findByRole('img', { name: 'No chord' }))
     // The strip fills in on its first animation frame.
     await expect(
       await canvas.findByRole('img', {
@@ -1373,7 +1374,7 @@ export const PianoNotes: Story = {
   render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
   play: async ({ canvasElement }) => {
     const { canvas, notes, element } = await pianoNotes(canvasElement)
-    await expect(await notes.findByRole('img', { name: /^Falling notes/ })).toBeVisible()
+    await appears(await notes.findByRole('img', { name: /^Falling notes/ }))
     const roll = element.querySelector('[data-slot=piano-roll]') as HTMLElement
     const keys = element.querySelector('[data-slot=keyboard-diagram]') as SVGElement
     // Notes land on their keys: the roll and the keyboard share their left edge and width.
@@ -1413,9 +1414,9 @@ export const PianoNotesBelowGate: Story = {
   play: async ({ canvasElement }) => {
     const { canvas } = await pianoChart(canvasElement)
     await expect(canvas.queryByRole('region', { name: 'Notes' })).toBeNull()
-    await expect(
+    await appears(
       await canvas.findByText(m['practice.chords_only_piano'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await userEvent.click(canvas.getByRole('button', { name: 'Show notes anyway' }))
     await pianoNotes(canvasElement)
   },
@@ -1777,8 +1778,8 @@ export const PianoGlance: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('region', { name: 'Current chord' })).toBeVisible()
-    await expect(await canvas.findByRole('img', { name: 'No chord' })).toBeVisible()
+    await appears(await canvas.findByRole('region', { name: 'Current chord' }))
+    await appears(await canvas.findByRole('img', { name: 'No chord' }))
   },
 }
 
@@ -2068,7 +2069,7 @@ export const GuitarNotes: Story = {
     await tap()
     await stepTo(neck, 1, /^Bar 4: F; /)
     await tap()
-    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ }))
     // Back to the tab.
     await userEvent.click(within(view).getByRole('button', { name: 'Tab' }))
     const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
@@ -2083,7 +2084,7 @@ export const GuitarNotesLoop: Story = {
   render: screen(ALL, {}, { loop: '3-4' }),
   play: async ({ canvasElement }) => {
     const { canvas } = await guitarNotes(canvasElement)
-    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ }))
   },
 }
 
@@ -2285,7 +2286,7 @@ export const VocalMelody: Story = {
     await expect(text('phrase-next')).toBe('2 · B on C5')
     // L loops it (its bars), P plays its first note.
     await userEvent.keyboard('l')
-    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ }))
     await expect(within(strip).getByRole('button', { name: 'Loop this phrase' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -2294,7 +2295,7 @@ export const VocalMelody: Story = {
     await waitFor(() => expect(hud()).toHaveTextContent('C5'))
     // Back a phrase ("[[" types "["): the loop moves with it.
     await userEvent.keyboard('[[')
-    await expect(await canvas.findByRole('button', { name: /^Loop · bars 1–2/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Loop · bars 1–2/ }))
 
     // Chords, and back.
     await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
@@ -2322,7 +2323,7 @@ export const VocalMelodyLoop: Story = {
   render: screen(VOCAL_KINDS, VOCALS, { loop: '3-4' }),
   play: async ({ canvasElement }) => {
     const { canvas, strip } = await vocalMelody(canvasElement)
-    await expect(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Loop · bars 3–4/ }))
     await expect(within(strip).getByRole('button', { name: 'Loop this phrase' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -2381,7 +2382,7 @@ export const VocalMelodyMeasured: Story = {
     const { canvas, roll } = await vocalMelody(canvasElement)
     await expect(roll).toHaveAttribute('data-curve', 'measured')
     await expect(roll).toHaveAttribute('data-notes', String(VOCAL_LINE.notes.length))
-    await expect(await canvas.findByRole('button', { name: 'Level: As sung' })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Level: As sung' }))
   },
 }
 
@@ -2492,9 +2493,9 @@ export const VocalMelodyWithoutChords: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, strip } = await vocalMelody(canvasElement)
     await expect(strip).toBeVisible()
-    await expect(
+    await appears(
       await canvas.findByText(m['practice.notes_unsure'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await expect(canvas.queryByRole('button', { name: 'Show notes anyway' })).toBeNull()
   },
 }
@@ -2549,7 +2550,7 @@ export const Drums: Story = {
   render: screen(DRUM_KINDS, DRUMS),
   play: async ({ canvasElement }) => {
     const { canvas, grid, element } = await drumGrid(canvasElement)
-    await expect(await grid.findByRole('img', { name: /^Drum grid/ })).toBeVisible()
+    await appears(await grid.findByRole('img', { name: /^Drum grid/ }))
     const lanes = grid.getByRole('list', { name: 'Drum kit, top to bottom' })
     await expect(
       within(lanes)
@@ -2583,9 +2584,9 @@ export const DrumsBelowGate: Story = {
   render: screen(DRUM_KINDS, { ...DRUMS, summary: DRUM_SUMMARY_BELOW_GATE }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole('button', { name: 'Show notes anyway' }, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await expect(canvas.queryByRole('region', { name: 'Grid' })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Show notes anyway' }))
     await drumGrid(canvasElement)
@@ -2608,9 +2609,9 @@ export const DrumsLevels: Story = {
         .map((b) => b.textContent),
     ).toEqual(['Main groove', 'Simplified', 'As played'])
     await userEvent.click(within(levels).getByRole('button', { name: 'Main groove' }))
-    await expect(
+    await appears(
       await canvas.findByRole('button', { name: 'Level: Main groove' }, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
   },
 }
 
@@ -3020,9 +3021,7 @@ export const ReducedMotionPlaying: Story = {
     await expect(doc.documentElement).toHaveAttribute('data-motion', 'reduce')
     await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
     await canvas.findByRole('button', { name: 'Pause' })
-    await expect(
-      await canvas.findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 }),
-    ).toBeVisible()
+    await appears(await canvas.findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 }))
     const running = doc
       .getAnimations()
       .filter((animation) => animation.playState === 'running')
@@ -3169,11 +3168,9 @@ export const LadderOff: Story = {
     await expect(card.getByText(m['ladder.off_hint']())).toBeVisible()
     await expect(card.queryByRole('img')).toBeNull()
     await userEvent.click(toggle)
-    await expect(
-      await card.findByRole('img', { name: '80 percent now, 85 percent next' }),
-    ).toBeVisible()
+    await appears(await card.findByRole('img', { name: '80 percent now, 85 percent next' }))
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
-    await expect(await canvas.findByRole('button', { name: /^Speed: 80\s%.*→ 100/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Speed: 80\s%.*→ 100/ }))
     await speedIs(80)
   },
 }
@@ -3188,11 +3185,9 @@ export const LadderOnForNewLoops: Story = {
   render: screen(ALL, {}, { loop: '5-6', tab: 'loop' }),
   play: async ({ canvasElement }) => {
     const { canvas, card, hud, speedIs } = await ladderCard(canvasElement)
-    await expect(
-      await card.findByRole('img', { name: '70 percent now, 75 percent next' }),
-    ).toBeVisible()
+    await appears(await card.findByRole('img', { name: '70 percent now, 75 percent next' }))
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 70\s% · ladder/))
-    await expect(await canvas.findByRole('button', { name: /^Speed: 70\s%.*→ 100/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Speed: 70\s%.*→ 100/ }))
     await speedIs(70)
   },
 }
@@ -3225,11 +3220,11 @@ export const LadderAtStart: Story = {
     await expect(
       canvas.getByRole('button', { name: /^Loop · bars 5–6, pass 1 of 3 at 70\s%/ }),
     ).toBeVisible()
-    await expect(
+    await appears(
       await canvas.findByRole('button', {
         name: /^Speed: 70\s% · 70\sBPM · → 100, ladder goal 100\s%$/,
       }),
-    ).toBeVisible()
+    )
     await speedIs(70)
   },
 }
@@ -3252,17 +3247,15 @@ export const LadderClimbing: Story = {
       ),
     )
     await userEvent.keyboard('c')
-    await expect(
-      await card.findByText(/Clean pass 3 of 3 at 75\s% moves you to 80\s%\.$/),
-    ).toBeVisible()
+    await appears(await card.findByText(/Clean pass 3 of 3 at 75\s% moves you to 80\s%\.$/))
     await userEvent.keyboard('c')
-    await expect(
+    await appears(
       await card.findByRole('img', {
         name: '70 and 75 percent done, 80 percent now, 85 percent next',
       }),
-    ).toBeVisible()
+    )
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
-    await expect(await canvas.findByRole('button', { name: /^Speed: 80\s%/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Speed: 80\s%/ }))
     await speedIs(80)
   },
 }
@@ -3278,9 +3271,9 @@ export const LadderDroppingBack: Story = {
     await userEvent.keyboard('n')
     await expect(card.getByRole('img', { name: /80 percent now/ })).toBeVisible()
     await userEvent.keyboard('n')
-    await expect(
+    await appears(
       await card.findByRole('img', { name: '70 percent done, 75 percent now, 80 percent next' }),
-    ).toBeVisible()
+    )
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 75\s% · ladder/))
     await expect(card.getByText(/Clean pass 1 of 3 at 75\s%/)).toBeVisible()
     await speedIs(75)
@@ -3299,7 +3292,7 @@ export const LadderAtGoalKeep: Story = {
       card.getByText(/You're at the goal: the loop keeps going at 100\s%\.$/),
     ).toBeVisible()
     await userEvent.keyboard('c')
-    await expect(await canvas.findByRole('button', { name: /^Speed: 100\s%/ })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: /^Speed: 100\s%/ }))
     await speedIs(100)
   },
 }
@@ -3362,15 +3355,13 @@ export const LadderChips: Story = {
     await waitFor(() => atLeast(fewer, 48))
     await atLeast(body.getByRole('button', { name: m['ladder.more_passes']() }), 48)
     await userEvent.click(fewer)
-    await expect(await card.findByRole('button', { name: '2 clean passes' })).toBeVisible()
+    await appears(await card.findByRole('button', { name: '2 clean passes' }))
     await expect(card.getByText(/^Up 5\s% after 2 clean passes\./)).toBeVisible()
     await userEvent.keyboard('{Escape}')
     // Raising the start past the speed moves the loop onto the new first rung.
     await userEvent.click(card.getByRole('button', { name: /^Start 70\s%$/ }))
     await userEvent.click(await body.findByRole('button', { name: m['ladder.start_raise']() }))
-    await expect(
-      await card.findByRole('img', { name: '75 percent now, 80 percent next' }),
-    ).toBeVisible()
+    await appears(await card.findByRole('img', { name: '75 percent now, 80 percent next' }))
     await speedIs(75)
   },
 }
@@ -3445,7 +3436,7 @@ export const LadderReducedMotion: Story = {
   play: async ({ canvasElement }) => {
     const { card, speedIs } = await ladderCard(canvasElement)
     await userEvent.keyboard('c')
-    await expect(await card.findByRole('img', { name: /80 percent now/ })).toBeVisible()
+    await appears(await card.findByRole('img', { name: /80 percent now/ }))
     await speedIs(80)
   },
 }
@@ -3456,9 +3447,9 @@ export const LadderFlagOff: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     const panel = await canvas.findByRole('tabpanel')
-    await expect(
+    await appears(
       await within(panel).findByRole('heading', { name: 'Bars 5–6' }, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await expect(within(panel).queryByRole('region', { name: m['ladder.title']() })).toBeNull()
     await expect(canvas.queryByRole('button', { name: /→ 100/ })).toBeNull()
     await expect(within(panel).getByText('Chorus riff')).toBeVisible()
@@ -3476,7 +3467,7 @@ export const SavedClips: Story = {
     await expect(chorus).toHaveTextContent(/bars 5–6 · best 80\s%/)
     await atLeast(within(panel).getByRole('button', { name: 'More for Chorus riff' }), 48)
     await userEvent.click(within(panel).getByRole('button', { name: /^Bridge bends/ }))
-    await expect(await within(panel).findByRole('heading', { name: 'Bars 3–4' })).toBeVisible()
+    await appears(await within(panel).findByRole('heading', { name: 'Bars 3–4' }))
     await expect(within(panel).getByRole('switch', { name: m['ladder.title']() })).not.toBeChecked()
   },
 }
@@ -3513,9 +3504,9 @@ export const ClipDeleteUndo: Story = {
     await waitFor(() =>
       expect(within(panel).queryByRole('button', { name: /^Bridge bends/ })).toBeNull(),
     )
-    await expect(await body.findByText('Deleted Bridge bends')).toBeVisible()
+    await appears(await body.findByText('Deleted Bridge bends'))
     await userEvent.click(body.getByRole('button', { name: m['practice.clip_undo']() }))
-    await expect(await within(panel).findByRole('button', { name: /^Bridge bends/ })).toBeVisible()
+    await appears(await within(panel).findByRole('button', { name: /^Bridge bends/ }))
     await expect(within(panel).getByRole('button', { name: /^Bridge bends/ })).toHaveTextContent(
       /bars 3–4 · best 65\s%/,
     )
