@@ -17,6 +17,7 @@ const noop = () => undefined
 const STEMS = [
   { stem: 'guitar', name: () => m['instrument.guitar'](), gain: 3, part: true },
   { stem: 'bass', name: () => m['instrument.bass'](), gain: -6, part: false },
+  { stem: 'keys', name: () => m['instrument.piano'](), gain: -6, part: false },
   { stem: 'drums', name: () => m['instrument.drums'](), gain: -6, part: false },
   { stem: 'vocals', name: () => m['instrument.vocals'](), gain: -12, part: false },
 ] as const
@@ -57,37 +58,41 @@ export function MixStill({ className }: { className?: string }) {
 
 /**
  * The tab at reading size for the width it has (fret digits stay at 12 px or more): two bars on a
- * phone, 5–8 from `sm`, and 4–8 from `lg` where the picture is `wide`. `live` moves the playhead
- * with the page's clock; a phone's two bars then turn the page with it (5–6, then 7–8).
+ * phone, 5–8 from `sm`, and 4–8 from `lg` where the picture is `wide`. With `boxed` it goes by
+ * the width of its own box instead of the screen's, for a picture that stands in a column: two
+ * bars until the box is 38rem wide. `live` moves the playhead with the page's clock; two bars
+ * then turn the page with it (5–6, then 7–8).
  */
 export function ReadingTab({
   loop = true,
   playhead,
   live = false,
   wide = false,
+  boxed = false,
 }: {
   loop?: boolean
   playhead?: number | null
   live?: boolean
   wide?: boolean
+  boxed?: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const page = useClockValue(host, (t) => (live && barAt(t) <= 6 ? 5 : 7))
   return (
-    <div ref={host}>
+    <div ref={host} className={cn(boxed && '@container')}>
       <TabStill
         bars={{ from: page, to: page + 1 }}
         loop={loop}
         playhead={playhead}
         live={live}
-        className="sm:hidden"
+        className={boxed ? '@[38rem]:hidden' : 'sm:hidden'}
       />
       <TabStill
         bars={{ from: 5, to: 8 }}
         loop={loop}
         playhead={playhead}
         live={live}
-        className={cn('max-sm:hidden', wide && 'lg:hidden')}
+        className={cn(boxed ? '@max-[38rem]:hidden' : 'max-sm:hidden', wide && 'lg:hidden')}
       />
       {wide && (
         <TabStill

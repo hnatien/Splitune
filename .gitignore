@@ -52,6 +52,9 @@ apps/web/app/routeTree.gen.ts
 .playwright-mcp/
 .impeccable/
 
+# Design references studied from other sites (reports and downloaded page sources) stay local
+design_reference/
+
 # s47 redesign evidence: bulk screenshots stay local (about 150 MB a set)
 docs/design/s47-before/
 docs/design/s47-after/

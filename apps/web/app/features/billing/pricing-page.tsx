@@ -9,10 +9,28 @@ import { m } from '@/lib/i18n'
 import type { MeData } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/ui/button'
+import { ChordChip } from '@/ui/chord-chip'
 import { Status } from '@/ui/status'
 import { InlineError } from '@/ui/status-message'
-import { GRID, Questions, Statement, TILE } from '../marketing/page-kit'
+import {
+  ARROW_LINK,
+  Asked,
+  Band,
+  CARD,
+  ExampleTag,
+  Head,
+  LinkArrow,
+  Page,
+  Peaks,
+  type Plate,
+  SHAPES,
+  SHEET,
+  SITE,
+  Stage,
+} from '../marketing/page-kit'
+import { Still, TabStill } from '../marketing/product-still'
 import { Reveal } from '../marketing/reveal'
+import { chordOf, chordUnsure } from '../marketing/riff'
 import {
   checkoutUrl,
   DEFAULT_INTERVAL,
@@ -23,75 +41,118 @@ import {
   tierOfMe,
 } from './plans'
 import { formatPrice } from './price'
+import { TierMark } from './tier-mark'
 
-// Pricing (27 §3.2; 23 §3 and §5), on the product-page pattern of Home: "Every practice tool is
-// free" and its lead, centred; then the billing interval as one two-way switch for both paid plans
-// (monthly chosen, neither emphasised: no pre-selected annual, no discount badge); then Free, Plus
-// and Ultra as three tiles side by side, the same grey, so the next plan up from the visitor's own
-// is marked only by the page's one filled control (Get Plus; Get Ultra once on Plus). Prices come
-// from the provider at statement size. The tiles end on their action, on one line. Then, on the
-// panel ground, the comparison as a table whose head (the three plan names) stays
-// under the bar: a check for what's included (the word is there for a screen reader), a dash and
-// "Coming soon" once across both plans for what isn't yet; a row lights at once under the pointer
-// and fades off. Then plain answers to the questions people ask
-// before paying, as one centred list. The table and the list keep their hairlines: they are rows
-// of data, not chapters. No countdowns, no "most popular" badge, never a card field (25 §2).
-// Honesty gates (27 §3.1, flipped in s45): the mixer phrase of the lead (s40b), the speed ladder
-// (s37), beat lights (s42) and Stand view (s43) stay out until they ship.
+// Pricing (27 §3.2; 23 §3 and §5), in the bands of the public pages (27 §3.1): it reads like
+// documentation. A plain title and one sentence, centred. The billing period is one choice for
+// both paid plans (monthly chosen, neither emphasised: no pre-selected annual, no discount badge).
+// Free, Plus and Ultra are three cards of one anatomy on the other grey, so the eye compares only
+// what is in them: a mark that fills as the plans rise, the name, who it is for, the price with
+// one line under it, the action, then what the plan adds ("Everything in Free, plus:"), so each
+// list is only the difference. Every card's action is the same filled pill (the owner's call,
+// 2026-12-19, and claude.com's way): the plans are ranked by what they list, not by their
+// buttons. The limits are said where the claim is: an asterisk on "unlimited" and the fair-use
+// numbers under the cards. Then the unit the plans are counted in, shown: a Lite and a full
+// analysis, each a picture on a plate with how many each plan gets. Then the comparison as a
+// table in two groups whose head (the three plans and their prices) stays under the bar: a plain
+// check for what's included (the word is there for a screen reader), a dash and "Coming soon"
+// once across the plans for what isn't yet. Then the questions before paying. The page ends
+// there: its three cards are its actions, so it has no closing pitch. No countdowns, no "most
+// popular" badge, never a card field (25 §2). Honesty gates (27 §3.1, flipped in s45): the speed
+// ladder (s37), beat lights (s42) and Stand view (s43) stay out until they ship.
 
 /** A cell of the comparison's head: held under the bar while the rows scroll, with its line. */
-const HEAD = 'sticky top-13 border-b border-border-strong bg-panel py-4 font-medium'
+const HEAD =
+  'sticky top-16 z-(--z-sticky) border-b border-border-strong bg-background py-4 align-bottom'
 
-/** The page's opening: its title, centred at the headline size. */
-const OPENING = 'flex flex-col items-center gap-6 pt-16 text-center sm:pt-20'
+/** The page's opening: its title and one sentence, centred. Neither animates in (the LCP). */
+const OPENING = 'flex flex-col items-center gap-6 pt-14 text-center sm:pt-20'
+
+/** Three cards across at 768 px leave a pill about 190 px: it gives up some of its side padding. */
+const NARROW = 'md:max-lg:px-3'
+
+/** A card's action: the same filled pill on every card. */
+const ACTION = cn(buttonVariants({ variant: 'primary', size: 'lg', block: true }), NARROW)
 
 type Plans = z.infer<typeof BillingPlansOutput>
 
-/** A feature and what Free, Plus and Ultra give of it. */
-function compareRows(plans: Plans): [string, string, string, string][] {
+type Tier = 'free' | PaidTierName
+
+const RANK = { free: 0, plus: 1, ultra: 2 } as const
+
+const TIER_NAME: Record<Tier, () => string> = {
+  free: () => m['pricing.free_name'](),
+  plus: () => m['pricing.plus_name'](),
+  ultra: () => m['pricing.ultra_name'](),
+}
+
+/** A row of the comparison: a feature and what Free, Plus and Ultra give of it. */
+type Row = [string, string, string, string]
+
+/** The comparison in its two groups: what an analysis gives, then the tools every plan shares. */
+function compareGroups(plans: Plans): { name: string; rows: Row[] }[] {
   const { allowances } = plans
   const included = m['pricing.included']()
   const soon = m['pricing.coming_soon']()
   const noLimit = m['pricing.no_limit']()
   return [
-    [m['pricing.row_loops'](), included, included, included],
-    [m['pricing.row_slow'](), included, included, included],
-    [m['pricing.row_count_in'](), included, included, included],
-    [m['pricing.row_tools'](), included, included, included],
-    [m['pricing.row_keys'](), included, included, included],
-    [
-      m['pricing.row_full'](),
-      m['pricing.welcome_one'](),
-      m['pricing.per_month']({ count: String(allowances.plus_full_per_period) }),
-      noLimit,
-    ],
-    [
-      m['pricing.row_lite'](),
-      m['pricing.per_month']({ count: String(allowances.free_lite_per_month) }),
-      noLimit,
-      noLimit,
-    ],
-    [
-      m['pricing.row_queue'](),
-      m['pricing.queue_standard'](),
-      m['pricing.queue_priority'](),
-      m['pricing.queue_first'](),
-    ],
-    [
-      m['pricing.row_stems'](),
-      m['pricing.stems_180'](),
-      m['pricing.stems_180'](),
-      m['pricing.stems_kept'](),
-    ],
-    [m['pricing.row_export'](), soon, soon, soon],
+    {
+      name: m['pricing.group_analysis'](),
+      rows: [
+        [
+          m['pricing.row_full'](),
+          m['pricing.welcome_one']({ count: String(allowances.welcome) }),
+          m['pricing.per_month']({ count: String(allowances.plus_full_per_period) }),
+          noLimit,
+        ],
+        [
+          m['pricing.row_lite'](),
+          m['pricing.per_month']({ count: String(allowances.free_lite_per_month) }),
+          noLimit,
+          noLimit,
+        ],
+        [
+          m['pricing.row_queue'](),
+          m['pricing.queue_standard'](),
+          m['pricing.queue_priority'](),
+          m['pricing.queue_first'](),
+        ],
+        // The 180 days are the node-worker's LIFECYCLE_STEMS_INACTIVE_DAYS, which the API can't
+        // read: change the two together.
+        [
+          m['pricing.row_stems'](),
+          m['pricing.stems_180'](),
+          m['pricing.stems_180'](),
+          m['pricing.stems_kept'](),
+        ],
+      ],
+    },
+    {
+      name: m['pricing.group_practice'](),
+      rows: [
+        [m['pricing.row_loops'](), included, included, included],
+        [m['pricing.row_slow'](), included, included, included],
+        [m['pricing.row_count_in'](), included, included, included],
+        [m['pricing.row_tools'](), included, included, included],
+        [m['pricing.row_keys'](), included, included, included],
+        [m['pricing.row_export'](), soon, soon, soon],
+      ],
+    },
   ]
 }
 
-const RANK = { free: 0, plus: 1, ultra: 2 } as const
+/** A plan below the visitor's own has nothing to offer them: it says so in words. */
+function PartOf({ tier, mine }: { tier: Tier; mine: Tier }) {
+  return (
+    <p className="flex min-h-target items-center text-body text-pretty text-muted-foreground">
+      {m['pricing.part_of']({ plan: TIER_NAME[tier](), mine: TIER_NAME[mine]() })}
+    </p>
+  )
+}
 
 /**
- * A paid tile's action: buy it (the filled control when it is the next plan up from the
- * visitor's), manage it when it is theirs, or say it is part of the plan they have.
+ * A paid card's action, a filled pill like every card's: buy it, manage it when it is theirs, or
+ * (in words) say it is part of the plan they have.
  */
 function PaidAction({
   me,
@@ -106,11 +167,8 @@ function PaidAction({
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const mine = RANK[tierOfMe(me)]
-  const variant = RANK[tier] === mine + 1 ? 'primary' : 'outline'
   const cta = tier === 'ultra' ? m['pricing.ultra_cta']() : m['pricing.plus_cta']()
-  if (mine > RANK[tier]) {
-    return <p className="text-body text-muted-foreground">{m['pricing.in_ultra']()}</p>
-  }
+  if (mine > RANK[tier]) return <PartOf tier={tier} mine={tierOfMe(me)} />
   const buy = async () => {
     setPending(true)
     setFailed(false)
@@ -125,27 +183,46 @@ function PaidAction({
   return (
     <>
       {!me ? (
-        <Link
-          to="/auth/sign-in"
-          search={{ next: '/pricing' }}
-          className={buttonVariants({ variant, size: 'lg', block: true })}
-        >
+        <Link to="/auth/sign-in" search={{ next: '/pricing' }} className={ACTION}>
           {cta}
         </Link>
       ) : mine === RANK[tier] ? (
-        <Link to="/settings/plan" className={buttonVariants({ size: 'lg', block: true })}>
+        <Link to="/settings/plan" className={ACTION}>
           {m['pricing.manage']()}
         </Link>
       ) : (
-        <Button variant={variant} size="lg" block loading={pending} onClick={buy}>
+        <Button
+          variant="primary"
+          size="lg"
+          block
+          className={NARROW}
+          loading={pending}
+          onClick={buy}
+        >
           {cta}
         </Button>
       )}
       {failed && <InlineError title={m['billing.action_failed']()} />}
-      <p className="text-body-sm text-pretty text-muted-foreground">
-        {mine === RANK.plus && tier === 'ultra'
-          ? m['billing.upgrade_note']()
-          : m['pricing.cancel_note']()}
+    </>
+  )
+}
+
+/** What a paid plan's price says under it: how to stop it, or how it replaces the visitor's own. */
+function paidNote(me: MeData | null, tier: PaidTierName): string | undefined {
+  const mine = RANK[tierOfMe(me)]
+  if (mine > RANK[tier]) return undefined
+  return mine === RANK.plus && tier === 'ultra'
+    ? m['billing.upgrade_note']()
+    : m['pricing.cancel_note']()
+}
+
+/** The page's title and the sentence under it. */
+function Title() {
+  return (
+    <>
+      <h1 className="text-show text-balance">{m['pricing.title']()}</h1>
+      <p className="max-w-[46ch] text-deck text-pretty text-muted-foreground">
+        {m['pricing.intro']()}
       </p>
     </>
   )
@@ -153,8 +230,9 @@ function PaidAction({
 
 /**
  * Pricing before the prices arrive, or when they could not be loaded: the page's title, then what
- * happened, that every practice tool is free anyway, and the ways on (try again, or the example
- * song), so a failed request never drops the visitor out of the marketing pages.
+ * happened (the sentence under the title already says every practice tool is free), and the ways
+ * on (try again, or the example song), so a failed request never drops the visitor out of the
+ * marketing pages.
  */
 export function PricingUnavailable({
   signedIn,
@@ -166,17 +244,12 @@ export function PricingUnavailable({
   onRetry: () => void
 }) {
   return (
-    <div className="stage-ground bg-background">
-      <div className={cn(GRID, OPENING, 'pb-24')}>
-        <Statement
-          as="h1"
-          size="headline"
-          claim={`${m['pricing.title']()}.`}
-          className="max-w-[14ch]"
-        />
+    <Page>
+      <div className={cn(SITE, OPENING, 'pb-24 sm:pb-32 lg:pb-40')}>
+        <Title />
         {failed && (
           <InlineError
-            className="w-full max-w-2xl text-left"
+            className="w-fit max-w-full text-left"
             title={m['plan.prices_failed']()}
             description={m['pricing.failed_body']()}
             actions={
@@ -194,26 +267,32 @@ export function PricingUnavailable({
           />
         )}
       </div>
-    </div>
+    </Page>
   )
 }
 
-/** Monthly or yearly, as one two-way switch (radio buttons): the chosen half is filled with ink. */
+/**
+ * Monthly or yearly, as one choice of two (radio buttons) in the system's way (26 §12.1): pills
+ * side by side with no track, the chosen one carrying the 1.5 px ink edge and ink words. The fill
+ * is left to the cards' actions.
+ */
 function IntervalSwitch({
   value,
   onChange,
+  className,
 }: {
   value: Interval
   onChange: (interval: Interval) => void
+  className?: string
 }) {
   const name = useId()
   return (
-    <fieldset className="flex w-fit rounded-full border border-border bg-background p-1">
+    <fieldset className={cn('flex w-fit gap-1', className)}>
       <legend className="sr-only">{m['plan.interval']()}</legend>
       {(['month', 'year'] as const).map((interval) => (
         <label
           key={interval}
-          className="relative inline-flex min-h-target-min cursor-pointer items-center rounded-full px-3.5 text-label-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+          className="relative inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-label text-muted-foreground inset-ring inset-ring-transparent transition-colors duration-(--duration-fast) ease-standard hover:text-foreground has-checked:text-foreground has-checked:inset-ring-[1.5px] has-checked:inset-ring-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
         >
           <input
             type="radio"
@@ -231,71 +310,195 @@ function IntervalSwitch({
 }
 
 /**
- * One plan's tile: name, price, what it is for and what it gives, then its action. Side by side
- * the three tiles share their four rows, so the prices, the lists and the actions start on the
- * same lines whatever wraps in one of them.
+ * One plan's card, in the same order on all three: its mark, name and who it is for; its price
+ * and one line under it; its action; then what it gives, after "Everything in …, plus:" on a paid
+ * plan. Side by side the cards share these four rows, so each starts on the same line whatever
+ * wraps in one of them. `order` is its place in the page's arrival.
  */
-function PlanTile({
-  title,
+function PlanCard({
+  tier,
   current,
   price,
   per,
+  note,
   lead,
   action,
+  builds,
   points,
+  order,
 }: {
-  title: string
+  tier: Tier
   current: boolean
   price: string
   per?: string
+  note?: string | undefined
   lead: string
   action: React.ReactNode
+  builds?: Tier
   points: string[]
+  order: number
 }) {
   const id = useId()
   return (
     <section
       aria-labelledby={id}
+      style={{ '--i': order } as React.CSSProperties}
       className={cn(
-        TILE,
-        'flex flex-col gap-6 bg-panel p-7 sm:p-10 lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:p-8',
+        CARD,
+        'arrive flex flex-col gap-7 p-6 md:row-span-4 md:grid md:grid-rows-subgrid md:gap-7 md:p-5 lg:p-8',
       )}
     >
-      <h2 id={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-heading">
-        {title}
-        {current && <Status kind="ready">{m['billing.current_plan']()}</Status>}
-      </h2>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-5">
+        <TierMark tier={tier} />
+        <div className="flex flex-col gap-2">
+          <h2 id={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-scene">
+            {TIER_NAME[tier]()}
+            {current && (
+              <Status kind="ready" className="tracking-normal">
+                {m['billing.current_plan']()}
+              </Status>
+            )}
+          </h2>
+          <p className="max-w-[36ch] text-lead text-pretty text-muted-foreground">{lead}</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          {/* Keyed by the price, so it rises in again when the interval changes. */}
-          <span key={price} className="animate-rise-in text-statement tabular-nums">
+          {/* Keyed by the price, so it rises in again when the period changes. */}
+          <span key={price} className="animate-rise-in text-scene tabular-nums">
             {price}
           </span>
           {per && <span className="text-body text-muted-foreground">{per}</span>}
         </p>
-        <p className="max-w-[36ch] text-intro text-pretty text-muted-foreground">{lead}</p>
+        {note && <p className="text-body-sm text-pretty text-muted-foreground">{note}</p>}
       </div>
-      <ul className="flex flex-col gap-3">
-        {points.map((point) => (
-          <li key={point} className="flex gap-3 text-body">
-            <CheckIcon aria-hidden strokeWidth={1.8} className="mt-0.5 size-4.5 shrink-0" />
-            {point}
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-col gap-3 pt-2">{action}</div>
+      <div className="flex flex-col gap-3">{action}</div>
+      <div className="flex flex-col gap-4 border-t border-border-strong pt-6">
+        {builds && (
+          <p className="text-label">{m['pricing.everything_in']({ plan: TIER_NAME[builds]() })}</p>
+        )}
+        <ul className="flex flex-col divide-y divide-border">
+          {points.map((point) => (
+            <li
+              key={point}
+              className="py-3 text-body text-pretty text-muted-foreground first:pt-0 last:pb-0"
+            >
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
 
+/** The four bars the Lite picture shows: the example riff's loop. */
+const LITE_BARS = [5, 6, 7, 8]
+const BEATS = [0, 1, 2, 3]
+
+/** What a Lite analysis finds: the whole song's bars, and the chord over each. */
+function LitePicture() {
+  return (
+    <Still label={m['pricing.kind_lite_alt']()} className={cn(SHEET, 'mx-auto w-full max-w-md')}>
+      <div className="grid grid-cols-4 divide-x divide-border px-1 py-6 sm:px-3">
+        {LITE_BARS.map((bar) => (
+          <div key={bar} className="flex min-w-0 flex-col gap-3 px-2 sm:px-3">
+            <span className="flex items-center justify-between gap-1">
+              <ChordChip
+                label={chordOf(bar)}
+                confidence={chordUnsure(bar) ? 'low' : 'high'}
+                className="min-w-0 justify-start bg-transparent px-1"
+              />
+              <span className="text-caption text-faint-foreground tabular-nums">{bar}</span>
+            </span>
+            <Peaks
+              bins={16}
+              shape={(i) => SHAPES.mix(i + bar * 16)}
+              className="h-16 fill-waveform-peak"
+            />
+            <span aria-hidden className="flex justify-between px-0.5">
+              {BEATS.map((beat) => (
+                <span
+                  key={beat}
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    beat === 0 ? 'bg-foreground' : 'bg-border-strong',
+                  )}
+                />
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Still>
+  )
+}
+
+/** What a full analysis adds: the part on its own track, and its tab. */
+function FullPicture() {
+  return (
+    <Still label={m['pricing.kind_full_alt']()} className={cn(SHEET, 'mx-auto w-full max-w-md')}>
+      <div className="flex flex-col gap-3 px-1 py-5 sm:px-4">
+        <div className="flex items-center gap-3 px-3">
+          <span aria-hidden className="h-8 w-1 shrink-0 rounded-full bg-stem-guitar" />
+          <span className="flex shrink-0 flex-col">
+            <span className="text-label">{m['instrument.guitar']()}</span>
+            <span className="text-caption text-muted-foreground">{m['mixer.your_part']()}</span>
+          </span>
+          <Peaks bins={48} shape={SHAPES.guitar} className="h-8 fill-stem-guitar" />
+        </div>
+        <TabStill bars={{ from: 5, to: 6 }} loop={false} playhead={null} />
+      </div>
+    </Still>
+  )
+}
+
+/** One kind of analysis: its picture on a plate, its name, what it does, and who gets how many. */
+function Kind({
+  plate,
+  name,
+  body,
+  plans,
+  order,
+  children,
+}: {
+  plate: Plate
+  name: string
+  body: string
+  plans: string
+  order: number
+  children: React.ReactNode
+}) {
+  return (
+    <Reveal
+      as="article"
+      order={order}
+      className="grid min-w-0 gap-6 lg:row-span-2 lg:grid-rows-subgrid"
+    >
+      {/* The two plates are one height; the shorter picture stands in the middle of its own. */}
+      <Stage plate={plate} className="grid px-2 py-8 sm:px-10 sm:py-12">
+        <div className="flex h-full flex-col items-center gap-5">
+          <ExampleTag />
+          <div className="my-auto w-full">{children}</div>
+        </div>
+      </Stage>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h3 className="text-scene">{name}</h3>
+        <p className="max-w-[48ch] text-lead text-balance text-muted-foreground">{body}</p>
+        <p className="max-w-[48ch] pt-1 text-body text-balance">{plans}</p>
+      </div>
+    </Reveal>
+  )
+}
+
 /**
- * A comparison cell: a check for "Included" (the word is there for a screen reader), a dash and
- * the words for "Coming soon", or the value.
+ * A comparison cell: the cards' check for "Included" (the word is there for a screen reader), a
+ * dash and the words for "Coming soon", or the value.
  */
 function Cell({ value }: { value: string }) {
   if (value === m['pricing.included']()) {
     return (
-      <span className="inline-flex items-center gap-2">
+      <span className="inline-flex align-middle text-foreground">
         <CheckIcon aria-hidden strokeWidth={1.8} className="size-4.5" />
         <span className="sr-only">{value}</span>
       </span>
@@ -312,14 +515,20 @@ function Cell({ value }: { value: string }) {
   return <>{value}</>
 }
 
-const FAQ = [
-  { q: () => m['pricing.faq_demo_q'](), a: () => m['pricing.faq_demo_a']() },
-  { q: () => m['pricing.faq_kinds_q'](), a: () => m['pricing.faq_kinds_a']() },
-  { q: () => m['pricing.faq_failed_q'](), a: () => m['pricing.faq_failed_a']() },
-  { q: () => m['pricing.faq_unlimited_q'](), a: () => m['pricing.faq_unlimited_a']() },
-  { q: () => m['pricing.faq_upgrade_q'](), a: () => m['pricing.faq_upgrade_a']() },
-  { q: () => m['pricing.faq_cancel_q'](), a: () => m['pricing.faq_cancel_a']() },
-  { q: () => m['pricing.faq_free_q'](), a: () => m['pricing.faq_free_a']() },
+const COUNT = new Intl.NumberFormat('en-US')
+
+/** The questions before paying; the fair-use bound is the plans' own (23 §7). */
+const faq = ({ allowances }: Plans) => [
+  { q: m['pricing.faq_demo_q'](), a: m['pricing.faq_demo_a']() },
+  { q: m['pricing.faq_kinds_q'](), a: m['pricing.faq_kinds_a']() },
+  { q: m['pricing.faq_failed_q'](), a: m['pricing.faq_failed_a']() },
+  {
+    q: m['pricing.faq_unlimited_q'](),
+    a: m['pricing.faq_unlimited_a']({ count: COUNT.format(allowances.ultra_fair_use) }),
+  },
+  { q: m['pricing.faq_upgrade_q'](), a: m['pricing.faq_upgrade_a']() },
+  { q: m['pricing.faq_cancel_q'](), a: m['pricing.faq_cancel_a']() },
+  { q: m['pricing.faq_free_q'](), a: m['pricing.faq_free_a']() },
 ]
 
 export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) {
@@ -327,60 +536,75 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
   const mine = me === null ? undefined : tierOfMe(me)
   const priced = (tier: PaidTierName): Plan | undefined =>
     plansOf(plans.plans, tier).find((p) => p.interval === interval)
-  const price = (plan: Plan | undefined) =>
-    plan ? formatPrice(plan.price_minor, plan.currency) : ''
+  const price = (tier: PaidTierName) => {
+    const plan = priced(tier)
+    return plan ? formatPrice(plan.price_minor, plan.currency) : ''
+  }
   const per = interval === 'year' ? m['pricing.per_year_suffix']() : m['pricing.per_month_suffix']()
+  const heads: { tier: Tier; price: string; per: string }[] = [
+    { tier: 'free', price: m['pricing.free_price'](), per: '' },
+    { tier: 'plus', price: price('plus'), per },
+    { tier: 'ultra', price: price('ultra'), per },
+  ]
+
+  const fairUse = m['pricing.fair_use']({
+    plus: COUNT.format(plans.allowances.plus_lite_fair_use),
+    ultra: COUNT.format(plans.allowances.ultra_fair_use),
+  })
 
   useEffect(() => {
     if (me?.plan === 'free') analytics.track('paywall_viewed', { trigger: 'pricing' })
   }, [me?.plan])
 
   return (
-    <div className="stage-ground bg-background">
-      <header className={cn(GRID, OPENING)}>
-        <Statement
-          as="h1"
-          size="headline"
-          claim={`${m['pricing.title']()}.`}
-          className="max-w-[14ch]"
-        />
-        <p className="max-w-[44ch] text-intro text-balance text-muted-foreground">
-          {m['pricing.lead']()}
-        </p>
+    <Page>
+      <header className={cn(SITE, OPENING)}>
+        <Title />
       </header>
 
-      <div className={cn(GRID, 'flex flex-col items-center gap-8 pt-10 pb-24 sm:pb-32 lg:pb-40')}>
-        <IntervalSwitch value={interval} onChange={chooseInterval} />
-        <div className="grid w-full gap-4 lg:grid-cols-3 lg:gap-5">
-          <PlanTile
-            title={m['pricing.free_name']()}
+      <div
+        className={cn(
+          SITE,
+          'flex flex-col items-center gap-10 pt-10 pb-24 sm:pt-12 sm:pb-32 lg:pb-40',
+        )}
+      >
+        <IntervalSwitch value={interval} onChange={chooseInterval} className="arrive" />
+        <div className="grid w-full gap-4 md:grid-cols-3 md:gap-3 lg:gap-5">
+          <PlanCard
+            tier="free"
+            order={1}
             current={mine === 'free'}
             price={m['pricing.free_price']()}
-            per={m['pricing.free_price_note']()}
+            note={m['pricing.free_price_note']()}
             lead={m['pricing.free_lead']()}
             points={[
-              m['pricing.free_point_welcome'](),
+              m['pricing.free_point_welcome']({ count: String(plans.allowances.welcome) }),
               m['pricing.free_point_lite']({ count: String(plans.allowances.free_lite_per_month) }),
               m['pricing.free_point_tools'](),
             ]}
             action={
-              me ? (
-                <Link to="/library" className={buttonVariants({ size: 'lg', block: true })}>
+              mine && mine !== 'free' ? (
+                <PartOf tier="free" mine={mine} />
+              ) : me ? (
+                <Link to="/library" className={ACTION}>
                   {m['system.go_library']()}
                 </Link>
               ) : (
-                <Link to="/start" className={buttonVariants({ size: 'lg', block: true })}>
+                <Link to="/start" className={ACTION}>
                   {m['home.cta_example']()}
                 </Link>
               )
             }
           />
-          <PlanTile
-            title={m['pricing.plus_name']()}
+          <PlanCard
+            tier="plus"
+            order={2}
             current={mine === 'plus'}
-            price={price(priced('plus'))}
+            price={price('plus')}
             per={per}
+            note={paidNote(me, 'plus')}
             lead={m['pricing.plus_lead']()}
+            builds="free"
             points={[
               m['pricing.plus_point_full']({
                 count: String(plans.allowances.plus_full_per_period),
@@ -391,12 +615,15 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
             ]}
             action={<PaidAction me={me} tier="plus" interval={interval} />}
           />
-          <PlanTile
-            title={m['pricing.ultra_name']()}
+          <PlanCard
+            tier="ultra"
+            order={3}
             current={mine === 'ultra'}
-            price={price(priced('ultra'))}
+            price={price('ultra')}
             per={per}
+            note={paidNote(me, 'ultra')}
             lead={m['pricing.ultra_lead']()}
+            builds="plus"
             points={[
               m['pricing.ultra_point_unlimited'](),
               m['pricing.ultra_point_instruments'](),
@@ -406,52 +633,116 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
             action={<PaidAction me={me} tier="ultra" interval={interval} />}
           />
         </div>
+        <div
+          style={{ '--i': 4 } as React.CSSProperties}
+          className="arrive flex max-w-[64ch] flex-col gap-2 text-center text-body-sm text-pretty text-muted-foreground"
+        >
+          <p>{fairUse}</p>
+          <p>{m['pricing.fine_print']()}</p>
+        </div>
       </div>
 
-      <section aria-labelledby="compare" className="bg-panel py-24 sm:py-32 lg:py-40">
-        <div className={cn(GRID, 'flex flex-col items-center gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement
-              id="compare"
-              stacked
-              claim={`${m['pricing.compare']()}.`}
-              tail={m['pricing.compare_tail']()}
-            />
-          </Reveal>
-          <Reveal order={1} className="w-full max-w-240">
-            <table className="w-full border-separate border-spacing-0 text-left text-body-sm sm:text-body">
-              <thead>
-                <tr className="text-title">
-                  <th scope="col" className={cn(HEAD, 'pr-3')}>
-                    <span className="sr-only">{m['pricing.feature']()}</span>
+      <Band labelledBy="kinds" ground="alt" className="flex flex-col gap-12 sm:gap-16">
+        <Head id="kinds" title={m['pricing.kinds_title']()} body={m['pricing.kinds_body']()} />
+        <div className="grid gap-x-6 gap-y-12 lg:grid-cols-2">
+          <Kind
+            plate="sand"
+            order={0}
+            name={m['pricing.kind_lite_name']()}
+            body={m['pricing.kind_lite_body']()}
+            plans={m['pricing.kind_lite_plans']({
+              count: String(plans.allowances.free_lite_per_month),
+            })}
+          >
+            <LitePicture />
+          </Kind>
+          <Kind
+            plate="teal"
+            order={1}
+            name={m['pricing.kind_full_name']()}
+            body={m['pricing.kind_full_body']()}
+            plans={m['pricing.kind_full_plans']({
+              welcome: String(plans.allowances.welcome),
+              count: String(plans.allowances.plus_full_per_period),
+            })}
+          >
+            <FullPicture />
+          </Kind>
+        </div>
+        <Reveal order={2} className="flex justify-center">
+          <p className="max-w-[64ch] text-center text-body-sm text-pretty text-muted-foreground">
+            {fairUse}
+          </p>
+        </Reveal>
+      </Band>
+
+      <Band labelledBy="compare" className="flex flex-col items-center gap-10 sm:gap-12">
+        <Head id="compare" title={m['pricing.compare']()} body={m['pricing.compare_tail']()} />
+        <Reveal order={1} className="w-full max-w-240">
+          {/* Below 640 px a row is a grid (its name on a line of its own, the three values under
+              it), so the table's parts say their roles: a display other than the table's own
+              can drop them. */}
+          {/* biome-ignore-start lint/a11y/noRedundantRoles: the rows are grids below 640 px, see above */}
+          <table
+            role="table"
+            className="w-full border-separate border-spacing-0 text-left text-body-sm max-sm:block sm:text-body"
+          >
+            <thead
+              role="rowgroup"
+              className="max-sm:sticky max-sm:top-16 max-sm:z-(--z-sticky) max-sm:block"
+            >
+              <tr role="row" className="max-sm:grid max-sm:grid-cols-3">
+                <th role="columnheader" scope="col" className={cn(HEAD, 'pr-3 max-sm:sr-only')}>
+                  <span className="sr-only">{m['pricing.feature']()}</span>
+                </th>
+                {heads.map((head) => (
+                  <th
+                    key={head.tier}
+                    role="columnheader"
+                    scope="col"
+                    className={cn(HEAD, 'px-1.5 text-center sm:w-32 sm:px-2 md:w-44')}
+                  >
+                    <span className="block text-title">{TIER_NAME[head.tier]()}</span>
+                    <span className="block text-caption font-normal text-muted-foreground tabular-nums max-sm:hidden">
+                      {head.per ? `${head.price} ${head.per}` : head.price}
+                    </span>
                   </th>
-                  {[
-                    m['pricing.free_name'](),
-                    m['pricing.plus_name'](),
-                    m['pricing.ultra_name'](),
-                  ].map((name) => (
-                    <th
-                      key={name}
-                      scope="col"
-                      className={cn(HEAD, 'w-20 px-1.5 text-center sm:w-32 sm:px-2 md:w-44')}
-                    >
-                      {name}
-                    </th>
-                  ))}
+                ))}
+              </tr>
+            </thead>
+            {compareGroups(plans).map((group) => (
+              <tbody key={group.name} role="rowgroup" className="max-sm:block">
+                <tr role="row" className="max-sm:block">
+                  {/* biome-ignore lint/a11y/useSemanticElements: it heads a group of rows, and says its role because its row is a block below 640 px */}
+                  <th
+                    role="rowheader"
+                    scope="rowgroup"
+                    colSpan={4}
+                    className="border-b border-border pt-10 pb-3 text-label text-muted-foreground max-sm:block"
+                  >
+                    {group.name}
+                  </th>
                 </tr>
-              </thead>
-              <tbody>
-                {compareRows(plans).map(([feature, free, plus, ultra]) => (
+                {group.rows.map(([feature, free, plus, ultra]) => (
                   <tr
                     key={feature}
-                    className="align-top transition-colors duration-(--duration-base) ease-standard hover:bg-hover hover:transition-none *:border-b *:border-border"
+                    role="row"
+                    className="align-middle max-sm:grid max-sm:grid-cols-3 max-sm:border-b max-sm:border-border sm:*:border-b sm:*:border-border"
                   >
-                    <th scope="row" className="py-4 pr-3 font-normal">
+                    <th
+                      role="rowheader"
+                      scope="row"
+                      className="py-4 pr-3 font-normal max-sm:col-span-3 max-sm:pr-0 max-sm:pb-1"
+                    >
                       {feature}
                     </th>
                     {[free, plus, ultra].every((value) => value === m['pricing.coming_soon']()) ? (
                       // No plan has it yet: said once, across all three.
-                      <td colSpan={3} className="px-2 py-4 text-center">
+                      <td
+                        role="cell"
+                        colSpan={3}
+                        className="px-2 py-4 text-center max-sm:col-span-3 max-sm:pt-1"
+                      >
                         <Cell value={free} />
                       </td>
                     ) : (
@@ -462,7 +753,11 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
                           ['ultra', ultra],
                         ] as const
                       ).map(([column, value]) => (
-                        <td key={column} className="px-1.5 py-4 text-center text-pretty sm:px-2">
+                        <td
+                          key={column}
+                          role="cell"
+                          className="px-1.5 py-4 text-center text-pretty text-muted-foreground max-sm:pt-1 sm:px-2 sm:text-foreground"
+                        >
                           <Cell value={value} />
                         </td>
                       ))
@@ -470,21 +765,27 @@ export function PricingPage({ me, plans }: { me: MeData | null; plans: Plans }) 
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </Reveal>
-        </div>
-      </section>
+            ))}
+          </table>
+          {/* biome-ignore-end lint/a11y/noRedundantRoles: the rows are grids below 640 px, see above */}
+          <p className="pt-6 text-center text-body-sm text-pretty text-muted-foreground">
+            {fairUse}
+          </p>
+        </Reveal>
+      </Band>
 
-      <section aria-labelledby="questions" className="py-24 sm:py-32 lg:py-40">
-        <div className={cn(GRID, 'flex flex-col items-center gap-12 sm:gap-16')}>
-          <Reveal className="text-center">
-            <Statement id="questions" claim={m['pricing.faq_title']()} />
-          </Reveal>
-          <Reveal as="div" order={1} className="w-full max-w-200">
-            <Questions items={FAQ.map(({ q, a }) => ({ q: q(), a: a() }))} />
-          </Reveal>
-        </div>
-      </section>
-    </div>
+      <Asked
+        id="questions"
+        ground="alt"
+        title={m['pricing.faq_title']()}
+        body={m['pricing.faq_tail']()}
+        items={faq(plans)}
+      >
+        <Link to="/help" className={ARROW_LINK}>
+          {m['instruments.close_help']()}
+          <LinkArrow />
+        </Link>
+      </Asked>
+    </Page>
   )
 }

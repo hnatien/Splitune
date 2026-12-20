@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { contrastRatio, sameColour, tokenColour } from '@/ui/fixtures'
 import { AppStory } from '../../../.storybook/app.tsx'
-import { GRID } from '../marketing/page-kit'
+import { SITE } from '../marketing/page-kit'
 import {
   DAYLIGHT,
   DESKTOP,
@@ -35,7 +35,7 @@ const marketing =
   () => (
     <AppStory path={path}>
       <MarketingShell signedIn={signedIn} contact={contact}>
-        <p className={`${GRID} py-8`}>Page content</p>
+        <p className={`${SITE} min-h-[200vh] py-8`}>Page content</p>
       </MarketingShell>
     </AppStory>
   )
@@ -50,8 +50,8 @@ async function expectCurrent(link: HTMLElement) {
   await expect(contrastRatio(ink, tokenColour('--background', link))).toBeGreaterThanOrEqual(3)
 }
 
-/** The bar and the footer at `lg` and up; from `xl` the page links are centred in the bar. */
-const playBar = async (canvasElement: HTMLElement, { centred = true } = {}) => {
+/** The bar and the footer at `lg` and up: the page links stand beside the wordmark. */
+const playBar = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   const bar = within(await canvas.findByRole('banner'))
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
@@ -72,19 +72,14 @@ const playBar = async (canvasElement: HTMLElement, { centred = true } = {}) => {
   await expect(others).toHaveLength(0)
   await expect(wayIn).toHaveAccessibleName('Try an example song')
   await expect(wayIn).toHaveAttribute('href', '/start')
-  // The bar stays at the top of the window, on the page's grid so the wordmark shares the
-  // content's left edge.
+  // The bar stays at the top of the window, on the site's column so the wordmark shares the
+  // content's leading edge.
   await expect(getComputedStyle(banner).position).toBe('sticky')
   const shell = banner.parentElement as HTMLElement
   await expect(
     banner.getBoundingClientRect().top - shell.getBoundingClientRect().top,
   ).toBeLessThanOrEqual(1)
-  await expect(Math.round(banner.getBoundingClientRect().height)).toBe(53)
-  await expect(getComputedStyle(banner).backdropFilter).toMatch(/blur\(/)
-  await expect(
-    sameColour(getComputedStyle(banner).borderBottomColor, tokenColour('--border', banner)),
-  ).toBe(true)
-  const row = (wayIn as HTMLElement).parentElement as HTMLElement
+  await expect(Math.round(banner.getBoundingClientRect().height)).toBe(64)
   const home = bar.getByRole('link', { name: 'Splitune home' })
   const content = canvas.getByText('Page content')
   await expect(
@@ -94,11 +89,30 @@ const playBar = async (canvasElement: HTMLElement, { centred = true } = {}) => {
           Number.parseFloat(getComputedStyle(content).paddingLeft)),
     ),
   ).toBeLessThanOrEqual(1)
-  if (centred) {
-    const middle = row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2
-    const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
-    await expect(Math.abs(links.left + links.width / 2 - middle)).toBeLessThanOrEqual(1)
-  }
+  const links = canvas.getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
+  await expect(links.left - home.getBoundingClientRect().right).toBeGreaterThanOrEqual(16)
+  await expect(
+    bar.getByRole('link', { name: 'Sign in' }).getBoundingClientRect().left - links.right,
+  ).toBeGreaterThanOrEqual(16)
+  // At the top of the page the bar is clear over the page's ground; once the page moves it takes
+  // its frosted surface and its hairline, by opacity alone.
+  // The blur is the banner's own: it names a view transition, and nothing inside such an element
+  // can blur the page behind it.
+  const surface = banner.querySelector('[data-slot=bar-surface]') as HTMLElement
+  await expect(getComputedStyle(banner).backdropFilter).toMatch(/blur\(/)
+  await expect(getComputedStyle(banner).viewTransitionName).toBe('app-header')
+  await expect(getComputedStyle(surface).backdropFilter).toBe('none')
+  await expect(getComputedStyle(surface).transitionProperty).toBe('opacity')
+  await expect(
+    sameColour(getComputedStyle(surface).borderBottomColor, tokenColour('--border', banner)),
+  ).toBe(true)
+  await expect(getComputedStyle(surface).opacity).toBe('0')
+  const view = canvasElement.ownerDocument.defaultView as Window
+  view.scrollTo(0, 400)
+  await waitFor(() => expect(banner).toHaveAttribute('data-moved'))
+  await waitFor(() => expect(getComputedStyle(surface).opacity).toBe('1'))
+  view.scrollTo(0, 0)
+  await waitFor(() => expect(banner).not.toHaveAttribute('data-moved'))
   await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()
   await expectFooter(canvasElement)
   await noSidewaysScroll(canvasElement)
@@ -149,21 +163,19 @@ export const MarketingWithoutContactDaylight: Story = {
   globals: { ...DESKTOP, ...DAYLIGHT },
 }
 /**
- * At 1024, the narrowest width with the full bar, five centred links would reach under Sign in:
- * they stand in the row beside it instead, one run of links that ends at the way in, clear of
- * the wordmark, each link whole and none over another.
+ * At 1024, the narrowest width with the full bar, the bar is one run: the wordmark, the five
+ * links, Sign in and the way in, each whole, on one line and none over another.
  */
 export const MarketingLaptop: Story = {
   render: marketing(false),
   globals: LAPTOP,
   play: async ({ canvasElement }) => {
-    await playBar(canvasElement, { centred: false })
+    await playBar(canvasElement)
     const bar = within(canvasElement).getByRole('banner')
     const nav = within(bar).getByRole('navigation', { name: 'Main' })
     const home = within(bar).getByRole('link', { name: 'Splitune home' }).getBoundingClientRect()
     const signIn = within(bar).getByRole('link', { name: 'Sign in' }).getBoundingClientRect()
     const wayIn = within(bar).getByRole('link', { name: 'Try an example song' })
-    await expect(nav.getBoundingClientRect().left - home.right).toBeGreaterThanOrEqual(16)
     const run = [
       ...within(nav)
         .getAllByRole('link')
@@ -178,25 +190,19 @@ export const MarketingLaptop: Story = {
         2,
       )
     }
-    // No name in the bar breaks onto a second line.
     for (const link of within(nav).getAllByRole('link')) {
       await expect(link.getBoundingClientRect().height).toBeLessThanOrEqual(signIn.height)
     }
   },
 }
-/** At 1280 the links are centred again, and clear what is at the bar's ends. */
+export const MarketingLaptopDaylight: Story = {
+  ...MarketingLaptop,
+  globals: { ...LAPTOP, ...DAYLIGHT },
+}
 export const MarketingWide: Story = {
   render: marketing(false),
   globals: WIDE,
-  play: async ({ canvasElement }) => {
-    await playBar(canvasElement)
-    const bar = within(canvasElement).getByRole('banner')
-    const nav = within(bar).getByRole('navigation', { name: 'Main' }).getBoundingClientRect()
-    const home = within(bar).getByRole('link', { name: 'Splitune home' }).getBoundingClientRect()
-    const signIn = within(bar).getByRole('link', { name: 'Sign in' }).getBoundingClientRect()
-    await expect(nav.left - home.right).toBeGreaterThanOrEqual(16)
-    await expect(signIn.left - nav.right).toBeGreaterThanOrEqual(16)
-  },
+  play: ({ canvasElement }) => playBar(canvasElement),
 }
 export const MarketingSignedIn: Story = {
   render: marketing(true, '/how-it-works'),
@@ -212,7 +218,7 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// Below 1024 px four links, Sign in and the way in no longer fit one row, so all but the way in
+// Below 1024 px five links, Sign in and the way in no longer fit one row, so all but the way in
 // go behind Menu.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
@@ -248,6 +254,11 @@ const playPhoneMenu: Play = async ({ canvasElement }) => {
 export const MarketingTablet: Story = {
   render: marketing(false),
   globals: TABLET,
+  play: playPhoneMenu,
+}
+export const MarketingTabletDaylight: Story = {
+  render: marketing(false),
+  globals: { ...TABLET, ...DAYLIGHT },
   play: playPhoneMenu,
 }
 export const MarketingPhoneMenuOpen: Story = {

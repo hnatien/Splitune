@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { EXTRA, PARTS, range, score, setsOf, TOTAL_RECORDINGS, TOTAL_SETS } from './benchmarks-data'
+import {
+  EXTRA,
+  extremes,
+  PARTS,
+  range,
+  score,
+  setsOf,
+  TOTAL_RECORDINGS,
+  TOTAL_SETS,
+  tenths,
+} from './benchmarks-data'
 
 describe('benchmarks data', () => {
   it('holds a share between 0 and 1 for every figure', () => {
@@ -46,5 +56,21 @@ describe('benchmarks data', () => {
       expect(Math.abs((value * 100) % 1) - 0.5, String(value)).not.toBeCloseTo(0, 6)
       expect(score(value)).toBe(Math.round(value * 100))
     }
+  })
+
+  it('backs what the overview says in words', () => {
+    // benchmarks.overview_caption: piano's weakest set is above every other part's weakest,
+    // guitar's sets differ the most (from the amp set to the acoustic one), and both vocal sets are
+    // under every piano, bass and drum set.
+    expect(extremes()).toEqual({ widest: 'guitar', steadiest: 'piano' })
+    expect([setsOf('guitar').at(-1)?.id, setsOf('guitar')[0]?.id]).toEqual(['techs', 'guitarset'])
+    for (const part of ['piano', 'bass', 'drums'] as const) {
+      expect(range('vocals').high, part).toBeLessThan(range(part).low)
+    }
+  })
+
+  it('shows the piano figures on the edge of two whole numbers as the report gives them', () => {
+    const { sure, probably, unsure, staff } = EXTRA.piano
+    expect([sure, probably, unsure, staff].map(tenths)).toEqual(['96.5', '69.5', '40.5', '88.1'])
   })
 })

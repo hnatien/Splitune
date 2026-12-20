@@ -1,3 +1,4 @@
+import { RotateCcwIcon } from 'lucide-react'
 import type * as React from 'react'
 import {
   createContext,
@@ -8,18 +9,22 @@ import {
   useRef,
   useState,
 } from 'react'
+import { m } from '@/lib/i18n'
+import { Button } from '@/ui/button'
 import { useDemoClock } from '../demo-clock'
 import { type Track, toKeyframes } from './track'
 
-// How it works' loops (27 §3.2): each figure plays by itself, over and over, on its own clock. The
-// scroll never sets how far a loop has got; a loop only waits while its figure is off the screen,
-// and goes on from where it was. The figures carry no pause of their own (the owner's choice): the
-// practice controls in the last step hold the page's clock (demo-clock.tsx), and every loop with
-// it. Under reduced motion the loops stay on their finished pictures.
+// How it works' figures in motion (27 §3.2): each plays by itself on its own clock. The scroll
+// never sets how far one has got; it only waits while its figure is off the screen, and goes on
+// from where it was. The page's clock (demo-clock.tsx) holds them all: its Pause stands under the
+// title's picture and in the last step's practice controls. Under reduced motion every figure
+// stays on its finished picture.
 //
-// A loop starts and ends on its finished picture, so its restart is not seen; but a figure is not
-// first seen at its end. Once the page's clock runs, a loop waits at `opens`, where its story
-// begins, so it arrives on screen there and plays forwards from it.
+// A track starts and ends on its finished picture; but a figure is not first seen at its end.
+// Once the page's clock runs, it waits at `opens`, where its story begins, so it arrives on
+// screen there and plays forwards from it. A step's figure plays `once` (the way claude.com's
+// scenes do): its story runs to the finished picture and rests there, and `Replay` tells it
+// again. Only the title's tape goes round and round, as a looping film does.
 //
 // The elements that move are `Move`s inside a `Loop`. Their animations are made together, run for
 // the same time and are set to the same instant on every frame, so they cannot drift apart. They
@@ -52,21 +57,29 @@ function useInView(host: RefObject<Element | null>): boolean {
   return inView
 }
 
+/** How long a `once` story waits at its start after it comes on screen: its stage's arrival. */
+const LEAD_MS = 700
+
 type Register = (element: Element, track: Track) => () => void
 const LoopContext = createContext<Register | null>(null)
+/** Tells a `once` story again from its start; null where there is nothing to replay. */
+const ReplayContext = createContext<(() => void) | null>(null)
 
 /**
  * Runs the `Move`s inside it round a loop of `seconds`, while it is on screen and not paused, the
- * first time from `opens` (seconds).
+ * first time from `opens` (seconds). With `once` it stops when it reaches the end, on its finished
+ * picture, until a `Replay` inside it is pressed.
  */
 export function Loop({
   seconds,
   opens = 0,
+  once = false,
   className,
   children,
 }: {
   seconds: number
   opens?: number
+  once?: boolean
   className?: string | undefined
   children: React.ReactNode
 }) {
@@ -75,7 +88,10 @@ export function Loop({
   const animations = useRef<Animation[]>([])
   const cued = useRef(false)
   const { playing } = useDemoClock()
-  const running = useInView(host) && playing
+  // A `once` story that has been told, and how many times it has been asked for again.
+  const [done, setDone] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const running = useInView(host) && playing && !done
 
   const register = useCallback<Register>((element, track) => {
     tracks.current.set(element, track)
@@ -109,27 +125,69 @@ export function Loop({
     for (const animation of animations.current) animation.currentTime = opens * 1000
   }, [playing, opens])
 
-  // Goes on from where the loop was when it last waited.
+  // Goes on from where the loop was when it last waited (or was last asked for again: `turn`).
   useEffect(() => {
     if (!running) return
     const at = animations.current[0]?.currentTime
-    const start = performance.now() - (typeof at === 'number' ? at : 0)
+    const from = typeof at === 'number' ? at : 0
+    // A story that has not begun waits a beat at its start, so its stage has arrived on the page
+    // (reveal.tsx) before anything in it moves; told again, it starts at once.
+    const lead = once && turn === 0 && from === opens * 1000 ? LEAD_MS : 0
+    const start = performance.now() + lead
     const length = seconds * 1000
     let frame = 0
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick)
       // A frame's time can come from just before the start.
-      const time = Math.max(0, now - start) % length
-      for (const animation of animations.current) animation.currentTime = time
+      const elapsed = from + Math.max(0, now - start)
+      if (once && elapsed >= length) {
+        // The end of the track is its finished picture, which is also where it starts.
+        for (const animation of animations.current) animation.currentTime = 0
+        setDone(true)
+        return
+      }
+      frame = requestAnimationFrame(tick)
+      for (const animation of animations.current) animation.currentTime = elapsed % length
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [running, seconds])
+  }, [running, seconds, opens, once, turn])
+
+  const replay = useCallback(() => {
+    for (const animation of animations.current) animation.currentTime = opens * 1000
+    setDone(false)
+    setTurn((n) => n + 1)
+  }, [opens])
 
   return (
-    <div ref={host} data-slot="loop" data-running={running} className={className}>
-      <LoopContext.Provider value={register}>{children}</LoopContext.Provider>
+    <div
+      ref={host}
+      data-slot="loop"
+      data-running={running}
+      data-done={once ? done : undefined}
+      className={className}
+    >
+      <LoopContext.Provider value={register}>
+        <ReplayContext.Provider value={once && playing ? replay : null}>
+          {children}
+        </ReplayContext.Provider>
+      </LoopContext.Provider>
     </div>
+  )
+}
+
+/**
+ * Tells the figure's story again. It is there whenever the story can play (a `once` loop, the
+ * page's clock running), so it never leaves from under the focus; with motion reduced or the
+ * page paused there is nothing to replay, and it is not drawn.
+ */
+export function Replay({ className }: { className?: string }) {
+  const replay = useContext(ReplayContext)
+  if (!replay) return null
+  return (
+    <Button variant="quiet" size="sm" onClick={replay} className={className}>
+      <RotateCcwIcon aria-hidden />
+      {m['how.replay']()}
+    </Button>
   )
 }
 

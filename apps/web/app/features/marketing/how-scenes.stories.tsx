@@ -94,11 +94,16 @@ export const SongTapePhone: Story = {
   play: playTape,
 }
 
-// The three ways in are always named; the song's title comes back once the file has opened out.
+// The three ways in are always named; the story opens on the empty drop zone, and the song's
+// title comes back once the file has opened out.
 const playBring = playLoop([
-  { at: 0, shows: ['File', 'Link', 'Recording', 'Riff in A minor', '3:12'] },
-  { at: 2, shows: ['File', 'Link', 'Recording'], not: ['Riff in A minor'] },
-  { at: 4, shows: ['Riff in A minor', '3:12'] },
+  {
+    at: 0,
+    shows: ['File', 'Link', 'Recording', 'Riff in A minor', '3:12'],
+    not: ['Drop a song here'],
+  },
+  { at: 2, shows: ['File', 'Link', 'Recording', 'Drop a song here'], not: ['Riff in A minor'] },
+  { at: 4.6, shows: ['Riff in A minor', '3:12'], not: ['Drop a song here'] },
 ])
 export const Bring: Story = { render: held(BringFigure), globals: STILL, play: playBring }
 export const BringDaylight: Story = {
@@ -113,11 +118,14 @@ export const BringPhone: Story = {
 
 // Every track is named in words beside its hue, and yours is also named as yours.
 const TRACKS = ['Vocals', 'Guitar', 'Your part', 'Bass', 'Piano', 'Drums']
+// The story: the whole song, its five tracks, the band without yours, then yours alone.
+const SAID = ['Your guitar, alone', 'The band, without your guitar']
 const playSplit = playLoop([
   { at: 0, shows: [...TRACKS, 'Your guitar, alone'], not: ['The band, without your guitar'] },
-  { at: 2.2, shows: [...TRACKS, 'The band, without your guitar'], not: ['Your guitar, alone'] },
-  { at: 3.4, shows: ['The song'], not: TRACKS },
-  { at: 5.5, shows: [...TRACKS, 'Your guitar, alone'] },
+  { at: 1.6, shows: ['The song'], not: [...TRACKS, ...SAID] },
+  { at: 3.2, shows: TRACKS, not: ['The song', ...SAID] },
+  { at: 4.4, shows: [...TRACKS, 'The band, without your guitar'], not: ['Your guitar, alone'] },
+  { at: 5.6, shows: [...TRACKS, 'Your guitar, alone'], not: ['The band, without your guitar'] },
 ])
 export const Split: Story = { render: held(SplitFigure), globals: STILL, play: playSplit }
 export const SplitDaylight: Story = {

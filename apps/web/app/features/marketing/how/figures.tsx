@@ -5,18 +5,19 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { loopShare, useClockValue, useFrame } from '../demo-clock'
 import { Transport } from '../live-player'
-import { FRAME } from '../page-kit'
+import { SHEET } from '../page-kit'
 import { Still } from '../product-still'
 import { BAR_S, barAt, barStart, LOOP_BARS } from '../riff'
-import { Loop, Move } from './loop'
+import { Loop, Move, Replay } from './loop'
 import { HEAD, ROW, Tab } from './tab'
 import { type Beat, FALL, SETTLE, TRAVEL, type Track } from './track'
 import { BINS_PER_BAR, LEVELS, MIX, STEMS, type Stem, songLevels, wavePath } from './waves'
 
 // How it works' figures (27 §3.2): one song, four bars of it enlarged, in the state each step
 // leaves it. Each figure is one image with a text alternative and plays by itself (loop.tsx). A
-// loop is short (five to seven seconds) and quick where it moves, and it opens and closes on its
-// finished picture, so a glance lands on what the step gives you and the restart is not seen.
+// step's story is short (three or four seconds of movement), is told once as the figure comes on
+// screen, and rests on its finished picture, so a glance lands on what the step gives you; Replay
+// tells it again. Its track still opens and closes on that picture, so the rest is the start.
 
 const ALL_BARS = [5, 6, 7, 8] as const
 
@@ -52,7 +53,7 @@ function Wave({
 const FOOT = 'px-5 pt-5 pb-6 sm:px-10 sm:pb-8 lg:px-14 lg:pt-8 lg:pb-10'
 const PICTURE = 'px-5 pt-8 sm:px-10 sm:pt-12 lg:px-14 lg:pt-16'
 
-/** A step's picture in the app's frame, with a line under it that says what it shows. */
+/** A step's picture on a sheet of the app, with a line under it that says what it shows. */
 function Figure({
   label,
   seconds,
@@ -68,18 +69,22 @@ function Figure({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn(FRAME, '[--paper:var(--panel)]')}>
-      <Loop seconds={seconds} opens={opens}>
+    <div className={cn(SHEET, '[--paper:var(--background)]')}>
+      <Loop seconds={seconds} opens={opens} once>
         <Still label={label} className={PICTURE}>
           {children}
         </Still>
         <div className={FOOT}>
-          <p
-            aria-hidden
-            className="grid text-label text-muted-foreground *:col-start-1 *:row-start-1"
-          >
-            {status}
-          </p>
+          {/* As tall as the Replay beside the line, so the sheet is the same height without it. */}
+          <div className="flex min-h-9 items-center justify-between gap-4">
+            <p
+              aria-hidden
+              className="grid text-label text-muted-foreground *:col-start-1 *:row-start-1"
+            >
+              {status}
+            </p>
+            <Replay className="-mr-2 shrink-0" />
+          </div>
         </div>
       </Loop>
     </div>
@@ -132,10 +137,9 @@ export function Tape() {
           )}
         >
           <div className="flex pb-5 text-label text-muted-foreground lg:pb-7">
-            <span className="w-(--line) pr-4 text-right text-foreground">
-              {m['how.tape_out']()}
-            </span>
-            <span className="pl-4">{m['how.tape_in']()}</span>
+            {/* Two captions in one ink, apart: a darker one beside a grey one reads as a choice. */}
+            <span className="w-(--line) pr-6 text-right">{m['how.tape_out']()}</span>
+            <span className="pl-6">{m['how.tape_in']()}</span>
           </div>
           <div className="relative">
             <div className="relative w-(--line) overflow-hidden">
@@ -169,24 +173,24 @@ export function Tape() {
 }
 
 // ------------------------------------------------------------------------------------------------
-// 1 · A file is dropped onto an empty line and opens out into the song.
+// 1 · A file is dropped onto the empty drop zone and opens out into the song.
 
-export const BRING_S = 4.8
-const BRING = { clear: 1.4, fall: 2.1, land: 2.5, open: 2.47, named: 2.9 } as const
+export const BRING_S = 5.4
+const BRING = { clear: 1.4, fall: 2.1, land: 2.7, open: 2.67, named: 3.7 } as const
 /** The wave opens from where the file lands, in pieces. */
 const PIECES = 30
 const LANDS_AT = 1 / 6
 
 const opens = (i: number): Track => {
   const away = Math.abs((i + 0.5) / PIECES - LANDS_AT)
-  const at = BRING.open + away * 0.5
+  const at = BRING.open + away * 1.1
   return [
     [0, { opacity: 1, transform: 'scaleY(1)' }],
     [BRING.clear, { opacity: 1, transform: 'scaleY(1)' }],
     [BRING.clear + FADE, { opacity: 0, transform: 'scaleY(1)' }],
     [BRING.clear + FADE + RESET, { opacity: 0, transform: 'scaleY(0.04)' }],
     [at, { opacity: 0, transform: 'scaleY(0.04)' }, SETTLE],
-    [at + 0.45, { opacity: 1, transform: 'scaleY(1)' }],
+    [at + 0.55, { opacity: 1, transform: 'scaleY(1)' }],
   ]
 }
 const HELD = 'translateY(0) scale(1)'
@@ -230,7 +234,7 @@ function Source({ icon: Icon, name, detail }: (typeof SOURCES)[number]) {
       <Icon className="size-6 shrink-0 stroke-[1.6]" />
       <span className="flex min-w-0 max-w-full flex-col">
         <span className="text-label lg:text-title">{name()}</span>
-        <span className="truncate text-body-sm text-muted-foreground max-lg:hidden">
+        <span className="text-body-sm text-pretty text-muted-foreground max-lg:hidden">
           {detail()}
         </span>
       </span>
@@ -290,6 +294,15 @@ export function BringFigure() {
         </div>
         <div className="relative mt-(--gap) h-(--wave)">
           <span className="absolute inset-x-0 top-1/2 h-px bg-edge" />
+          {/* Before the file lands: the app's empty state, so the wait is not a blank sheet. */}
+          <Move
+            track={present(BRING.clear, BRING.land - 0.1)}
+            className="absolute inset-0 grid place-items-center rounded-panel border border-dashed border-border-strong opacity-0"
+          >
+            <span className="bg-background px-3 text-label text-muted-foreground">
+              {m['how.bring_empty']()}
+            </span>
+          </Move>
           {/* Half as many bars where there is half the room, so they stay bars. */}
           <Opening bins={4} className="lg:hidden" />
           <Opening bins={8} className="max-lg:hidden" />
@@ -300,10 +313,11 @@ export function BringFigure() {
 }
 
 // ------------------------------------------------------------------------------------------------
-// 2 · The song comes apart into its instruments; yours plays alone, then the band without it.
+// 2 · The song comes apart into its instruments, in grey, and each takes its hue as it settles;
+// the band plays without yours, then yours plays alone.
 
-export const SPLIT_S = 6.6
-const SPLIT = { without: 1.4, whole: 2.8, part: 3.7, apart: 4.5, named: 4.2, alone: 4.8 } as const
+export const SPLIT_S = 6.4
+const SPLIT = { whole: 1, part: 1.9, apart: 2.7, named: 2.4, without: 3.5, alone: 4.9 } as const
 const QUIET = 0.25
 
 const LANES: Record<Stem, { name: () => string; fill: string }> = {
@@ -331,15 +345,31 @@ const yourLane: Track = [
   [0, { opacity: 1 }],
   [SPLIT.without, { opacity: 1 }],
   [SPLIT.without + FADE, { opacity: QUIET }],
-  [SPLIT.whole + FADE, { opacity: QUIET }],
-  [SPLIT.whole + FADE + RESET, { opacity: 1 }],
+  [SPLIT.alone, { opacity: QUIET }],
+  [SPLIT.alone + FADE, { opacity: 1 }],
 ]
 const otherLane: Track = [
   [0, { opacity: QUIET }],
-  [SPLIT.without, { opacity: QUIET }],
-  [SPLIT.without + FADE, { opacity: 1 }],
+  [SPLIT.whole + FADE, { opacity: QUIET }],
+  [SPLIT.whole + FADE + RESET, { opacity: 1 }],
   [SPLIT.alone, { opacity: 1 }],
   [SPLIT.alone + FADE, { opacity: QUIET }],
+]
+/** A lane leaves the mix in the mix's grey and takes its own hue as it arrives in its place. */
+const HUED = { from: SPLIT.apart - 0.35, to: SPLIT.apart + 0.1 } as const
+const hue: Track = [
+  [0, { opacity: 1 }],
+  [SPLIT.whole + FADE, { opacity: 1 }],
+  [SPLIT.whole + FADE + RESET, { opacity: 0 }],
+  [HUED.from, { opacity: 0 }],
+  [HUED.to, { opacity: 1 }],
+]
+const grey: Track = [
+  [0, { opacity: 0 }],
+  [SPLIT.whole + FADE, { opacity: 0 }],
+  [SPLIT.whole + FADE + RESET, { opacity: 1 }],
+  [HUED.from, { opacity: 1 }],
+  [HUED.to, { opacity: 0 }],
 ]
 
 export function SplitFigure() {
@@ -350,14 +380,11 @@ export function SplitFigure() {
       opens={SPLIT.whole + FADE}
       status={
         <>
-          <Move track={absent(SPLIT.without, SPLIT.alone)} className="text-foreground">
+          <Move track={absent(SPLIT.whole, SPLIT.alone)} className="text-foreground">
             {m['how.split_alone']()}
           </Move>
-          <Move track={present(SPLIT.without, SPLIT.whole)} className="text-foreground opacity-0">
+          <Move track={present(SPLIT.without, SPLIT.alone)} className="text-foreground opacity-0">
             {m['how.split_without']()}
-          </Move>
-          <Move track={present(SPLIT.whole, SPLIT.part)} className="text-foreground opacity-0">
-            {m['how.tape_in']()}
           </Move>
         </>
       }
@@ -384,14 +411,26 @@ export function SplitFigure() {
               <Move track={parts(row)} className="block h-[calc(var(--lane)*0.82)] min-w-0 flex-1">
                 <Move
                   track={yours ? yourLane : otherLane}
-                  className={cn('block size-full', !yours && 'opacity-25')}
+                  className={cn('relative block size-full', !yours && 'opacity-25')}
                 >
-                  <Wave levels={LEVELS[stem]} className={fill} />
+                  <Move track={hue} className="block size-full">
+                    <Wave levels={LEVELS[stem]} className={fill} />
+                  </Move>
+                  <Move track={grey} className="absolute inset-0 block opacity-0">
+                    <Wave levels={LEVELS[stem]} className="fill-waveform-rms" />
+                  </Move>
                 </Move>
               </Move>
             </div>
           )
         })}
+        {/* The whole song, named where the tracks' names will stand. */}
+        <Move
+          track={present(SPLIT.whole, SPLIT.part - 0.1)}
+          className="absolute top-1/2 left-0 w-(--name) -translate-y-1/2 text-label opacity-0 lg:text-title"
+        >
+          {m['how.tape_in']()}
+        </Move>
         <Move
           track={present(SPLIT.whole, SPLIT.part - 0.1)}
           className="absolute top-1/2 right-0 left-(--name) h-[calc(var(--lane)*2)] -translate-y-1/2 opacity-0"
@@ -567,7 +606,10 @@ export function PractiseFigure() {
   // A phone shows two bars and turns the page with the clock.
   const page = useClockValue(host, (t) => (barAt(t) <= 6 ? 5 : 7))
   return (
-    <section aria-label={m['home.player_label']()} className={cn(FRAME, '[--paper:var(--panel)]')}>
+    <section
+      aria-label={m['home.player_label']()}
+      className={cn(SHEET, '[--paper:var(--background)]')}
+    >
       <Still label={m['how.practise_alt']()} className={cn(PICTURE, 'pb-6 sm:pb-8 lg:pb-12')}>
         <div ref={host}>
           <Looped

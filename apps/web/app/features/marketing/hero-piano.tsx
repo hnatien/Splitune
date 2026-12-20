@@ -5,6 +5,7 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { useDemoClock, useFrame } from './demo-clock'
+import { SITE } from './page-kit'
 import {
   A0,
   blackFaces,
@@ -459,8 +460,20 @@ export function HeroPiano({ className }: { className?: string }) {
   })
 
   return (
-    <div data-slot="hero-piano" className={cn('hero-piano relative flex flex-col', className)}>
-      <div className="relative z-10 mx-auto -mb-11 flex w-full max-w-page items-center justify-end gap-3 px-4 sm:px-6 lg:px-8">
+    <div data-slot="hero-piano" className="hero-piano relative flex flex-col">
+      <div ref={host} className={cn('min-h-0', className)}>
+        <svg
+          ref={svg}
+          role="img"
+          aria-label={m['home.piano_label']()}
+          viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
+          preserveAspectRatio="xMidYMax slice"
+          className="block size-full"
+        >
+          <Instrument />
+        </svg>
+      </div>
+      <div className={cn(SITE, 'relative z-10 flex items-center justify-end gap-3 py-4')}>
         <Button
           variant="quiet"
           size="icon"
@@ -480,18 +493,6 @@ export function HeroPiano({ className }: { className?: string }) {
         >
           {sound ? <Volume2Icon aria-hidden /> : <VolumeXIcon aria-hidden />}
         </Button>
-      </div>
-      <div ref={host} className="min-h-0 flex-1">
-        <svg
-          ref={svg}
-          role="img"
-          aria-label={m['home.piano_label']()}
-          viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-          preserveAspectRatio="xMidYMax slice"
-          className="block size-full"
-        >
-          <Instrument />
-        </svg>
       </div>
     </div>
   )

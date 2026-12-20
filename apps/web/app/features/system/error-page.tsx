@@ -11,15 +11,18 @@ import { SystemMessage, SystemText, useSignedIn } from './system-message'
 // sent to a page that bounces them to sign in. The messages stand alone so a route group can
 // show them inside its own shell.
 
-export function NotFoundMessage() {
+/** A public page leaves the status code out (27 §3.2): nothing stands above a title there. */
+export function NotFoundMessage({ code = true }: { code?: boolean }) {
   const signedIn = useSignedIn()
   return (
     <SystemMessage
       title={m['system.not_found']()}
       marker={
-        <span aria-hidden className="text-heading text-muted-foreground tabular-nums">
-          404
-        </span>
+        code && (
+          <span aria-hidden className="text-heading text-muted-foreground tabular-nums">
+            404
+          </span>
+        )
       }
       actions={
         signedIn ? (

@@ -1,10 +1,16 @@
-import type { FretNote, RollNote } from '@splitune/notation'
+import type {
+  FretNote,
+  GridHit,
+  MelodyRollNote,
+  MelodyRollPhrase,
+  RollNote,
+} from '@splitune/notation'
 
 // The example riff every public picture shows and plays: 4/4 at 100 BPM, Am–F–C–G round and
 // round, with bars 5–8 looped. One set of notes feeds the guitar and bass lanes, the falling piano
-// notes and the drawn tab, as times in seconds on one timeline, so every picture on a page agrees
-// on what is sounding. The transcription's doubts are all in bar 8: its chord, two guitar notes,
-// one bass note and one piano note.
+// notes, the drum grid, the melody and the drawn tab, as times in seconds on one timeline, so every
+// picture on a page agrees on what is sounding. The transcription's doubts are all in bar 8: its
+// chord, two guitar notes, one bass note, one piano note, the drums' fill and two sung notes.
 
 export type Level = 'high' | 'medium' | 'low'
 
@@ -83,7 +89,7 @@ export function guitarBar(bar: number): (readonly [number, number, number, Level
   ])
 }
 
-// Bass, strings G (1) to E (4): the root in eighths with its fifth on the seventh, as
+// Bass, strings G (1) to E (4): the root in eighths with its fifth on the third, as
 // [root string, root fret, fifth string, fifth fret] per chord. Like the guitar part it stays
 // within the first three frets, which is all the pictures' necks show (live-part.tsx).
 const BASS = [
@@ -92,7 +98,8 @@ const BASS = [
   [3, 3, 1, 0],
   [4, 3, 2, 0],
 ] as const
-const BASS_FIFTH_EIGHTH = 6
+// Early in the bar, so bar 8's doubt is in view where a picture rests on that bar's start.
+const BASS_FIFTH_EIGHTH = 2
 
 // Piano (MIDI): the left hand holds the root then the fifth, the right hand breaks the chord in
 // eighths, low–middle–high–middle.
@@ -178,3 +185,111 @@ export const PIANO_NOTES: RollNote[] = allBars
     ]
   })
   .sort((a, b) => a.t0 - b.t0)
+
+// Drums, General MIDI keys: the hi-hat in eighths, the kick on one and three (and the and of
+// three), the snare on two and four, a crash on each phrase's first beat. Bar 8's second half is a
+// fill down the toms in eighths, where the hi-hat and the kick stop, and the fill holds the drums'
+// doubts: toms are the kit pieces the analysis misses most (benchmarks-data.ts).
+const KICK = 36
+const SNARE = 38
+const HIHAT = 42
+const CRASH = 49
+const FILL = [
+  { gmNote: 50, band: 'medium', approximate: false },
+  { gmNote: 47, band: 'low', approximate: true },
+  { gmNote: 45, band: 'medium', approximate: false },
+  { gmNote: 43, band: 'low', approximate: false },
+] as const
+const FILL_EIGHTH = 4
+
+/** The drum part on the timeline, by onset. */
+export const DRUM_HITS: GridHit[] = allBars
+  .flatMap((bar) => {
+    const start = barStart(bar)
+    const filled = bar === UNSURE_BAR
+    const hit = (eighth: number, lane: GridHit['lane'], gmNote: number): GridHit => ({
+      id: `d${bar}.${eighth}.${gmNote}`,
+      lane,
+      gmNote,
+      t0: start + eighth * EIGHTH_S,
+      band: 'high',
+      approximate: false,
+      flam: false,
+    })
+    return [
+      ...Array.from({ length: filled ? FILL_EIGHTH : 8 }, (_, eighth) =>
+        hit(eighth, 'hihat', HIHAT),
+      ),
+      ...(cycle(bar) === 0 || cycle(bar) === 2 ? [hit(0, 'cymbals', CRASH)] : []),
+      hit(0, 'kick', KICK),
+      ...(filled ? [] : [hit(4, 'kick', KICK), hit(5, 'kick', KICK), hit(6, 'snare', SNARE)]),
+      hit(2, 'snare', SNARE),
+      ...(filled
+        ? FILL.map(({ gmNote, band, approximate }, i) => ({
+            ...hit(FILL_EIGHTH + i, 'toms', gmNote),
+            band,
+            approximate,
+          }))
+        : []),
+    ]
+  })
+  .sort((a, b) => a.t0 - b.t0)
+
+// The sung melody over the chords, A minor: [eighth, MIDI pitch, length in eighths] per chord.
+// Two bars to a phrase; the phrase over G ends on two notes the analysis is unsure of.
+const VOCALS: readonly (readonly [number, number, number])[][] = [
+  [
+    [0, 64, 2],
+    [2, 64, 1],
+    [3, 67, 1],
+    [4, 69, 3],
+    [7, 67, 1],
+  ],
+  [
+    [0, 65, 2],
+    [2, 64, 2],
+    [4, 60, 3],
+  ],
+  [
+    [1, 64, 1],
+    [2, 67, 2],
+    [4, 72, 2],
+    [6, 71, 1],
+    [7, 69, 1],
+  ],
+  [
+    [0, 67, 3],
+    [3, 69, 1],
+    [4, 71, 2],
+    [6, 67, 1],
+  ],
+]
+const VOCALS_UNSURE: Record<number, Level> = { 3: 'low', 4: 'medium' }
+
+/** The melody on the timeline, by onset. */
+export const VOCAL_NOTES: MelodyRollNote[] = allBars.flatMap((bar) =>
+  (VOCALS[cycle(bar)] ?? []).map(([eighth, pitch, length]) => {
+    const t0 = barStart(bar) + eighth * EIGHTH_S
+    return {
+      pitch,
+      t0,
+      t1: t0 + length * EIGHTH_S - 0.04,
+      band: bar === UNSURE_BAR ? (VOCALS_UNSURE[eighth] ?? 'high') : 'high',
+    }
+  }),
+)
+
+/** The melody's phrases, two bars each, as the Melody view labels them: "3 · A′  5–6". */
+export const VOCAL_PHRASES: MelodyRollPhrase[] = allBars
+  .filter((bar) => bar % 2 === 1)
+  .map((bar, i) => ({
+    t0: barStart(bar),
+    t1: barStart(bar + 2) - EIGHTH_S,
+    label: `${i + 1} · ${i % 2 === 0 ? 'A' : 'B'}${i > 1 ? '′' : ''}  ${bar}–${bar + 1}`,
+  }))
+
+/** The melody's key, A minor: its pitch classes from the tonic, and every pitch class's name. */
+export const VOCAL_KEY = {
+  scale: [9, 11, 0, 2, 4, 5, 7],
+  names: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'],
+} as const

@@ -1,12 +1,11 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { CheckIcon, MenuIcon } from 'lucide-react'
 import type * as React from 'react'
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { m } from '@/lib/i18n'
-import { useHydrated } from '@/lib/use-hydrated'
 import { cn } from '@/lib/utils'
-import { Wordmark } from '@/ui/brand'
+import { BrandMark, Wordmark } from '@/ui/brand'
 import { Button, buttonVariants } from '@/ui/button'
 import {
   DropdownMenu,
@@ -14,33 +13,28 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
+import { SITE } from '../marketing/page-kit'
 import { SystemBanners } from '../system/system-banners'
 import { SkipLink } from './skip-link'
 
-// Marketing shell (27 §1): one 52 px bar of frosted glass on the page's grid, so the wordmark, the
-// headline and the pictures share a left edge. The bar is the page's ground at 80 % with the page
-// blurred and saturated through it and a hairline under it, from the top of the page on, and it
-// stays while the page scrolls; over Home's black stage it is dark in both themes. How it works,
-// Instruments, Benchmarks, Pricing and Help are muted links, centred in the bar from `xl`; below
-// that the five of them, centred, would reach under Sign in, so they stand in the row beside it.
-// The page you are on reads in ink with a 2 px ink line under its name (aria-current), in the bar
-// and the footer alike. Its right end is the way in: Sign in, quiet, then the example song (or Library when
-// signed in) as the bar's one filled control. Below `lg`, where five links, Sign in and the way in
-// no longer fit one row, the way in stays in the bar beside the
-// wordmark and the rest sits behind the Menu button, so the bar is one row. The system banners
-// sit under the bar on the same grid, and the footer closes the page as a directory on the panel
-// ground, in the caption size: the product's pages, help and contact, the account, the legal pages.
-
-const GRID = 'mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8'
+// Marketing shell (27 §1): one bar on the site's column, so the wordmark, a page's title and its
+// pictures share a leading edge. At the top of a page the bar is clear over the page's ground;
+// once the page moves it takes the ground at 80 % with the page blurred through it and a hairline
+// under it (only that surface's opacity changes). The pages stand beside the wordmark as muted
+// links; the page you are on reads in ink with a 2 px ink line under its name (aria-current), in
+// the bar and the footer alike. The bar's far end is the way in: Sign in, quiet, then the example
+// song (or Library when signed in) as the bar's one filled control. Below `lg` the way in stays
+// beside the wordmark and the rest sits behind Menu, so the bar is one row. The system banners
+// sit under the bar, and the footer closes the page as the site's directory.
 
 /** The current page's name gets a 2 px ink line under it; the others are muted until hovered. */
 const NAV_LINK = cn(
   buttonVariants({ variant: 'quiet', size: 'sm' }),
-  'relative after:absolute after:inset-x-3.5 after:bottom-0.5 after:h-0.5 after:rounded-full aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected',
+  'relative text-label after:absolute after:inset-x-3.5 after:bottom-0.5 after:h-0.5 after:rounded-full aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected',
 )
 
 const FOOTER_LINK =
-  'relative inline-flex min-h-target-min items-center py-1 text-caption text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
+  'relative inline-flex min-h-target-min items-center py-1.5 text-body text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
 
 /** The public pages the bar, the phone menu and the footer link to, in reading order. */
 const PAGES = [
@@ -50,62 +44,6 @@ const PAGES = [
   { to: '/pricing', label: () => m['nav.pricing']() },
   { to: '/help', label: () => m['nav.help']() },
 ] as const
-
-// The stage a page has put under the bar, if any. The page says so itself (stageRef), so the bar
-// follows what is on screen and not the address, which changes as soon as a navigation starts,
-// while the page before it is still showing and before the next one has rendered.
-let stage: HTMLElement | null = null
-const watchers = new Set<() => void>()
-const setStage = (next: HTMLElement | null) => {
-  stage = next
-  for (const watcher of watchers) watcher()
-}
-const watchStage = (watcher: () => void) => {
-  watchers.add(watcher)
-  return () => {
-    watchers.delete(watcher)
-  }
-}
-
-/** The ref of a page's stage: a ground of its own colour that the page opens on, under the bar. */
-export const stageRef = (element: HTMLElement) => {
-  setStage(element)
-  return () => {
-    if (stage === element) setStage(null)
-  }
-}
-
-/**
- * Home opens on a black stage in both themes (27 §3.1): while the bar is over it the bar is dark
- * too, so in Light it is not a white slab on a black screen. The bar is over the stage for as long
- * as the stage's foot is below the bar's, measured before the page is painted. Until the page has
- * hydrated the stage has not said it is there, and the address stands in for it.
- */
-function useOverStage(bar: React.RefObject<HTMLElement | null>): boolean {
-  const hydrated = useHydrated()
-  const home = useRouterState({ select: (state) => state.location.pathname === '/' })
-  const under = useSyncExternalStore(
-    watchStage,
-    () => stage,
-    () => null,
-  )
-  const [past, setPast] = useState(false)
-  useLayoutEffect(() => {
-    if (!under) return
-    const update = () =>
-      setPast(
-        under.getBoundingClientRect().bottom <= (bar.current?.getBoundingClientRect().bottom ?? 0),
-      )
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      window.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [under, bar])
-  return hydrated ? under !== null && !past : home
-}
 
 export function MarketingShell({
   signedIn,
@@ -117,31 +55,43 @@ export function MarketingShell({
   contact?: string | null
   children: React.ReactNode
 }) {
-  const bar = useRef<HTMLElement>(null)
-  const overStage = useOverStage(bar)
+  const top = useRef<HTMLDivElement>(null)
+  const [moved, setMoved] = useState(false)
+  useEffect(() => {
+    const mark = top.current
+    if (!mark || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setMoved(!entry?.isIntersecting))
+    observer.observe(mark)
+    return () => observer.disconnect()
+  }, [])
   return (
-    <div data-density="browse" className="flex min-h-dvh flex-col">
+    <div data-density="browse" className="relative flex min-h-dvh flex-col">
       <SkipLink />
+      <div ref={top} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2" />
+      {/* The blur is the header's own: a named view transition is a backdrop root, so a blur on
+          anything inside it would see nothing of the page. */}
       <header
-        ref={bar}
-        data-appearance={overStage ? 'dark' : undefined}
-        className={cn(
-          'sticky top-0 z-(--z-sticky) border-b text-foreground backdrop-blur-xl backdrop-saturate-180 transition-colors duration-(--duration-base) ease-standard [view-transition-name:app-header]',
-          // Over the stage the bar is the stage itself, with no line: the page behind it is not.
-          overStage ? 'border-transparent bg-stage' : 'border-border bg-background/80',
-        )}
+        data-moved={moved || undefined}
+        className="group/bar sticky top-0 z-(--z-sticky) text-foreground backdrop-blur-xl backdrop-saturate-180 [view-transition-name:app-header]"
       >
-        <div className={cn(GRID, 'relative flex min-h-13 items-center gap-1')}>
+        <div
+          aria-hidden
+          data-slot="bar-surface"
+          className="absolute inset-0 -z-10 border-b border-border bg-background/80 opacity-0 transition-opacity duration-(--duration-base) ease-standard group-data-moved/bar:opacity-100"
+        />
+        <div className={cn(SITE, 'flex min-h-16 items-center gap-1')}>
           <Link
             to="/"
             aria-label={m['nav.home']()}
-            className="mr-auto inline-flex min-h-target items-center rounded-media"
+            className="inline-flex min-h-target items-center rounded-media max-lg:mr-auto"
           >
-            <Wordmark />
+            {/* Below 352 px the mark stands alone, so the row still fits at 320 px (WCAG 1.4.10). */}
+            <BrandMark className="min-[22rem]:hidden" />
+            <Wordmark className="max-[22rem]:hidden" />
           </Link>
           <nav
             aria-label={m['nav.main']()}
-            className="flex items-center gap-0.5 max-lg:hidden xl:absolute xl:left-1/2 xl:-translate-x-1/2"
+            className="mr-auto ml-6 flex items-center gap-0.5 max-lg:hidden xl:ml-10"
           >
             {PAGES.map((page) => (
               <Link key={page.to} to={page.to} className={NAV_LINK}>
@@ -211,8 +161,7 @@ function PhoneMenu({ signedIn }: { signedIn: boolean }) {
 
 /**
  * The footer: the wordmark and the promise, then the site as a directory in four columns (the
- * product's pages, help and the way to write to us, the account, the legal pages), on the panel
- * ground.
+ * product's pages, help and the way to write to us, the account, the legal pages).
  */
 export function SiteFooter({
   signedIn = false,
@@ -282,23 +231,23 @@ export function SiteFooter({
     },
   ]
   return (
-    <footer className="bg-panel">
+    <footer className="border-t border-border bg-background">
       <nav
         aria-label={m['footer.nav']()}
         className={cn(
-          GRID,
-          'grid grid-cols-2 gap-x-10 gap-y-8 pt-10 pb-14 sm:grid-cols-4 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]',
+          SITE,
+          'grid grid-cols-2 gap-x-8 gap-y-12 py-16 sm:grid-cols-4 sm:py-20 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]',
         )}
       >
-        <div className="col-span-full flex flex-col items-start gap-3 lg:col-span-1">
-          <Wordmark className="text-body" />
-          <p className="max-w-[28ch] text-caption text-pretty text-muted-foreground">
+        <div className="col-span-full flex flex-col items-start gap-4 lg:col-span-1">
+          <Wordmark />
+          <p className="max-w-[24ch] text-body text-pretty text-muted-foreground">
             {m['home.headline']()}
           </p>
         </div>
         {columns.map((column) => (
-          <div key={column.title} className="flex flex-col gap-1">
-            <h2 className="text-caption text-foreground">{column.title}</h2>
+          <div key={column.title} className="flex flex-col gap-2">
+            <h2 className="text-label text-foreground">{column.title}</h2>
             <ul className="flex flex-col">
               {column.links.map((link) => (
                 <li key={link.key}>{link}</li>

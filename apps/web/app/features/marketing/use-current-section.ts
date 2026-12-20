@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Which of the page's sections (by element id) is being read: the first one crossing a band a
- * fifth of the way down the viewport, or the last one once the page is scrolled to its foot (the
- * last sections may never reach the band). It keeps the last answer while the band sits between
- * two sections, has none while the band is above the first one (a jump back to the top never
- * crosses a section), and stays undefined where IntersectionObserver is missing (the links still
- * work).
+ * Which of the page's sections (by element id) is being read: the one crossing a band a fifth of
+ * the way down the viewport, the lower one when two cross it (of the upper one only the tail is
+ * left), or the last one once the page is scrolled to its foot (the last sections may never reach
+ * the band). It keeps the last answer while the band sits between two sections, has none while
+ * the band is above the first one (a jump back to the top never crosses a section), and stays
+ * undefined where IntersectionObserver is missing (the links still work).
  */
 export function useCurrentSection(ids: readonly string[]): string | undefined {
   const [current, setCurrent] = useState<string | undefined>()
@@ -27,7 +27,9 @@ export function useCurrentSection(ids: readonly string[]): string | undefined {
       const root = document.documentElement
       const atFoot =
         window.scrollY > 0 && window.innerHeight + window.scrollY >= root.scrollHeight - 2
-      const found = atFoot ? elements.at(-1) : elements.find((element) => crossing.has(element.id))
+      const found = atFoot
+        ? elements.at(-1)
+        : elements.findLast((element) => crossing.has(element.id))
       if (found) setCurrent(found.id)
       else if (aboveFirst()) setCurrent(undefined)
     }

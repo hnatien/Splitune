@@ -1,8 +1,9 @@
 import { expect, waitFor } from 'storybook/test'
 
 // Shared by the public pages' stories (marketing, auth, billing, system, their shells): the
-// widths a public screen is checked at (1280 is where the marketing bar centres its links), and
-// the checks of the s47 direction that hold on all of them.
+// widths a public screen is checked at (1280 is where the marketing bar centres its links, 320 the
+// narrowest a page must reflow at, WCAG 1.4.10), and the checks of the s47 direction that hold on
+// all of them.
 
 export const VIEWPORTS = {
   desktop1440: {
@@ -22,6 +23,7 @@ export const VIEWPORTS = {
   },
   tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
+  phone320: { name: 'Phone 320', styles: { width: '320px', height: '640px' }, type: 'mobile' },
 }
 
 export const DESKTOP = { viewport: { value: 'desktop1440', isRotated: false } }
@@ -29,6 +31,7 @@ export const WIDE = { viewport: { value: 'wide1280', isRotated: false } }
 export const LAPTOP = { viewport: { value: 'laptop1024', isRotated: false } }
 export const TABLET = { viewport: { value: 'tablet768', isRotated: false } }
 export const PHONE = { viewport: { value: 'phone375', isRotated: false } }
+export const NARROW = { viewport: { value: 'phone320', isRotated: false } }
 export const DAYLIGHT = { appearance: 'light' }
 export const STILL = { motion: 'reduce' }
 

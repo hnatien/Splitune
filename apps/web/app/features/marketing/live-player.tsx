@@ -6,6 +6,7 @@ import { BeatPulse } from '@/ui/beat-pulse'
 import { ChordSymbol } from '@/ui/chord-chip'
 import { SpeedControl } from '@/ui/speed-control'
 import { TransportButton } from '@/ui/transport-button'
+import type { Part } from './benchmarks-data'
 import { MotionToggle, Sweep, useClockValue, useDemoClock, useOnScreen } from './demo-clock'
 import type { LivePartName } from './live-part'
 import { FRAME, Peaks, SHAPES, type Shape } from './page-kit'
@@ -54,7 +55,7 @@ const LANES: {
 // Four bars of sixteenths: the loop, so the sweep crosses each lane once a pass.
 const BINS = 64
 const LANE =
-  'grid min-h-13 items-center gap-3 rounded-field py-1.5 pr-3 pl-2.5 lg:grid-cols-[8.5rem_minmax(0,1fr)]'
+  'grid min-h-13 items-center gap-3 rounded-field py-1.5 pr-3 pl-2.5 lg:min-h-22 lg:grid-cols-[8.5rem_minmax(0,1fr)]'
 
 /** A lane's name with its stem's rule, and under it what the lane is (your part). */
 function LaneName({
@@ -70,7 +71,7 @@ function LaneName({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span aria-hidden className={cn('h-8 w-1 shrink-0 rounded-full max-lg:hidden', rule)} />
+      <span aria-hidden className={cn('h-12 w-1 shrink-0 rounded-full max-lg:hidden', rule)} />
       <span className="flex min-w-0 flex-col max-lg:items-center">
         <span className={cn('truncate text-label', muted && 'text-muted-foreground')}>{name}</span>
         {note && <span className="truncate text-caption text-muted-foreground">{note}</span>}
@@ -84,7 +85,7 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
   return (
     <fieldset className="flex min-w-0 flex-col justify-center border-border p-2 max-lg:border-b lg:border-r lg:p-3">
       <legend className="sr-only">{m['home.parts_choose']()}</legend>
-      <div className="flex gap-1 lg:flex-col lg:gap-1">
+      <div className="flex gap-1 lg:flex-col lg:gap-2">
         {LANES.map(({ id, name, shape, rule, fill }) => {
           const chosen = id === part
           const note = chosen ? m['mixer.your_part']() : undefined
@@ -94,7 +95,7 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
                 bins={BINS}
                 shape={shape}
                 className={cn(
-                  'h-8 transition-opacity duration-(--duration-slow) ease-standard',
+                  'h-14 transition-opacity duration-(--duration-slow) ease-standard',
                   chosen ? fill : 'fill-waveform-peak opacity-60',
                 )}
               />
@@ -128,14 +129,18 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
 }
 
 /** The bar, its chord and the beat now, as the practice transport reads them out. */
-function Position() {
+function Position({ className }: { className?: string }) {
   const host = useRef<HTMLDivElement>(null)
   // One number a frame: the beat since the riff began; the bar and beat in it follow.
   const beats = useClockValue(host, (t) => Math.floor((t / BAR_S) * 4 + 1e-6))
   const bar = Math.floor(beats / 4) + 1
   const beat = beats % 4
   return (
-    <div ref={host} data-slot="demo-position" className="flex min-w-0 items-center gap-4 px-2">
+    <div
+      ref={host}
+      data-slot="demo-position"
+      className={cn('flex min-w-0 items-center gap-4 px-2', className)}
+    >
       <span className="flex flex-col">
         <span className="text-label tabular-nums">{m['practice.bar']({ bar: String(bar) })}</span>
         <span className="flex items-baseline text-caption text-muted-foreground">
@@ -169,16 +174,20 @@ export function Transport({ className }: { className?: string }) {
         showLabel={false}
         onClick={clock.toggle}
       />
-      <Position />
-      <p className="flex min-h-target-min min-w-0 items-center gap-2 rounded-full px-3.5 text-label inset-ring-[1.5px] inset-ring-selected max-md:hidden">
-        <RepeatIcon aria-hidden strokeWidth={1.8} className="size-4.5 shrink-0" />
-        <span className="truncate tabular-nums">
-          {m['practice.loop_badge']({ bars: `${LOOP_BARS.from}–${LOOP_BARS.to}` })}
-        </span>
-      </p>
+      {/* On a phone there are two rows: play and the loop, then the position and the speed. */}
+      <Position className="max-sm:order-2" />
+      <span aria-hidden className="order-1 basis-full sm:hidden" />
+      <div className="flex min-w-0 sm:max-md:hidden">
+        <p className="flex min-h-target-min min-w-0 items-center gap-2 rounded-full px-3.5 text-label inset-ring-[1.5px] inset-ring-selected">
+          <RepeatIcon aria-hidden strokeWidth={1.8} className="size-4.5 shrink-0" />
+          <span className="truncate tabular-nums">
+            {m['practice.loop_badge']({ bars: `${LOOP_BARS.from}–${LOOP_BARS.to}` })}
+          </span>
+        </p>
+      </div>
       <SpeedControl
         compact
-        className="ml-auto"
+        className="ml-auto max-sm:order-2"
         value={clock.speed}
         bpm={BPM}
         onValueChange={clock.setSpeed}
@@ -199,7 +208,7 @@ export function Transport({ className }: { className?: string }) {
  * loads on its own, and is only mounted while its box is on screen, so a picture nobody is
  * looking at draws nothing.
  */
-export function LiveView({ part, className }: { part: LivePartName; className?: string }) {
+export function LiveView({ part, className }: { part: Part; className?: string }) {
   const view = useRef<HTMLDivElement>(null)
   const onScreen = useOnScreen(view)
   return (
@@ -216,25 +225,36 @@ export function LiveView({ part, className }: { part: LivePartName; className?: 
   )
 }
 
-/** The player: the band, the chosen part playing, and its transport. `initial` picks the part. */
+/**
+ * The player: the band and the chosen part playing. `initial` picks the part, and `onPartChange`
+ * hears of each choice (Home's stage takes the part's hue).
+ */
 export function LivePlayer({
   initial = 'guitar',
+  onPartChange,
   className,
 }: {
   initial?: LivePartName
+  onPartChange?: (part: LivePartName) => void
   className?: string
 }) {
   const [part, setPart] = useState<LivePartName>(initial)
+  const choose = (next: LivePartName) => {
+    setPart(next)
+    onPartChange?.(next)
+  }
   return (
     <section aria-label={m['home.player_label']()} className={cn(FRAME, className)}>
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-border px-4 py-2">
         <span className="text-label">{m['home.still_title']()}</span>
-        <span className="text-body-sm text-muted-foreground">{m['home.still_meta']()}</span>
+        <span className="text-body-sm text-muted-foreground max-sm:hidden">
+          {m['home.still_meta']()}
+        </span>
         <span className="ml-auto text-body-sm text-muted-foreground">{m['home.demo_label']()}</span>
         <MotionToggle className="-my-1 -mr-2" />
       </div>
       <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <Band part={part} onChange={setPart} />
+        <Band part={part} onChange={choose} />
         <LiveView part={part} className="h-72 sm:h-80 lg:h-96" />
       </div>
     </section>

@@ -4,32 +4,30 @@ import { CONTACT_EMAIL } from '@/lib/contact'
 import { m } from '@/lib/i18n'
 import { useHydrated } from '@/lib/use-hydrated'
 import { cn } from '@/lib/utils'
-import { buttonVariants } from '@/ui/button'
 import { Status } from '@/ui/status'
 import { REQUIREMENT_LIST, REQUIREMENT_NAMES } from '../system/unsupported'
 import {
   ARROW_LINK,
-  GRID,
-  JOINED,
+  Band,
+  CARD,
+  Close,
+  Head,
   LinkArrow,
+  Page,
   type Question,
   Questions,
-  Statement,
+  Rail,
+  SITE,
 } from './page-kit'
+import { Reveal } from './reveal'
+import { useCurrentSection } from './use-current-section'
 
-// Help (27 §3.2): how the product behaves, asked before signing up. It opens on "will it
-// run here?", checked with the app's own probe (lib/capabilities.ts, the one that sends a
-// browser to /unsupported). Every answer states what the code does today; what isn't built
-// is said to be not built.
-
-const SECTION = 'py-20 sm:py-28'
-
-/** A section's heading on the leading edge. */
-function Words({ id, claim, tail }: { id: string; claim: string; tail: string }) {
-  return (
-    <Statement id={id} size="section" stacked claim={claim} tail={tail} className="max-w-[30ch]" />
-  )
-}
+// Help (27 §3.2): how the product behaves, asked before signing up, in the bands of the public
+// pages (27 §3.1). A page of answers, so everything but the close stands on the leading edge. It
+// opens on "will it run here?", checked with the app's own probe (lib/capabilities.ts, the one
+// that sends a browser to /unsupported), as the card under the title. Then the questions by
+// topic, beside a rail that names the topic being read. Every answer states what the code does
+// today; what isn't built is said to be not built.
 
 /**
  * Whether this browser can run Splitune, said once the page is interactive (the server can't
@@ -45,10 +43,19 @@ function BrowserCheck({ probe }: { probe: () => Capabilities }) {
     { name: m['help.browser_samsung'](), version: '23' },
   ]
   return (
-    <div className={cn(JOINED, 'lg:grid-cols-2')}>
-      <div className="flex flex-col gap-4 p-6 sm:p-8">
+    <section
+      aria-labelledby="browser-check"
+      className={cn(CARD, 'grid gap-x-16 gap-y-10 p-6 sm:p-8 lg:grid-cols-12 lg:p-12')}
+    >
+      <div className="flex flex-col gap-6 lg:col-span-6">
+        <div className="flex flex-col gap-1.5">
+          <h2 id="browser-check" className="text-scene text-balance">
+            {m['help.check_title']()}
+          </h2>
+          <p className="text-body text-pretty text-muted-foreground">{m['help.check_tail']()}</p>
+        </div>
         {/* Named for assistive tech when it arrives, after the page has hydrated. */}
-        <p aria-live="polite" className="min-h-7">
+        <p aria-live="polite" className="min-h-14 sm:min-h-7">
           {hydrated &&
             (missing.length === 0 ? (
               <Status
@@ -70,15 +77,16 @@ function BrowserCheck({ probe }: { probe: () => Capabilities }) {
               </Status>
             ))}
         </p>
+        {/* What is missing is named with what it does above, so the way on stands here instead. */}
         <p className="max-w-[48ch] text-body text-pretty text-muted-foreground">
-          {m['help.check_body']()}
+          {missing.length === 0 ? m['help.check_body']() : m['help.check_next']()}
         </p>
       </div>
-      <dl className="flex flex-col justify-center px-6 py-3 sm:px-8 sm:py-4">
+      <dl className="flex flex-col self-end border-t border-border-strong lg:col-span-6">
         {browsers.map(({ name, version }) => (
           <div
             key={name}
-            className="flex items-baseline justify-between gap-4 border-t border-border py-3.5 first:border-t-0"
+            className="flex items-baseline justify-between gap-4 border-b border-border py-4"
           >
             <dt className="text-body text-pretty">{name}</dt>
             <dd className="shrink-0 text-body text-muted-foreground tabular-nums">
@@ -87,7 +95,7 @@ function BrowserCheck({ probe }: { probe: () => Capabilities }) {
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   )
 }
 
@@ -183,86 +191,81 @@ export function Help({
   /** The capability probe; a story passes one that finds something missing. */
   probe?: () => Capabilities
 }) {
+  const all = topics()
+  const current = useCurrentSection(all.map((topic) => topic.id))
   return (
-    <div className="stage-ground bg-background">
-      <header className={cn(GRID, 'pt-14 pb-4 sm:pt-20')}>
-        <Statement
-          as="h1"
-          stacked
-          claim={`${m['nav.help']()}.`}
-          tail={m['help.intro']()}
-          className="max-w-[22ch]"
-        />
-      </header>
-
-      <section aria-labelledby="browser-check" className={SECTION}>
-        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
-          <Words id="browser-check" claim={m['help.check_title']()} tail={m['help.check_tail']()} />
+    <Page>
+      <section aria-labelledby="help-title" className="pt-14 pb-24 sm:pt-20 sm:pb-32 lg:pb-40">
+        <div className={cn(SITE, 'grid items-end gap-x-16 gap-y-8 lg:grid-cols-12')}>
+          {/* Neither the title nor the sentence animates in: one of them is the LCP. */}
+          <h1 id="help-title" className="text-show text-balance lg:col-span-7">
+            {`${m['nav.help']()}.`}
+          </h1>
+          <p className="max-w-[44ch] text-deck text-pretty text-muted-foreground lg:col-span-5 lg:pb-2">
+            {m['help.intro']()}
+          </p>
+        </div>
+        <div className={cn(SITE, 'arrive pt-14 sm:pt-20')}>
           <BrowserCheck probe={probe} />
         </div>
       </section>
 
-      <section aria-labelledby="questions-title" className={SECTION}>
-        <div className={cn(GRID, 'flex flex-col gap-10 sm:gap-14')}>
-          <Words
-            id="questions-title"
-            claim={m['help.questions_title']()}
-            tail={m['help.questions_tail']()}
-          />
-          <div className="flex flex-col gap-12 sm:gap-16">
-            {topics().map((topic) => (
+      <Band labelledBy="questions-title" ground="alt" className="flex flex-col gap-12 sm:gap-16">
+        <Head
+          id="questions-title"
+          align="start"
+          title={m['help.questions_title']()}
+          body={m['help.questions_tail']()}
+        />
+        <div className="grid gap-x-16 lg:grid-cols-12">
+          <div className="max-lg:hidden lg:col-span-3">
+            <Rail
+              label={m['help.topics_nav']()}
+              steps={all.map(({ id, name }) => ({ id, name }))}
+              current={current}
+              numbered={false}
+            />
+          </div>
+          <Reveal
+            order={1}
+            className="flex min-w-0 flex-col gap-16 sm:gap-20 lg:col-span-8 lg:col-start-5"
+          >
+            {all.map((topic) => (
               <section
                 key={topic.id}
                 id={topic.id}
                 aria-labelledby={`${topic.id}-title`}
-                className="grid scroll-mt-24 gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                className="flex scroll-mt-10 flex-col gap-6"
               >
-                <h3 id={`${topic.id}-title`} className="text-heading lg:pt-6">
+                <h3 id={`${topic.id}-title`} className="text-scene">
                   {topic.name}
                 </h3>
                 <Questions items={topic.questions} />
               </section>
             ))}
-          </div>
+          </Reveal>
         </div>
-      </section>
+      </Band>
 
-      <section
-        id={contact ? 'contact' : undefined}
-        aria-labelledby="contact-title"
-        className="mt-8 border-t border-border py-32 sm:py-44"
-      >
-        <div className={cn(GRID, 'flex flex-col items-center gap-6 text-center')}>
-          <Statement
-            id="contact-title"
-            size="headline"
-            claim={contact ? m['help.contact_title']() : m['help.close_title']()}
-            className="max-w-[16ch]"
-          />
-          <p className="max-w-[40ch] text-lead text-pretty text-muted-foreground">
-            {contact ? m['help.contact_body']() : m['help.close_body']()}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {signedIn ? (
-              <Link to="/library" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                {m['home.cta_library']()}
-              </Link>
-            ) : (
-              <Link to="/start" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                {m['home.cta_example']()}
-              </Link>
-            )}
-            {contact && (
-              <a
-                href={`mailto:${contact}`}
-                className={buttonVariants({ variant: 'outline', size: 'lg' })}
-              >
+      <Close
+        id="help-close"
+        title={m['help.close_title']()}
+        body={signedIn ? m['help.close_body_signed_in']() : m['help.close_body']()}
+        signedIn={signedIn}
+        note={
+          contact && (
+            <span className="flex flex-col items-center gap-1">
+              <span>
+                {m['help.contact_title']()} {m['help.contact_body']()}
+              </span>
+              <a href={`mailto:${contact}`} className={ARROW_LINK}>
                 {m['help.contact_link']({ address: contact })}
+                <LinkArrow />
               </a>
-            )}
-          </div>
-        </div>
-      </section>
-    </div>
+            </span>
+          )
+        }
+      />
+    </Page>
   )
 }

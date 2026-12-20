@@ -8,16 +8,11 @@
 @import "@splitune/ui-tokens/theme.tailwind.css";
 @source "../../../packages/notation/src";
 
-/* Sticky shell bars (56 px + the safe area) never cover the focused element or a scrolled-to
-   anchor (26 §7, WCAG 2.4.11), with room for the focus outline. */
+/* Sticky shell bars (56 px in the app, 64 px on the public pages, + the safe area) never cover
+   the focused element or a scrolled-to anchor (26 §7, WCAG 2.4.11), with room for the focus
+   outline. */
 html {
   scroll-padding-top: calc(var(--spacing) * 18 + env(safe-area-inset-top));
-}
-
-/* Pages with a section row hold it under the bar too (27 §3.2): a focused control or a section
-   reached by its link clears both. Engines without :has keep the bar's padding. */
-html:has([data-slot="step-row"]) {
-  scroll-padding-top: calc(var(--spacing) * 30 + env(safe-area-inset-top));
 }
 
 /* Phone bottom tab bar (app shell): focused content scrolls clear of it (WCAG 2.4.11) and toasts
@@ -207,29 +202,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   border: 0;
 }
 
-/* Home's entrance (27 §3.1), once on arrival: the headline and the intro are simply there (the
-   larger of them is the LCP element, and Chrome times a fading line at the end of its fade), the
-   action and the note under it rise out of a slight blur as they fade in, one after the other,
-   and the piano fades in under them. The durations and the stagger are 0 ms under reduced
-   motion, so it is all simply there. */
-.home-rise {
-  animation: home-rise calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
-  animation-delay: calc(var(--stagger) * 6);
-}
-.home-rise + .home-rise {
-  animation-delay: calc(var(--stagger) * 9);
-}
-@keyframes home-rise {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(1.25rem);
-  }
-}
-.hero-piano {
-  animation: hero-piano calc(var(--duration-slower) * 4) var(--ease-standard) backwards;
-  animation-delay: calc(var(--stagger) * 6);
-}
 /* The lamp is over the middle of the keyboard: the keys run off into the dark at both ends. */
 .hero-piano::after {
   position: absolute;
@@ -244,20 +216,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
     var(--stage) 92%
   );
 }
-@keyframes hero-piano {
-  from {
-    opacity: 0;
-  }
-}
-
-/* Home and How it works in Dark stand on the stage's black: Home's hero has no seam under it, and
-   on both a tile is the panel's grey on black (27 §3.1, §3.2). Light keeps its own ground. */
-.stage-ground {
-  --background: var(--stage);
-}
-[data-appearance="light"] .stage-ground {
-  --background: var(--gray-1);
-}
 /* A chapter on the other ground: the page's two greys change places for everything in it, so a
    tile is still a grey away from what it stands on and what a tile holds still reads on it. */
 .ground-alt {
@@ -271,21 +229,64 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   --panel: var(--gray-1);
 }
 
-/* A section of a public page arrives once, as it is scrolled to: it rises 30 px as it fades in,
-   its children one after another (reveal.tsx sets the attribute, and only on what is still
-   below the screen when the page is ready, so nothing that can be seen is ever hidden). Without
-   scripts, and under reduced motion, everything is simply there. */
+/* The public pages in bands (27 §3; the patterns are claude.com's, design_reference/claude-com
+   §7). Only transforms and opacity move, on the tokens' own durations, so reduced motion (0 ms)
+   leaves everything simply there.
+   On arrival, once: what stands under a page's title rises 10 px as it fades in, 100 ms apart.
+   The title and its paragraph never animate: one of them is the LCP element. */
+.arrive {
+  animation: site-rise calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
+  animation-delay: calc(var(--stagger) * 2.5 * (1 + var(--i, 0)));
+}
+@keyframes site-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+}
+/* A band arrives the same way once, as it is scrolled to, and its heading's words fade in one
+   after another (reveal.tsx sets the attribute, and only on what is still below the screen when
+   the page is ready, so nothing that can be seen is ever hidden). Without scripts everything is
+   simply there. */
 [data-reveal="wait"] {
   opacity: 0;
 }
 [data-reveal="in"] {
-  animation: reveal calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
-  animation-delay: calc(var(--i, 0) * var(--stagger) * 3);
+  animation: site-rise calc(var(--duration-slower) * 2) var(--ease-enter) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger) * 2.5);
 }
-@keyframes reveal {
+[data-reveal="in"] .word {
+  animation: site-fade calc(var(--duration-slower) * 2.5) var(--ease-enter) backwards;
+  animation-delay: calc(var(--w, 0) * var(--stagger) * 1.5);
+}
+@keyframes site-fade {
   from {
     opacity: 0;
-    transform: translateY(1.875rem);
+  }
+}
+/* A tab's panel rises in as its tab is chosen, and an answer settles in under its question as
+   it opens. Neither changes a size over time. */
+.site [data-slot="stage-panel"]:not([inert]) {
+  animation: site-rise var(--duration-glide) var(--ease-enter) backwards;
+}
+/* A stage that changes its plate: the plate it had fades out over the new one, so no colour is
+   ever animated. With no animation it is simply gone. */
+[data-slot="plate-before"] {
+  opacity: 0;
+  animation: site-leave var(--duration-slower) var(--ease-standard);
+}
+@keyframes site-leave {
+  from {
+    opacity: 1;
+  }
+}
+.site details[open] > summary + * {
+  animation: site-settle var(--duration-slower) var(--ease-enter) backwards;
+}
+@keyframes site-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
   }
 }
 

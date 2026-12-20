@@ -1,4 +1,8 @@
 import {
+  DRUM_LANES,
+  DrumGrid,
+  type DrumGridTheme,
+  type DrumLane,
   FretboardDiagram,
   type FretPosition,
   type FretWindow,
@@ -8,31 +12,45 @@ import {
   KeyboardDiagram,
   keyboardKeys,
   labelPx,
+  MelodyRoll,
+  type MelodyRollTheme,
   noteGroups,
   PianoRoll,
   STRUM_S,
   soundingNotes,
 } from '@splitune/notation'
+import { readColor } from '@splitune/ui-tokens'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { readGuitarRollTheme, readPianoRollTheme, useTokens } from '../practice/score-theme'
+import {
+  readGuitarRollTheme,
+  readPianoRollTheme,
+  readScoreTheme,
+  useTokens,
+} from '../practice/score-theme'
+import type { Part } from './benchmarks-data'
 import { useDemoClock, useFrame } from './demo-clock'
 import {
   BAR_S,
   BASS_NOTES,
   barAt,
   barStart,
+  DRUM_HITS,
   GUITAR_NOTES,
   LOOP,
   PIANO_NOTES,
   PIANO_RANGE,
   TIMELINE,
   TUNING,
+  VOCAL_KEY,
+  VOCAL_NOTES,
+  VOCAL_PHRASES,
 } from './riff'
 
 // The example riff in practice's own Notes views, run by the page's clock instead of the audio:
-// guitar and bass as lanes moving onto a neck, piano as notes falling onto a keyboard. They are
+// guitar and bass as lanes moving onto a neck, piano as notes falling onto a keyboard, drums as
+// the grid with a lane per drum, vocals as the melody roll with its phrases. They are
 // the components the practice screen draws with (so the landing page shows the product, not a
 // drawing of it), sized by the box they are given and coloured from the tokens in effect. Each is
 // one picture with one text alternative; nothing in it takes the pointer. Loaded on its own, so
@@ -66,6 +84,8 @@ const WINDOW: FretWindow = { lo: 1, hi: 3 }
 const NECK = { share: 0.34, min: 196, max: 400 }
 // A picture narrower than this has room for half a bar of lanes beside the neck, not a whole one.
 const PHONE_PX = 520
+// A fret digit's share of the gap between two eighths, so neighbouring chips keep apart.
+const EIGHTH_FIT = 0.6
 const readGuitar = (element: HTMLElement) => readGuitarRollTheme(element, false)
 const readBass = (element: HTMLElement) => readGuitarRollTheme(element, true)
 
@@ -134,16 +154,18 @@ function LiveFrets({ bass, label }: { bass: boolean; label: string }) {
     setNeck({ sounding, next, landing: memo.landing, jumped })
   })
 
-  // Fret digits at the reading size unless the picture is too short for it.
-  const fit = Math.max(12, fitReadPx(height, names.length))
+  const neckWidth = Math.round(Math.min(NECK.max, Math.max(NECK.min, width * NECK.share)))
+  // Seconds across the lanes, and under reduced motion the page they turn by.
+  const span = width < PHONE_PX ? BAR_S / 2 : BAR_S
+  // Fret digits at the reading size unless the picture is too short for it, or its lanes too
+  // narrow: on a phone a chip wider than the gap between two eighths runs into the next one.
+  const eighthPx = (Math.max(0, width - neckWidth) / span) * (BAR_S / 8)
+  const fit = Math.max(12, Math.min(fitReadPx(height, names.length), eighthPx * EIGHTH_FIT))
   const sized = theme && {
     ...theme,
     tabPx: Math.min(theme.tabPx, fit),
     barNumberPx: Math.min(theme.barNumberPx, labelPx(Math.min(theme.tabPx, fit))),
   }
-  const neckWidth = Math.round(Math.min(NECK.max, Math.max(NECK.min, width * NECK.share)))
-  // Seconds across the lanes, and under reduced motion the page they turn by.
-  const span = width < PHONE_PX ? BAR_S / 2 : BAR_S
   return (
     <div ref={host} role="img" aria-label={label} className="flex min-h-0 w-full flex-1">
       <div aria-hidden className="contents">
@@ -279,14 +301,153 @@ function LiveKeys({ label }: { label: string }) {
   )
 }
 
-const ALT: Record<LivePartName, () => string> = {
+// Two bars in view, as in practice's Melody view; under reduced motion they turn a bar at a time,
+// as the falling notes do.
+const TWO_BARS = 2 * BAR_S
+// The drum grid sizes a hit by the seconds in view, so its picture shows a bar (on a phone, a
+// little over half of one), not practice's two: the hits stay big enough to read a dashed tom by.
+// Under reduced motion it shows the end of the bar, where bar 8's fill is.
+const DRUM_SPAN = { wide: BAR_S, phone: 0.6 * BAR_S }
+const byBar = (t: number) => barStart(barAt(t))
+
+const DRUM_LABEL: Record<DrumLane, () => string> = {
+  cymbals: () => m['practice.drum_cymbals'](),
+  hihat: () => m['practice.drum_hihat'](),
+  toms: () => m['practice.drum_toms'](),
+  snare: () => m['practice.drum_snare'](),
+  kick: () => m['practice.drum_kick'](),
+}
+
+// As practice's Grid view reads them (drum-notes.tsx).
+function readDrumTheme(element: HTMLElement): DrumGridTheme {
+  const style = getComputedStyle(element)
+  return {
+    family: style.fontFamily,
+    barNumberPx: Number.parseFloat(style.fontSize) || 14,
+    ink: readColor('--ink', element),
+    paper: readColor('--paper', element),
+    staff: readColor('--staff', element),
+    playhead: readColor('--score-playhead', element),
+    loopFill: readColor('--score-loop-fill', element),
+    loopEdge: readColor('--score-loop-edge', element),
+    barLabel: readColor('--faint-foreground', element),
+    medium: readColor('--conf-medium-edge', element),
+    low: readColor('--conf-low', element),
+  }
+}
+
+// The grid draws its own timeline straight on, so it gets the loop three times over and plays the
+// middle copy, as the falling notes do: past bar 8 comes bar 5 again, named 5, and the clock's
+// turn back moves nothing.
+const DRUM_ROLL = TURNS.flatMap((turn) =>
+  DRUM_HITS.filter((h) => inLoop(h.t0)).map((h) => ({
+    ...h,
+    id: `${h.id}.${turn}`,
+    t0: h.t0 + turn * LOOP_S,
+  })),
+)
+
+function LiveDrums({ label }: { label: string }) {
+  const { now, reduced } = useDemoClock()
+  const { host, box, width } = useBox()
+  const theme = useTokens(box, readDrumTheme)
+  const clock = useCallback(() => now() + LOOP_S, [now])
+  const span = width < PHONE_PX ? DRUM_SPAN.phone : DRUM_SPAN.wide
+  return (
+    <div ref={host} role="img" aria-label={label} className="flex min-h-0 w-full flex-1 gap-3">
+      <ul
+        aria-hidden
+        className="flex shrink-0 flex-col text-read-label"
+        style={{ paddingTop: (theme?.barNumberPx ?? 14) + 6 }}
+      >
+        {DRUM_LANES.map((lane) => (
+          <li key={lane} className="flex flex-1 items-center justify-end">
+            {DRUM_LABEL[lane]()}
+          </li>
+        ))}
+      </ul>
+      {/* The grid is a picture of its own in practice; here it is part of this one. */}
+      <div aria-hidden className="contents">
+        {theme && (
+          <DrumGrid
+            className="min-h-0 min-w-0 flex-1"
+            hits={DRUM_ROLL}
+            clock={clock}
+            span={span}
+            bars={ROLL.bars}
+            beats={ROLL.beats}
+            loop={null}
+            page={reduced ? (t) => byBar(t) + BAR_S - span : undefined}
+            showUncertainty
+            theme={theme}
+            label={label}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+// As practice's Melody view reads them (vocal-melody.tsx).
+function readMelodyTheme(element: HTMLElement): MelodyRollTheme {
+  const score = readScoreTheme(element)
+  return {
+    family: score.family,
+    readPx: score.tabPx,
+    barNumberPx: score.barNumberPx,
+    paper: readColor('--paper', element),
+    ink: score.ink.high,
+    staff: score.staff,
+    playhead: readColor('--score-playhead', element),
+    loopFill: readColor('--score-loop-fill', element),
+    loopEdge: readColor('--score-loop-edge', element),
+    barCurrent: readColor('--bar-current', element),
+    medium: score.ink.medium,
+    low: score.ink.low,
+    accent: readColor('--melody-vocals', element),
+  }
+}
+
+function LiveMelody({ label }: { label: string }) {
+  const { now, reduced } = useDemoClock()
+  const { host, box } = useBox()
+  const theme = useTokens(box, readMelodyTheme)
+  return (
+    <div ref={host} role="img" aria-label={label} className="flex min-h-0 w-full flex-1">
+      {theme && (
+        <MelodyRoll
+          className="min-h-0 min-w-0 flex-1"
+          notes={VOCAL_NOTES}
+          phrases={VOCAL_PHRASES}
+          clock={now}
+          span={TWO_BARS}
+          bars={TIMELINE.bars}
+          beats={TIMELINE.beats}
+          chords={TIMELINE.chords}
+          loop={LOOP}
+          page={reduced ? byBar : undefined}
+          scale={VOCAL_KEY.scale}
+          pitchNames={VOCAL_KEY.names}
+          labels="names"
+          window="follow"
+          showUncertainty
+          theme={theme}
+        />
+      )}
+    </div>
+  )
+}
+
+const ALT: Record<Part, () => string> = {
   guitar: () => m['home.part_alt_guitar'](),
   bass: () => m['home.part_alt_bass'](),
   piano: () => m['home.part_alt_piano'](),
+  drums: () => m['instruments.part_alt_drums'](),
+  vocals: () => m['instruments.part_alt_vocals'](),
 }
 
-/** The chosen part of the example riff, playing: fills the box it is given. */
-export default function LivePart({ part, className }: { part: LivePartName; className?: string }) {
+/** A part of the example riff, playing: fills the box it is given. */
+export default function LivePart({ part, className }: { part: Part; className?: string }) {
   return (
     <div
       data-density="practice"
@@ -300,6 +461,10 @@ export default function LivePart({ part, className }: { part: LivePartName; clas
     >
       {part === 'piano' ? (
         <LiveKeys key="piano" label={ALT.piano()} />
+      ) : part === 'drums' ? (
+        <LiveDrums key="drums" label={ALT.drums()} />
+      ) : part === 'vocals' ? (
+        <LiveMelody key="vocals" label={ALT.vocals()} />
       ) : (
         <LiveFrets key={part} bass={part === 'bass'} label={ALT[part]()} />
       )}

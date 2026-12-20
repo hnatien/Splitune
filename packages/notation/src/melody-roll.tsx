@@ -568,8 +568,17 @@ function draw(
   // Phrase markers along the top, the current one ruled, a looped one in the loop's colours.
   const current = phraseIndexAt(phrases, now)
   context.textBaseline = 'middle'
-  for (let s = -1; s < count; s++) {
-    const { a, b, off } = s < 0 ? past : (frame.ahead[s] as Stretch)
+  // The past and the first pass ahead are one stretch of the song here, split only at the now
+  // line: drawn apart, a phrase across the line would show as two chips.
+  const first = frame.ahead[0] as Stretch | undefined
+  const joined = count > 0 && first?.off === 0
+  for (let s = joined ? 0 : -1; s < count; s++) {
+    const { a, b, off } =
+      s < 0
+        ? past
+        : s === 0 && joined
+          ? { a: past.a, b: (first as Stretch).b, off: 0 }
+          : (frame.ahead[s] as Stretch)
     const shift = style.railW + (off - left) * pps
     for (let i = Math.max(0, phraseIndexAt(phrases, a)); i < phrases.length; i++) {
       const phrase = phrases[i] as MelodyRollPhrase
@@ -577,9 +586,12 @@ function draw(
       if (phrase.t1 <= a) continue
       const x0 = Math.max(style.railW + 2, shift + Math.max(phrase.t0, a) * pps)
       const x1 = Math.min(w - 2, shift + Math.min(phrase.t1, b) * pps)
-      if (x1 - x0 < 8) continue
       const looped = loop !== null && phrase.t0 >= loop.t0 - 1e-3 && phrase.t1 <= loop.t1 + 1e-3
       const here = i === current && now <= phrase.t1 + 0.3 && off === 0
+      // A chip cut too short at the edge for its number would be an empty pill: leave it out.
+      context.font = here ? style.markerBold : style.marker
+      const number = phrase.label.split(' ')[0] ?? phrase.label
+      if (x1 - x0 - 16 < context.measureText(number).width) continue
       context.beginPath()
       context.roundRect(x0, 5, x1 - x0, style.bandH - 10, 8)
       context.fillStyle = looped ? theme.loopFill : here ? theme.barCurrent : theme.paper
@@ -591,7 +603,6 @@ function draw(
       context.beginPath()
       context.rect(x0, 0, Math.max(0, x1 - x0 - 6), style.bandH)
       context.clip()
-      context.font = here ? style.markerBold : style.marker
       context.fillStyle = theme.ink
       context.fillText(phrase.label, x0 + 10, style.bandH / 2)
       context.restore()

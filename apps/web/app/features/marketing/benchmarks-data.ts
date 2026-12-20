@@ -11,6 +11,18 @@
 /** The day of the newest figure here (the guitar report). */
 export const MEASURED = new Date(Date.UTC(2026, 11, 18))
 
+/** The day of the accuracy pass that last changed bass and vocals (docs/progress-log.md). */
+export const PASS = new Date(Date.UTC(2026, 11, 17))
+
+/** What a score is out of. */
+export const SCALE = 100
+
+/** How near its reference a note must start to count (mir_eval `onset_tolerance`, in ms). */
+export const ONSET_MS = 50
+
+/** How much later the pop songs' labels are read (p2v.py `ST500_LEAD_S`, in ms). */
+export const POP_LABEL_SHIFT_MS = 50
+
 export const PARTS = ['guitar', 'bass', 'piano', 'drums', 'vocals'] as const
 export type Part = (typeof PARTS)[number]
 
@@ -82,8 +94,10 @@ export const EXTRA = {
     sure: 0.965,
     probably: 0.695,
     unsure: 0.405,
-    // "Hands", splitHands over all 231 ASAP pieces: notes on the score's staff.
+    // "Hands", splitHands over all 231 ASAP pieces: notes on the score's staff (its two staves,
+    // not the player's hands; scores, not recordings).
     staff: 0.881,
+    staffScores: 231,
   },
   drums: {
     // Mean F1 per class over the 21 held-out recordings (the recordings that have the class).
@@ -105,7 +119,22 @@ export const EXTRA = {
 export const setsOf = (part: Part): readonly TestSet[] => TEST_SETS[part]
 
 /** A 0–1 figure as the page shows it: a whole number out of 100. */
-export const score = (value: number) => Math.round(value * 100)
+export const score = (value: number) => Math.round(value * SCALE)
+
+/**
+ * A 0–1 figure to one decimal out of 100, for the figures a report gives at three decimals that
+ * sit on the edge of two whole numbers (piano's 0.965, 0.695 and 0.405): nothing is rounded.
+ */
+export const tenths = (value: number) => (Math.round(value * SCALE * 10) / 10).toFixed(1)
+
+/** The part whose test sets differ the most, and the part whose weakest set scores highest. */
+export function extremes(): { widest: Part; steadiest: Part } {
+  const spread = (part: Part) => range(part).high - range(part).low
+  return {
+    widest: PARTS.reduce((a, b) => (spread(b) > spread(a) ? b : a)),
+    steadiest: PARTS.reduce((a, b) => (range(b).low > range(a).low ? b : a)),
+  }
+}
 
 /** The lowest and highest score among a part's test sets. */
 export function range(part: Part): { low: number; high: number } {

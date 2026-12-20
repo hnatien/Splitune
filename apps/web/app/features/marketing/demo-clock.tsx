@@ -190,7 +190,7 @@ export function Sweep({
     const at = share(t)
     const shown = at >= 0 && at <= 1
     element.style.transform = `translateX(${(shown ? at : 0) * 100}%)`
-    element.style.visibility = shown ? 'visible' : 'hidden'
+    element.style.visibility = shown ? '' : 'hidden'
   })
   // The line rides the right edge of a box as wide as the parent that starts a width to its left,
   // so moving it is a transform (26 §10) and the box never adds to the page's width.
@@ -211,18 +211,36 @@ export function Sweep({
   )
 }
 
-/** Pause or play every moving picture on the page: the control that sits beside one. */
-export function MotionToggle({ className }: { className?: string }) {
+/**
+ * Pause or play every moving picture on the page: the control that sits beside one. `labelled`
+ * says what it does in words beside the icon, where it stands alone on a picture's foot.
+ */
+export function MotionToggle({
+  labelled = false,
+  className,
+}: {
+  labelled?: boolean
+  className?: string
+}) {
   const { playing, toggle } = useDemoClock()
+  const label = playing ? m['home.demo_pause']() : m['home.demo_play']()
+  const icon = playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />
+  if (labelled)
+    return (
+      <Button variant="quiet" size="sm" onClick={toggle} className={className}>
+        {icon}
+        {label}
+      </Button>
+    )
   return (
     <Button
       variant="quiet"
       size="icon-sm"
-      aria-label={playing ? m['home.demo_pause']() : m['home.demo_play']()}
+      aria-label={label}
       onClick={toggle}
       className={className}
     >
-      {playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
+      {icon}
     </Button>
   )
 }
