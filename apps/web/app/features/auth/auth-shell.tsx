@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import type * as React from 'react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
-import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { Wordmark } from '@/ui/brand'
 import { Button } from '@/ui/button'
@@ -11,7 +10,6 @@ import { SiteFooter } from '../shell/marketing-shell'
 import { SkipLink } from '../shell/skip-link'
 import { SystemBanners } from '../system/system-banners'
 
-const AuthPicture = lazy(() => import('./auth-picture'))
 const AuthMore = lazy(() => import('./auth-more'))
 
 /** The way back to the form from anywhere below it: the page, then its first field. */
@@ -48,14 +46,13 @@ function useGone(target: React.RefObject<HTMLElement | null>) {
 }
 
 // Auth shell (27 §3.4; the pattern is claude.ai/login). The first screen is the front door: the
-// wordmark alone, the page's column and, from 1024 px, a second half that shows the product. Below
-// it, for whoever wants to know more before an account: the plans and the
+// wordmark alone, the page's column and, from 1024 px, a photograph of someone practising in a
+// rounded frame. Below it, for whoever wants to know more before an account: the plans and the
 // questions an account raises (their own chunk), then the site's footer. Once the form's column
 // has left the screen the bar takes a surface and one action, the way back to it; every action
-// below the door leads there too, so the page has one. The picture loads only where it shows,
-// and stays while the column changes between the modes.
+// below the door leads there too, so the page has one. The photograph is decoration (no alt) and
+// loads lazily, so where its half is hidden it never loads.
 export function AuthShell({ children }: { children: React.ReactNode }) {
-  const wide = useMediaQuery('(min-width: 64rem)', false)
   const main = useRef<HTMLElement>(null)
   const column = useRef<HTMLDivElement>(null)
   const away = useGone(column)
@@ -100,12 +97,17 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <div ref={column} className="mx-auto flex w-full max-w-xl flex-col">
             {children}
           </div>
-          <div data-slot="auth-picture" className="max-lg:hidden">
-            {wide && (
-              <Suspense fallback={null}>
-                <AuthPicture />
-              </Suspense>
-            )}
+          <div data-slot="auth-picture" className="relative max-lg:hidden">
+            {/* The subject sits right of centre: a narrower frame crops from the left. */}
+            <img
+              src="/art/auth-practice.webp"
+              alt=""
+              width={1500}
+              height={2000}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 size-full rounded-dialog bg-panel object-cover object-[70%_50%]"
+            />
           </div>
         </div>
         <Suspense fallback={null}>

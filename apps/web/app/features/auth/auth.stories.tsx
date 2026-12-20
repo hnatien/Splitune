@@ -148,17 +148,19 @@ const playScreen =
       Math.abs(centre(example.parentElement as HTMLElement) - centre(card)),
     ).toBeLessThanOrEqual(1)
 
-    // From 1024 px the second half shows the product playing, with its pause; below, nothing.
+    // From 1024 px the second half is the photograph, decoration with no name, filling its half
+    // of the door; below, its half is hidden and the lazy image never loads.
     const half = canvasElement.querySelector('[data-slot=auth-picture]') as HTMLElement
+    const photo = half.querySelector('img') as HTMLImageElement
+    await expect(photo).toHaveAttribute('alt', '')
+    await expect(photo).toHaveAttribute('loading', 'lazy')
     const root = canvasElement.ownerDocument.documentElement
     if (root.clientWidth >= 1024) {
-      const picture = await within(half).findByRole('region', {
-        name: 'The example song, playing',
-      })
-      await waitFor(() => expect(picture).toBeVisible())
-      await expect(
-        await within(picture).findByRole('button', { name: 'Pause the preview' }),
-      ).toBeVisible()
+      await expect(photo).toBeVisible()
+      await waitFor(() => expect(photo.complete && photo.naturalWidth).toBe(1500))
+      await expect(photo.getBoundingClientRect().height).toBeGreaterThan(
+        card.getBoundingClientRect().height,
+      )
       await expect(half.getBoundingClientRect().left).toBeGreaterThanOrEqual(
         card.getBoundingClientRect().right,
       )
@@ -168,7 +170,7 @@ const playScreen =
       }
     } else {
       await expect(half).not.toBeVisible()
-      await expect(half.childElementCount).toBe(0)
+      await expect(photo).not.toBeVisible()
     }
 
     // Under the door (claude.ai/login): the plans, whose every action leads back to the form,
@@ -219,20 +221,6 @@ export const SignInNarrow: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { level: 1 })
     await noSidewaysScroll(canvasElement)
-  },
-}
-
-/** Under reduced motion the picture stands still until its Play is pressed. */
-export const SignInStill: Story = {
-  render: screen('sign-in'),
-  globals: { ...DESKTOP, ...STILL },
-  play: async ({ canvasElement }) => {
-    const play = await within(canvasElement).findByRole('button', { name: 'Play the preview' })
-    await expect(play).toBeVisible()
-    await userEvent.click(play)
-    await expect(
-      await within(canvasElement).findByRole('button', { name: 'Pause the preview' }),
-    ).toBeVisible()
   },
 }
 
