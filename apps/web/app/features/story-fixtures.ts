@@ -1,5 +1,6 @@
 import type {
   Analysis,
+  BillingHistoryEntry,
   BillingPlan,
   LibrarySong,
   SongDetail,
@@ -111,6 +112,80 @@ export const ME_ULTRA: MeData = {
     full: { used: 41, cap: null, resets_at: '2026-11-22T10:00:00Z' },
     lite: { used: 12, cap: null, resets_at: '2026-11-22T10:00:00Z' },
   },
+}
+
+export const ME_PLUS_YEARLY: MeData = {
+  ...ME_PLUS,
+  plan: 'paid_yearly',
+  subscription: {
+    plan: 'paid_yearly',
+    status: 'active',
+    current_period_end: '2027-10-22T10:00:00Z',
+    cancel_at_period_end: false,
+  },
+}
+
+/** Plus ran out at its period end: Free again, with the subscription's history kept. */
+export const ME_LAPSED: MeData = {
+  ...ME_CAPPED,
+  subscription: {
+    plan: 'paid_monthly',
+    status: 'expired',
+    current_period_end: '2026-10-22T10:00:00Z',
+    cancel_at_period_end: true,
+  },
+}
+
+type HistoryEntry = z.infer<typeof BillingHistoryEntry>
+const entry = (n: number, kind: HistoryEntry['kind'], at: string, plan: HistoryEntry['plan']) => ({
+  id: `evt_story_${n}`,
+  kind,
+  at,
+  plan,
+})
+
+// Billing histories (27 §3.10), newest first, as GET /v1/billing/history returns them. Every
+// date is at or before the visual matrix's clock (e2e/visual/story.ts FIXED_NOW, 22 Oct 10:00).
+export const HISTORY_PLUS = {
+  entries: [
+    entry(2, 'renewed', '2026-10-22T06:00:00Z', 'paid_monthly'),
+    entry(1, 'started', '2026-09-22T10:00:00Z', 'paid_monthly'),
+  ],
+}
+export const HISTORY_CANCELLING = {
+  entries: [entry(3, 'cancelled', '2026-10-22T09:12:00Z', 'paid_monthly'), ...HISTORY_PLUS.entries],
+}
+export const HISTORY_PAST_DUE = {
+  entries: [
+    entry(4, 'payment_failed', '2026-10-22T06:00:00Z', 'paid_yearly'),
+    entry(3, 'switched', '2026-10-05T16:40:00Z', 'paid_yearly'),
+    entry(1, 'started', '2026-09-22T10:00:00Z', 'paid_monthly'),
+  ],
+}
+export const HISTORY_REFUNDED = {
+  entries: [entry(5, 'refunded', '2026-10-22T08:30:00Z', 'paid_monthly'), ...HISTORY_PLUS.entries],
+}
+export const HISTORY_LAPSED = {
+  entries: [
+    entry(4, 'ended', '2026-10-22T10:00:00Z', 'paid_monthly'),
+    entry(3, 'cancelled', '2026-10-02T09:12:00Z', 'paid_monthly'),
+    entry(2, 'renewed', '2026-09-22T10:00:00Z', 'paid_monthly'),
+    entry(1, 'started', '2026-08-22T10:00:00Z', 'paid_monthly'),
+  ],
+}
+/** A long-standing subscriber: more entries than the page lists before "Show all". */
+export const HISTORY_LONG = {
+  entries: [
+    entry(9, 'renewed', '2026-10-22T10:00:00Z', 'ultra_monthly'),
+    entry(8, 'started', '2026-09-22T10:00:00Z', 'ultra_monthly'),
+    entry(7, 'resumed', '2026-09-12T18:02:00Z', 'paid_monthly'),
+    entry(6, 'cancelled', '2026-09-10T07:45:00Z', 'paid_monthly'),
+    entry(5, 'renewed', '2026-08-22T10:00:00Z', 'paid_monthly'),
+    entry(4, 'refunded', '2026-07-25T11:00:00Z', 'paid_monthly'),
+    entry(3, 'payment_failed', '2026-07-22T10:00:00Z', 'paid_monthly'),
+    entry(2, 'renewed', '2026-06-22T10:00:00Z', 'paid_monthly'),
+    entry(1, 'started', '2026-05-22T10:00:00Z', 'paid_monthly'),
+  ],
 }
 
 export const PLANS = {

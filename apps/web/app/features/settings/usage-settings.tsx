@@ -15,7 +15,7 @@ import { SettingRows, SettingSection, SettingsPage } from './setting-row'
 
 // Settings → Usage: every analysis allowance as a row (the label with its reset date, a bar of what
 // is used, "3 of 5 used"), then when these figures were read with a way to read them again, then
-// the plan they come from with the way to Plus or to Plan. Rows share one grid so the bars line
+// the plan they come from with the way to Plus or to Billing. Rows share one grid so the bars line
 // up; on phones the bar drops under the label.
 
 const ROW =
@@ -147,12 +147,12 @@ export function UsageSettings({ me }: { me: MeData }) {
             </div>
             <div className="flex flex-wrap gap-3">
               {plus ? (
-                <Link to="/settings/plan" className={buttonVariants({ variant: 'outline' })}>
+                <Link to="/settings/billing" className={buttonVariants({ variant: 'outline' })}>
                   {m['settings.view_plan']()}
                 </Link>
               ) : (
                 <>
-                  <Link to="/settings/plan" className={buttonVariants({ variant: 'quiet' })}>
+                  <Link to="/settings/billing" className={buttonVariants({ variant: 'quiet' })}>
                     {m['settings.view_plan']()}
                   </Link>
                   <Button variant="primary" onClick={() => setUpgrading(true)}>

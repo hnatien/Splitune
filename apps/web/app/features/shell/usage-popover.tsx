@@ -73,7 +73,7 @@ export function UsagePopover({
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Link
-                to="/settings/plan"
+                to="/settings/billing"
                 onClick={close}
                 className={buttonVariants({ variant: 'quiet', size: 'sm' })}
               >

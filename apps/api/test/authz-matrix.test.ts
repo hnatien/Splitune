@@ -109,6 +109,7 @@ const CASES: Record<string, Case> = {
   // (tests/billing.test.ts checks another user's session is a 404).
   'billing.checkout': { body: () => ({ plan: 'paid_monthly' }) },
   'billing.portal': {},
+  'billing.history': {},
   'billing.mockSession': { query: 'session=x' },
   'billing.mockCheckout': { body: () => ({ session: 'x', outcome: 'cancel' }) },
   'billing.mockPortal': { body: () => ({ session: 'x', action: 'cancel' }) },

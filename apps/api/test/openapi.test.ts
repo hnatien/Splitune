@@ -24,6 +24,7 @@ describe('OpenAPI document', () => {
       '/v1/artefacts/{id}/corrections',
       '/v1/artefacts/{id}/url',
       '/v1/billing/checkout',
+      '/v1/billing/history',
       '/v1/billing/mock/checkout',
       '/v1/billing/mock/portal',
       '/v1/billing/mock/session',

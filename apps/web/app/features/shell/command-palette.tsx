@@ -33,7 +33,8 @@ type Row = PaletteAction & { group: 'songs' | 'clips' | 'actions' }
 
 const SONG_LIMIT = 5
 
-type SettingsPath = `/settings/${'account' | 'usage' | 'plan' | 'display' | 'keyboard' | 'about'}`
+type SettingsPath =
+  `/settings/${'account' | 'usage' | 'billing' | 'display' | 'keyboard' | 'about'}`
 
 /** The typed text bold in a result (27 §3.12), matched case-insensitively. */
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -147,7 +148,7 @@ export default function CommandPalette() {
       [
         ['account', m['settings.account']()],
         ['usage', m['settings.usage']()],
-        ['plan', m['settings.billing']()],
+        ['billing', m['settings.billing']()],
         ['display', m['settings.display']()],
         ['keyboard', m['settings.keyboard']()],
         ['about', m['settings.about']()],

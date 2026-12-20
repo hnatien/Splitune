@@ -20,7 +20,7 @@ import { type DeleteStep, exportStateQuery } from './privacy-settings'
 import { SettingsLayout } from './settings-layout'
 
 // Settings (s47 direction §6, 27 §3.9): Account (Profile, Privacy, Sign out), Display & practice,
-// Keyboard & pedal and About (Usage and Plan are in plan.stories.tsx), as plain rows at the
+// Keyboard & pedal and About (Usage and Billing are in billing-settings.stories.tsx), as plain rows at the
 // settings width, in Dark (the default), Light and on a phone. The Privacy stories render Account
 // (Privacy is one of its sections) and keep their ids for the visual matrix.
 const meta = { title: 'Screens/Settings', parameters: { layout: 'fullscreen' } } satisfies Meta
@@ -177,7 +177,7 @@ const privacy =
 
 /**
  * Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out and delete, the permanent
- * one last; Plan is its own section.
+ * one last; Billing is its own section.
  */
 export const Account: Story = {
   render: privacy(NO_EXPORT),
@@ -210,7 +210,7 @@ export const Account: Story = {
         .getByRole('switch', { name: 'Help improve transcriptions' })
         .compareDocumentPosition(signOut),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    // The sections in three groups set apart by hairlines, in the order Account, Plan, Usage
+    // The sections in three groups set apart by hairlines, in the order Account, Billing, Usage
     // first; the current one sits on the wash with the ink line, the mark of every current page
     // (26 §3: the wash never without its line).
     const nav = canvas.getByRole('navigation', { name: 'Settings sections' })
@@ -222,7 +222,7 @@ export const Account: Story = {
       within(groups[0] as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Account', 'Plan', 'Usage'])
+    ).toEqual(['Account', 'Billing', 'Usage'])
     await expect(within(nav).getAllByRole('separator')).toHaveLength(2)
     const current = within(nav).getByRole('link', { name: 'Account' })
     await expect(current).toHaveAttribute('aria-current', 'page')

@@ -145,6 +145,42 @@ async function mails(to: string, subject: string, timeoutMs = 10_000): Promise<s
   return []
 }
 
+// Provider events as the provider would POST them, signed, straight to the webhook: how a failed
+// payment or a refund arrives now that no page can rehearse one (25 §2).
+function webhookOf(on: TestApi) {
+  const provider = createMockProvider({
+    secret: on.config.billing.webhookSecret,
+    clock: createClock(),
+  })
+  const post = (body: string, signature: string) =>
+    on.app.request(WEBHOOK_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [SIGNATURE_HEADER]: signature },
+      body,
+    })
+  const deliver = async (event: Parameters<typeof provider.sign>[0]) => {
+    const { body, signature } = provider.sign(event)
+    const res = await post(body, signature)
+    expect(res.status).toBe(200)
+    return json<{ received: boolean; applied: boolean }>(res)
+  }
+  return { provider, post, deliver }
+}
+
+const paymentFailed = (user: User) => ({
+  type: 'payment.failed' as const,
+  id: `evt_${randomUUID()}`,
+  user_id: user.id,
+  at: new Date().toISOString(),
+})
+
+const history = async (user: User) =>
+  (
+    await json<{ entries: { kind: string; plan: string | null; at: string }[] }>(
+      await user.call.request('GET', '/v1/billing/history'),
+    )
+  ).entries
+
 describe('plans', () => {
   it('lists the mock prices for anyone', async () => {
     const res = await caller(api).request('GET', '/v1/billing/plans')
@@ -300,7 +336,7 @@ describe('Free allowances and admission', () => {
 })
 
 describe('checkout and Plus', () => {
-  it('declines without charging, then upgrades through the webhook', async () => {
+  it('goes back without charging, then upgrades through the webhook', async () => {
     const user = await signedIn()
     const session = await checkout(user, 'paid_monthly')
     expect(
@@ -316,11 +352,12 @@ describe('checkout and Plus', () => {
       return_url: '/settings/billing?checkout=success',
     })
 
+    // The checkout has two outcomes; there is no card to decline.
     const declined = await user.call.request('POST', '/v1/billing/mock/checkout', {
       session,
       outcome: 'declined',
     })
-    expect(await json(declined)).toEqual({ outcome: 'declined', url: null })
+    expect(declined.status).toBe(400)
     expect((await me(user)).plan).toBe('free')
     const cancelled = await user.call.request('POST', '/v1/billing/mock/checkout', {
       session,
@@ -516,48 +553,24 @@ describe('checkout and Plus', () => {
     }
   })
 
-  it('switches interval, simulates a failed payment and a refund', async () => {
+  it('switches interval inside the tier, and offers no portal action beyond cancel, resume and switch', async () => {
     const user = await signedIn()
     await subscribe(user)
     expect((await portal(user, 'switch')).status).toBe(200)
     expect((await me(user)).subscription?.plan).toBe('paid_yearly')
-    expect((await portal(user, 'payment_failed')).status).toBe(200)
-    expect((await me(user)).subscription?.status).toBe('past_due')
-    // Past due keeps Plus during the retry window.
-    expect((await me(user)).plan).toBe('paid_yearly')
-    const [notice] = await mails(user.email, "payment didn't go through")
-    expect(notice).toContain('Nothing was charged')
-    expect((await portal(user, 'refund')).status).toBe(200)
-    const { rows } = await sql(
-      `select payload from billing_events where user_id = $1 and type = 'refund.issued'`,
-      [user.id],
-    )
-    expect(rows).toMatchObject([{ payload: { amount_minor: 7999, currency: 'USD' } }])
+    for (const action of ['payment_failed', 'refund']) {
+      expect((await portal(user, action)).status).toBe(400)
+    }
+    expect((await me(user)).subscription?.status).toBe('active')
   })
 })
 
 describe('webhook', () => {
-  const provider = createMockProvider({
-    secret: api.config.billing.webhookSecret,
-    clock: createClock(),
-    priceMinor: api.config.billing.priceMinor,
-    currency: 'USD',
-  })
-  const post = (body: string, signature: string) =>
-    api.app.request(WEBHOOK_PATH, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', [SIGNATURE_HEADER]: signature },
-      body,
-    })
+  const { provider, post } = webhookOf(api)
 
   it('applies a signed event once and refuses anything unsigned, stale or unknown', async () => {
     const user = await newUser()
-    const event = {
-      type: 'payment.failed' as const,
-      id: `evt_${randomUUID()}`,
-      user_id: user.id,
-      at: new Date().toISOString(),
-    }
+    const event = paymentFailed(user)
     const { body, signature } = provider.sign(event)
     expect(await json(await post(body, signature))).toEqual({ received: true, applied: true })
     expect(await json(await post(body, signature))).toEqual({ received: true, applied: false })
@@ -572,8 +585,6 @@ describe('webhook', () => {
     const wrongKey = createMockProvider({
       secret: 'another-secret-of-16+',
       clock: createClock(),
-      priceMinor: api.config.billing.priceMinor,
-      currency: 'USD',
     }).sign({ ...event, id: `evt_${randomUUID()}` })
     expect((await post(wrongKey.body, wrongKey.signature)).status).toBe(401)
 
@@ -581,6 +592,90 @@ describe('webhook', () => {
     expect((await post(nonsense.body, nonsense.signature)).status).toBe(400)
     const stranger = provider.sign({ ...event, id: `evt_${randomUUID()}`, user_id: 'nobody' })
     expect((await post(stranger.body, stranger.signature)).status).toBe(400)
+  })
+
+  it('makes a failed payment past due: the plan stays, an email goes, and the period end ends it', async () => {
+    const clocked = createTestApi({ ENABLE_DEV_CLOCK: 'true' })
+    try {
+      const { deliver } = webhookOf(clocked)
+      const user = await signedIn(clocked)
+      await subscribe(user, 'paid_yearly')
+      expect(await deliver(paymentFailed(user))).toEqual({ received: true, applied: true })
+      // Past due keeps Plus during the retry window.
+      expect(await me(user)).toMatchObject({
+        plan: 'paid_yearly',
+        subscription: { status: 'past_due' },
+      })
+      expect((await me(user)).entitlements).toContain('processing.priority')
+      const [notice] = await mails(user.email, "payment didn't go through")
+      expect(notice).toContain('Nothing was charged')
+      expect(notice).toContain('/settings/billing')
+      // An update (cancel, resume) keeps the status; a retry that never succeeds expires the plan.
+      expect((await portal(user, 'cancel')).status).toBe(200)
+      expect((await me(user)).subscription?.status).toBe('past_due')
+      await advance(clocked, user, 370)
+      expect(await me(user)).toMatchObject({ plan: 'free', subscription: { status: 'expired' } })
+    } finally {
+      await clocked.close()
+    }
+  })
+
+  it('records a refund without changing the plan', async () => {
+    const { deliver } = webhookOf(api)
+    const user = await signedIn()
+    await subscribe(user)
+    const refund = {
+      type: 'refund.issued' as const,
+      id: `evt_${randomUUID()}`,
+      user_id: user.id,
+      amount_minor: api.config.billing.priceMinor.paid_monthly,
+      currency: api.config.billing.currency,
+    }
+    expect(await deliver(refund)).toEqual({ received: true, applied: true })
+    expect(await deliver(refund)).toEqual({ received: true, applied: false })
+    expect(await me(user)).toMatchObject({
+      plan: 'paid_monthly',
+      subscription: { status: 'active' },
+    })
+    const { rows } = await sql(
+      `select payload from billing_events where user_id = $1 and type = 'refund.issued'`,
+      [user.id],
+    )
+    expect(rows).toMatchObject([
+      { payload: { amount_minor: refund.amount_minor, currency: 'USD' } },
+    ])
+  })
+})
+
+describe('history', () => {
+  it('lists what happened to the plan, newest first, for the caller only', async () => {
+    const { deliver } = webhookOf(api)
+    const user = await signedIn()
+    expect(await history(user)).toEqual([])
+    await subscribe(user)
+    expect((await portal(user, 'switch')).status).toBe(200)
+    expect((await portal(user, 'cancel')).status).toBe(200)
+    expect((await portal(user, 'resume')).status).toBe(200)
+    await deliver(paymentFailed(user))
+    await deliver({
+      type: 'refund.issued',
+      id: `evt_${randomUUID()}`,
+      user_id: user.id,
+      amount_minor: 799,
+      currency: 'USD',
+    })
+    const entries = await history(user)
+    expect(entries.map((e) => [e.kind, e.plan])).toEqual([
+      ['refunded', 'paid_yearly'],
+      ['payment_failed', 'paid_yearly'],
+      ['resumed', 'paid_yearly'],
+      ['cancelled', 'paid_yearly'],
+      ['switched', 'paid_yearly'],
+      ['started', 'paid_monthly'],
+    ])
+    for (const entry of entries) expect(Number.isNaN(Date.parse(entry.at))).toBe(false)
+    // Someone else's history is their own.
+    expect(await history(await signedIn())).toEqual([])
   })
 })
 

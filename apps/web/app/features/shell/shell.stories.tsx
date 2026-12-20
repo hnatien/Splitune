@@ -223,7 +223,7 @@ async function openUsage(canvasElement: HTMLElement) {
   return { trigger, dialog, popover: within(dialog) }
 }
 
-// Usage: each allowance with its bar and reset date, then the plan with View plan, and See Plus
+// Usage: each allowance with its bar and reset date, then the plan with View billing, and See Plus
 // on Free.
 const playUsageFree: Story['play'] = async ({ canvasElement }) => {
   const { trigger, dialog, popover } = await openUsage(canvasElement)
@@ -234,9 +234,9 @@ const playUsageFree: Story['play'] = async ({ canvasElement }) => {
   )
   await expect(popover.getByRole('meter', { name: 'Welcome analysis' })).toBeVisible()
   await expect(popover.getByText('Free', { exact: true })).toBeVisible()
-  await expect(popover.getByRole('link', { name: 'View plan' })).toHaveAttribute(
+  await expect(popover.getByRole('link', { name: 'View billing' })).toHaveAttribute(
     'href',
-    '/settings/plan',
+    '/settings/billing',
   )
   await expect(popover.getByRole('button', { name: 'See Plus' })).toBeVisible()
   // It opens under the account button and hands focus back to it on Escape.

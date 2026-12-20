@@ -187,7 +187,7 @@ function PaidAction({
           {cta}
         </Link>
       ) : mine === RANK[tier] ? (
-        <Link to="/settings/plan" className={ACTION}>
+        <Link to="/settings/billing" className={ACTION}>
           {m['pricing.manage']()}
         </Link>
       ) : (

@@ -1,4 +1,5 @@
 import {
+  BillingHistoryOutput,
   BillingPlansOutput,
   CheckoutInput,
   MockCheckoutInput,
@@ -21,6 +22,9 @@ export const billingContract = {
       .input(CheckoutInput)
       .output(RedirectOutput),
     portal: base.route({ method: 'POST', path: '/v1/billing/portal' }).output(RedirectOutput),
+    history: base
+      .route({ method: 'GET', path: '/v1/billing/history' })
+      .output(BillingHistoryOutput),
     // Personal mode only (25 §2): the mock checkout and portal pages act through these.
     mockSession: base
       .route({ method: 'GET', path: '/v1/billing/mock/session' })

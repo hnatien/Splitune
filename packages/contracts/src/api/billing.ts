@@ -79,21 +79,47 @@ export const MockSession = z.object({
   return_url: z.string().min(1),
 })
 
-export const MockCheckoutInput = MockSessionInput.extend({
-  outcome: z.enum(['success', 'declined', 'cancel']),
-})
+// The checkout page's two buttons: start the plan, or go back without it. No card, no outcomes to
+// rehearse (25 §2): a failed payment or a refund reaches the webhook only as a signed event.
+export const MockCheckoutOutcome = z.enum(['success', 'cancel'])
+
+export const MockCheckoutInput = MockSessionInput.extend({ outcome: MockCheckoutOutcome })
 
 export const MockCheckoutOutput = z.object({
-  outcome: z.enum(['success', 'declined', 'cancel']),
-  // Where to go next; null = stay on the checkout page (declined).
-  url: z.string().min(1).nullable(),
+  outcome: MockCheckoutOutcome,
+  // Where to go next: Billing after success, the page checkout started from after cancel.
+  url: z.string().min(1),
 })
 
-export const MockPortalAction = z.enum(['cancel', 'resume', 'switch', 'payment_failed', 'refund'])
+// What Settings → Billing changes through the portal session (14 §4.4).
+export const MockPortalAction = z.enum(['cancel', 'resume', 'switch'])
 
 export const MockPortalInput = MockSessionInput.extend({ action: MockPortalAction })
 
 export const MockPortalOutput = z.object({ action: MockPortalAction })
+
+// The account's billing history (27 §3.10): the provider events already applied, newest first, as
+// what happened to the plan. No amounts: personal mode charges nothing (25 §2).
+export const BillingHistoryKind = z.enum([
+  'started',
+  'renewed',
+  'switched',
+  'cancelled',
+  'resumed',
+  'payment_failed',
+  'refunded',
+  'ended',
+])
+
+export const BillingHistoryEntry = z.object({
+  id: z.string().min(1),
+  kind: BillingHistoryKind,
+  at: z.iso.datetime(),
+  // The plan the entry is about; null when the event names none (a failed payment, a refund).
+  plan: PaidPlan.nullable(),
+})
+
+export const BillingHistoryOutput = z.object({ entries: z.array(BillingHistoryEntry) })
 
 // POST /internal/dev/clock (dev/admin only, mock mode): advance the billing clock.
 export const DevClockInput = z.object({ advance_days: z.number().int().min(1).max(3660) })

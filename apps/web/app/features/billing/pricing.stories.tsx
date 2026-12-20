@@ -343,7 +343,7 @@ const playOnUltra: Play = async ({ canvasElement }) => {
   await expect(ultra.getByText('Your plan')).toBeVisible()
   await expect(ultra.getByRole('link', { name: 'Manage your plan' })).toHaveAttribute(
     'href',
-    '/settings/plan',
+    '/settings/billing',
   )
   await expect(
     within(canvas.getByRole('region', { name: 'Plus' })).getByText(

@@ -23,7 +23,7 @@ import { m } from '@/lib/i18n'
 const GROUPS = [
   [
     { to: '/settings/account', icon: CircleUserRoundIcon, label: () => m['settings.account']() },
-    { to: '/settings/plan', icon: CreditCardIcon, label: () => m['settings.billing']() },
+    { to: '/settings/billing', icon: CreditCardIcon, label: () => m['settings.billing']() },
     { to: '/settings/usage', icon: ChartColumnIcon, label: () => m['settings.usage']() },
   ],
   [

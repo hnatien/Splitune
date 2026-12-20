@@ -354,7 +354,7 @@ Radius: media 6px, cover 12px, field 10px, panel 14px, dialog 20px, tile 28px, f
 North Star: "The Practice Desk"
 Rules:
 - The No Hue Rule. The interface has no brand colour.
-- (+13 more)
+- (+14 more)
 Elevation:
 - Popover: shadow-popover
 - (+1 more)
@@ -369,8 +369,8 @@ Don't:
 - Don't lift resting surfaces, bands, cards or cells with shadows; only floating layers and the sheets on a plate are lifted.
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.
 - Don't badge, highlight or lift one plan card over the others, pre-select the yearly period or show a discount badge.
-- (+3 more)
-Components (20): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
+- (+4 more)
+Components (21): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Billing (Settings), Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
 Map: packages/ui-tokens/src/primitives.css
 Map: packages/ui-tokens/src/themes.css
 Map: packages/ui-tokens/src/theme.tailwind.css

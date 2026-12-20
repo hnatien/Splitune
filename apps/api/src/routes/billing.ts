@@ -5,8 +5,9 @@ import { limitsFrom, planOf } from '../entitlements.ts'
 import { apiError } from '../errors.ts'
 import { type ApiDeps, authed, pub } from '../procedures.ts'
 
-// Billing (04 "Billing", 14 §3): plans and prices, checkout and portal links from the provider,
-// and the mock pages' actions (25 §2). Entitlements change only through the webhook.
+// Billing (04 "Billing", 14 §3): plans and prices, checkout and portal links from the provider, the
+// account's history, and the mock checkout's and Settings → Billing's actions (25 §2). Entitlements
+// change only through the webhook.
 
 const SUCCESS_PATH = '/settings/billing?checkout=success'
 const BILLING_PATH = '/settings/billing'
@@ -76,6 +77,10 @@ export const billing = {
     return deps.billing.provider.createPortal({ userId, returnUrl: BILLING_PATH })
   }),
 
+  history: authed.billing.history.handler(async ({ context }) => ({
+    entries: await context.deps.repos.billing.history(context.userId),
+  })),
+
   mockSession: authed.billing.mockSession.handler(({ context, input }) =>
     toSession(sessionOf(context.deps, input.session, context.userId)),
   ),
@@ -102,9 +107,6 @@ export const billing = {
         await deps.billing.emit(event)
         return { outcome: input.outcome, url: session.returnUrl }
       }
-      // A declined card creates nothing at the provider: the page offers another try.
-      case 'declined':
-        return { outcome: input.outcome, url: null }
       case 'cancel':
         return { outcome: input.outcome, url: session.cancelUrl ?? '/pricing' }
     }

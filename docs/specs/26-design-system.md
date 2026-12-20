@@ -11,7 +11,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 - **Calm workspace.** The music takes the ink and the interface recedes: navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and a screen docks at most one panel.
 - **Black, white and the greys between them.** Two neutral ramps of twelve steps, each step named by its job. No accent colour. Colour means something (status, stems, the two hands, "unsure") and never carries that meaning alone.
 - **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. There is no selected-surface token, so a grey fill cannot stand for a state.
-- **One filled control per view**, plus Play on the practice screen.
+- **At most one filled control per view**, plus Play on the practice screen.
 - **Figtree at 400 and 500**, sized by role. Controls are pills. Only floating layers cast a shadow.
 - **Every practice action has a key**, and a two-button pedal runs a session.
 - **Dark and Light are both first-class**, with Stage (Dark at larger reading sizes), an increased-contrast variant of each and a forced-colours mapping, all contrast-tested.
@@ -21,7 +21,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 ### 1.2 Principles (use them to settle design arguments)
 
 1. **The music leads.** In the default practice state the notation gets at least 70 % of a 1440×900 viewport and at least 55 % of a 375×812 one. Anything that would take that room is summoned, not docked.
-2. **One primary per view.** A page, a dialog, a sheet or a panel tab has one filled ink control. The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close. One exception, the owner's call: on Pricing every plan card's action is the same filled pill, so no plan is marked out by its button (27 §3.2).
+2. **At most one primary per view.** A page, a dialog, a sheet or a panel tab has at most one filled ink control, and none when no action leads: a healthy paid plan on Billing has none, since nothing there is the next step (27 §3.10). The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close. One exception, the owner's call: on Pricing every plan card's action is the same filled pill, so no plan is marked out by its button (27 §3.2).
 3. **State is shape.** Selection, confidence, status and focus are each readable with every hue removed.
 4. **One key, one press.** Every practice action is one key or one pedal press, the key is listed in the shortcuts overlay (the transport's tooltips name theirs too; none is printed on a control), and the HUD confirms it within 100 ms.
 5. **Nothing arriving moves what is in use.** The transport never moves; a layer that arrives is announced, not swapped in under the playhead.
@@ -99,7 +99,7 @@ Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`)
 - **Selection is never a grey fill.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (tabs, toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar, the playhead), a check (lists, menus), or an inversion (the letter toggles M and S). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`.
 - **`--wash` never appears without an ink line.** It only makes the line's area easier to find.
 - **Hover is supplementary**: one step of the ramp (`--hover`), never the only cue.
-- **One filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
+- **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
 - **No hue for emphasis.** Emphasis is size, weight, position and space.
 
 ### 4.6 Verified contrast (WCAG 2.2)

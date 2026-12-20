@@ -17,10 +17,11 @@ import {
   WebhookRejected,
 } from './provider.ts'
 
-// MockBillingProvider (25 §2): checkout and portal are local pages whose buttons make this
-// provider emit the events a real one would, HMAC-signed and POSTed to /internal/billing/webhook,
-// so the webhook handler and the entitlement code run unchanged. It also plays the provider's
-// scheduler: renewing or expiring periods that ended on the billing clock. No card data, ever.
+// MockBillingProvider (25 §2): the checkout page and Settings → Billing make this provider emit the
+// events a real one would, HMAC-signed and POSTed to /internal/billing/webhook, so the webhook
+// handler and the entitlement code run unchanged. It also plays the provider's scheduler: renewing
+// or expiring periods that ended on the billing clock. No card data, ever, and nothing to rehearse:
+// a failed payment or a refund reaches the webhook only as a signed event (tests, seeds).
 
 export const SIGNATURE_HEADER = 'splitune-signature'
 // Signatures older than this are refused (replays); real time, not the billing clock.
@@ -31,7 +32,8 @@ const SESSION_TTL_MS = 3_600_000
 const MAX_RENEWALS = 120
 
 export const CHECKOUT_PATH = '/billing/mock-checkout'
-export const PORTAL_PATH = '/billing/mock-portal'
+// The mock's portal is Settings → Billing itself: its link carries the session the page acts with.
+export const PORTAL_PATH = '/settings/billing'
 
 export interface MockSessionData {
   kind: 'checkout' | 'portal'
@@ -53,7 +55,7 @@ export class MockSessionInvalid extends Error {
 export interface MockBillingProvider extends BillingProvider {
   // The session behind a checkout/portal link, if it is valid, current and the user's own.
   session(token: string, userId: string): MockSessionData
-  // The event behind the checkout page's success button (declined and cancel create nothing).
+  // The event behind the checkout page's confirm button (cancel creates nothing).
   checkout(token: string, session: MockSessionData): NormalisedEvent
   portal(
     session: MockSessionData,
@@ -72,13 +74,9 @@ const b64 = (text: string) => Buffer.from(text).toString('base64url')
 export function createMockProvider({
   secret,
   clock,
-  priceMinor,
-  currency,
 }: {
   secret: string
   clock: Clock
-  priceMinor: Record<PaidPlanName, number>
-  currency: string
 }): MockBillingProvider {
   const mac = (purpose: string, data: string) =>
     createHmac('sha256', secret).update(`${purpose}.${data}`).digest()
@@ -202,16 +200,6 @@ export function createMockProvider({
             ...period,
             plan: planFor(tierOf(plan), intervalOf(plan) === 'year' ? 'month' : 'year'),
           })
-        case 'payment_failed':
-          return { type: 'payment.failed', id, user_id: userId, at: iso(clock.now()) }
-        case 'refund':
-          return {
-            type: 'refund.issued',
-            id,
-            user_id: userId,
-            amount_minor: priceMinor[plan],
-            currency,
-          }
       }
     },
 

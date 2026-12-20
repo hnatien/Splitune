@@ -1,11 +1,85 @@
-import { type BillingEvent, intervalOf, PaidPlan } from '@splitune/contracts'
-import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
+import { BillingEvent, intervalOf, PaidPlan } from '@splitune/contracts'
+import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { type Database, withUser } from '../client.ts'
 import { billingEvents, subscriptions } from '../schema/index.ts'
 import type { Subscription } from './users.ts'
 
 type Event = z.infer<typeof BillingEvent>
+type PaidPlanName = z.infer<typeof PaidPlan>
+
+export interface BillingHistoryEntry {
+  id: string
+  kind:
+    | 'started'
+    | 'renewed'
+    | 'switched'
+    | 'cancelled'
+    | 'resumed'
+    | 'payment_failed'
+    | 'refunded'
+    | 'ended'
+  at: string
+  plan: PaidPlanName | null
+}
+
+// Entries Settings → Billing shows at most (27 §3.10).
+const HISTORY_LIMIT = 24
+
+/**
+ * The applied events as what happened to the plan, newest first. An update is a switch, a cancel or
+ * a resume by what it changed against the event before it; one that changed nothing is left out.
+ * Dates come from the event where it has one (the billing clock), else from when it was applied.
+ */
+export function historyOf(
+  rows: { id: string; type: string; payload: Record<string, unknown>; receivedAt: Date }[],
+): BillingHistoryEntry[] {
+  const entries: BillingHistoryEntry[] = []
+  let plan: PaidPlanName | null = null
+  let cancelling = false
+  for (const row of rows) {
+    const parsed = BillingEvent.safeParse(row.payload)
+    if (!parsed.success) continue
+    const event = parsed.data
+    const received = row.receivedAt.toISOString()
+    const push = (kind: BillingHistoryEntry['kind'], at: string, about = plan) =>
+      entries.push({ id: row.id, kind, at, plan: about })
+    switch (event.type) {
+      case 'subscription.activated':
+      case 'subscription.renewed':
+        plan = event.plan
+        cancelling = event.cancel_at_period_end
+        push(event.type === 'subscription.activated' ? 'started' : 'renewed', event.period_start)
+        break
+      case 'subscription.updated': {
+        const kind =
+          plan !== null && event.plan !== plan
+            ? 'switched'
+            : event.cancel_at_period_end && !cancelling
+              ? 'cancelled'
+              : !event.cancel_at_period_end && cancelling
+                ? 'resumed'
+                : undefined
+        plan = event.plan
+        cancelling = event.cancel_at_period_end
+        if (kind) push(kind, received)
+        break
+      }
+      case 'payment.failed':
+        push('payment_failed', event.at)
+        break
+      case 'refund.issued':
+        push('refunded', received)
+        break
+      case 'subscription.cancelled':
+      case 'subscription.expired':
+        push('ended', event.at)
+        cancelling = false
+        break
+    }
+  }
+  return entries.reverse().slice(0, HISTORY_LIMIT)
+}
 
 export interface AppliedBillingEvent {
   // false: this event id was applied before (the webhook is idempotent).
@@ -89,6 +163,23 @@ export function billingRepo(db: Database) {
         }
         return { applied: true, before, after }
       }),
+
+    // What happened to the plan, newest first (Settings → Billing's history).
+    history: (userId: string) =>
+      withUser(db, userId, async (tx) =>
+        historyOf(
+          await tx
+            .select({
+              id: billingEvents.id,
+              type: billingEvents.type,
+              payload: billingEvents.payload,
+              receivedAt: billingEvents.receivedAt,
+            })
+            .from(billingEvents)
+            .where(eq(billingEvents.userId, userId))
+            .orderBy(asc(billingEvents.receivedAt), asc(billingEvents.id)),
+        ),
+      ),
 
     hasEvent: (userId: string, eventId: string) =>
       withUser(db, userId, async (tx) => {

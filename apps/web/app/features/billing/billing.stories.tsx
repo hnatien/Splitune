@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
-import { expect, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { meQuery } from '@/lib/session'
 import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
@@ -15,23 +15,15 @@ import {
 } from '../marketing/story-checks'
 import { AppShell } from '../shell/app-shell'
 import { BareShell } from '../shell/bare-shell'
-import {
-  ME,
-  ME_CAPPED,
-  ME_PLUS,
-  ME_PLUS_CANCELLING,
-  ME_PLUS_PAST_DUE,
-  ME_ULTRA,
-  PLANS,
-} from '../story-fixtures'
+import { ME, ME_CAPPED, ME_PLUS, PLANS } from '../story-fixtures'
 import { MockCheckout } from './mock-checkout'
-import { MockPortal } from './mock-portal'
 import { billingOrpc, plansQuery } from './plans'
 import { UpgradeSheet } from './upgrade-sheet'
 
-// Billing (27 §3.10; 23 §5), in Dark and Light at 1440, 768 and 375. Pricing is in
-// pricing.stories.tsx and Settings → Plan in settings/plan.stories.tsx. No card fields anywhere
-// (25 §2): every story checks there is no text input at all.
+// Billing (27 §3.10; 23 §5): the upgrade sheet and the mock checkout, in Dark and Light at 1440,
+// 768 and 375. Pricing is in pricing.stories.tsx and Settings → Billing (which is also the mock's
+// portal) in settings/billing-settings.stories.tsx. No card fields anywhere (25 §2): every story
+// checks there is no text input at all.
 const meta = {
   title: 'Screens/Billing',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -43,18 +35,14 @@ type Play = NonNullable<Story['play']>
 const SESSION = 'story-session'
 
 const seed =
-  (
-    me: typeof ME | null,
-    kind: 'checkout' | 'portal' = 'checkout',
-    plan: 'paid_monthly' | 'ultra_monthly' = 'paid_monthly',
-  ) =>
+  (me: typeof ME | null, plan: 'paid_monthly' | 'ultra_monthly' = 'paid_monthly') =>
   (client: QueryClient) => {
     client.setQueryData(meQuery.queryKey, me)
     client.setQueryData(plansQuery.queryKey, PLANS)
     client.setQueryData(billingOrpc.billing.mockSession.queryKey({ input: { session: SESSION } }), {
-      kind,
-      plan: kind === 'checkout' ? plan : null,
-      return_url: '/settings/billing',
+      kind: 'checkout',
+      plan,
+      return_url: '/settings/billing?checkout=success',
     })
   }
 
@@ -184,15 +172,23 @@ const bare = (children: React.ReactNode, seedWith: (client: QueryClient) => void
   </AppStory>
 )
 
+/** The plan and its price, then one way on (filled) and one way back, and that no card is charged. */
 const playCheckout: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   await appears(await canvas.findByText('Splitune Plus, monthly'))
-  // The three outcomes ranked by weight: success is the one filled control.
+  await expect(canvas.getByText('$9.99 a month')).toBeVisible()
   const filled = filledControls(canvasElement)
   await expect(filled).toHaveLength(1)
-  await expect(filled[0]).toHaveAccessibleName('Simulate successful payment')
-  await expect(canvas.getByRole('button', { name: 'Simulate declined card' })).toBeVisible()
-  await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  await expect(filled[0]).toHaveAccessibleName('Start Plus')
+  await expect(canvas.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+    'data-variant',
+    'quiet',
+  )
+  await expect(canvas.getAllByRole('button')).toHaveLength(2)
+  await expect(canvas.queryByText(/simulat/i)).toBeNull()
+  await expect(
+    canvas.getByText("No card is charged: payments in Splitune aren't real."),
+  ).toBeVisible()
   // Space between the parts, not a rule under every one of them.
   await expect(canvasElement.querySelectorAll('main .border-t')).toHaveLength(0)
   await noCardFields(canvasElement)
@@ -224,16 +220,17 @@ const playCheckoutUltra: Play = async ({ canvasElement }) => {
     canvas.getByText('Ultra starts today on a new billing period, in place of Plus.'),
   ).toBeVisible()
   await expect(filledControls(canvasElement)).toHaveLength(1)
+  await expect(canvas.getByRole('button', { name: 'Start Ultra' })).toBeVisible()
   await noCardFields(canvasElement)
   await noSidewaysScroll(canvasElement)
 }
 export const CheckoutUltra: Story = {
-  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'checkout', 'ultra_monthly')),
+  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'ultra_monthly')),
   globals: DESKTOP,
   play: playCheckoutUltra,
 }
 export const CheckoutUltraPhoneDaylight: Story = {
-  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'checkout', 'ultra_monthly')),
+  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'ultra_monthly')),
   globals: { ...PHONE, ...DAYLIGHT },
   play: playCheckoutUltra,
 }
@@ -245,16 +242,16 @@ const playExpired =
     // The failure is Storybook's server answering; under load that takes longer than the 1 s default.
     await appears(await canvas.findByText('This link has expired.', undefined, { timeout: 10_000 }))
     if (signedIn) {
-      await expect(canvas.getByRole('link', { name: 'Go to Plan' })).toHaveAttribute(
+      await expect(canvas.getByRole('link', { name: 'Go to Billing' })).toHaveAttribute(
         'href',
-        '/settings/plan',
+        '/settings/billing',
       )
     } else {
       // A visitor who isn't signed in is told to sign in, not bounced there unexplained.
       await expect(canvas.getByText(/^Sign in, then start again/)).toBeVisible()
       await expect(canvas.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
         'href',
-        '/auth/sign-in?next=%2Fsettings%2Fplan',
+        '/auth/sign-in?next=%2Fsettings%2Fbilling',
       )
     }
   }
@@ -270,88 +267,38 @@ export const CheckoutExpiredSignedOut: Story = {
   play: playExpired(false),
 }
 
-const portal = (me: typeof ME) => bare(<MockPortal session={SESSION} />, seed(me, 'portal'))
-
-/** Cancelling is an outline button, after switching: an active subscription leaves nothing
- * filled. Back to Plan lines up with the column's text. */
-const playPortal: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  await appears(await canvas.findByText('Renews on 22 Nov'))
-  const cancel = canvas.getByRole('button', { name: 'Cancel Plus' })
-  await expect(cancel).toBeVisible()
-  await expect(filledControls(canvasElement)).toHaveLength(0)
-  const change = canvas.getByRole('button', { name: 'Switch to yearly' })
-  await expect(change).toBeVisible()
-  await expect(change.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  )
-  const back = canvas.getByRole('link', { name: 'Back to Plan' })
-  const label = document.createRange()
-  label.selectNodeContents(back)
-  const title = canvas.getByRole('heading', { level: 1 }).getBoundingClientRect()
-  await expect(Math.abs(label.getBoundingClientRect().left - title.left)).toBeLessThanOrEqual(1)
-  const simulations = within(canvas.getByRole('region', { name: 'Simulations' }))
-  await expect(simulations.getByRole('button', { name: 'Simulate payment failure' })).toBeVisible()
-  await expect(simulations.getByRole('button', { name: 'Simulate refund' })).toBeVisible()
-  await expect(canvas.getByRole('link', { name: 'Back to Plan' })).toHaveAttribute(
-    'href',
-    '/settings/billing',
-  )
-  await noCardFields(canvasElement)
-  await noSidewaysScroll(canvasElement)
-}
-
-export const Portal: Story = { render: portal(ME_PLUS), globals: DESKTOP, play: playPortal }
-export const PortalDaylight: Story = {
-  render: portal(ME_PLUS),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playPortal,
-}
-export const PortalPhone: Story = { render: portal(ME_PLUS), globals: PHONE, play: playPortal }
-/** On Ultra the portal names Ultra: its plan, its cancel, and the switch inside the plan. */
-const playPortalUltra: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  await appears(await canvas.findByText('Splitune Ultra, monthly'))
-  await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
-  await expect(canvas.getByRole('button', { name: 'Switch to yearly' })).toBeVisible()
-  await expect(canvas.queryByText(/Plus/)).toBeNull()
-  await expect(filledControls(canvasElement)).toHaveLength(0)
-  await noSidewaysScroll(canvasElement)
-}
-export const PortalUltra: Story = {
-  render: portal(ME_ULTRA),
-  globals: DESKTOP,
-  play: playPortalUltra,
-}
-export const PortalUltraPhoneDaylight: Story = {
-  render: portal(ME_ULTRA),
+/** The prices fail to load: the checkout says so with Try again, and offers nothing to press. */
+export const CheckoutPricesFailed: Story = {
+  render: bare(<MockCheckout session={SESSION} />, (client) => {
+    client.setQueryData(meQuery.queryKey, ME)
+    client.setQueryData(billingOrpc.billing.mockSession.queryKey({ input: { session: SESSION } }), {
+      kind: 'checkout',
+      plan: 'paid_monthly',
+      return_url: '/settings/billing?checkout=success',
+    })
+  }),
   globals: { ...PHONE, ...DAYLIGHT },
-  play: playPortalUltra,
-}
-export const PortalCancelling: Story = {
-  render: portal(ME_PLUS_CANCELLING),
-  globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await appears(await canvas.findByText('Ends on 22 Nov'))
-    const filled = filledControls(canvasElement)
-    await expect(filled).toHaveLength(1)
-    await expect(filled[0]).toHaveAccessibleName('Resume Plus')
+    await appears(
+      await canvas.findByText("We couldn't load the prices.", undefined, { timeout: 10_000 }),
+    )
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await expect(filledControls(canvasElement)).toHaveLength(0)
   },
 }
-export const PortalPastDue: Story = {
-  render: portal(ME_PLUS_PAST_DUE),
-  globals: { ...PHONE, appearance: 'dark' },
+/** Start pressed and the request fails (Storybook's server answers): said, and both stay usable. */
+export const CheckoutFailed: Story = {
+  render: bare(<MockCheckout session={SESSION} />, seed(ME)),
+  globals: TABLET,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const line = await canvas.findByText(/The last \(simulated\) payment failed/)
-    // A failed payment carries the warning glyph, never the success check.
-    const message = line.closest('[data-slot=inline-error]')
-    await expect(message).toHaveAttribute('data-tone', 'warning')
-    await expect(canvas.getByRole('button', { name: 'Switch to monthly' })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Start Plus' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Start Plus' }))
+    await appears(
+      await canvas.findByText("That didn't work. Try again.", undefined, { timeout: 10_000 }),
+    )
+    await expect(canvas.getByRole('button', { name: 'Start Plus' })).toBeEnabled()
+    await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeEnabled()
   },
-}
-export const PortalPastDueDaylight: Story = {
-  ...PortalPastDue,
-  globals: { ...PHONE, ...DAYLIGHT },
 }

@@ -77,6 +77,38 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       appearances: ['light', 'dark'],
       viewports: ['phone'],
     },
+    // Billing (27 §3.10): the upgrade offer, a live plan with history, and the past-due line in
+    // full; an ending plan and a refund at the two ends of the width range.
+    {
+      name: 'billing-free',
+      story: 'screens-settings-billing--free',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    {
+      name: 'billing-plus',
+      story: 'screens-settings-billing--plus-monthly',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    {
+      name: 'billing-past-due',
+      story: 'screens-settings-billing--past-due',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    {
+      name: 'billing-cancelling',
+      story: 'screens-settings-billing--cancelling',
+      appearances: ['light'],
+      viewports: ['phone', 'desktop'],
+    },
+    {
+      name: 'billing-refunded',
+      story: 'screens-settings-billing--refunded',
+      appearances: ['light'],
+      viewports: ['phone', 'desktop'],
+    },
     {
       name: 'mock-checkout',
       story: 'screens-billing--checkout',

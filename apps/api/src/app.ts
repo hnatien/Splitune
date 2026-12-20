@@ -66,8 +66,6 @@ export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
   const provider = createMockProvider({
     secret: config.billing.webhookSecret,
     clock,
-    priceMinor: config.billing.priceMinor,
-    currency: config.billing.currency,
   })
   // The mock provider's events take the real webhook path, through this app.
   const billing = createBilling({
