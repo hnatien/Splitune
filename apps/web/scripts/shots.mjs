@@ -7,6 +7,10 @@
 //   pnpm --filter @splitune/web shots app/features/settings   story files under a path
 //   pnpm --filter @splitune/web shots screens-home--phone     story ids containing the text
 //   --viewports phone,tablet,desktop  --themes light,dark,stage  --full (whole page)
+//   --all  shoot every story the changed files chose, past MAX_FROM_CHANGED
+//
+// Changed files that are not the agent's (a dirty main checkout) once chose 725 stories, nine
+// minutes of screenshots for a one-line change: past MAX_FROM_CHANGED it stops and asks for ids.
 //
 // Storybook is built into shots/.storybook, again only when a source is newer, and served on its
 // own port: a visual run rebuilds storybook-static and serves it on 6106, and a server whose files
@@ -22,6 +26,7 @@ const STATIC = join(WEB, 'shots/.storybook')
 const PORT = 6116
 const PARALLEL = 4
 const APPEARANCES = ['light', 'dark', 'stage']
+export const MAX_FROM_CHANGED = 40
 // What the Storybook build reads; generated files are left out, since `generate` rewrites them on
 // every typecheck and test.
 const SOURCES = [
@@ -60,6 +65,15 @@ export function storyFilesFor(changed, storyFiles) {
   return [...picked].sort()
 }
 
+/** Why the stories the changed files chose are too many to shoot unasked, or null. */
+export function tooManyFromChanged(stories) {
+  if (stories.length <= MAX_FROM_CHANGED) return null
+  const files = Object.entries(Object.groupBy(stories, (story) => story.importPath))
+    .map(([file, inFile]) => `${String(inFile.length).padStart(5)}  ${file.replace(/^\.\//, '')}`)
+    .join('\n')
+  return `The changed files chose ${stories.length} stories (more than ${MAX_FROM_CHANGED}):\n${files}\nName the story ids or files you changed, or pass --all.`
+}
+
 function parseArgs(argv) {
   const options = { filters: [], viewports: ['phone', 'desktop'], themes: ['light', 'dark'] }
   for (let i = 0; i < argv.length; i++) {
@@ -67,6 +81,7 @@ function parseArgs(argv) {
     if (arg === '--viewports') options.viewports = (argv[++i] ?? '').split(',')
     else if (arg === '--themes') options.themes = (argv[++i] ?? '').split(',')
     else if (arg === '--full') options.full = true
+    else if (arg === '--all') options.all = true
     else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}`)
     else options.filters.push(arg.replace(/^apps\/web\//, ''))
   }
@@ -158,7 +173,8 @@ async function main() {
     if (!APPEARANCES.includes(theme)) throw new Error(`Unknown theme ${theme}`)
 
   let filters = options.filters
-  if (filters.length === 0) {
+  const fromChanged = filters.length === 0
+  if (fromChanged) {
     const storyFiles = globSync('{app,.storybook}/**/*.stories.tsx', { cwd: WEB }).map((file) =>
       file.replaceAll('\\', '/'),
     )
@@ -182,6 +198,11 @@ async function main() {
   const stories = pickStories(Object.values(index.entries), filters)
   if (stories.length === 0) {
     console.error(`No story matches ${filters.join(', ')}.`)
+    process.exit(1)
+  }
+  const refusal = fromChanged && !options.all && tooManyFromChanged(stories)
+  if (refusal) {
+    console.error(refusal)
     process.exit(1)
   }
 
