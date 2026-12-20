@@ -6,6 +6,7 @@ import { Fragment, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
+import { ExampleLink } from '../onboarding/example-link'
 import { Reveal } from './reveal'
 
 // The public pages' kit (27 §3): Home, How it works, Instruments, Pricing, Benchmarks, Help and
@@ -116,9 +117,7 @@ export function WayIn({ signedIn, className }: { signedIn: boolean; className?: 
       {m['home.cta_library']()}
     </Link>
   ) : (
-    <Link to="/start" className={classes}>
-      {m['home.cta_example']()}
-    </Link>
+    <ExampleLink className={classes}>{m['home.cta_example']()}</ExampleLink>
   )
 }
 

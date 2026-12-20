@@ -26,6 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { WorkerStatus } from '@/ui/worker-status'
 import { ADD_SONG_KEY, useOpenAddSong } from '../import/add-song-state'
 import { isUploading, useUploads } from '../import/upload-store'
+import { ExampleLink } from '../onboarding/example-link'
 import { AddSongTile } from './add-song-tile'
 import { LeadSong } from './lead-song'
 import { useLibraryProgress } from './library-progress'
@@ -315,9 +316,9 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
             </Button>
           }
           secondaryAction={
-            <Link to="/start" className={buttonVariants({ variant: 'quiet', size: 'lg' })}>
+            <ExampleLink className={buttonVariants({ variant: 'quiet', size: 'lg' })}>
               {m['library.try_example']()}
-            </Link>
+            </ExampleLink>
           }
         />
       ) : (

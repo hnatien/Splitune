@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
 import { cn } from '@/lib/utils'
+import { ExampleLink } from '../onboarding/example-link'
 import { EXTRA, PARTS, type Part, range, SCALE, score } from './benchmarks-data'
 import { DemoClockProvider, MotionToggle } from './demo-clock'
 import { LiveView } from './live-player'
@@ -184,15 +185,14 @@ function PartView({ part, chosen }: { part: Part; chosen: boolean }) {
             {name}
           </h2>
           <p className="text-lead text-pretty text-muted-foreground">{lead()}</p>
-          <Link
-            to="/start"
-            search={{ instrument: part }}
+          <ExampleLink
+            instrument={part}
             aria-label={`${m['instruments.example_link']()}: ${name}`}
             className={ARROW_LINK}
           >
             {m['instruments.example_link']()}
             <LinkArrow />
-          </Link>
+          </ExampleLink>
         </div>
         <dl className="contents">
           <Fact name={m['instruments.score_label']()}>

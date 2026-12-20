@@ -1,4 +1,5 @@
 import type { BeatMarker, Engine, EngineEvents, StemStream } from '@splitune/audio-engine'
+import { takePrimedAudio } from '@/lib/audio-unlock'
 import type { PlayerEngine } from './player-machine'
 
 // The practice screen's side of the audio engine (11, 12 §6). Audio is opened as soon as it's
@@ -6,8 +7,10 @@ import type { PlayerEngine } from './player-machine'
 // which reads its waveform once and then decodes it a chunk at a time while it plays, so the
 // screen holds a window of every stem instead of all of them whole (11 §4). The AudioContext
 // only exists from the first gesture (iOS unlocks audio there): play() creates the engine inside
-// that gesture and every command sent before is mirrored and applied once it's up. The engine
-// module itself loads after the page renders, outside the route's JS budget (12 §10).
+// that gesture and every command sent before is mirrored and applied once it's up. When the press
+// that opened this screen already opened a context (audio-unlock.ts, the example song), the engine
+// plays into that one, so it can start without another gesture. The engine module itself loads
+// after the page renders, outside the route's JS budget (12 §10).
 
 type EngineModule = typeof import('@splitune/audio-engine')
 
@@ -81,6 +84,9 @@ export class PracticeAudio implements PlayerEngine {
   #offs: (() => void)[] = []
   #wakeLock: { acquire(): Promise<boolean>; release(): Promise<void> } | null = null
   #cueContext: AudioContext | null = null
+  // The context the press that opened this screen made; this audio closes it (the engine doesn't
+  // own a context it is given).
+  #primed: AudioContext | null = takePrimedAudio()
   lanes: Lane[] = []
 
   constructor() {
@@ -100,6 +106,11 @@ export class PracticeAudio implements PlayerEngine {
 
   get started(): boolean {
     return this.#engine !== null
+  }
+
+  /** The press that opened this screen unlocked audio: playback may start without another. */
+  get unlocked(): boolean {
+    return this.#primed?.state === 'running'
   }
 
   /**
@@ -172,9 +183,10 @@ export class PracticeAudio implements PlayerEngine {
   #ensure(): Promise<Engine> {
     // createEngine runs synchronously up to its first await, so it must be called inside the
     // caller's gesture (iOS): with the module in (requested when the page opens), it is.
+    const options = this.#primed ? { context: this.#primed } : {}
     this.#creating ??= engineModule
-      ? this.#start(engineModule.createEngine())
-      : loadEngine().then((module) => this.#start(module.createEngine()))
+      ? this.#start(engineModule.createEngine(options))
+      : loadEngine().then((module) => this.#start(module.createEngine(options)))
     return this.#creating
   }
 
@@ -321,5 +333,7 @@ export class PracticeAudio implements PlayerEngine {
     this.#engine = null
     this.#creating = null
     await engine?.dispose()
+    void this.#primed?.close().catch(() => undefined)
+    this.#primed = null
   }
 }

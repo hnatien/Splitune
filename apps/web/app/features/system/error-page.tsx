@@ -3,6 +3,7 @@ import { CheckIcon, CopyIcon, RotateCwIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { Button, buttonVariants } from '@/ui/button'
+import { ExampleLink } from '../onboarding/example-link'
 import { BareShell } from '../shell/bare-shell'
 import { SystemMessage, SystemText, useSignedIn } from './system-message'
 
@@ -34,9 +35,9 @@ export function NotFoundMessage({ code = true }: { code?: boolean }) {
             <Link to="/" className={buttonVariants({ variant: 'primary' })}>
               {m['privacy.go_home']()}
             </Link>
-            <Link to="/start" className={buttonVariants({ variant: 'quiet' })}>
+            <ExampleLink className={buttonVariants({ variant: 'quiet' })}>
               {m['home.cta_example']()}
-            </Link>
+            </ExampleLink>
           </>
         )
       }

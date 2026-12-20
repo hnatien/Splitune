@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
 import { SITE } from '../marketing/page-kit'
+import { ExampleLink } from '../onboarding/example-link'
 import { SystemBanners } from '../system/system-banners'
 import { SkipLink } from './skip-link'
 
@@ -125,9 +126,7 @@ function WayIn({ signedIn }: { signedIn: boolean }) {
       {m['nav.library']()}
     </Link>
   ) : (
-    <Link to="/start" className={className}>
-      {m['home.cta_example']()}
-    </Link>
+    <ExampleLink className={className}>{m['home.cta_example']()}</ExampleLink>
   )
 }
 
@@ -183,9 +182,9 @@ export function SiteFooter({
         page('/instruments', m['nav.instruments']()),
         page('/benchmarks', m['nav.benchmarks']()),
         page('/pricing', m['nav.pricing']()),
-        <Link key="example" to="/start" className={FOOTER_LINK}>
+        <ExampleLink key="example" className={FOOTER_LINK}>
           {m['home.cta_example']()}
-        </Link>,
+        </ExampleLink>,
       ],
     },
     {

@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/ui/field'
 import { Input } from '@/ui/input'
 import { InlineError } from '@/ui/status-message'
 import { ARROW_LINK, CARD, LinkArrow } from '../marketing/page-kit'
+import { ExampleLink } from '../onboarding/example-link'
 
 // Sign in and create an account (27 §3.4, 25 personal mode): a username and a password, nothing
 // to confirm by email, so nothing can reset a password either. The same form serves the auth
@@ -344,10 +345,10 @@ export function AuthScreen({
       </div>
       <p className="flex flex-wrap items-center justify-center gap-x-2 text-body-sm text-muted-foreground">
         {m['auth.example_lead']()}
-        <Link to="/start" className={cn(ARROW_LINK, 'text-foreground')}>
+        <ExampleLink className={cn(ARROW_LINK, 'text-foreground')}>
           {m['home.cta_example']()}
           <LinkArrow />
-        </Link>
+        </ExampleLink>
       </p>
     </div>
   )

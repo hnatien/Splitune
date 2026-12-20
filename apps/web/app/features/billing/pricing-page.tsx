@@ -31,6 +31,7 @@ import {
 import { Still, TabStill } from '../marketing/product-still'
 import { Reveal } from '../marketing/reveal'
 import { chordOf, chordUnsure } from '../marketing/riff'
+import { ExampleLink } from '../onboarding/example-link'
 import {
   checkoutUrl,
   DEFAULT_INTERVAL,
@@ -257,9 +258,9 @@ export function PricingUnavailable({
                   {m['common.try_again']()}
                 </Button>
                 {!signedIn && (
-                  <Link to="/start" className={buttonVariants({ variant: 'quiet' })}>
+                  <ExampleLink className={buttonVariants({ variant: 'quiet' })}>
                     {m['home.cta_example']()}
-                  </Link>
+                  </ExampleLink>
                 )}
               </>
             }
@@ -603,9 +604,7 @@ export function PlanChoice({
                 {m['system.go_library']()}
               </Link>
             ) : (
-              <Link to="/start" className={ACTION}>
-                {m['home.cta_example']()}
-              </Link>
+              <ExampleLink className={ACTION}>{m['home.cta_example']()}</ExampleLink>
             ))
           }
         />
