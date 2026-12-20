@@ -53,17 +53,28 @@ async function headingNearTop({ canvasElement }: { canvasElement: HTMLElement })
   await expect(heading.getBoundingClientRect().top + window.scrollY).toBeLessThan(200)
 }
 
-/** Display & practice (27 §3.9, Settings-Display): appearance cards, reading, motion, defaults. */
+/** Display & practice (27 §3.9, Settings-Display): appearance, reading, motion, defaults. */
 export const Display: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
+  beforeEach: () => () => useDisplay.setState(DEFAULT_DISPLAY),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const cards = await canvas.findByRole('radiogroup', { name: 'Appearance' })
-    await expect(within(cards).getAllByRole('radio')).toHaveLength(3)
-    const dark = within(cards).getByRole('radio', { name: /^Dark/ })
-    await expect(dark).toBeChecked()
-    // Choices are rows: the chosen one has the ink edge (26 §12.1), never a tinted card.
+    // Theme is one row: a monitor, a sun and a moon, named for assistive tech, the chosen
+    // one with the ink edge (26 §12.1) and its hint under the label.
+    const appearance = await canvas.findByRole('group', { name: 'Theme' })
+    const choices = within(appearance).getAllByRole('button')
+    await expect(choices.map((choice) => choice.getAttribute('aria-label'))).toEqual([
+      'Follow my device',
+      'Light',
+      'Dark',
+    ])
+    const dark = within(appearance).getByRole('button', { name: 'Dark' })
+    await expect(dark).toHaveAttribute('aria-pressed', 'true')
     await expect(getComputedStyle(dark).boxShadow).toContain('1.5px')
+    await expect(canvas.getByText('Easy on the eyes in dim rooms.')).toBeVisible()
+    await userEvent.click(within(appearance).getByRole('button', { name: 'Light' }))
+    await waitFor(() => expect(useDisplay.getState().appearance).toBe('light'))
+    await expect(await canvas.findByText('Best in a bright room or outdoors.')).toBeVisible()
     // Where these are stored is said once, as words, not a green pill.
     await expect(canvas.getByText(/^Saved on this device/)).toBeVisible()
     await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
@@ -109,7 +120,7 @@ export const DisplayPhone: Story = {
   },
 }
 export const DisplayPhoneDaylight: Story = { ...DisplayPhone, globals: { ...PHONE, ...DAYLIGHT } }
-/** A stored `stage` (26 §2, D2) has no card: it shows Dark and the distance it raised. */
+/** A stored `stage` (26 §2, D2) has no choice: it shows Dark and the distance it raised. */
 export const DisplayStage: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   globals: { appearance: 'stage', distance: 'stand' },
@@ -119,8 +130,11 @@ export const DisplayStage: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const cards = await canvas.findByRole('radiogroup', { name: 'Appearance' })
-    await expect(within(cards).getByRole('radio', { name: /^Dark/ })).toBeChecked()
+    const appearance = await canvas.findByRole('group', { name: 'Theme' })
+    await expect(within(appearance).getByRole('button', { name: 'Dark' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     const distance = canvas.getByRole('group', { name: 'Where is your screen?' })
     await expect(within(distance).getByRole('button', { name: 'Music stand' })).toHaveAttribute(
       'aria-pressed',
@@ -160,30 +174,60 @@ const privacy =
     })
   }
 
-/** Account (27 §3.9, Settings-Account): Profile, Privacy and Sign out; Plan is its own section. */
+/**
+ * Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out and delete, the permanent
+ * one last; Plan is its own section.
+ */
 export const Account: Story = {
   render: privacy(NO_EXPORT),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Account' })).toBeVisible()
-    await expect(canvas.getByLabelText('Name')).toHaveValue('Ana')
+    await expect(canvas.getByLabelText('What should Splitune call you?')).toHaveValue('Ana')
     await expect(canvas.getByText("You sign in with this. It can't be changed here.")).toBeVisible()
     // The username can't be changed here, so it reads as text, not as a field.
     await expect(canvas.queryByRole('textbox', { name: 'Username' })).toBeNull()
     const username = canvasElement.querySelector('[data-slot=username]') as HTMLElement
     await expect(username).toHaveTextContent('Ana')
     await expect(getComputedStyle(username).borderTopWidth).toBe('0px')
-    await expect(canvas.getByRole('combobox', { name: 'Main instrument' })).toHaveTextContent(
-      'Guitar',
-    )
+    // The menu reads as its value and a chevron, with no field edge at rest.
+    const instrument = canvas.getByRole('combobox', { name: 'What do you play most?' })
+    await expect(instrument).toHaveTextContent('Guitar')
+    // Transparent: the colour's alpha is 0.
+    await expect(getComputedStyle(instrument).borderTopColor).toMatch(/,\s*0\)$/)
     await expect(canvas.getByRole('group', { name: 'How long have you played?' })).toBeVisible()
     await expect(canvas.queryByText(/Demo/)).toBeNull()
-    await expect(canvas.getByRole('button', { name: 'Sign out' })).toBeVisible()
-    // The current section is the ink line, the mark of every current page.
-    const sections = within(canvas.getByRole('navigation', { name: 'Settings sections' }))
-    const current = sections.getByRole('link', { name: 'Account' })
+    // Sign out and delete close the page, the permanent one last.
+    await expect(
+      canvas.getByRole('heading', { level: 2, name: 'Sign out and delete' }),
+    ).toBeVisible()
+    const signOut = canvas.getByRole('button', { name: 'Sign out' })
+    const remove = canvas.getByRole('button', { name: 'Delete account' })
+    await expect(signOut.compareDocumentPosition(remove)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await expect(
+      canvas
+        .getByRole('switch', { name: 'Help improve transcriptions' })
+        .compareDocumentPosition(signOut),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // The sections in three groups set apart by hairlines, in the order Account, Plan, Usage
+    // first; the current one sits on the wash with the ink line, the mark of every current page
+    // (26 §3: the wash never without its line).
+    const nav = canvas.getByRole('navigation', { name: 'Settings sections' })
+    const groups = within(nav).getAllByRole('list')
+    await expect(groups.map((group) => within(group).getAllByRole('link').length)).toEqual([
+      3, 2, 1,
+    ])
+    await expect(
+      within(groups[0] as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Account', 'Plan', 'Usage'])
+    await expect(within(nav).getAllByRole('separator')).toHaveLength(2)
+    const current = within(nav).getByRole('link', { name: 'Account' })
     await expect(current).toHaveAttribute('aria-current', 'page')
     await expect(getComputedStyle(current, '::before').borderLeftWidth).toBe('2px')
+    await expect(getComputedStyle(current).backgroundColor).not.toMatch(/,\s*0\)$/)
+    await expect(current.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   },
 }
 export const AccountDaylight: Story = { render: privacy(NO_EXPORT), globals: DAYLIGHT }

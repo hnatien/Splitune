@@ -226,7 +226,7 @@ function SwitchRows({ disabled = false }: { disabled?: boolean }) {
   )
 }
 
-/** Off is an --edge track; on inverts it to the ink and moves the knob 16 px (two cues). */
+/** shadcn's base-nova Switch: off is an --edge track; on is the ink with the knob moved 14 px. */
 export const Switches: Story = {
   render: () => <SwitchRows />,
   globals: BOTH_THEMES,
@@ -234,14 +234,22 @@ export const Switches: Story = {
     for (const frame of themeFrames(canvasElement)) {
       const [on, off] = within(frame).getAllByRole('switch') as [HTMLElement, HTMLElement]
       await expect(on).toBeChecked()
-      // Painted 40 × 24 inside a 48 × 44 box.
-      await expect([on.clientWidth, on.clientHeight]).toEqual([40, 24])
-      await expectTargets([on, off], 44)
+      // A 32 × 18.4 track. A switch in a label row has the row as its 44 px target; on its own,
+      // its ::after hit area (12 px out on the sides, 8 px above and below) is ≥ 24 px (WCAG 2.5.8).
+      const box = on.getBoundingClientRect()
+      await expect(box.width).toBe(32)
+      await expect(box.height).toBeCloseTo(18.4, 1)
+      await expectTargets([on.closest('label') ?? on], 44)
+      for (const element of [on, off]) {
+        const hit = getComputedStyle(element, '::after')
+        await expect(Number.parseFloat(hit.width)).toBeGreaterThanOrEqual(24)
+        await expect(Number.parseFloat(hit.height)).toBeGreaterThanOrEqual(24)
+      }
       const knob = (element: HTMLElement) =>
         (element.querySelector('[data-slot="switch-thumb"]') as HTMLElement).getBoundingClientRect()
           .left - element.getBoundingClientRect().left
-      await expect(knob(on) - knob(off)).toBe(16)
-      // Both tracks are ≥ 3:1 against the row they sit on, and differ from each other by ≥ 3:1.
+      await expect(knob(on) - knob(off)).toBe(14)
+      // Both tracks are ≥ 3:1 against the row they sit on, and differ from each other by ≥ 1.5:1.
       const track = (element: HTMLElement) => getComputedStyle(element).backgroundColor
       await expect(contrast(track(off), surfaceOf(frame))).toBeGreaterThanOrEqual(3)
       await expect(contrast(track(on), surfaceOf(frame))).toBeGreaterThanOrEqual(3)
@@ -254,12 +262,10 @@ export const SwitchesDisabled: Story = {
   globals: BOTH_THEMES,
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement)) {
+      // Disabled keeps its look at half opacity and refuses the pointer.
       for (const toggle of within(frame).getAllByRole('switch')) {
-        await expect(getComputedStyle(toggle).opacity).toBe('1')
-        await expect(isClear(getComputedStyle(toggle).backgroundColor)).toBe(true)
-        await expect(
-          contrast(edgeOf(toggle)?.color ?? '', surfaceOf(frame)),
-        ).toBeGreaterThanOrEqual(3)
+        await expect(getComputedStyle(toggle).opacity).toBe('0.5')
+        await expect(getComputedStyle(toggle).cursor).toBe('not-allowed')
       }
     }
   },
@@ -280,7 +286,8 @@ export const SwitchFocusDaylight: Story = {
     await userEvent.tab()
     const toggle = within(canvasElement).getAllByRole('switch')[0] as HTMLElement
     await expect(toggle).toHaveFocus()
-    await expectFocusRing(toggle)
+    // The switch transitions every property, so the outline settles after the focus.
+    await waitFor(() => expectFocusRing(toggle))
   },
 }
 

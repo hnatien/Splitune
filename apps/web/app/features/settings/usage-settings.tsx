@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { RotateCwIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { type MeData, meQuery } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -13,8 +14,9 @@ import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { SettingRows, SettingSection, SettingsPage } from './setting-row'
 
 // Settings → Usage: every analysis allowance as a row (the label with its reset date, a bar of what
-// is used, "3 of 5 used"), then the plan they come from with the way to Plus or to Plan. Rows share
-// one grid so the bars line up; on phones the bar drops under the label.
+// is used, "3 of 5 used"), then when these figures were read with a way to read them again, then
+// the plan they come from with the way to Plus or to Plan. Rows share one grid so the bars line
+// up; on phones the bar drops under the label.
 
 const ROW =
   'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_8rem]'
@@ -85,13 +87,21 @@ export function usedText(item: { used: number; limit: number; hint?: string | un
   return { value, spoken: item.hint ? `${value}, ${item.hint}` : value }
 }
 
+/** The plan's short name beside the title: Free, Plus or Ultra. */
+function usageTag(me: MeData) {
+  const plan = me.plan !== 'free' && me.subscription ? me.subscription.plan : 'free'
+  if (plan === 'free') return m['billing.plan_free']()
+  return plan.startsWith('ultra') ? m['pricing.ultra_name']() : m['pricing.plus_name']()
+}
+
 export function UsageSettings({ me }: { me: MeData }) {
-  const current = useQuery({ ...meQuery, initialData: me }).data ?? me
+  const query = useQuery({ ...meQuery, initialData: me })
+  const current = query.data ?? me
   const [upgrading, setUpgrading] = useState(false)
   const plus = current.plan !== 'free' && current.subscription !== null
 
   return (
-    <SettingsPage title={m['settings.usage']()}>
+    <SettingsPage title={m['settings.usage']()} tag={usageTag(current)}>
       <SettingSection
         id="limits"
         title={m['settings.usage_limits']()}
@@ -106,6 +116,22 @@ export function UsageSettings({ me }: { me: MeData }) {
             ),
           )}
         </SettingRows>
+        <div className="flex items-center gap-1 text-body-sm text-muted-foreground">
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={m['settings.usage_refresh']()}
+            loading={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RotateCwIcon aria-hidden />
+          </Button>
+          <p role="status">
+            {m['settings.usage_updated']({
+              time: formatDateTime(new Date(query.dataUpdatedAt || Date.now())),
+            })}
+          </p>
+        </div>
       </SettingSection>
 
       <SettingSection id="plan" title={m['settings.usage_plan']()}>

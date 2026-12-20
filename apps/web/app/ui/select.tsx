@@ -3,9 +3,7 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// Select (doc 26 §12.1): the trigger is a field (10 px corners, a 1 px --edge that turns to the ink
-// on hover, focus and while open; 16 px on coarse pointers so iOS doesn't zoom). The popup
-// is a floating layer like a menu, and the chosen option carries a check, never a fill.
+// Select (doc 26 §12.1). Text is 16 px on coarse pointers so iOS doesn't zoom on focus.
 const Select = SelectPrimitive.Root
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
@@ -58,10 +56,10 @@ function SelectContent({
   className,
   children,
   side = 'bottom',
-  sideOffset = 8,
-  align = 'center',
+  sideOffset = 4,
+  align = 'start',
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  alignItemWithTrigger = false,
   'aria-label': listLabel,
   ...props
 }: SelectPrimitive.Popup.Props &
@@ -113,7 +111,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 min-h-control rounded-field py-2 pr-10 pl-3 text-label select-none focus:bg-hover focus:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex w-full cursor-default items-center gap-2 min-h-8 rounded-field py-1.5 pr-10 pl-3 text-body select-none pointer-coarse:min-h-control focus:bg-hover focus:text-foreground data-highlighted:bg-hover data-highlighted:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}

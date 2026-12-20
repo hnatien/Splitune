@@ -1,25 +1,26 @@
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch'
 import { cn } from '@/lib/utils'
 
-/**
- * `.toggle` (doc 26 §12.1): a 40 × 24 track painted inside a 48 × 44 box (the box is the target,
- * §8; in a label row the whole row is). Off is an --edge track (≥ 3:1) with the knob on the left;
- * on inverts it to the ink with the knob on the right, so position and inversion both carry the
- * state. Disabled drops the fill: an --edge outline and a faint knob.
- */
-function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
+function Switch({
+  className,
+  size = 'default',
+  ...props
+}: SwitchPrimitive.Root.Props & {
+  size?: 'sm' | 'default'
+}) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
+      data-size={size}
       className={cn(
-        'peer group/switch relative inline-flex h-11 w-12 shrink-0 items-center rounded-full border-x-4 border-y-10 border-transparent bg-edge bg-clip-padding py-0.75 pr-0.5 pl-1 inset-ring inset-ring-edge transition-[background-color,box-shadow] duration-(--duration-fast) ease-standard focus-visible:outline-offset-0 aria-invalid:inset-ring-destructive data-checked:bg-primary data-checked:inset-ring-primary data-disabled:cursor-not-allowed data-disabled:bg-transparent data-disabled:inset-ring-edge',
+        'peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-[18.4px] data-[size=default]:w-[32px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-edge dark:data-unchecked:bg-edge/80 data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-4 rounded-full bg-background transition-transform duration-(--duration-fast) ease-standard data-checked:translate-x-4 group-data-disabled/switch:bg-faint-foreground"
+        className="pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] dark:data-checked:bg-primary-foreground group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-unchecked:bg-foreground"
       />
     </SwitchPrimitive.Root>
   )

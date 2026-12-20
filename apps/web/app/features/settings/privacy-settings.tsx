@@ -29,11 +29,12 @@ import { workerStatusQuery } from '../library/queries'
 import { SettingRows, SettingSection, SwitchSetting } from './setting-row'
 
 // Settings → Account → Privacy (27 §3.9, 15 §4, Settings-Account): the training opt-in (stored
-// only; nothing trains on it yet), the "Download my data" row (the node worker prepares a file kept
-// for 24 h) and the "Delete my account" row (its confirmation lists what goes; a sign-in within 10
-// minutes is required, so a stale session asks for the password again, or for Google again on an
-// account without one). None of these is a filled control (26 §4.5). Offline, each control says
-// "Unavailable offline" in its name and the line above the rows says why.
+// only; nothing trains on it yet) and the "Download my data" row (the node worker prepares a file
+// kept for 24 h). "Delete my account" is the last row of the page, under Sign out
+// (`DeleteAccount`): its confirmation lists what goes; a sign-in within 10 minutes is required, so
+// a stale session asks for the password again, or for Google again on an account without one.
+// None of these is a filled control (26 §4.5). Offline, each control says "Unavailable offline"
+// in its name and the line above the rows says why.
 
 // Its own client (contracts `privacyContract`): only this page carries the privacy schemas.
 const privacyClient = clientFor(privacyContract)
@@ -47,18 +48,11 @@ const reauthRequired = (error: unknown) =>
   (errorData(error) as { reason?: unknown }).reason === 'reauth_required'
 
 // Where Google re-authentication returns to.
-export const CONFIRM_DELETE_PATH = '/settings/account?confirm=delete#privacy'
+export const CONFIRM_DELETE_PATH = '/settings/account?confirm=delete#leave'
 
 export type DeleteStep = 'confirm' | 'reauth'
 
-export function PrivacySettings({
-  me,
-  deleteDialog,
-}: {
-  me: MeData
-  /** Opens "Delete my account" at this step (Google re-authentication returns to confirm). */
-  deleteDialog?: DeleteStep | undefined
-}) {
+export function PrivacySettings({ me }: { me: MeData }) {
   const online = useOnline()
   return (
     <SettingSection id="privacy" title={m['settings.privacy']()}>
@@ -66,7 +60,6 @@ export function PrivacySettings({
       <SettingRows>
         <TrainingOptIn me={me} disabled={!online} />
         <DataExport disabled={!online} />
-        <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
       </SettingRows>
     </SettingSection>
   )
@@ -166,7 +159,7 @@ function DataExport({ disabled }: { disabled: boolean }) {
   )
 }
 
-function DeleteAccount({
+export function DeleteAccount({
   me,
   disabled,
   initial,

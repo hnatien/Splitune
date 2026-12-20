@@ -276,7 +276,10 @@ const openSelect = async (canvasElement: HTMLElement) => {
   await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Instrument' }))
   const list = await screen.findByRole('listbox')
   await waitFor(() => expect(list).toBeVisible())
-  return list.closest('[data-slot=select-content]') as HTMLElement
+  const popup = list.closest('[data-slot=select-content]') as HTMLElement
+  // Measured once it has risen in: mid-animation it is still scaled down.
+  await Promise.all(popup.getAnimations().map((animation) => animation.finished))
+  return popup
 }
 
 export const SelectClosed: Story = { render: () => <InstrumentSelect /> }
@@ -285,13 +288,29 @@ export const SelectOpen: Story = {
   play: async ({ canvasElement }) => {
     const popup = await openSelect(canvasElement)
     await expectFloatingLayer(popup, '--elevation-popover', '--radius-panel')
-    // The chosen option has a check; the others don't, and none is filled.
+    // It opens just under the trigger, at least as wide, aligned to its start.
+    const trigger = within(canvasElement).getByRole('combobox', { name: 'Instrument' })
+    const field = trigger.getBoundingClientRect()
+    const layer = popup.getBoundingClientRect()
+    await expect(layer.top).toBeGreaterThanOrEqual(field.bottom)
+    await expect(layer.top - field.bottom).toBeLessThanOrEqual(8)
+    await expect(Math.round(layer.left)).toBe(Math.round(field.left))
+    await expect(layer.width + 0.5).toBeGreaterThanOrEqual(field.width)
+    // The chosen option has a check; the others don't. Rows are compact body text, 32 px on a
+    // fine pointer (26 §8), and the row the keys (or the pointer) are on takes the --hover fill.
     const guitar = await screen.findByRole('option', { name: 'Guitar' })
     const bass = screen.getByRole('option', { name: 'Bass' })
     await expect(guitar).toHaveAttribute('aria-selected', 'true')
     await expect(guitar.querySelector('svg')).not.toBeNull()
     await expect(bass.querySelector('svg')).toBeNull()
-    await expectTargets(screen.getAllByRole('option'))
+    await expect(getComputedStyle(bass).fontWeight).toBe('400')
+    await expectTargets(screen.getAllByRole('option'), { width: 44, height: 32 })
+    await waitFor(() => expect(guitar).toHaveAttribute('data-highlighted'))
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(bass).toHaveAttribute('data-highlighted'))
+    await expect(getComputedStyle(bass).backgroundColor).not.toBe(
+      getComputedStyle(popup).backgroundColor,
+    )
     await userEvent.click(bass)
     await waitFor(() =>
       expect(within(canvasElement).getByRole('combobox', { name: 'Instrument' })).toHaveTextContent(
@@ -328,13 +347,18 @@ export const SelectEdge: Story = {
   },
 }
 
-/** On a coarse pointer the field text is 16 px (`text-field`), so iOS doesn't zoom into it. */
+/**
+ * On a coarse pointer the field text is 16 px (`text-field`), so iOS doesn't zoom into it, and the
+ * list's rows grow back to the full 44 px target.
+ */
 export const SelectCoarsePointer: Story = {
   render: () => <InstrumentSelect />,
   globals: { pointer: 'coarse' },
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByRole('combobox', { name: 'Instrument' })
     await expect(getComputedStyle(trigger).fontSize).toBe('16px')
+    await openSelect(canvasElement)
+    await expectTargets(screen.getAllByRole('option'))
   },
 }
 

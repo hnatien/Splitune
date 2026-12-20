@@ -128,7 +128,10 @@ const usage = (me: typeof ME) => () => (
   </AppStory>
 )
 
-/** Free: Full is Plus', Lite has its bar and reset date, the Welcome analysis is unused. */
+/**
+ * Free: Full is Plus', Lite has its bar and reset date, the Welcome analysis is unused; then when
+ * the figures were read, with Refresh.
+ */
 export const UsageFree: Story = {
   render: usage(ME),
   play: async ({ canvasElement }) => {
@@ -142,12 +145,19 @@ export const UsageFree: Story = {
       'aria-valuenow',
       '0',
     )
-    await expect(canvas.getByText('Free', { exact: true })).toBeVisible()
+    await expect(canvas.getAllByText('Free', { exact: true })).toHaveLength(2)
     await expect(canvas.getByRole('link', { name: 'View plan' })).toHaveAttribute(
       'href',
       '/settings/plan',
     )
     await expect(canvas.getByRole('button', { name: 'See Plus' })).toBeVisible()
+    // Under the bars: when these figures were read, and the way to read them again.
+    await expect(canvas.getByText(/^Last updated /)).toHaveAttribute('role', 'status')
+    // The plan is named beside the title, muted.
+    await expect(
+      canvas.getByRole('heading', { level: 1, name: 'Usage' }).nextElementSibling,
+    ).toHaveTextContent('Free')
+    await expect(canvas.getByRole('button', { name: 'Refresh usage' })).toBeVisible()
   },
 }
 export const UsageFreeDaylight: Story = { render: usage(ME), globals: { appearance: 'light' } }

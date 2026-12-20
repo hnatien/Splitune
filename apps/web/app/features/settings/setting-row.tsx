@@ -5,28 +5,36 @@ import { cn } from '@/lib/utils'
 import { SaveStatus } from '@/ui/save-status'
 import { Switch } from '@/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
+import { WithTooltip } from '@/ui/tooltip'
 import { type SaveState, useSaveState } from './use-save-state'
 
-// The parts every settings section is built from (s47 direction §6, 27 §3.9): a page title and
-// its one line, then groups set apart by space and one hairline, each a heading over plain rows
-// divided by hairlines (`SettingRows`), the label (and its hint) on the left and the control on
-// the right, wrapping under it on narrow screens. Nothing is boxed. Each field saves on its own and
-// says so next to its label (no global save).
+// The parts every settings section is built from (27 §3.9): a page title (the size of a group's
+// heading, a muted tag such as the plan beside it) and its one line, then groups set well apart,
+// each an ink heading ("Profile", "Privacy") over plain rows with hairlines between them
+// (`SettingRows`), the label (and its hint) on the left and the control on the right,
+// wrapping under it on narrow screens. Nothing is boxed. Each field saves on its own and says so
+// next to its label (no global save).
 
 export function SettingsPage({
   title,
+  tag,
   intro,
   children,
 }: {
   title: string
+  /** A muted word beside the title, such as the plan on Usage. */
+  tag?: string | undefined
   /** One line under the title: what the page is for, or where it is stored. */
   intro?: string
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-1">
-        <h1 className="text-heading">{title}</h1>
+        <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <h1 className="text-title">{title}</h1>
+          {tag && <span className="text-body text-muted-foreground">{tag}</span>}
+        </div>
         {intro && <p className="text-body-sm text-muted-foreground">{intro}</p>}
       </div>
       {children}
@@ -54,11 +62,11 @@ export function SettingSection({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn('flex scroll-mt-24 flex-col gap-2', className)}
+      className={cn('flex scroll-mt-24 flex-col gap-3', className)}
     >
       <div className="flex flex-col gap-0.5">
         <div className="flex min-h-6 flex-wrap items-center gap-2.5">
-          <h2 id={`${id}-title`} className="flex-1 text-label-sm text-muted-foreground">
+          <h2 id={`${id}-title`} className="flex-1 text-title text-foreground">
             {title}
           </h2>
           {aside}
@@ -70,7 +78,7 @@ export function SettingSection({
   )
 }
 
-/** A group's rows, divided by hairlines: each direct child is one row. */
+/** A group's rows with hairlines between them (none above or below): each child is one row. */
 export function SettingRows({
   children,
   className,
@@ -79,14 +87,7 @@ export function SettingRows({
   className?: string
 }) {
   return (
-    <div
-      className={cn(
-        'flex flex-col divide-y divide-border border-t border-border *:py-3',
-        className,
-      )}
-    >
-      {children}
-    </div>
+    <div className={cn('flex flex-col divide-y divide-border *:py-3', className)}>{children}</div>
   )
 }
 
@@ -135,7 +136,11 @@ function LabelColumn({
   )
 }
 
-/** A choice between two to six options, every one visible (`.seg`). One is always selected. */
+/**
+ * A choice between two to six options, every one visible (`.seg`). One is always selected. With
+ * an `icon` an option shows only its drawing (Appearance's monitor, sun and moon), its label
+ * becoming its name and its tooltip.
+ */
 export function SegmentSetting<T extends string>({
   label,
   hint,
@@ -147,7 +152,7 @@ export function SegmentSetting<T extends string>({
   label: string
   hint?: string
   value: T
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T; label: string; icon?: React.ReactNode }[]
   /** Saves the choice; a rejected promise shows "Couldn't save. Try again.". */
   onChange: (value: T) => unknown
   disabled?: boolean
@@ -169,11 +174,19 @@ export function SegmentSetting<T extends string>({
           if (picked && picked !== value) void save.run(() => onChange(picked))
         }}
       >
-        {options.map((option) => (
-          <ToggleGroupItem key={option.value} value={option.value}>
-            {option.label}
-          </ToggleGroupItem>
-        ))}
+        {options.map((option) =>
+          option.icon ? (
+            <WithTooltip key={option.value} label={option.label}>
+              <ToggleGroupItem value={option.value} aria-label={option.label} className="px-0">
+                {option.icon}
+              </ToggleGroupItem>
+            </WithTooltip>
+          ) : (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ),
+        )}
       </ToggleGroup>
     </div>
   )

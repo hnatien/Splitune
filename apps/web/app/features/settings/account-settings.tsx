@@ -1,17 +1,17 @@
 import type { Level, UpdateMeInput } from '@splitune/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LogOutIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { z } from 'zod'
 import { client } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { INSTRUMENTS, type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { type MeData, meQuery } from '@/lib/session'
+import { useOnline } from '@/lib/use-online'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select'
 import { useSignOut } from '../shell/use-sign-out'
-import { type DeleteStep, PrivacySettings } from './privacy-settings'
+import { DeleteAccount, type DeleteStep, PrivacySettings } from './privacy-settings'
 import {
   SegmentSetting,
   SettingRow,
@@ -21,9 +21,11 @@ import {
 } from './setting-row'
 import { useSaveState } from './use-save-state'
 
-// Settings → Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out. The old Profile
-// and Privacy URLs land on the section anchors (#profile, #privacy); Plan is its own section. The
-// main instrument is a menu (six pills would wrap on a phone); the level is three pills.
+// Settings → Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out and delete, the
+// way out last and the permanent one at the very bottom. The old Profile and Privacy URLs land on
+// the section anchors (#profile, #privacy; Google re-authentication returns to #leave); Plan is
+// its own section. The profile asks in questions; the main instrument is a menu shown as its
+// value and a chevron (six pills would wrap on a phone); the level is three pills.
 
 type Patch = z.infer<typeof UpdateMeInput>
 
@@ -50,16 +52,33 @@ export function AccountSettings({
   /** Opens "Delete my account" at this step (Google re-authentication returns to confirm). */
   deleteDialog?: DeleteStep | undefined
 }) {
-  const signOut = useSignOut()
   return (
     <SettingsPage title={m['settings.account']()}>
       <Profile me={me} />
-      <PrivacySettings me={me} deleteDialog={deleteDialog} />
-      <Button className="self-start" onClick={signOut}>
-        <LogOutIcon aria-hidden />
-        {m['nav.sign_out']()}
-      </Button>
+      <PrivacySettings me={me} />
+      <Leave me={me} deleteDialog={deleteDialog} />
     </SettingsPage>
+  )
+}
+
+function Leave({ me, deleteDialog }: { me: MeData; deleteDialog: DeleteStep | undefined }) {
+  const signOut = useSignOut()
+  const online = useOnline()
+  return (
+    <SettingSection id="leave" title={m['settings.leave']()}>
+      <SettingRows>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
+            <h3 className="text-label">{m['nav.sign_out']()}</h3>
+            <p className="text-body-sm text-muted-foreground">{m['settings.sign_out_hint']()}</p>
+          </div>
+          <Button variant="outline" onClick={signOut}>
+            {m['nav.sign_out']()}
+          </Button>
+        </div>
+        <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
+      </SettingRows>
+    </SettingSection>
   )
 }
 
@@ -117,10 +136,13 @@ function Profile({ me }: { me: MeData }) {
               void instrument.run(() => update({ primary_instrument: value as InstrumentName }))
             }
           >
-            <SelectTrigger id={instrumentId} className="w-full sm:w-72">
+            <SelectTrigger
+              id={instrumentId}
+              className="border-transparent bg-transparent pr-2 hover:border-transparent hover:bg-hover"
+            >
               <SelectValue>{(value: InstrumentName) => instrumentLabel(value)}</SelectValue>
             </SelectTrigger>
-            <SelectContent aria-label={m['settings.instrument']()}>
+            <SelectContent align="end" aria-label={m['settings.instrument']()}>
               {INSTRUMENTS.map((value) => (
                 <SelectItem key={value} value={value}>
                   {instrumentLabel(value)}

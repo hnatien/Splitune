@@ -1,5 +1,6 @@
 import { RestBetween } from '@splitune/contracts'
 import { useQuery } from '@tanstack/react-query'
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useId } from 'react'
 import type { z } from 'zod'
@@ -23,7 +24,6 @@ import { SaveStatus } from '@/ui/save-status'
 import { Slider } from '@/ui/slider'
 import { followLabel, playheadLabel } from '../practice/display-options'
 import { useUpdateMe } from './account-settings'
-import { AppearanceCards } from './appearance-cards'
 import {
   SegmentSetting,
   SettingRow,
@@ -34,12 +34,13 @@ import {
 } from './setting-row'
 import { type SaveState, useSaveState } from './use-save-state'
 
-// Settings → Display & practice (27 §3.9, Settings-Display): Appearance (choice rows with a swatch
-// of each theme), Reading, Motion, Practice defaults and the sound delay. Stored on this device
+// Settings → Display & practice (27 §3.9, Settings-Display): Appearance (Theme, one row: Follow my device,
+// Light and Dark as a monitor, a sun and a moon, the chosen one's hint under the label), Reading,
+// Motion, Practice defaults and the sound delay. Stored on this device
 // (10 §3, said once under the title) and applied at once through the data-* attributes (26 §2);
 // each row says "Saved" beside its own label. Left-handed is stored on the account, as before.
 //
-// `stage` (26 §2, D2) is a valid stored appearance without a card: it shows as Dark with
+// `stage` (26 §2, D2) is a valid stored appearance without a choice: it shows as Dark with
 // its resolved distance, and the next change to either control stores `dark` and the distance shown.
 
 type Distance = NonNullable<DisplayPreferences['distance']>
@@ -73,42 +74,44 @@ export function DisplaySettings({ me }: { me: MeData }): React.ReactElement {
   )
 }
 
+const APPEARANCES = [
+  { value: 'system', icon: <MonitorIcon aria-hidden /> },
+  { value: 'light', icon: <SunIcon aria-hidden /> },
+  { value: 'dark', icon: <MoonIcon aria-hidden /> },
+] as const
+
+const APPEARANCE_HINTS: Record<(typeof APPEARANCES)[number]['value'], () => string> = {
+  system: () => m['appearance.system_hint'](),
+  light: () => m['appearance.light_hint'](),
+  dark: () => m['appearance.dark_hint'](),
+}
+
 function Appearance() {
   const display = useDisplay()
   const resolved = useResolvedDistance()
   const stored = display.appearance
   const stage = stored === 'stage'
-  const save = useSaveState()
+  const shown = stage ? 'dark' : stored
   const systemOnOff = (on: 'more'): { value: DisplayPreferences['contrast']; label: string }[] => [
     { value: 'system', label: m['settings.follow_system']() },
     { value: on, label: m['settings.on']() },
     { value: 'normal', label: m['settings.off']() },
   ]
   return (
-    <SettingSection
-      id="appearance"
-      title={m['nav.appearance']()}
-      aside={<SaveStatusSlot state={save.state} />}
-    >
+    <SettingSection id="appearance" title={m['nav.appearance']()}>
       <SettingRows>
-        <AppearanceCards
-          label={m['nav.appearance']()}
-          value={stored === 'stage' ? 'dark' : stored}
-          options={(['dark', 'light', 'system'] as const).map((value) => ({
-            value,
-            label: appearanceLabel(value),
-            hint:
-              value === 'dark'
-                ? m['appearance.dark_hint']()
-                : value === 'light'
-                  ? m['appearance.light_hint']()
-                  : m['appearance.system_hint'](),
+        <SegmentSetting
+          label={m['settings.theme']()}
+          hint={APPEARANCE_HINTS[shown]()}
+          value={shown}
+          options={APPEARANCES.map((option) => ({
+            value: option.value,
+            label: appearanceLabel(option.value),
+            icon: option.icon,
           }))}
           onChange={(appearance) =>
-            save.run(() =>
-              display.update(
-                stage ? { appearance, distance: display.distance ?? resolved } : { appearance },
-              ),
+            display.update(
+              stage ? { appearance, distance: display.distance ?? resolved } : { appearance },
             )
           }
         />
