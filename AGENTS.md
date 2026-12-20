@@ -64,7 +64,6 @@ pnpm check static   # the first half alone: what the pre-merge hook and CI's `st
 - `apps/api/src/server.ts` is only a standalone dev server; the app mounts the API inside `apps/web` (`apps/web/app/server/api.ts`).
 - The job queue protocol has two implementations, `packages/db/src/jobs/` and `services/ml/packages/splitune_ml_core/src/splitune_ml_core/queue.py`. Change both together (SQL in `packages/db/README.md`).
 - `packages/music-core` runs in the node-worker (finalize) and in the browser (recompute): a change there changes both.
-- `packages/config` is an empty scaffold that nothing imports.
 - `apps/listening` is a localhost-only rating tool that uses `pg` directly; do not copy that pattern.
 
 ## Comments

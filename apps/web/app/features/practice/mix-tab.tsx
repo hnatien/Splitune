@@ -2,7 +2,7 @@ import { RotateCcwIcon } from 'lucide-react'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
 import { Button } from '@/ui/button'
-import { MixPresetList } from '@/ui/mix-preset-group'
+import { MixPresetGroup } from '@/ui/mix-preset-group'
 import { NumberField } from '@/ui/number-field'
 import { PanelSection } from '@/ui/panel'
 import { Popover, PopoverTrigger } from '@/ui/popover'
@@ -79,7 +79,7 @@ export function MixTab(_: { orientation?: 'horizontal' | 'vertical' }) {
   return (
     <div data-slot="mix-tab" className="flex flex-col [&>section:first-child]:pt-0">
       <PanelSection>
-        <MixPresetList
+        <MixPresetGroup
           label={m['mixer.presets']()}
           value={presetOf(channels, mix)}
           onValueChange={applyPreset}

@@ -376,12 +376,6 @@ export const CONFIDENCE = {
 >
 export type ConfidenceLevel = keyof typeof CONFIDENCE
 
-/** Width of confidence outlines and the timing underline, in CSS px (§5). */
-export const CONFIDENCE_OUTLINE_PX = 1.5
-
-/** Flashing elements are capped at 3 flashes per second regardless of tempo (§10). */
-export const MAX_FLASHES_PER_SECOND = 3
-
 /** Reads a token's computed value (e.g. `24px`, `oklch(…)`, `var()` already substituted). */
 export function readToken(name: TokenName, element: Element = document.documentElement): string {
   return getComputedStyle(element).getPropertyValue(name).trim()

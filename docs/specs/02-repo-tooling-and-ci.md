@@ -7,7 +7,7 @@ title: Repository, tooling and CI
 Commands, check order and branching live in `AGENTS.md`; versions in `package.json`, `.nvmrc`, `pyproject.toml` and `.github/workflows/ci.yml`. This doc keeps the rules behind them.
 
 ## 1. Layout
-`apps/` (web, api, listening), `packages/` (contracts, db, storage, music-core, audio-dsp, audio-engine, notation, ui-tokens, analytics), `services/ml` (uv workspace, `06`), `compliance/` (licence register, `09`), `infra/` (docker-compose, `railway/`, `r2/cors.json`, `seaweedfs/`). `packages/config` is an empty scaffold.
+`apps/` (web, api, node-worker, listening), `packages/` (contracts, db, storage, music-core, audio-dsp, audio-engine, notation, ui-tokens, analytics), `services/ml` (uv workspace, `06`), `compliance/` (licence register, `09`), `infra/` (docker-compose, `railway/`, `r2/cors.json`, `seaweedfs/`).
 
 ## 2. Tooling rules
 - `pnpm run setup` is for a new machine only; plain `pnpm setup` is pnpm's built-in.

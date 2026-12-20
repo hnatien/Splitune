@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { ChoiceRow, ChoiceRowGroup } from '@/ui/choice-row'
 
-// Doc 26 §12.2, 27 §3.7.4, s47 direction §8 (MixPresetList). None is chosen when the mix matches
+// Doc 26 §12.2, 27 §3.7.4. None is chosen when the mix matches
 // no preset.
 
 export type MixPreset = 'part-loud' | 'minus-one' | 'original' | 'rhythm'
@@ -42,7 +42,4 @@ function MixPresetGroup({ value, onValueChange, options, label, className }: Mix
   )
 }
 
-/** The direction's name for the list (s47 §8); the same component. */
-const MixPresetList = MixPresetGroup
-
-export { MixPresetGroup, MixPresetList }
+export { MixPresetGroup }

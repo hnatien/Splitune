@@ -14,16 +14,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@coderline/alphatab": "1.8.4",
-    "@splitune/ui-tokens": "workspace:*"
+    "@coderline/alphatab": "1.8.4"
   },
   "devDependencies": {
     "@splitune/contracts": "workspace:*",
     "@splitune/music-core": "workspace:*",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
     "vite": "8.3.4"
   },
   "peerDependencies": {

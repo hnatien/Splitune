@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { OptionSegments } from '../features/common/option-segments.tsx'
-import { PanelSection } from '../features/common/panel-section.tsx'
 import {
   COPY,
   contrastRatio,
@@ -15,6 +14,7 @@ import {
 } from './fixtures.ts'
 import { Meter, MeterLabel, MeterValue } from './meter.tsx'
 import { type MixPreset, MixPresetGroup } from './mix-preset-group.tsx'
+import { PanelSection } from './panel.tsx'
 import { StemRow, StemRowSkeleton, StemToggle } from './stem-row.tsx'
 import { BOTH_THEMES, expectTargets, themeFrames } from './story-kit.tsx'
 
@@ -338,7 +338,7 @@ function PanelTiles() {
   const [rest, setRest] = useState('beat')
   const [appearance, setAppearance] = useState('system')
   return (
-    <div className="flex w-88 max-w-full flex-col gap-3 rounded-panel bg-panel p-4 text-foreground">
+    <div className="flex w-88 max-w-full flex-col rounded-panel bg-panel p-4 text-foreground [&>section:first-child]:pt-0">
       <PanelSection title="Between repeats">
         <OptionSegments
           label="Rest between repeats"

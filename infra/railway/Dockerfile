@@ -29,7 +29,6 @@ COPY apps/web/package.json apps/web/
 COPY packages/analytics/package.json packages/analytics/
 COPY packages/audio-dsp/package.json packages/audio-dsp/
 COPY packages/audio-engine/package.json packages/audio-engine/
-COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 COPY packages/music-core/package.json packages/music-core/

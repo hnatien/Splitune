@@ -482,11 +482,6 @@ export async function markExportExpired(db: Executor, exportId: string): Promise
 
 // --- Account deletion (15 §3: revoke → cancel → delete prefixes → hard-delete rows) ---------
 
-export async function userExists(db: Executor, userId: string): Promise<boolean> {
-  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId))
-  return row !== undefined
-}
-
 // Whether any of the user's analysis jobs is running now: a stage may still upload objects after
 // its rows are gone, so the worker checks the prefix again later.
 export async function hasRunningJobs(db: Executor, userId: string): Promise<boolean> {

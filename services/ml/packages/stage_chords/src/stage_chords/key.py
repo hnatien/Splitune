@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -18,7 +18,6 @@ from splitune_ml_core import contracts, register
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.paths import REPO_ROOT
 
-Estimator = Literal["madmom_cnn", "music_core"]
 CLI = REPO_ROOT / "packages" / "music-core" / "src" / "cli.ts"
 RECORD = "madmom-key-cnn"
 
