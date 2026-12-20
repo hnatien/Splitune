@@ -18,6 +18,7 @@
     "e2e:floor": "node scripts/with-env.mjs E2E_FLOOR=1 playwright test e2e/floor.spec.ts --project chromium",
     "e2e:visual": "node scripts/visual.mjs --image mcr.microsoft.com/playwright:v1.64.1-noble",
     "e2e:visual:update": "node scripts/visual.mjs --image mcr.microsoft.com/playwright:v1.64.1-noble --update",
+    "shots": "node scripts/shots.mjs",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "pnpm run generate && storybook build -o storybook-static",
     "lighthouse": "node scripts/lighthouse.mjs",

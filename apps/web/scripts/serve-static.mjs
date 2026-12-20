@@ -38,5 +38,9 @@ createServer((req, res) => {
     'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
     'content-length': size,
   })
-  createReadStream(path).pipe(res)
+  // A file deleted since the stat (a rebuild under a running server) ends this response, not the
+  // server.
+  createReadStream(path)
+    .on('error', () => res.destroy())
+    .pipe(res)
 }).listen(Number(port), '127.0.0.1')

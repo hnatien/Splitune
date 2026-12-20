@@ -36,7 +36,8 @@ pnpm check static   # the first half alone: what the pre-merge hook and CI's `st
 ```
 - pytest leaves out the tests marked `models` (they load real weights): run those only on a worker machine, with `uv run --no-sync pytest -m models`.
 - The node-worker `pg-dump` test skips itself without `pg_dump` and `pg_restore` (PostgreSQL 18 client) on PATH: say so when it skipped. Failures that are not yours: `docs/steps/00-shared-context.md`, "Known failures on `dev`".
-- UI changes also need `pnpm --filter @splitune/web test:stories` for the changed stories. CI additionally runs e2e, visual, the bundle budget, Lighthouse and the dependency audit.
+- A change only to the web UI (`apps/web/app`, `packages/ui-tokens`: components, styles, copy, stories) needs, in place of `pnpm check`: `pnpm check static`, `pnpm --filter @splitune/web test`, then the UI check below. Run the full `pnpm check` when anything else changed.
+- UI check, about a minute: `pnpm --filter @splitune/web test:stories <changed story files>` (Chromium), then `pnpm --filter @splitune/web shots` (screenshots of the changed stories, phone and desktop × Light and Dark, with an `index.html`) and look at them. Leave WebKit (`--webkit`), every story file, `e2e:visual`, `e2e` and `build` to `/finish-step` and CI unless asked: CI runs them with the bundle budget, Lighthouse and the dependency audit.
 - Never weaken, skip or delete a test to get a green run. If something cannot be verified here (a real device, a GPU), say so.
 
 ## Generated files: regenerate, never edit

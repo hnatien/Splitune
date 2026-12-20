@@ -88,7 +88,7 @@ export default mergeConfig(
           test: {
             name: 'unit',
             environment: 'node',
-            include: ['app/**/*.test.ts'],
+            include: ['app/**/*.test.ts', 'scripts/**/*.test.ts'],
           },
         },
         stories('storybook', 'chromium', 0),

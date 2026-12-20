@@ -6,6 +6,14 @@ import { expect, type Page } from '@playwright/test'
 // (a play function's click scrolls to its target, a pixel either way from run to run).
 export const FIXED_NOW = new Date('2026-10-22T10:00:00Z')
 
+// The viewports of the screen matrix, shared with `shots` (scripts/shots.mjs).
+export const VIEWPORTS = {
+  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  tablet: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true },
+  desktop: { viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false },
+}
+export type Viewport = keyof typeof VIEWPORTS
+
 export async function openStory(page: Page, story: string, globals?: string) {
   await page.clock.setFixedTime(FIXED_NOW)
   await page.goto(`/iframe.html?id=${story}&viewMode=story${globals ? `&globals=${globals}` : ''}`)

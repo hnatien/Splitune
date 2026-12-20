@@ -120,7 +120,7 @@ jobs:
           wasm: "true"
 
       - name: Story tests
-        run: pnpm --filter @splitune/web test:stories
+        run: pnpm --filter @splitune/web test:stories --webkit
 
   # The visual matrix (28 §4) against the committed baselines, Chromium + WebKit inside the pinned
   # Playwright image (linux/amd64, like the baselines); diffs are kept on failure.

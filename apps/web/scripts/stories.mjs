@@ -1,4 +1,6 @@
-// Story tests (28 §2): `--project=storybook` or `--project=storybook-webkit` picks one browser.
+// Story tests (28 §2) in Chromium. `--webkit` adds WebKit (CI and finishing a step);
+// `--project=storybook-webkit` runs WebKit alone. Chromium alone keeps the check after a UI change
+// to seconds: WebKit is the slow half and, below, the one that needs Docker and retries.
 //
 // Playwright's WebKit build for Windows has no Web Audio, so where the local build cannot play,
 // WebKit runs in a Playwright server inside the pinned Linux image (PW_WEBKIT_WS_ENDPOINT skips
@@ -31,15 +33,17 @@ const flags = []
 const filters = []
 for (let i = 0; i < args.length; i++) {
   const arg = args[i]
+  if (arg === '--webkit') continue
   if (arg === '--project') named.push(args[++i] ?? '')
   else if (arg.startsWith('--project=')) named.push(arg.slice('--project='.length))
   else if (VALUE_FLAGS.includes(arg)) flags.push(arg, args[++i] ?? '')
   else if (arg.startsWith('-')) flags.push(arg)
   else filters.push(arg)
 }
-const both = named.length === 0 || named.some((name) => name.includes('*'))
-const webkit = both || named.some((name) => name.includes('webkit'))
-const chromium = both || named.some((name) => !name.includes('webkit'))
+const withWebKit = args.includes('--webkit')
+const all = named.some((name) => name.includes('*'))
+const webkit = withWebKit || all || named.some((name) => name.includes('webkit'))
+const chromium = named.length === 0 || all || named.some((name) => !name.includes('webkit'))
 
 let server
 const stop = () => {
