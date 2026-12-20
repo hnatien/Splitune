@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
 import { expect, within } from 'storybook/test'
 import { meQuery } from '@/lib/session'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { PlanSettings } from '../billing/billing-settings'
 import { plansQuery } from '../billing/plans'
@@ -36,7 +37,7 @@ export const Free: Story = {
   render: settings(ME),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible()
+    await appears(await canvas.findByRole('heading', { level: 1, name: 'Plan' }))
     await expect(canvas.getByText('Your Welcome analysis is still unused.')).toBeVisible()
     await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
     // What is left is figures (26 §12.2 Stat); the bars are on Usage.
@@ -57,9 +58,9 @@ export const Plus: Story = {
   render: settings(ME_PLUS, 'success'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByText("You're on Plus. 15 full analyses a month, resets 22 Nov."),
-    ).toBeVisible()
+    )
     // Managing the plan is the everyday path; cancelling is there, one tap, but quieter.
     await expect(canvas.getByRole('button', { name: 'Manage plan' })).toHaveAttribute(
       'data-variant',
@@ -84,9 +85,9 @@ export const PlusDaylight: Story = { render: settings(ME_PLUS), globals: { appea
 /** Ultra: no limit on either kind, Ultra named on its actions, and nothing further to buy. */
 const playUltra: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
+  await appears(
     await canvas.findByText("You're on Ultra. Full and Lite analyses have no monthly limit."),
-  ).toBeVisible()
+  )
   await expect(canvas.getByText('Splitune Ultra, monthly')).toBeVisible()
   await expect(canvas.getAllByText('No limit')).toHaveLength(2)
   await expect(canvas.getByText('Full analyses: no monthly limit')).toBeVisible()
@@ -106,7 +107,7 @@ export const Cancelling: Story = {
   render: settings(ME_PLUS_CANCELLING),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Ends on 22 Nov')).toBeVisible()
+    await appears(await canvas.findByText('Ends on 22 Nov'))
     await expect(canvas.getByRole('button', { name: 'Resume Plus' })).toBeVisible()
   },
 }
@@ -114,7 +115,7 @@ export const CheckoutCancelled: Story = {
   render: settings(ME, 'cancelled'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Checkout cancelled. Nothing was charged.')).toBeVisible()
+    await appears(await canvas.findByText('Checkout cancelled. Nothing was charged.'))
   },
 }
 
@@ -136,7 +137,7 @@ export const UsageFree: Story = {
   render: usage(ME),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Usage' })).toBeVisible()
+    await appears(await canvas.findByRole('heading', { level: 1, name: 'Usage' }))
     await expect(canvas.getByText('Part of Plus')).toBeVisible()
     const lite = canvas.getByRole('meter', { name: 'Lite analyses' })
     await expect(lite).toHaveAttribute('aria-valuetext', '1 of 5 used, Resets 1 Dec')
@@ -166,7 +167,7 @@ export const UsageLiteUsedUp: Story = {
   render: usage(ME_CAPPED),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('5 of 5 used')).toBeVisible()
+    await appears(await canvas.findByText('5 of 5 used'))
     await expect(canvas.getByRole('meter', { name: 'Welcome analysis' })).toHaveAttribute(
       'aria-valuenow',
       '1',
@@ -178,7 +179,7 @@ export const UsagePlus: Story = {
   render: usage(ME_PLUS),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('3 of 15 used')).toBeVisible()
+    await appears(await canvas.findByText('3 of 15 used'))
     await expect(canvas.getByText('12 used · no monthly limit')).toBeVisible()
     await expect(canvas.queryByRole('meter', { name: 'Welcome analysis' })).toBeNull()
     await expect(canvas.getByText('Renews on 22 Nov')).toBeVisible()
@@ -190,7 +191,7 @@ export const UsagePlusDaylight: Story = { render: usage(ME_PLUS), globals: { app
 /** Ultra: Full and Lite both say what's used with no limit, and neither has a bar. */
 const playUsageUltra: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByText('41 used · no monthly limit')).toBeVisible()
+  await appears(await canvas.findByText('41 used · no monthly limit'))
   await expect(canvas.getByText('12 used · no monthly limit')).toBeVisible()
   await expect(canvas.queryAllByRole('meter')).toHaveLength(0)
   await expect(canvas.getByText('Splitune Ultra, monthly')).toBeVisible()
@@ -206,7 +207,7 @@ export const UsagePhone: Story = {
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvasElement }) => {
     const root = canvasElement.ownerDocument.documentElement
-    await expect(await within(canvasElement).findByText('1 of 5 used')).toBeVisible()
+    await appears(await within(canvasElement).findByText('1 of 5 used'))
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
   },
 }

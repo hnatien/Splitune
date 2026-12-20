@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
 import { expect, waitFor, within } from 'storybook/test'
 import { meQuery } from '@/lib/session'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import {
   DAYLIGHT,
@@ -185,7 +186,7 @@ const bare = (children: React.ReactNode, seedWith: (client: QueryClient) => void
 
 const playCheckout: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByText('Splitune Plus, monthly')).toBeVisible()
+  await appears(await canvas.findByText('Splitune Plus, monthly'))
   // The three outcomes ranked by weight: success is the one filled control.
   const filled = filledControls(canvasElement)
   await expect(filled).toHaveLength(1)
@@ -216,7 +217,7 @@ export const CheckoutPhone: Story = {
 /** Ultra bought from Plus: its own name and price, and that it replaces Plus today. */
 const playCheckoutUltra: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByText('Splitune Ultra, monthly')).toBeVisible()
+  await appears(await canvas.findByText('Splitune Ultra, monthly'))
   await expect(canvas.getByText('$19.99 a month')).toBeVisible()
   await expect(canvas.getByText(/^Ultra renews automatically/)).toBeVisible()
   await expect(
@@ -242,9 +243,7 @@ const playExpired =
   async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     // The failure is Storybook's server answering; under load that takes longer than the 1 s default.
-    await expect(
-      await canvas.findByText('This link has expired.', undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    await appears(await canvas.findByText('This link has expired.', undefined, { timeout: 10_000 }))
     if (signedIn) {
       await expect(canvas.getByRole('link', { name: 'Go to Plan' })).toHaveAttribute(
         'href',
@@ -277,7 +276,7 @@ const portal = (me: typeof ME) => bare(<MockPortal session={SESSION} />, seed(me
  * filled. Back to Plan lines up with the column's text. */
 const playPortal: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByText('Renews on 22 Nov')).toBeVisible()
+  await appears(await canvas.findByText('Renews on 22 Nov'))
   const cancel = canvas.getByRole('button', { name: 'Cancel Plus' })
   await expect(cancel).toBeVisible()
   await expect(filledControls(canvasElement)).toHaveLength(0)
@@ -312,7 +311,7 @@ export const PortalPhone: Story = { render: portal(ME_PLUS), globals: PHONE, pla
 /** On Ultra the portal names Ultra: its plan, its cancel, and the switch inside the plan. */
 const playPortalUltra: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(await canvas.findByText('Splitune Ultra, monthly')).toBeVisible()
+  await appears(await canvas.findByText('Splitune Ultra, monthly'))
   await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
   await expect(canvas.getByRole('button', { name: 'Switch to yearly' })).toBeVisible()
   await expect(canvas.queryByText(/Plus/)).toBeNull()
@@ -334,7 +333,7 @@ export const PortalCancelling: Story = {
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Ends on 22 Nov')).toBeVisible()
+    await appears(await canvas.findByText('Ends on 22 Nov'))
     const filled = filledControls(canvasElement)
     await expect(filled).toHaveLength(1)
     await expect(filled[0]).toHaveAccessibleName('Resume Plus')

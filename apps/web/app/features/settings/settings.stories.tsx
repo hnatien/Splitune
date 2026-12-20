@@ -6,6 +6,7 @@ import type { z } from 'zod'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { meQuery } from '@/lib/session'
 import { DEFAULT_DISPLAY } from '@/ui/display'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
 import { workerStatusQuery } from '../library/queries'
@@ -74,7 +75,7 @@ export const Display: Story = {
     await expect(canvas.getByText('Easy on the eyes in dim rooms.')).toBeVisible()
     await userEvent.click(within(appearance).getByRole('button', { name: 'Light' }))
     await waitFor(() => expect(useDisplay.getState().appearance).toBe('light'))
-    await expect(await canvas.findByText('Best in a bright room or outdoors.')).toBeVisible()
+    await appears(await canvas.findByText('Best in a bright room or outdoors.'))
     // Where these are stored is said once, as words, not a green pill.
     await expect(canvas.getByText(/^Saved on this device/)).toBeVisible()
     await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
@@ -100,12 +101,12 @@ export const DisplayLadderDefault: Story = {
     usePracticeDefaults.getState().update({ ladderCleanPasses: 3, ladderNewLoops: false }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(/^\+5\s% after 3 clean passes$/)).toBeVisible()
+    await appears(await canvas.findByText(/^\+5\s% after 3 clean passes$/))
     await expect(canvas.getByText(/^Up to 100\s%$/)).toBeVisible()
     const newLoops = canvas.getByRole('switch', { name: 'On for new loops' })
     await expect(newLoops).not.toBeChecked()
     await userEvent.click(canvas.getByRole('button', { name: 'Fewer clean passes' }))
-    await expect(await canvas.findByText(/^\+5\s% after 2 clean passes$/)).toBeVisible()
+    await appears(await canvas.findByText(/^\+5\s% after 2 clean passes$/))
     await userEvent.click(newLoops)
     await waitFor(() => expect(usePracticeDefaults.getState().ladderNewLoops).toBe(true))
     await expect(usePracticeDefaults.getState().ladderCleanPasses).toBe(2)
@@ -182,7 +183,7 @@ export const Account: Story = {
   render: privacy(NO_EXPORT),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Account' })).toBeVisible()
+    await appears(await canvas.findByRole('heading', { level: 1, name: 'Account' }))
     await expect(canvas.getByLabelText('What should Splitune call you?')).toHaveValue('Ana')
     await expect(canvas.getByText("You sign in with this. It can't be changed here.")).toBeVisible()
     // The username can't be changed here, so it reads as text, not as a field.
@@ -285,9 +286,7 @@ export const PrivacyOffline: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText("You're offline. These settings need a connection."),
-    ).toBeVisible()
+    await appears(await canvas.findByText("You're offline. These settings need a connection."))
     // Each control says why it can't be used, in its name.
     for (const name of [
       /^Delete account\s?, Unavailable offline$/,
@@ -306,7 +305,7 @@ export const PrivacyExportPending: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(/Preparing your file/)).toBeVisible()
+    await appears(await canvas.findByText(/Preparing your file/))
     await expect(
       canvas.getByText("Processing machine offline — your file will be prepared when it's back."),
     ).toBeVisible()
@@ -345,13 +344,13 @@ export const PrivacyExportUnavailable: Story = {
   render: privacy(null),
   play: async ({ canvasElement }) => {
     // The failure is Storybook's server answering; under load that takes longer than the 1 s default.
-    await expect(
+    await appears(
       await within(canvasElement).findByText(
         "We couldn't check your data download. Try again.",
         undefined,
         { timeout: 10_000 },
       ),
-    ).toBeVisible()
+    )
   },
 }
 export const PrivacyDeleteConfirm: Story = {
@@ -404,7 +403,7 @@ export const PrivacyDeleteReauth: Story = {
     await expect(confirm).toBeEnabled()
     await userEvent.click(confirm)
     const field = within(dialog).getByLabelText('Password')
-    await expect(await within(dialog).findByText('Enter your password.')).toBeVisible()
+    await appears(await within(dialog).findByText('Enter your password.'))
     await expect(field).toHaveFocus()
     await expect(field).toHaveAttribute('aria-invalid', 'true')
     await userEvent.type(field, 'practice-slowly-42')
@@ -534,7 +533,7 @@ export const About: Story = {
   render: () => shell('about', <AboutSettings />),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'About' })).toBeVisible()
+    await appears(await canvas.findByRole('heading', { level: 1, name: 'About' }))
     await expect(canvas.getByText(/^(Version \w+, built|Built) /)).toBeVisible()
     await expect(canvas.getAllByRole('link', { name: 'SIL Open Font License 1.1' })).toHaveLength(4)
     // The models are developer provenance: folded away until asked for.

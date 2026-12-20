@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { EditPage } from './edit-page'
@@ -367,7 +368,7 @@ export const PartsFound: Story = {
     // What the song reads as once the newer analysis has finished: it is the latest, and no
     // finished one stands in for it.
     seed(BAND_KINDS, band())(cache)
-    await expect(await page(canvasElement).findByText('The other parts are ready.')).toBeVisible()
+    await appears(await page(canvasElement).findByText('The other parts are ready.'))
     await waitFor(() => expect(canvas.queryByText(m['practice.finding_parts_banner']())).toBeNull())
     const menu = await openMenu(canvasElement, 'Guitar')
     await expect(
@@ -388,10 +389,8 @@ export const AbsentPart: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await expect(await canvas.findByRole('button', { name: 'Part: Guitar' })).toBeVisible()
-    await expect(
-      await page(canvasElement).findByText('No piano in this song. Showing guitar.'),
-    ).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Part: Guitar' }))
+    await appears(await page(canvasElement).findByText('No piano in this song. Showing guitar.'))
   },
 }
 
@@ -455,7 +454,7 @@ export const Waiting: Story = {
     await expect(canvas.getByText(/min left/)).toBeVisible()
     await expect(canvas.getByText('Every instrument on its own')).toBeVisible()
     // The beat is found already: the tempo stands with the song.
-    await expect(await canvas.findByText(/^\d+ BPM$/)).toBeVisible()
+    await appears(await canvas.findByText(/^\d+ BPM$/))
     const lanes = lanesOf(canvasElement)
     await expect(lanes.map((lane) => lane.getAttribute('data-instrument'))).toEqual([
       'guitar',
@@ -490,13 +489,13 @@ export const WaitingListening: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole(
         'heading',
         { level: 2, name: 'Finding the beat' },
         { timeout: 10_000 },
       ),
-    ).toBeVisible()
+    )
     await expect(canvasElement.querySelector('[data-slot=lanes]')).toHaveAttribute('data-merged')
     // The instruments aren't known yet, so none is named to assistive tech either.
     await expect(canvas.queryByRole('list')).toBeNull()
@@ -525,13 +524,13 @@ export const WaitingDownloading: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole(
         'heading',
         { level: 2, name: m['stage.url_import']() },
         { timeout: 10_000 },
       ),
-    ).toBeVisible()
+    )
     await expect(canvas.getByText(m['stage.detail.url_import']())).toBeVisible()
     await noPractice(canvasElement)
   },
@@ -544,13 +543,13 @@ export const WaitingWriting: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole(
         'heading',
         { level: 2, name: 'Transcribing the parts' },
         { timeout: 10_000 },
       ),
-    ).toBeVisible()
+    )
     // The guitar is written down and the piano has nothing to write.
     await expect(canvas.getByText('2 of 5 parts done')).toBeVisible()
     const state = (instrument: string) =>
@@ -589,9 +588,9 @@ export const WaitingOffline: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByText(m['analysis.queued_offline'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await expect(canvas.queryByText(/min left/)).toBeNull()
     // Nothing is being worked on, so no line moves.
     await expect(canvasElement.querySelectorAll('.lane-wave[data-on]')).toHaveLength(0)
@@ -619,9 +618,9 @@ export const WaitingQueued: Story = {
   globals: WIDE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByText(m['analysis.queued_offline'](), undefined, { timeout: 10_000 }),
-    ).toBeVisible()
+    )
     await expect(canvas.queryByText(/min left/)).toBeNull()
     const stack = canvasElement.querySelector('[data-slot=lanes]') as HTMLElement
     await expect(stack).toHaveAttribute('data-merged')
@@ -724,7 +723,7 @@ export const ChooseThenPractice: Story = {
     await userEvent.keyboard('{Enter}')
     await playable(canvasElement)
     await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
-    await expect(await canvas.findByRole('button', { name: 'Part: Bass' })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Part: Bass' }))
     if (!cache) throw new Error('no cache')
     const saved = cache.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
     await expect(saved?.instrument).toBe('bass')
@@ -753,7 +752,7 @@ export const WaitingThenChoose: Story = {
     await noPractice(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Practise guitar' }))
     await playable(canvasElement)
-    await expect(await canvas.findByRole('button', { name: 'Part: Guitar' })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Part: Guitar' }))
     await expect(requests.filter((request) => request.kind === 'stem')).toHaveLength(4)
   },
 }

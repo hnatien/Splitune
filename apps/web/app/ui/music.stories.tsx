@@ -20,7 +20,7 @@ import {
   sameColour,
   tokenColour,
 } from './fixtures.ts'
-import { BOTH_THEMES, expectTargets, StateGrid, themeFrames } from './story-kit.tsx'
+import { appears, BOTH_THEMES, expectTargets, StateGrid, themeFrames } from './story-kit.tsx'
 
 // Doc 26 §5, §12.2, s47 direction §4: chord chips and the confidence key. Names and digits stay
 // ink; the unsure hue appears only in the "?" (--conf-low-edge).
@@ -462,12 +462,12 @@ export const GlanceLoopThisBar: Story = {
   globals: { distance: 'floor' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('region', { name: 'Current chord' })).toBeVisible()
+    await appears(await canvas.findByRole('region', { name: 'Current chord' }))
     await userEvent.click(
       await canvas.findByRole('button', { name: m['practice.loop_this_bar']() }),
     )
     // A one-bar loop: the same bar twice, and the button makes way for the loop.
-    await expect(await canvas.findByText(/Bars (\d+)–\1/)).toBeVisible()
+    await appears(await canvas.findByText(/Bars (\d+)–\1/))
     await expect(canvas.queryByRole('button', { name: m['practice.loop_this_bar']() })).toBeNull()
   },
 }

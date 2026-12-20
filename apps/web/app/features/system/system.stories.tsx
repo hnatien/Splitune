@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { usePlaybackActive, usePwa } from '@/lib/app-state'
 import { meQuery } from '@/lib/session'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import {
   DAYLIGHT,
@@ -58,9 +59,7 @@ const accountDeleted = () => (
 
 const playAccountDeleted: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
-    await canvas.findByRole('heading', { level: 1, name: 'Your account was deleted' }),
-  ).toBeVisible()
+  await appears(await canvas.findByRole('heading', { level: 1, name: 'Your account was deleted' }))
   await expect(canvas.getByText(/signed out on every device/)).toBeVisible()
   await expect(canvas.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute(
     'href',
@@ -95,9 +94,9 @@ const playNotFound =
   (member: boolean): Play =>
   async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole('heading', { level: 1, name: "We couldn't find that page." }),
-    ).toBeVisible()
+    )
     await expect(canvas.getByText('404')).toBeVisible()
     const [primary] = filledControls(canvasElement)
     if (member) {
@@ -142,9 +141,9 @@ const screenError = (seed: (client: QueryClient) => void) => () => (
 // page's own type to copy into a report.
 const playScreenError: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
+  await appears(
     await canvas.findByRole('heading', { level: 1, name: 'Something went wrong on this screen.' }),
-  ).toBeVisible()
+  )
   await expect(canvas.getByText(/^Your songs and progress are safe\./)).toBeVisible()
   const id = canvas.getByText(/Error id: [0-9a-f]{8}/)
   await expect(getComputedStyle(id).fontFamily).not.toMatch(/mono/i)
@@ -194,9 +193,9 @@ const playUnsupported =
   (member: boolean): Play =>
   async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByRole('heading', { name: "Splitune can't run in this browser" }),
-    ).toBeVisible()
+    )
     await expect(
       canvas.getByText(/^It's missing .+. Try a recent Chrome, Edge, Firefox or Safari.$/),
     ).toBeVisible()

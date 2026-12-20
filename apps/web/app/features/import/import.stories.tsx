@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { MeData } from '@/lib/session'
 import { meQuery } from '@/lib/session'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { LibraryPage } from '../library/library-page'
 import { libraryQuery, statsQuery, workerStatusQuery } from '../library/queries'
@@ -69,7 +70,7 @@ const playDropZone: Story['play'] = async () => {
   const start = add.getByRole('button', { name: 'Start practising' })
   await expect(start).toBeEnabled()
   await userEvent.click(start)
-  await expect(await add.findByText('Choose or drop a file first.')).toBeVisible()
+  await appears(await add.findByText('Choose or drop a file first.'))
   await waitFor(() => expect(choose).toHaveFocus())
   // The tabs sit above the scrolling body: scrolled to its end, File · Link · Record stay in view.
   const body = document.querySelector('[data-slot=add-song-body]') as HTMLElement
@@ -137,7 +138,7 @@ export const CapReached: Story = {
   render: page(ME_CAPPED),
   play: async () => {
     const add = await dialog()
-    await expect(await add.findByText(/Full analyses are part of Plus/)).toBeVisible()
+    await appears(await add.findByText(/Full analyses are part of Plus/))
     await expect(add.getByText(/You've used this month's 5 Lite analyses/)).toBeVisible()
     await expect(add.getAllByRole('button', { name: 'See Plus' })).toHaveLength(2)
     await expect(add.getAllByText('Unavailable')).toHaveLength(2)
@@ -154,7 +155,7 @@ export const PlusCapReached: Story = {
   render: page(ME_PLUS_CAPPED),
   play: async () => {
     const add = await dialog()
-    await expect(await add.findByText(/You've used this period's 15 full analyses/)).toBeVisible()
+    await appears(await add.findByText(/You've used this period's 15 full analyses/))
     await expect(add.getByRole('radio', { name: /^Lite/ })).toBeChecked()
     await expect(add.queryByRole('button', { name: 'See Plus' })).toBeNull()
     // The way to more from Plus is Ultra.
@@ -172,7 +173,7 @@ const playLink: Story['play'] = async () => {
   const add = await dialog()
   const field = add.getByLabelText('Link to a video or song')
   await userEvent.click(add.getByRole('button', { name: 'Add and analyse' }))
-  await expect(await add.findByText('Enter a link that starts with https://')).toBeVisible()
+  await appears(await add.findByText('Enter a link that starts with https://'))
   await waitFor(() => expect(field).toHaveFocus())
   await expect(field).toHaveAttribute('aria-invalid', 'true')
   await userEvent.type(field, 'not a link')
@@ -241,7 +242,7 @@ const playRecord: Story['play'] = async () => {
     panel.getBoundingClientRect().bottom,
   )
   await userEvent.click(add.getByRole('button', { name: 'Use this recording' }))
-  await expect(await add.findByText('Record a take first, then use it.')).toBeVisible()
+  await appears(await add.findByText('Record a take first, then use it.'))
 }
 export const RecordTab: Story = { render: page(ME, 'record'), play: playRecord }
 export const RecordTabDaylight: Story = {

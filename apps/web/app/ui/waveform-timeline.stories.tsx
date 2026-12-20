@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { Button } from './button.tsx'
 import { contrastRatio, rgbOf, sameColour, tokenColour } from './fixtures.ts'
-import { BOTH_THEMES, expectTargets, themeFrames } from './story-kit.tsx'
+import { appears, BOTH_THEMES, expectTargets, themeFrames } from './story-kit.tsx'
 import {
   type TimelineBar,
   type TimelineLane,
@@ -118,7 +118,7 @@ export const SectionChips: Story = {
       await expect(contrastRatio(ink, tokenColour('--background', frame))).toBeGreaterThanOrEqual(3)
       await waitFor(() => expect(rgbOf(getComputedStyle(verse).backgroundColor)[3]).toBe(0))
       // The loop is on the verse now: its handles appear at the section's ends.
-      await expect(await canvas.findByRole('button', { name: 'Loop start, bar 3' })).toBeVisible()
+      await appears(await canvas.findByRole('button', { name: 'Loop start, bar 3' }))
       // Without sections the map has its ruler instead.
       await expect(frame.querySelector('[data-slot=ruler]')).toBeNull()
     }

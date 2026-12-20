@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { useMixerPrefs } from './mixer-prefs'
 import { PracticePage } from './practice-page'
@@ -390,7 +391,7 @@ export const PhoneMiniMixer: Story = {
     await userEvent.click(sheet.getByRole('button', { name: 'Solo Guitar · your part' }))
     await userEvent.click(sheet.getByRole('button', { name: 'Mute Band' }))
     await userEvent.click(sheet.getByRole('button', { name: 'All 6 stems' }))
-    await expect(await sheet.findByRole('radiogroup', { name: 'Mix' })).toBeVisible()
+    await appears(await sheet.findByRole('radiogroup', { name: 'Mix' }))
     await expect(sheet.getByRole('button', { name: 'Mute Drums' })).toHaveAttribute(
       'aria-pressed',
       'true',

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { sameColour, tokenColour } from '@/ui/fixtures'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { HowItWorks } from './how-it-works'
@@ -493,9 +494,9 @@ const missing = () => (
 /** An unknown legal page is a 404 that keeps the navigation, with a way home for visitors. */
 const playMissing: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
+  await appears(
     await canvas.findByRole('heading', { level: 1, name: "We couldn't find that page." }),
-  ).toBeVisible()
+  )
   await expect(canvas.getByRole('navigation', { name: 'Footer' })).toBeVisible()
   await expect(canvas.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute(
     'href',

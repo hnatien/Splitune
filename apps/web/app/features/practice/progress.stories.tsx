@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { memoryOutbox } from './model/outbox-memory'
 import { configurePracticeSync } from './model/practice-sync'
@@ -120,7 +121,7 @@ export const NineSessions: Story = {
   render: screen(withProgress(progress(NINE))),
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
-    await expect(await panel.findByRole('heading', { name: 'Chorus riff' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
     await expect(panel.getByText(m['progress.clip']())).toBeVisible()
     await expect(panel.getByText('bars 5–6')).toBeVisible()
     const chart = panel.getByRole('img', { name: nineLabel })
@@ -155,11 +156,11 @@ export const OneSession: Story = {
   render: screen(withProgress(progress([{ daysAgo: 0, minutes: 9, passes: climb(55, 60) }]))),
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
-    await expect(
+    await appears(
       await panel.findByRole('img', {
         name: 'Best clean speed 60 percent in one session. First clean pass 55 percent.',
       }),
-    ).toBeVisible()
+    )
     await expect(
       within(panel.getByRole('region', { name: m['progress.sessions']() })).getAllByRole(
         'listitem',
@@ -206,7 +207,7 @@ export const NoCleanPass: Story = {
   ),
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
-    await expect(await panel.findByText(m['practice.progress_empty']())).toBeVisible()
+    await appears(await panel.findByText(m['practice.progress_empty']()))
     await expect(panel.queryByRole('img')).toBeNull()
     expect(todayFigure(panel, m['progress.clean_passes']())).toBe('0 / 2')
     expect(todayFigure(panel, m['progress.cold_today']())).toBe('–')
@@ -219,7 +220,7 @@ export const NoClip: Story = {
   render: screen(withProgress(progress(NINE), undefined, false)),
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
-    await expect(await panel.findByRole('heading', { name: m['progress.clips']() })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: m['progress.clips']() }))
     const row = panel.getByRole('button', { name: /Bridge bends/ })
     await expect(rowOf(row)).toHaveTextContent(/best 65\s%/)
     await expect(rowOf(panel.getByRole('button', { name: /Bars 7–8/ }))).toHaveTextContent(
@@ -228,7 +229,7 @@ export const NoClip: Story = {
     // The whole row is the target: the button stretches over it, at least a practice target tall.
     await expect(rowOf(row).getBoundingClientRect().height).toBeGreaterThanOrEqual(48)
     await userEvent.click(row)
-    await expect(await panel.findByRole('heading', { name: 'Bridge bends' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bridge bends' }))
   },
 }
 
@@ -237,7 +238,7 @@ export const Empty: Story = {
   render: screen(withProgress({ clips: [], sessions: [] })),
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
-    await expect(await panel.findByText(m['practice.progress_empty']())).toBeVisible()
+    await appears(await panel.findByText(m['practice.progress_empty']()))
   },
 }
 
@@ -261,7 +262,7 @@ export const WarmUp: Story = {
     const panel = await tab(canvasElement)
     const chip = await panel.findByRole('button', { name: m['progress.warm_up']() })
     await userEvent.click(chip)
-    await expect(await panel.findByRole('heading', { name: 'Bridge bends' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bridge bends' }))
     await expect(panel.queryByRole('button', { name: m['progress.warm_up']() })).toBeNull()
   },
 }
@@ -302,7 +303,7 @@ export const PhoneSheet: Story = {
     })
     await userEvent.click(within(sheet).getByRole('tab', { name: m['practice.tab_progress']() }))
     const panel = within(await within(sheet).findByRole('tabpanel'))
-    await expect(await panel.findByRole('heading', { name: 'Chorus riff' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
     expect(todayFigure(panel, m['progress.clean_passes']())).toBe('3 / 7')
     const transport = canvas.getByRole('toolbar', { name: 'Playback' })
     // Once the sheet has slid in, it stops above the transport.

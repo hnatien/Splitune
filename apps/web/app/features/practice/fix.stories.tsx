@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { EditPage } from './edit-page'
@@ -124,7 +125,7 @@ export const Empty: Story = {
     const empty = await canvas.findByText(m['practice.fix_empty']())
     await waitFor(() => expect(empty).toBeVisible())
     await expect(empty.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'ready')
-    await expect(await canvas.findByText(m['fix.fixing']())).toBeVisible()
+    await appears(await canvas.findByText(m['fix.fixing']()))
     await expect(canvas.getByRole('button', { name: m['fix.done']() })).toBeVisible()
     await expect(canvas.getByRole('tab', { name: /^Fix$/ })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeVisible()
@@ -174,7 +175,7 @@ export const NoteSpot: Story = {
     await expect(card.getByRole('button', { name: 'Delete note' })).toBeVisible()
     await expect(card.getByRole('button', { name: 'Report wrong' })).toBeVisible()
     await userEvent.click(card.getByRole('button', { name: "It's right" }))
-    await expect(await body.findByText('Edit saved · bar 4')).toBeVisible()
+    await appears(await body.findByText('Edit saved · bar 4'))
     await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('2'))
     await expect(
       card.getByRole('button', { name: 'C3 · string 5, fret 3', pressed: true }),
@@ -191,7 +192,7 @@ export const ChordSpot: Story = {
   play: async ({ canvasElement }) => {
     const { panel, dock } = await fixing(canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
-    await expect(await panel.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }))
     const card = within(panel.getByRole('region', { name: 'Bar 7 · chord' }))
     await expect(
       card.getByText(/^Our first guess\. Wrong about 1 time in 2 for bars like this\.$/),
@@ -203,7 +204,7 @@ export const ChordSpot: Story = {
     const hear = card.getByRole('button', { name: 'Hear Em over the loop' })
     await userEvent.click(hear)
     await expect(hear).toHaveAttribute('aria-pressed', 'true')
-    await expect(await dock.findByRole('button', { name: 'Pause' })).toBeVisible()
+    await appears(await dock.findByRole('button', { name: 'Pause' }))
     await userEvent.click(dock.getByRole('button', { name: 'Pause' }))
   },
 }
@@ -215,19 +216,19 @@ export const KeysOnly: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, panel, dock, body } = await fixing(canvasElement)
     await press('j')
-    await expect(await panel.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }))
     const hear = panel.getByRole('button', { name: 'Hear Em over the loop' })
     await waitFor(() => expect(hear).toHaveFocus())
     await userEvent.keyboard('{Enter}')
     await expect(hear).toHaveAttribute('aria-pressed', 'true')
-    await expect(await dock.findByRole('button', { name: 'Pause' })).toBeVisible()
+    await appears(await dock.findByRole('button', { name: 'Pause' }))
     await userEvent.tab()
     await expect(panel.getByRole('button', { name: 'Use Em' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
-    await expect(await body.findByText('Edit saved · bar 7, G → Em')).toBeVisible()
+    await appears(await body.findByText('Edit saved · bar 7, G → Em'))
     // The chord is no longer a spot: from outside the queue K goes to its last one.
     await press('k')
-    await expect(await panel.findByRole('heading', { name: 'Spot 2 of 2 · bar 3–4' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Spot 2 of 2 · bar 3–4' }))
     await press('{Escape}')
     // The story opens in Fix, so this is the first time the top bar's own controls load: the pill
     // stays in the document, hidden, until that chunk arrives.
@@ -259,16 +260,14 @@ export const EnterByKey: Story = {
     await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
     await press('j')
     const panel = within(await canvas.findByRole('tabpanel'))
-    await expect(
+    await appears(
       await panel.findByRole('heading', { name: 'Spot 1 of 3 · bar 4' }, { timeout: 20_000 }),
-    ).toBeVisible()
+    )
     // The unsure F of the same bar has its own card: the note's action is the one focused.
     const note = within(panel.getByRole('region', { name: 'Bar 4 · note 2' }))
     await waitFor(() => expect(note.getByRole('button', { name: "It's right" })).toHaveFocus())
     await userEvent.keyboard('{Enter}')
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByText('Edit saved · bar 4'),
-    ).toBeVisible()
+    await appears(await within(canvasElement.ownerDocument.body).findByText('Edit saved · bar 4'))
   },
 }
 
@@ -284,7 +283,7 @@ export const AcceptByKey: Story = {
       'Y',
     )
     await press('y')
-    await expect(await body.findByText('Edit saved · bar 4')).toBeVisible()
+    await appears(await body.findByText('Edit saved · bar 4'))
     await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('2'))
     await press('j')
     const chord = within(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
@@ -296,7 +295,7 @@ export const AcceptByKey: Story = {
     await expect(canvasElement.querySelectorAll('[data-fix-primary]')).toHaveLength(1)
     await press('y')
     // The first edit couldn't be sent here, so this one may say where it is kept.
-    await expect(await body.findByText(/bar 7, G → Em$/)).toBeVisible()
+    await appears(await body.findByText(/bar 7, G → Em$/))
   },
 }
 
@@ -311,7 +310,7 @@ export const ShakyBar: Story = {
       card.getByText(/^Most notes in this bar are unsure\. Wrong about 1 time in \d+\.$/),
     ).toBeVisible()
     await userEvent.click(card.getByRole('button', { name: "It's right" }))
-    await expect(await body.findByText('Edit saved · bar 7')).toBeVisible()
+    await appears(await body.findByText('Edit saved · bar 7'))
     await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('1'))
   },
 }
@@ -350,12 +349,12 @@ export const AfterUse: Story = {
         dock.getBoundingClientRect().top,
       ),
     )
-    await expect(await card.findByText(m['practice.edited']())).toBeVisible()
+    await appears(await card.findByText(m['practice.edited']()))
     const edits = within(await panel.findByRole('region', { name: 'Your edits' }))
     await expect(edits.getByText('Changed a chord · bar 7 · G → Em')).toBeVisible()
     await expect(edits.getByText(m['practice.fix_saved_note']())).toBeVisible()
     await userEvent.click(edits.getByRole('button', { name: 'Revert' }))
-    await expect(await edits.findByText('Changed a chord · bar 7 · Em → G')).toBeVisible()
+    await appears(await edits.findByText('Changed a chord · bar 7 · Em → G'))
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot=chord-guess]')).toHaveTextContent(/^G/),
     )
@@ -380,9 +379,7 @@ export const OfflineQueued: Story = {
     )
     const card = within(panel.getByRole('region', { name: 'Bar 4 · note 2' }))
     await userEvent.click(card.getByRole('button', { name: 'Fret up' }))
-    await expect(
-      await body.findByText('Saved on this device · bar 4, string 5 → fret 4'),
-    ).toBeVisible()
+    await appears(await body.findByText('Saved on this device · bar 4, string 5 → fret 4'))
     // The tab is redrawn with the new fret within 12 §10's 150 ms (300 ms in CI:
     // vitest.config.ts).
     await waitFor(() =>
@@ -392,7 +389,7 @@ export const OfflineQueued: Story = {
       typeof __REDRAW_BOUND_MS__ === 'number' ? __REDRAW_BOUND_MS__ : 150,
     )
     const edits = within(await panel.findByRole('region', { name: 'Your edits' }))
-    await expect(await edits.findByText('Saved on this device')).toBeVisible()
+    await appears(await edits.findByText('Saved on this device'))
     await expect(edits.getByText('Changed a note · bar 4')).toBeVisible()
   },
 }
@@ -410,10 +407,10 @@ export const SavedEdits: Story = {
     await expect(edits.getByText('Changed a chord · bar 1 · Am → Am7')).toBeVisible()
     await expect(edits.getByRole('button', { name: 'Revert' })).toBeVisible()
     await userEvent.click(edits.getByRole('switch', { name: 'Show original' }))
-    await expect(await panel.findByText(m['fix.showing_original']())).toBeVisible()
+    await appears(await panel.findByText(m['fix.showing_original']()))
     await expect(edits.queryByRole('button', { name: 'Revert' })).toBeNull()
     await userEvent.click(edits.getByRole('switch', { name: 'Show original' }))
-    await expect(await panel.findByRole('region', { name: 'Bar 4 · note 2' })).toBeVisible()
+    await appears(await panel.findByRole('region', { name: 'Bar 4 · note 2' }))
   },
 }
 
@@ -426,12 +423,10 @@ export const ReplaceAll: Story = {
     await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
     const card = within(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
     await userEvent.click(card.getByRole('button', { name: 'Use Em' }))
-    await expect(
-      await card.findByText('Every other G in this song becomes Em too (1).'),
-    ).toBeVisible()
+    await appears(await card.findByText('Every other G in this song becomes Em too (1).'))
     await userEvent.click(card.getByRole('button', { name: 'Replace all in this song' }))
     // The first edit couldn't be sent here, so this one may say where it is kept.
-    await expect(await body.findByText(/G → Em, and 1 more in this song$/)).toBeVisible()
+    await appears(await body.findByText(/G → Em, and 1 more in this song$/))
     const edits = within(await panel.findByRole('region', { name: 'Your edits' }))
     await expect(edits.getByText('Changed a chord · bar 3 · G → Em')).toBeVisible()
   },
@@ -445,7 +440,7 @@ export const ManySpots: Story = {
     await expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('99+')
     await expect(panel.getByRole('heading', { name: /^Spot 1 of 128 · bar/ })).toBeVisible()
     await press('j')
-    await expect(await panel.findByRole('heading', { name: /^Spot 2 of 128 · bar/ })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: /^Spot 2 of 128 · bar/ }))
   },
 }
 
@@ -480,7 +475,7 @@ export const ListenTo: Story = {
       await expect(listen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
     }
     await userEvent.click(dock.getByRole('button', { name: 'Play bar 4' }))
-    await expect(await dock.findByRole('button', { name: 'Pause' })).toBeVisible()
+    await appears(await dock.findByRole('button', { name: 'Pause' }))
     await userEvent.click(dock.getByRole('button', { name: 'Pause' }))
   },
 }
@@ -527,7 +522,7 @@ export const Done: Story = {
     await expect(dock.getByText(/^75\s%$/)).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: m['fix.done']() }))
     const transport = within(await canvas.findByRole('toolbar', { name: 'Playback' }))
-    await expect(await transport.findByRole('button', { name: /^Loop · bars 5–6/ })).toBeVisible()
+    await appears(await transport.findByRole('button', { name: /^Loop · bars 5–6/ }))
     // The readout counts back up to the practice speed.
     await waitFor(() =>
       expect(transport.getByRole('button', { name: /^Speed: 80/ })).toHaveTextContent(/80\s%/),
@@ -543,7 +538,7 @@ export const Wide: Story = {
   play: async ({ canvasElement }) => {
     const { panel } = await fixing(canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
-    await expect(await panel.findByRole('region', { name: 'Bar 7 · chord' })).toBeVisible()
+    await appears(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
   },
 }
 
@@ -658,7 +653,7 @@ export const EditorSheetTablet: Story = {
       ),
     )
     await userEvent.click(sheet.getByRole('button', { name: 'Next unsure spot' }))
-    await expect(await sheet.findByRole('region', { name: 'Bar 4 · note 2' })).toBeVisible()
+    await appears(await sheet.findByRole('region', { name: 'Bar 4 · note 2' }))
     await expect(sheet.getByRole('region', { name: m['practice.beat_off']() })).toBeVisible()
     await expect(sheet.getByRole('button', { name: m['system.close']() })).toBeVisible()
   },
@@ -688,9 +683,9 @@ export const Editor: Story = {
         { timeout: 20_000 },
       ),
     )
-    await expect(
+    await appears(
       await inspector.findByRole('heading', { name: 'Spot 1 of 3 · bar 4' }, { timeout: 20_000 }),
-    ).toBeVisible()
+    )
     const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
     await waitFor(() => expect(tab).toBeVisible())
     // The bars are drawn (the tab's own keyboard targets) before anything is checked.
@@ -701,9 +696,7 @@ export const Editor: Story = {
     await expect(canvas.getByRole('button', { name: m['editor.redo']() })).toBeDisabled()
     await expect(canvas.getByRole('toolbar', { name: 'Playback' })).toBeVisible()
     await press('j')
-    await expect(
-      await inspector.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }),
-    ).toBeVisible()
+    await appears(await inspector.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }))
   },
 }
 

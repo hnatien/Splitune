@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { Benchmarks } from './benchmarks'
@@ -40,9 +41,7 @@ const LABELS = { guitar: 'Guitar', bass: 'Bass', piano: 'Piano', drums: 'Drums',
 
 const playBenchmarks: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
-    await canvas.findByRole('heading', { level: 1, name: /^Measured, not promised\./ }),
-  ).toBeVisible()
+  await appears(await canvas.findByRole('heading', { level: 1, name: /^Measured, not promised\./ }))
   const main = within(canvas.getByRole('main'))
   // What was measured, and when, is said under the title.
   await expect(

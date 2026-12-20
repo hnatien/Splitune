@@ -8,6 +8,7 @@ import type { z } from 'zod'
 import { orpc } from '@/lib/api'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { ME_PLUS } from '../story-fixtures'
@@ -107,11 +108,6 @@ const screen =
       <PracticePage songId={SONG_ID} search={search} fetchAudio={tone} />
     </AppStory>
   )
-
-/** Found and on screen. Screens, panels and banners fade in from nothing, so an element is found
- * a frame before it can be seen, later in WebKit and under a full run: wait for it. */
-const appears = (element: HTMLElement) =>
-  waitFor(() => expect(element).toBeVisible(), { timeout: 5_000 })
 
 const playable = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)

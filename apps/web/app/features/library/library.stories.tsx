@@ -4,7 +4,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { meQuery } from '@/lib/session'
-import { expectTargets } from '@/ui/story-kit'
+import { appears, expectTargets } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { memoryOutbox } from '../practice/model/outbox-memory'
 import { configurePracticeSync } from '../practice/model/practice-sync'
@@ -202,7 +202,7 @@ const linesWhole = async (canvasElement: HTMLElement) => {
 
 const playPopulated: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
-  await expect(await canvas.findByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+  await appears(await canvas.findByRole('heading', { level: 1, name: 'Library' }))
   // Every state is a glyph and words (26 §12.2), never a tinted pill.
   for (const label of [
     'Isolating your part',
@@ -485,7 +485,7 @@ export const Filters: Story = {
     const show = within(await within(document.body).findByRole('menu'))
     await userEvent.click(await show.findByRole('menuitemradio', { name: 'Failed' }))
     await waitFor(() => expect(canvas.getByTestId('search').textContent).toContain('"failed"'))
-    await expect(await canvas.findByRole('button', { name: 'Show: Failed' })).toBeVisible()
+    await appears(await canvas.findByRole('button', { name: 'Show: Failed' }))
     await userEvent.click(canvas.getByRole('button', { name: /^Sort by: / }))
     // Looked for in the page, not in "the" menu: the Show menu is still there while it fades out.
     await userEvent.click(
@@ -602,11 +602,11 @@ export const WorkerOffline: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
-    await expect(
+    await appears(
       await canvas.findByText(
         'Processing machine offline. Your song is queued and starts automatically.',
       ),
-    ).toBeVisible()
+    )
     await expect(
       canvas.getByText('Processing machine offline. Starts automatically.'),
     ).toBeVisible()
@@ -707,7 +707,7 @@ const few = () => (
 )
 const playFew: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
-  await expect(await canvas.findByRole('heading', { name: 'Riff in A minor' })).toBeVisible()
+  await appears(await canvas.findByRole('heading', { name: 'Riff in A minor' }))
   await expect(canvas.queryByRole('search')).toBeNull()
   await expect(canvas.queryByRole('searchbox')).toBeNull()
   await expect(canvas.queryByRole('group', { name: 'Instrument' })).toBeNull()
@@ -760,7 +760,7 @@ const linkedLead = () => (
 )
 const playLinkedLead: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
-  await expect(await canvas.findByRole('heading', { name: 'Big Buck Bunny theme' })).toBeVisible()
+  await appears(await canvas.findByRole('heading', { name: 'Big Buck Bunny theme' }))
   const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
   // The light is the picture's colour alone: a blend that keeps the panel's own lightness, so no
   // picture can take the words' contrast away.
@@ -793,9 +793,9 @@ export const LoadError: Story = {
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
     // The failing request goes to Storybook's server; give it time under a busy test run.
-    await expect(
+    await appears(
       await canvas.findByText("We couldn't load your library.", undefined, { timeout: 5_000 }),
-    ).toBeVisible()
+    )
     await expect(canvas.getByText(/Songs you've opened on this device still play/)).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Retry' })).toBeVisible()
   },

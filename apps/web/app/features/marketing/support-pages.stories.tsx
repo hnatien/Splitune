@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { probeCapabilities } from '@/lib/capabilities'
 import { instrumentLabel } from '@/lib/instruments'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { PARTS as BENCH_PARTS, EXTRA, range, score } from './benchmarks-data'
@@ -74,9 +75,9 @@ const risen = (panel: HTMLElement) =>
 /** The words and links of the page, the same in every state. Leaves the last part chosen. */
 const expectInstruments: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await expect(
+  await appears(
     await canvas.findByRole('heading', { level: 1, name: 'Your instrument. Your song.' }),
-  ).toBeVisible()
+  )
   const main = within(canvas.getByRole('main'))
   // In the bands of the public pages: the songs on the other grey, the limits, the black close.
   await expect(canvasElement.querySelector('.site')).not.toBeNull()

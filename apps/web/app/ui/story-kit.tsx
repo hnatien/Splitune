@@ -1,9 +1,14 @@
 import Color from 'colorjs.io'
 import type * as React from 'react'
-import { expect } from 'storybook/test'
+import { expect, waitFor } from 'storybook/test'
 
 // Shared pieces for the base-component stories (docs/specs/28-ui-quality-and-design-review.md §2,
 // §3). Stories only; nothing in the app imports this.
+
+/** Found and on screen. Screens, panels, banners and sheets fade in from nothing, so an element
+ * is found a frame before it can be seen (later in WebKit and under a full run): wait for it. */
+export const appears = (element: HTMLElement) =>
+  waitFor(() => expect(element).toBeVisible(), { timeout: 5_000 })
 
 /** Story globals: the story twice, in Dark and Light subtrees (preview.tsx). */
 export const BOTH_THEMES = { appearance: 'side-by-side' } as const

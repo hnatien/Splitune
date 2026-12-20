@@ -4,7 +4,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { meQuery } from '@/lib/session'
-import { expectTargets, isClear } from '@/ui/story-kit'
+import { appears, expectTargets, isClear } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { libraryQuery, workerStatusQuery } from '../library/queries'
 import { useKeys } from '../practice/keys-store'
@@ -144,7 +144,7 @@ const offlineShell = () => (
 )
 const playOffline: Story['play'] = async ({ canvasElement }) => {
   const app = await bar(canvasElement)
-  await expect(await app.findByText('Processing machine offline')).toBeVisible()
+  await appears(await app.findByText('Processing machine offline'))
 }
 export const AppDesktopWorkerOffline: Story = { render: offlineShell, play: playOffline }
 export const AppDesktopWorkerOfflineDaylight: Story = {
@@ -449,7 +449,7 @@ const playPaletteOpen: Story['play'] = async ({ canvasElement }) => {
   await waitFor(() => expect(field).toHaveFocus())
   // The field, focused whenever the palette is open, draws no focus outline (26 §9).
   await expect(getComputedStyle(field).outlineStyle).toBe('none')
-  await expect(await palette.findByRole('group', { name: 'Songs' })).toBeVisible()
+  await appears(await palette.findByRole('group', { name: 'Songs' }))
   await expect(palette.getByRole('group', { name: 'Actions' })).toBeVisible()
   const options = palette.getAllByRole('option')
   const [first, second] = options as [HTMLElement, HTMLElement]
@@ -511,16 +511,14 @@ export const PaletteLoop: Story = {
   play: async ({ canvasElement }) => {
     const palette = await openPalette(canvasElement)
     await userEvent.keyboard('loop 17-20')
-    await expect(await palette.findByRole('option', { name: /Loop bars 17–20/ })).toBeVisible()
+    await appears(await palette.findByRole('option', { name: /Loop bars 17–20/ }))
   },
 }
 
 const playPaletteEmpty: Story['play'] = async ({ canvasElement }) => {
   const palette = await openPalette(canvasElement)
   await userEvent.keyboard('zzz')
-  await expect(
-    await palette.findByText('No matches. Try a song title or “loop 17-20”.'),
-  ).toBeVisible()
+  await appears(await palette.findByText('No matches. Try a song title or “loop 17-20”.'))
 }
 export const PaletteEmpty: Story = { render: appShell('/library'), play: playPaletteEmpty }
 export const PaletteEmptyDaylight: Story = {
@@ -546,9 +544,9 @@ export const PaletteOffline: Story = {
   },
   play: async ({ canvasElement }) => {
     const palette = await openPalette(canvasElement)
-    await expect(await palette.findByText(/Offline: songs saved on this device/)).toBeVisible()
+    await appears(await palette.findByText(/Offline: songs saved on this device/))
     await userEvent.keyboard('campfire')
-    await expect(await palette.findByRole('option', { name: /Campfire strumming/ })).toBeVisible()
+    await appears(await palette.findByRole('option', { name: /Campfire strumming/ }))
   },
 }
 

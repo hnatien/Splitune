@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
@@ -68,14 +69,14 @@ export const Docked: Story = {
       'true',
     )
     await userEvent.click(panel.getByRole('button', { name: '4-bar loop' }))
-    await expect(await panel.findByRole('heading', { name: 'Bars 5–8' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bars 5–8' }))
     await userEvent.click(panel.getByRole('button', { name: 'Halve the loop' }))
-    await expect(await panel.findByRole('heading', { name: 'Bars 5–6' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bars 5–6' }))
     // Back by its own length, as Shift ← does.
     const earlier = panel.getByRole('button', { name: m['practice.loop_move_back']() })
     await expect(earlier).toHaveAttribute('aria-keyshortcuts', '⇧←')
     await userEvent.click(earlier)
-    await expect(await panel.findByRole('heading', { name: 'Bars 3–4' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bars 3–4' }))
     // Count-in: one of three, the key I printed beside it.
     const countIn = panel.getByRole('group', { name: m['settings.count_in']() })
     await expect(countIn).toHaveAttribute('aria-keyshortcuts', 'I')
@@ -103,7 +104,7 @@ export const SavedClips: Story = {
     await expect(chorus.closest('[data-slot=list-row]')).toHaveAttribute('data-current', 'true')
     await expect(panel.getByRole('button', { name: 'More for Bridge bends' })).toBeVisible()
     await userEvent.click(panel.getByRole('button', { name: /^Bridge bends/ }))
-    await expect(await panel.findByRole('heading', { name: 'Bars 3–4' })).toBeVisible()
+    await appears(await panel.findByRole('heading', { name: 'Bars 3–4' }))
     await waitFor(() =>
       expect(panel.getByRole('button', { name: /^Bridge bends/ })).toHaveAttribute(
         'aria-current',
