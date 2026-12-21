@@ -139,7 +139,7 @@ describe.each(Object.entries(themeBlocks))('%s block', (appearance, decls) => {
     const roles = {
       '--paper': 'var(--background)',
       '--ink': 'var(--foreground)',
-      '--edited': 'var(--success)',
+      '--edited': 'var(--ink)',
       '--conf-medium': 'var(--ink)',
       '--conf-medium-edge': 'var(--faint-foreground)',
       '--conf-low': 'var(--ink)',

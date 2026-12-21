@@ -75,7 +75,7 @@
   --success-surface: var(--ok-surface-dark);
   --unsure: var(--unsure-dark);
   --unsure-surface: var(--unsure-surface-dark);
-  --edited: var(--success);
+  --edited: var(--ink);
   --paper: var(--background);
   --ink: var(--foreground);
   --conf-medium: var(--ink);
@@ -186,7 +186,7 @@
   --success-surface: var(--ok-surface-light);
   --unsure: var(--unsure-light);
   --unsure-surface: var(--unsure-surface-light);
-  --edited: var(--success);
+  --edited: var(--ink);
   --paper: var(--background);
   --ink: var(--foreground);
   --conf-medium: var(--ink);
