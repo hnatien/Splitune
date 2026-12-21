@@ -120,7 +120,11 @@ export function awaitsPart({ song, analysis }: SongAnalysis) {
 
 export type SongAnalysis = ReturnType<typeof useSongAnalysis>
 
-export function usePracticeData(source: SongAnalysis) {
+export function usePracticeData(
+  source: SongAnalysis,
+  /** The part to open on (the Fix page's, or the one Practice was left on for it). */
+  openOn?: z.infer<typeof Instrument>,
+) {
   const { song, upload, analysis, live, rerun } = source
   const shown = song.data?.finished_analysis ?? song.data?.latest_analysis
   const entries = analysis.data?.artefacts ?? shown?.artefacts ?? []
@@ -128,7 +132,7 @@ export function usePracticeData(source: SongAnalysis) {
   const summary = useQuery(artefactDocQuery(summaryEntry, Summary))
   // The part on screen (29 §6): the one chosen here, else the song's, else (that one absent) the
   // first part the song has.
-  const [chosen, setPart] = useState<z.infer<typeof Instrument> | null>(null)
+  const [chosen, setPart] = useState<z.infer<typeof Instrument> | null>(openOn ?? null)
   const parts = useMemo(
     () => partList(analysis.data ?? shown ?? undefined, summary.data),
     [analysis.data, shown, summary.data],

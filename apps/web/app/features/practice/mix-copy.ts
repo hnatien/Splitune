@@ -14,3 +14,15 @@ export function presetName(preset: MixPreset): string {
       return m['mixer.preset_original']()
   }
 }
+
+/** The shorter name a phone's Mix button has room for under its label (27 §3.7.2). */
+export function presetShortName(preset: MixPreset): string {
+  switch (preset) {
+    case 'part-loud':
+      return m['mixer.preset_part_loud_short']()
+    case 'rhythm':
+      return m['mixer.preset_rhythm_short']()
+    default:
+      return presetName(preset)
+  }
+}

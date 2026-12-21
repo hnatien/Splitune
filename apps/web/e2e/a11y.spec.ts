@@ -86,7 +86,7 @@ test.describe('keyboard and pedal only', () => {
       await (await tabTo(page, /^Play$/)).press('Enter')
 
     // The suggested loop at 70 %; from here the keys a page-turner pedal sends (12 §8).
-    const badge = page.getByRole('button', { name: /^Loop · bars \d+–\d+/ })
+    const range = page.locator('[data-slot=loop-badge]').first()
     await expect(passQuestion(page, 1)).toBeVisible({ timeout: 60_000 })
     await page.keyboard.press('c')
     // Every key is confirmed in words beside the music (27 §3.7.4).
@@ -116,13 +116,13 @@ test.describe('keyboard and pedal only', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
-    await expect(badge).toHaveText(/^Loop · bars 2–3/)
+    await expect(range).toHaveText(/^Loop · bars 2–3/)
     await page.keyboard.press('l')
     await expect(page.getByText('Loop off').first()).toBeVisible()
     await page.keyboard.press('l')
     await expect(page.getByText('Loop on').first()).toBeVisible()
 
-    // The mixer opens from the keyboard: X opens the tools panel on its Mix tab (27 §3.7.6).
+    // The mixer opens from the keyboard: X opens the panel on its Mix tab (27 §3.7.6).
     await page.keyboard.press('x')
     await expect(page.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('radiogroup', { name: 'Mix' })).toBeVisible()
@@ -170,7 +170,7 @@ test.describe('200 % text', () => {
     for (const control of [
       practice.getByRole('button', { name: 'Play', exact: true }),
       practice.getByRole('button', { name: /^Speed: / }),
-      practice.getByRole('button', { name: /^Loop · bars/ }),
+      practice.getByRole('toolbar', { name: 'Playback' }).getByRole('button', { name: /^Loop: / }),
     ]) {
       await control.scrollIntoViewIfNeeded()
       await expect(control).toBeInViewport()

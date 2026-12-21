@@ -3,37 +3,47 @@ import { collectErrors, expectAccessible, passQuestion, signIn, wav } from './he
 
 // Step 12 acceptance (prompt 12): the practice screen with the mock-mode artefacts (the contracts'
 // 8-bar Am–F–C–G fixture at 100 BPM) and the real audio engine, on the desktop engines and the
-// iPad (touch: the editor sheet). A window at a phone's width gets the phone layout (layout.ts), so
-// the glance view is checked there. Timings are `perf`'s (docs/research/e2e-audit.md).
+// iPad (touch: the panel is a sheet). A window at a phone's width gets the phone layout (layout.ts),
+// so the glance view is checked there. Timings are `perf`'s (docs/research/e2e-audit.md).
 
 test.describe.configure({ mode: 'serial' })
 
 let page: Page
 let errors: string[]
 let songUrl = ''
-let desktop = true // a fine pointer: the tools panel docks from 1180 px (27 §3.7.1)
+let desktop = true // a fine pointer
 
 const transport = () => page.getByRole('toolbar', { name: 'Playback' })
-const loopBadge = () => page.getByRole('button', { name: /^(Loop ·|No loop)/ })
+// While a loop is being chosen, the transport says what to tap next.
+const loopArmed = () => page.locator('[data-slot=loop-range]')
+// The loop's badge on the music names its bars, "Loop · bars 3–4" (27 §3.7.1); the transport's
+// Loop says only whether it is on.
+const loopRange = () => page.locator('[data-slot=loop-badge]').first()
 const speedReadout = () => page.getByRole('button', { name: /^Speed: / })
-// The transport's Tools button names the mix in play ("Your part loud") or "Tools" before the
-// stems; it opens the tools panel, where the Mix tab holds the mixer.
-const mixControl = () => transport().getByRole('button', { name: MIX_NAME })
-const MIX_NAME = /^(Tools|Your part loud|Minus-one|Rhythm only|Original)\b/
+// The transport's Mix button opens the Mix drawer, and closes it from there. Its name carries the
+// mix it holds ("Mix: Your part loud"), or "Mix" alone before the stems are in.
+const mixControl = () => transport().getByRole('button', { name: /^Mix(: |$)/ })
 
 async function openMix() {
   await mixControl().click()
-  await page.getByRole('tab', { name: /^Mix/ }).click()
+  await expect(page.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
 }
-// Desktop edits in Fix mode (the tools panel's Fix tab); touch in the editor sheet.
-const editorScope = () =>
-  desktop ? page.getByRole('tabpanel') : page.getByRole('dialog', { name: 'Edit this bar' })
-// From the keyboard on every layout (restart, then E edits the playing bar, 12 §8): the tab
-// carries its chord names over the staff, so there is no strip of chords to tap.
+// The Fix page's inspector on every layout: beside the music from 1024 px, a sheet below that.
+const editorScope = () => page.locator('[data-slot=inspector][data-mode=fix]')
+// From the keyboard on every layout (restart, then E opens the Fix page on the playing bar, 12 §8):
+// the tab carries its chord names over the staff, so there is no strip of chords to tap.
 async function editChord() {
   await page.locator('#main').focus()
   await page.keyboard.press('PageUp')
   await page.keyboard.press('e')
+  await expect(page).toHaveURL(/\/edit\?/)
+  await expect(editorScope()).toBeVisible({ timeout: 60_000 })
+}
+// Esc on the Fix page goes back to the Practice entry that opened it (12 §4).
+async function leaveFix() {
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL((url) => url.pathname === songUrl)
+  await ready()
 }
 // Editor note buttons: "A2 · string 5, fret 0" (a low-confidence one adds a hidden "?").
 const NOTE = /· string \d, fret \d+$/
@@ -101,9 +111,9 @@ test(
 
     // Tap bar A, then bar B (single pointer, WCAG 2.5.7).
     await page.locator('[data-slot=bar-target][data-bar="2"]').first().click()
-    await expect(loopBadge()).toHaveAccessibleName(/tap the last bar/)
+    await expect(loopArmed()).toHaveText(/tap the last bar/)
     await page.locator('[data-slot=bar-target][data-bar="3"]').first().click()
-    await expect(loopBadge()).toHaveAccessibleName('Loop · bars 3–4')
+    await expect(loopRange()).toHaveText(/^Loop · bars 3–4/)
 
     // Keyboard only from here: pause, slow to 70 %, play again from the loop with the count-in.
     await page.locator('#main').focus()
@@ -141,8 +151,7 @@ test(
     )
     await page.keyboard.press('Escape')
 
-    // Edit a chord (typed) and a note (fret +1) from the Fix tab (desktop) or the editor sheet
-    // (touch), and report one as wrong.
+    // Edit a chord (typed) and a note (fret +1) on the Fix page, and report one as wrong.
     const corrections = page.waitForResponse(
       (r) => /\/v1\/artefacts\/.+\/corrections/.test(r.url()) && r.request().method() === 'POST',
     )
@@ -153,6 +162,8 @@ test(
     await editor.getByLabel('Type a chord').press('Enter')
     await expect(page.getByText('Edit saved').first()).toBeVisible()
     expect((await corrections).ok()).toBe(true)
+    // The bar's notes are a list closed by default (brief §7): the music is the picker.
+    await editor.getByText(/^All \d+ notes? in this bar$/).click()
     await editor.getByRole('button', { name: NOTE }).first().click()
     const selected = editor.getByRole('button', { name: NOTE, pressed: true })
     const before = await noteName(selected)
@@ -161,7 +172,10 @@ test(
     await editor.getByRole('button', { name: 'Report wrong' }).first().click()
     await expect(page.getByText('Thanks — this helps').first()).toBeVisible()
     const edited = await noteName(selected)
-    await page.keyboard.press('Escape')
+    await leaveFix()
+    // Back on Practice as it was left: the loop and the speed.
+    await expect(loopRange()).toHaveText(/^Loop · bars 3–4/)
+    await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
     // The chord sheet (Chords) shows the edit; then back to the tab.
     const view = page.getByRole('group', { name: 'View' })
     await view.getByRole('button', { name: 'Chords' }).click()
@@ -187,7 +201,7 @@ test(
       .toEqual([70, true, true])
     await page.reload()
     await ready()
-    await expect(loopBadge()).toHaveAccessibleName(/^Loop · bars 3–4/)
+    await expect(loopRange()).toHaveText(/^Loop · bars 3–4/)
     await expect(speedReadout()).toHaveAccessibleName(/70\s%/)
     await openMix()
     await expect(page.getByRole('radio', { name: /^Minus-one/ })).toHaveAttribute(
@@ -196,8 +210,11 @@ test(
     )
     await page.keyboard.press('Escape')
     await editChord()
+    await editorScope()
+      .getByText(/^All \d+ notes? in this bar$/)
+      .click()
     await expect(editorScope().getByRole('button', { name: edited })).toBeVisible()
-    await page.keyboard.press('Escape')
+    await leaveFix()
 
     // report_wrong is stored with the chord artefact's overlay.
     const detail = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
@@ -246,13 +263,13 @@ test('the practice screen is accessible', async () => {
   await expectAccessible(page)
 })
 
-test('on the desktop editor, a chord and a note edit persist', async () => {
-  await page.goto(`${songUrl.replace(/\/practice$/, '/edit')}`)
+test('the old ?tab=fix lands on the Fix page, where a chord and a note edit persist', async () => {
+  // The Fix page is its own address (27 §3.8); Practice's old ?tab=fix sends every device there.
+  await page.goto(`${songUrl}?tab=fix`)
+  await expect(page).toHaveURL((url) => url.pathname === songUrl.replace(/\/practice$/, '/edit'))
   if (test.info().project.use.hasTouch) {
-    // Touch devices edit in practice's editor sheet (27 §3.8), covered above: /edit sends them
-    // to practice on its Fix tab. The tab loads before the next test navigates (WebKit reports
-    // cancelled worker and font loads as errors).
-    await expect(page).toHaveURL(new RegExp(`${songUrl}\\?tab=fix$`))
+    // Editing in the sheet is covered above. The tab loads before the next test navigates
+    // (WebKit reports cancelled worker and font loads as errors).
     await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
       timeout: 60_000,
     })
@@ -264,6 +281,7 @@ test('on the desktop editor, a chord and a note edit persist', async () => {
   const firstNote = page.locator('[data-slot=note-target]').first()
   await firstNote.click()
   const inspector = page.getByRole('complementary', { name: 'Bar and note details' })
+  await inspector.getByText(/^All \d+ notes? in this bar$/).click()
   const note = inspector.getByRole('button', { name: NOTE, pressed: true })
   const before = await noteName(note)
   await inspector.getByRole('button', { name: 'Fret up' }).click()
@@ -282,11 +300,9 @@ test('on the desktop editor, a chord and a note edit persist', async () => {
     timeout: 60_000,
   })
   await page.locator('[data-slot=note-target]').first().click()
-  await expect(
-    page
-      .getByRole('complementary', { name: 'Bar and note details' })
-      .getByRole('button', { name: after }),
-  ).toBeVisible()
+  const reloaded = page.getByRole('complementary', { name: 'Bar and note details' })
+  await reloaded.getByText(/^All \d+ notes? in this bar$/).click()
+  await expect(reloaded.getByRole('button', { name: after })).toBeVisible()
   await expect(page.getByText('Am7').first()).toBeVisible()
 })
 
@@ -296,14 +312,20 @@ test("at a phone's width the glance view follows the music", async () => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`${songUrl}?view=tab`)
   await ready()
-  const view = page.getByRole('group', { name: 'View' })
-  await view.getByRole('button', { name: 'Chords' }).click()
+  // A phone's top bar holds the part and the view as one control; the View tabs are in its sheet,
+  // which closes on a choice (27 §3.7.7).
+  const pickView = async (name: string) => {
+    await page.getByRole('button', { name: /^Part and view: / }).click()
+    await page.getByRole('group', { name: 'View' }).getByRole('button', { name }).click()
+    await expect(page.getByRole('dialog', { name: 'Part and view' })).toBeHidden()
+  }
+  await pickView('Chords')
   const glance = page.getByRole('region', { name: 'Current chord', exact: true })
   await expect(glance).toBeVisible()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(glance.getByText(/^Now · bar \d+\.\d$/)).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
-  await view.getByRole('button', { name: 'Tab' }).click()
+  await pickView('Tab')
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
     timeout: 30_000,
   })
@@ -353,7 +375,7 @@ test('the command palette loops typed bars', async () => {
   await expect(palette.getByText('Loop bars 3–4')).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(palette).toBeHidden()
-  await expect(loopBadge()).toHaveText(/^Loop · bars 3–4/)
+  await expect(loopRange()).toHaveText(/^Loop · bars 3–4/)
 })
 
 test('no console errors', { tag: '@smoke' }, async () => {

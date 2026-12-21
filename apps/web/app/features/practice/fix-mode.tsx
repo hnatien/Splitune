@@ -1,29 +1,28 @@
-import { MinusIcon, PencilIcon, PlusIcon, Redo2Icon, Undo2Icon } from 'lucide-react'
+import { Redo2Icon, Undo2Icon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { instrumentLabel } from '@/lib/instruments'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
-import { TransportButton } from '@/ui/transport-button'
+import { WithTooltip } from '@/ui/tooltip'
 import { barLabel, barsLabel } from './fix-cards'
+import { useHistoryLabel, useUndoneBar } from './fix-history'
 import { useFix } from './fix-store'
 import { FixSynth } from './fix-synth'
 import { useCorrections } from './model/corrections'
 import { FIX_LISTEN, type FixListen, listensToSynth } from './model/fix-listen'
 import { buildQueue, type Spot, spotFor, stepSpot } from './model/fix-queue'
-import { wrongOneIn } from './model/frequency'
 import { ignoredTarget } from './model/keymap'
 import { barRange, type LoopRange } from './model/loops'
 import type { RestBetween } from './model/player-machine'
 import { chordEvents, chordVoicing, noteEvents, type SynthEvent } from './model/synth-schedule'
 import { usePractice } from './practice-context'
 import { leaveFix, showHud, usePracticeUi } from './practice-store'
-import { PlayMark } from './transport'
 
-// Fix mode (12 §4, 27 §3.7.4; s47 direction §7), loaded when it is entered. The player is
-// handed over to the selected bars (they loop at the Fix dock's own speed, with nothing
-// asked between passes) and handed back as it was.
+// Fix mode (12 §4, 27 §3.7.4), loaded when it is entered. The player is handed over to the
+// selected bars (they loop at Fix mode's own speed, with nothing asked between passes) and handed
+// back as it was.
 
 /** The queue and where the selection sits in it. */
 export function useFixQueue(): { queue: Spot[]; spot: Spot | undefined; position: number } {
@@ -86,9 +85,12 @@ export function FixMode({ onLeave = leaveFix }: { onLeave?: () => void }) {
   const audition = useFix((s) => s.audition)
   const latest = useRef({ practice, queue, spot, onLeave })
   latest.current = { practice, queue, spot, onLeave }
+  // Undo and Redo show where they acted (brief §7): the bar they changed is selected, so it is
+  // drawn in view and the inspector shows it.
+  useUndoneBar((bar) => usePracticeUi.setState({ editor: { kind: 'bar', bar } }))
 
   // The player is Fix mode's while it lasts: no ladder, rest or pass prompt between passes, and
-  // the Fix dock's own speed. Leaving puts the learner's loop, speed and ladder back. It waits
+  // Fix mode's own speed. Leaving puts the learner's loop, speed and ladder back. It waits
   // for the saved loop and speed to be restored, so what it hands back is the learner's.
   const resumed = practice.resumed
   useEffect(() => {
@@ -145,10 +147,11 @@ export function FixMode({ onLeave = leaveFix }: { onLeave?: () => void }) {
     useFix.setState({ focus: true })
   }, [command, ready])
 
-  // Entered by the tab with nothing chosen: the first spot of the queue.
+  // Entered with nothing chosen (the top bar's Fix): the first spot of the queue.
   const first = queue[0]
   useEffect(() => {
-    if (target || !first) return
+    // The live selection, not this render's: J / K / E may have chosen one in the same commit.
+    if (target || !first || usePracticeUi.getState().editor) return
     const pending = usePracticeUi.getState().fixCommand
     if (pending && pending.sequence !== taken.current) return
     selectSpot(first)
@@ -224,98 +227,64 @@ export function FixMode({ onLeave = leaveFix }: { onLeave?: () => void }) {
   return null
 }
 
-// The top bar's centre in Fix mode (s47 direction §6). Done is an outline control: Play stays the
-// screen's one filled control.
+// The top bar's centre in Fix mode (27 §3.7.4): the mode by name, with the one thing to know about
+// it (every change is saved), Undo, Redo and the way out. Done is an outline control: Play stays
+// the screen's one filled control.
 export function FixPill({ onDone = leaveFix }: { onDone?: () => void }) {
-  const { undo, redo } = usePractice()
+  const { undo, redo, data } = usePractice()
   const undoCount = useCorrections((s) => s.undo.length)
   const redoCount = useCorrections((s) => s.redo.length)
+  // The tooltips name what would be taken back (27 §3.7.4): "Undo: Changed a chord · bar 12".
+  const undoWhat = useHistoryLabel('undo')
+  const redoWhat = useHistoryLabel('redo')
+  const part = instrumentLabel(data.instrument).toLowerCase()
   return (
     <div data-slot="fix-pill" className="flex min-w-0 items-center gap-1">
-      <span className="flex min-w-0 items-center gap-2 pr-2 text-label text-foreground">
-        <PencilIcon aria-hidden className="size-4 shrink-0" strokeWidth={1.8} />
-        <span className="truncate max-lg:hidden">{m['fix.fixing']()}</span>
-        <span className="lg:hidden">{m['fix.fixing_short']()}</span>
-      </span>
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label={m['editor.undo']()}
-        aria-keyshortcuts="Meta+Z Control+Z"
-        disabled={undoCount === 0}
-        onClick={() => undo()}
+      <p className="flex min-w-0 items-baseline gap-2 pr-2">
+        <span className="truncate text-label text-foreground">
+          <span className="max-sm:hidden">{m['fix.fixing_part']({ part })}</span>
+          <span className="sm:hidden">{m['fix.fixing_short']()}</span>
+        </span>
+        <span className="truncate text-caption text-muted-foreground max-lg:hidden">
+          {m['fix.saved_as_you_go']()}
+        </span>
+      </p>
+      <WithTooltip
+        label={undoWhat ? m['editor.undo_what']({ what: undoWhat }) : m['editor.undo']()}
+        shortcut={[m['shortcuts.key_undo_mac'](), m['shortcuts.key_undo']()]}
       >
-        <Undo2Icon aria-hidden />
-      </Button>
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label={m['editor.redo']()}
-        aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
-        disabled={redoCount === 0}
-        onClick={() => redo()}
+        <Button
+          variant="quiet"
+          size="icon"
+          aria-label={m['editor.undo']()}
+          aria-keyshortcuts="Meta+Z Control+Z"
+          disabled={undoCount === 0}
+          onClick={() => undo()}
+        >
+          <Undo2Icon aria-hidden />
+        </Button>
+      </WithTooltip>
+      <WithTooltip
+        label={redoWhat ? m['editor.redo_what']({ what: redoWhat }) : m['editor.redo']()}
+        shortcut={[m['shortcuts.key_redo_mac'](), m['shortcuts.key_redo']()]}
       >
-        <Redo2Icon aria-hidden />
-      </Button>
+        <Button
+          variant="quiet"
+          size="icon"
+          aria-label={m['editor.redo']()}
+          aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+          disabled={redoCount === 0}
+          onClick={() => redo()}
+        >
+          <Redo2Icon aria-hidden />
+        </Button>
+      </WithTooltip>
       <Button variant="outline" shortcut={m['fix.key_escape']()} onClick={onDone}>
         {m['fix.done']()}
       </Button>
     </div>
   )
 }
-
-// The key line under the notation in Fix mode: what the marks mean, as samples drawn the way the
-// notation draws them.
-export function FixKey() {
-  const { music, view } = usePractice()
-  const sample =
-    'inline-flex min-w-6 items-center justify-center rounded-media px-0.5 font-reading-mono leading-5 text-foreground'
-  // How often the song's unsure marks are wrong, from their own confidences.
-  const n = useMemo(() => {
-    if (!music || !view) return null
-    const low = (ids: Set<string>, all: readonly { id: string; confidence: number }[]) =>
-      all.filter((item) => ids.has(item.id)).map((item) => item.confidence)
-    const chords = new Set(view.chords.filter((c) => c.confidence === 'low').map((c) => c.id))
-    const notes = new Set(view.notes.filter((n) => n.confidence === 'low').map((n) => n.id))
-    return wrongOneIn([...low(chords, music.displayChords), ...low(notes, music.tab?.notes ?? [])])
-  }, [music, view])
-  return (
-    <div
-      data-slot="fix-key"
-      className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-border bg-paper px-4 py-1 text-body-sm text-muted-foreground"
-    >
-      <span className="inline-flex items-center gap-2">
-        <span
-          aria-hidden
-          className={cn(sample, 'gap-0.5 border-[1.5px] border-dashed border-conf-low-edge')}
-        >
-          3<span className="text-caption text-conf-low-edge">?</span>
-        </span>
-        <span>{m['fix.key_unsure']({ n: String(n ?? 3) })}</span>
-      </span>
-      <span className="inline-flex items-center gap-2">
-        <span
-          aria-hidden
-          className={cn(sample, 'border-[1.5px] border-dotted border-conf-medium-edge')}
-        >
-          5
-        </span>
-        <span>{m['practice.probably']()}</span>
-      </span>
-      <span className="inline-flex items-center gap-2">
-        <span
-          aria-hidden
-          className={cn(sample, 'underline decoration-edited decoration-2 underline-offset-4')}
-        >
-          7
-        </span>
-        <span>{m['practice.edited']()}</span>
-      </span>
-    </div>
-  )
-}
-
-const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
 const LISTEN_LABEL: Record<FixListen, () => string> = {
   original: () => m['fix.listen_original'](),
@@ -324,103 +293,37 @@ const LISTEN_LABEL: Record<FixListen, () => string> = {
   both: () => m['fix.listen_both'](),
 }
 
-// The Fix dock (27 §3.7.4), in the transport's place. Play for the selected bars is the one filled
-// control.
-export function FixDock() {
-  const practice = usePractice()
-  const { player, state, audioStatus, layers } = practice
-  const target = usePracticeUi((s) => s.editor)
+// "Listen to" (27 §3.7.4): what plays over the selected bars. It stands where the loop group is in
+// practice, so the transport is the same transport in both; on a phone it heads the Fix sheet.
+export function FixListenChoice({ className }: { className?: string }) {
+  const { layers } = usePractice()
   const listen = usePracticeUi((s) => s.fixListen)
-  const playing = PLAYING.has(state)
-  const ready = audioStatus === 'ready' && state !== 'loading' && target !== null
-  const bar = target?.bar
-  const endBar = target?.endBar ?? bar
-  const many = bar !== undefined && endBar !== undefined && endBar > bar
   // "Your part" needs the isolated stem; the synth needs notes to play.
   const choices = FIX_LISTEN.filter(
     (choice) => (choice !== 'part' || layers.stems) && (!listensToSynth(choice) || layers.tab),
   )
-  const speed = (delta: number) => practice.setSpeed(player.speedPct + delta)
+  if (choices.length < 2) return null
   return (
+    // Named at every width (brief §7): bare, "Original · Your part" reads as a choice of version.
     <div
-      role="toolbar"
-      aria-label={m['practice.transport']()}
-      data-slot="fix-dock"
-      className="flex h-18 shrink-0 items-center gap-3 px-4 pb-2"
+      data-slot="fix-listen"
+      className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1', className)}
     >
-      <TransportButton
-        tone="primary"
-        icon={<PlayMark playing={playing} />}
-        label={
-          playing || bar === undefined || endBar === undefined
-            ? playing
-              ? m['practice.pause']()
-              : m['practice.play']()
-            : many
-              ? m['fix.play_bars']({ from: barLabel(bar), to: barLabel(endBar) })
-              : m['fix.play_bar']({ bar: barLabel(bar) })
-        }
-        showLabel={false}
-        shortcut={m['practice.key_space']()}
-        disabled={!ready}
-        onClick={() => practice.togglePlay()}
-      />
-      <div className="flex min-w-0 flex-col">
-        {bar !== undefined && endBar !== undefined && (
-          <span className="text-title whitespace-nowrap tabular-nums">
-            {many
-              ? m['fix.bars']({ bars: barsLabel(bar, endBar) })
-              : m['fix.bar_one']({ bar: barLabel(bar) })}
-          </span>
-        )}
-        <span className="truncate text-caption text-muted-foreground max-lg:hidden">
-          {m['fix.dock_hint']()}
-        </span>
-      </div>
-      <div className="flex-1" />
-      {choices.length > 1 && (
-        <ToggleGroup
-          aria-label={m['fix.listen']()}
-          value={[choices.includes(listen) ? listen : 'original']}
-          onValueChange={(next) => {
-            const picked = next[0] as FixListen | undefined
-            if (picked) usePracticeUi.setState({ fixListen: picked })
-          }}
-        >
-          {choices.map((choice) => (
-            <ToggleGroupItem key={choice} value={choice} className="min-h-target-practice">
-              {LISTEN_LABEL[choice]()}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
-      <fieldset
-        aria-label={m['practice.speed']()}
-        className="m-0 flex items-center gap-1 border-0 p-0"
-        data-slot="fix-speed"
+      <span className="shrink-0 text-label-sm text-muted-foreground">{m['fix.listen']()}</span>
+      <ToggleGroup
+        aria-label={m['fix.listen']()}
+        value={[choices.includes(listen) ? listen : 'original']}
+        onValueChange={(next) => {
+          const picked = next[0] as FixListen | undefined
+          if (picked) usePracticeUi.setState({ fixListen: picked })
+        }}
       >
-        <TransportButton
-          tone="box"
-          icon={<MinusIcon aria-hidden />}
-          label={m['shortcuts.slower']()}
-          showLabel={false}
-          shortcut=","
-          disabled={player.speedPct <= 50}
-          onClick={() => speed(-5)}
-        />
-        <span aria-live="polite" className="w-16 text-center text-title tabular-nums">
-          {formatPercent(player.speedPct)}
-        </span>
-        <TransportButton
-          tone="box"
-          icon={<PlusIcon aria-hidden />}
-          label={m['shortcuts.faster']()}
-          showLabel={false}
-          shortcut="."
-          disabled={player.speedPct >= 100}
-          onClick={() => speed(5)}
-        />
-      </fieldset>
+        {choices.map((choice) => (
+          <ToggleGroupItem key={choice} value={choice} className="min-h-target-practice">
+            {LISTEN_LABEL[choice]()}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   )
 }

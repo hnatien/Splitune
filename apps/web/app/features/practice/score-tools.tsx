@@ -7,7 +7,8 @@ import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { LevelToggle, levelLabel } from './level-toggle'
 import { usePractice } from './practice-context'
 
-// Level and capo (12 §2). Bass and drums have levels but no capo. Stage keeps the chrome out.
+// Level and capo (12 §2), beside the view switch: one text button that states its value. Bass and
+// drums have levels but no capo. Stage keeps the chrome out.
 export function ScoreTools({ capo }: { capo: boolean }) {
   const { options, data } = usePractice()
   const title = capo ? m['practice.level_and_capo']() : m['practice.level']()
@@ -25,7 +26,7 @@ export function ScoreTools({ capo }: { capo: boolean }) {
             data-recede
             variant="quiet"
             size="sm"
-            className="ml-auto shrink-0 in-data-[appearance=stage]:hidden"
+            className="shrink-0 in-data-[appearance=stage]:hidden"
             aria-label={`${title}: ${summary}`}
           />
         }
@@ -34,7 +35,7 @@ export function ScoreTools({ capo }: { capo: boolean }) {
         {summary}
         <ChevronDownIcon aria-hidden className="size-4" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto gap-4">
+      <PopoverContent align="center" className="w-auto gap-4">
         <PopoverTitle>{title}</PopoverTitle>
         <LevelToggle capo={capo} />
       </PopoverContent>

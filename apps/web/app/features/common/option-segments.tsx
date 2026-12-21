@@ -10,12 +10,15 @@ export function OptionSegments<T extends string>({
   options,
   onChange,
   shortcut,
+  grid = false,
 }: {
   label: string
   value: T
   options: { value: T; label: string }[]
   onChange: (value: T) => void
   shortcut?: string | undefined
+  /** Four options in a narrow panel: two rows of two, so none is left alone on a row. */
+  grid?: boolean
 }) {
   const id = useId()
   return (
@@ -26,7 +29,7 @@ export function OptionSegments<T extends string>({
       <ToggleGroup
         aria-labelledby={id}
         aria-keyshortcuts={shortcut}
-        className="w-full flex-wrap"
+        className={grid ? 'grid w-full grid-cols-2' : 'w-full flex-wrap'}
         value={[value]}
         onValueChange={(next) => {
           const picked = next[0]

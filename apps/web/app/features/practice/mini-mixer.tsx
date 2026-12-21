@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { PanelSection } from '@/ui/panel'
 import { Slider } from '@/ui/slider'
-import { GAIN_RANGE, STEM_FILL, STEM_RULE, StemToggle } from '@/ui/stem-row'
+import { GAIN_RANGE, StemToggle } from '@/ui/stem-row'
 import { Toggle } from '@/ui/toggle'
 import { SwitchRow } from '../common/switch-row'
 import { presetName } from './mix-copy'
@@ -19,10 +19,10 @@ import {
   withBandMuted,
 } from './model/mixer'
 import { usePractice } from './practice-context'
-import { stemKind } from './stem-names'
 
 // The phone mini-mixer (27 §3.7.2; s47 direction §6): the Tools sheet's Mix opens on it. "Band" is
 // every other stem as one fader that keeps their balance; "All {n} stems" opens the full Mix tab.
+// No stem hue, as in the Mix tab: ink beside the learner's part, a hairline beside the band.
 
 const STEP_DB = 3
 
@@ -118,8 +118,6 @@ export function MiniMixer({ onAllStems }: { onAllStems: () => void }) {
   const bandSoloed = others.length > 0 && others.every((c) => mix[c.stemId]?.solo)
   const partSoloed = partState?.solo ?? false
   const preset = presetOf(channels, mix)
-  const onlyBacking = channels.length === 2 ? channels.find((c) => c.role === 'backing') : undefined
-  const bandKind = onlyBacking ? stemKind(onlyBacking) : 'mix'
   return (
     <div data-slot="mini-mixer" className="flex flex-col [&>section:first-child]:pt-0">
       <PanelSection>
@@ -140,8 +138,8 @@ export function MiniMixer({ onAllStems }: { onAllStems: () => void }) {
       <PanelSection className="gap-2">
         {part && partState && (
           <Row
-            rule={STEM_RULE[stemKind(part)]}
-            fill={STEM_FILL[stemKind(part)]}
+            rule="bg-foreground"
+            fill=""
             name={m['mixer.part_row']({ part: instrumentLabel(data.instrument) })}
             gainDb={partState.gain_db}
             muted={partState.muted}
@@ -154,8 +152,8 @@ export function MiniMixer({ onAllStems }: { onAllStems: () => void }) {
         )}
         {band && (
           <Row
-            rule={STEM_RULE[bandKind]}
-            fill={STEM_FILL[bandKind]}
+            rule="bg-border-strong"
+            fill=""
             name={m['mixer.backing']()}
             gainDb={band.gain_db}
             muted={band.muted}

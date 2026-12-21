@@ -7,8 +7,8 @@ import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
 import { ALL, coarse, SONG_ID, seed, storyClip, tone } from './practice-story-data'
 
-// The Loop tab (27 §3.7.4; s47 direction §3, §7) on the contracts' 8-bar fixture with bars 5–6
-// looped, docked at 1440, in the tablet drawer and the phone sheet, in Dark and Light.
+// The Loop drawer (27 §3.7.4, 12 §1.1; s47 direction §3, §7) on the contracts' 8-bar fixture with
+// bars 5–6 looped, at 1440 in columns and in the phone's sheet, in Dark and Light.
 const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',
@@ -33,17 +33,21 @@ const screen = (search: PracticeSearch) => () => (
   </AppStory>
 )
 
-/** `?tab=loop` opens the panel on the Loop tab (27 §3.7.1): Tools (X) shows it open. */
+/** `?tab=loop` opens the panel on the Loop tab (27 §3.7.1). */
 const loopTab = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
     timeout: 20_000,
   })
-  const tools = canvas
-    .getByRole('toolbar', { name: 'Playback' })
-    .querySelector<HTMLElement>('[aria-keyshortcuts="X"]')
-  if (!tools) throw new Error('No Tools in the transport')
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
+  // The panel is open in practice mode (the Tools button it once pressed is gone: brief §2).
+  await waitFor(
+    () =>
+      expect(
+        canvasElement.ownerDocument.querySelector('[data-slot=inspector][data-mode=practice]'),
+      ).not.toBeNull(),
+    // The panel's code loads on demand; the first story of a run waits for it.
+    { timeout: 10_000 },
+  )
   const panel = await within(canvasElement.ownerDocument.body).findByRole('tabpanel')
   // The tab's body loads when it is first shown.
   await within(panel).findByRole('heading', { name: /^Bars / }, { timeout: 15_000 })
@@ -63,14 +67,16 @@ export const Docked: Story = {
     await userEvent.click(loop)
     await expect(loop).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(loop)
-    // The length it has is marked with the ink edge; 4 bars keeps the start.
-    await expect(panel.getByRole('button', { name: '2-bar loop' })).toHaveAttribute(
+    // The length it has is marked with the ink edge; 4 bars keeps the start. Each says its
+    // length in words, never a bare number (27 §3.7.4).
+    const length = within(panel.getByRole('group', { name: m['practice.loop_length']() }))
+    await expect(length.getByRole('button', { name: '2 bars' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await userEvent.click(panel.getByRole('button', { name: '4-bar loop' }))
+    await userEvent.click(length.getByRole('button', { name: '4 bars' }))
     await appears(await panel.findByRole('heading', { name: 'Bars 5–8' }))
-    await userEvent.click(panel.getByRole('button', { name: 'Halve the loop' }))
+    await userEvent.click(panel.getByRole('button', { name: m['practice.loop_half']() }))
     await appears(await panel.findByRole('heading', { name: 'Bars 5–6' }))
     // Back by its own length, as Shift ← does.
     const earlier = panel.getByRole('button', { name: m['practice.loop_move_back']() })
@@ -125,7 +131,11 @@ export const PhoneSheet: Story = {
     const sheet = (await within(canvasElement.ownerDocument.body).findByRole('dialog', {
       name: m['practice.tools_label'](),
     })) as HTMLElement
-    await expect(panel.getByRole('button', { name: '4-bar loop' })).toBeVisible()
+    await expect(
+      within(panel.getByRole('group', { name: m['practice.loop_length']() })).getByRole('button', {
+        name: '4 bars',
+      }),
+    ).toBeVisible()
     expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth + 1)
     const transport = within(canvasElement).getByRole('toolbar', { name: 'Playback' })
     // Once the sheet has slid in, it stops above the transport.
@@ -139,4 +149,43 @@ export const PhoneSheet: Story = {
 export const PhoneSheetLight: Story = {
   ...PhoneSheet,
   globals: { appearance: 'light', viewport: { value: 'phone375' } },
+}
+
+/** No loop yet (27 §3.7.4): the drawer offers 1 bar, 2, 4 and 8 bars from the bar playing, each
+ * in words with its key, and ends with Progress, which takes the drawer's place. */
+export const NoLoopYet: Story = {
+  render: screen({ tab: 'loop' }),
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
+      timeout: 20_000,
+    })
+    const body = within(canvasElement.ownerDocument.body)
+    const panel = within(await body.findByRole('tabpanel', undefined, { timeout: 10_000 }))
+    // A saved clip is not a loop until it is played: clear the one the song opened on, once the
+    // tab's body (loaded on demand) is there.
+    await panel.findByRole('button', { name: m['practice.progress_open']() }, { timeout: 10_000 })
+    const clear = panel.queryByRole('button', { name: m['practice.clear_loop']() })
+    if (clear) await userEvent.click(clear)
+    const fresh = within(
+      await panel.findByRole('group', { name: m['practice.loop_new']() }, { timeout: 10_000 }),
+    )
+    const lengths = fresh.getAllByRole('button')
+    await expect(lengths.map((b) => b.textContent)).toEqual(['1 bar', '2 bars', '4 bars', '8 bars'])
+    await expect(lengths.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+      '1',
+      '2',
+      '4',
+      '8',
+    ])
+    await userEvent.click(lengths[2] as HTMLElement)
+    await appears(await panel.findByRole('heading', { name: /^Bars \d+–\d+$/ }))
+    await userEvent.click(panel.getByRole('button', { name: m['practice.progress_open']() }))
+    await appears(await body.findByRole('dialog', { name: m['practice.tab_progress']() }))
+  },
+}
+export const NoLoopYetLight: Story = {
+  ...NoLoopYet,
+  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
 }

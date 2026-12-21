@@ -1,18 +1,19 @@
+import notes from '@splitune/contracts/fixtures/notes.guitar.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
-import { AppStory } from '../../../.storybook/app.tsx'
-import { EditPage } from './edit-page'
+import { AppStory, type StoryLocation } from '../../../.storybook/app.tsx'
+import { FixPage, type FixSearch } from './fix-page'
 import { useFix } from './fix-store'
 import { configureCorrections, useCorrections } from './model/corrections'
 import { memoryOutbox } from './model/outbox-memory'
 import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
-import { rememberedTab } from './practice-store'
 import {
   ALL,
+  CROWDED_BAR,
   coarse,
   FIX_CHORDS,
   FIX_CHORDS_LONG,
@@ -24,10 +25,13 @@ import {
   SONG_ID,
   seed,
   tone,
+  touchingDigits,
 } from './practice-story-data'
 
-// Fix mode (27 §3.7.4, Practice-Fix.dc.html) on the contracts' 8-bar fixture with spots to
-// fix. Edits stay on the device here: nothing reaches the network, so they show as queued.
+// The Fix page (27 §3.8, 12 §4) on the contracts' 8-bar fixture with spots to fix. The story's
+// router serves Practice and the Fix page by address, as the app's routes do, so the ways in and
+// the way back are the real ones. Edits stay on the device here: nothing reaches the network, so
+// they show as queued.
 
 /** The redraw bound the story run sets (vitest.config.ts); undefined in Storybook itself. */
 declare const __REDRAW_BOUND_MS__: number | undefined
@@ -73,27 +77,51 @@ type Story = StoryObj<typeof meta>
 
 const FIX: Patch = { chords: FIX_CHORDS }
 
+/** Practice at `/songs/$id/practice`, the Fix page at `/songs/$id/edit` (the routes' own). */
+const pages = ({ pathname, search }: StoryLocation) =>
+  pathname.endsWith('/edit') ? (
+    <FixPage songId={SONG_ID} search={search as FixSearch} fetchAudio={tone} />
+  ) : (
+    <PracticePage songId={SONG_ID} search={search as PracticeSearch} fetchAudio={tone} />
+  )
+
+/** Opens at `page` (the Fix page by default), with its query string. */
 const screen =
-  (patch: Patch = FIX, search: PracticeSearch = { tab: 'fix' }) =>
+  (patch: Patch = FIX, page = 'edit') =>
   () => (
     <Toaster closeLabel={m['system.close']()}>
-      <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, patch)}>
-        <PracticePage songId={SONG_ID} search={search} fetchAudio={tone} />
-      </AppStory>
+      <AppStory path={`/songs/${SONG_ID}/${page}`} seed={seed(ALL, patch)} pages={pages} />
     </Toaster>
   )
+
+/** Fix mode's inspector (brief §7): the panel docked from 1024 px, the sheet below that. */
+const inspectorOf = async (canvasElement: HTMLElement) => {
+  const doc = canvasElement.ownerDocument
+  await waitFor(
+    () => expect(doc.querySelector('[data-slot=inspector][data-mode=fix]')).not.toBeNull(),
+    { timeout: 20_000 },
+  )
+  return doc.querySelector('[data-slot=inspector][data-mode=fix]') as HTMLElement
+}
 
 /** Fix mode with its first spot selected and the audio ready. */
 const fixing = async (canvasElement: HTMLElement, spot = /^Spot 1 of \d+ · bar/) => {
   const canvas = within(canvasElement)
-  const panel = within(await canvas.findByRole('tabpanel', undefined, { timeout: 20_000 }))
+  const panel = within(await inspectorOf(canvasElement))
   await panel.findByRole('heading', { name: spot }, { timeout: 20_000 })
   const dock = within(await canvas.findByRole('toolbar', { name: 'Playback' }))
-  await waitFor(() => expect(dock.getByRole('button', { name: /^Play bar/ })).toBeEnabled(), {
-    timeout: 20_000,
-  })
+  await waitFor(
+    () => expect(dock.getByRole('button', { name: m['practice.play']() })).toBeEnabled(),
+    { timeout: 20_000 },
+  )
   return { canvas, panel, dock, body: within(canvasElement.ownerDocument.body) }
 }
+
+/** The queue's count: the spot header's progress line, whose end is the number of spots left. */
+const spotsLeft = (panel: ReturnType<typeof within>, count: number) =>
+  waitFor(() =>
+    expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuemax', String(count)),
+  )
 
 /** Keys go to the page, as a pedal's do. */
 const press = async (keys: string) => {
@@ -107,8 +135,8 @@ const atLeast = async (element: HTMLElement, size: number) => {
   await expect(Math.round(box.width)).toBeGreaterThanOrEqual(size)
 }
 
-/** Nothing marked unsure (27 §4): Fix mode is on with the usual transport and the tools panel
- * open on Fix, which says so with the ready glyph and words. */
+/** Nothing marked unsure (27 §4): Fix mode is on with the usual transport and the inspector,
+ * which says so with the ready glyph and words. */
 export const Empty: Story = {
   render: screen({ notes: FIX_NOTES_SURE }),
   play: async ({ canvasElement }) => {
@@ -116,21 +144,17 @@ export const Empty: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
       timeout: 20_000,
     })
-    const tools = canvas
-      .getByRole('toolbar', { name: 'Playback' })
-      .querySelector<HTMLElement>('[aria-keyshortcuts="X"]')
-    if (!tools) throw new Error('No Tools in the transport')
-    // `?tab=fix` opens the panel on Fix; Tools only has to be pressed if it is closed.
-    if (tools.getAttribute('aria-pressed') !== 'true') await userEvent.click(tools)
-    const empty = await canvas.findByText(m['practice.fix_empty']())
+    const panel = within(await inspectorOf(canvasElement))
+    const empty = await panel.findByText(m['practice.fix_empty']())
     await waitFor(() => expect(empty).toBeVisible())
     await expect(empty.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'ready')
-    await appears(await canvas.findByText(m['fix.fixing']()))
+    await appears(await canvas.findByText(/^Fixing guitar/))
     await expect(canvas.getByRole('button', { name: m['fix.done']() })).toBeVisible()
-    await expect(canvas.getByRole('tab', { name: /^Fix$/ })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeVisible()
   },
 }
+
+export const EmptyDaylight: Story = { ...Empty, globals: { appearance: 'light' } }
 
 /** Choosing Fix selects the first spot of the queue: the unsure note (a wrong pitch costs most),
  * its bar looping in the Fix dock, the key line under the notation, the pill in the top bar. */
@@ -140,13 +164,18 @@ export const FirstSpot: Story = {
     const { canvas, panel, dock } = await fixing(canvasElement)
     await expect(panel.getByRole('heading', { name: 'Spot 1 of 3 · bar 4' })).toBeVisible()
     await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-    await expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('3')
+    await spotsLeft(panel, 3)
     await expect(panel.getByRole('region', { name: 'Bar 4 · note 2' })).toBeVisible()
-    await expect(dock.getByText('Bar 4')).toBeVisible()
-    await expect(dock.getByText(m['fix.dock_hint']())).toBeVisible()
+    // The transport's place reads the selected bar.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot=position] > span:first-child'),
+      ).toHaveTextContent(/^Bar 4$/),
+    )
     await expect(dock.getByRole('group', { name: 'Listen to' })).toBeVisible()
-    await expect(canvas.getByText(/^Unsure: we'd guess wrong about 1 time in \d+$/)).toBeVisible()
-    await expect(canvas.getByText(m['fix.fixing']())).toBeVisible()
+    // The key row under the notation is gone (brief §5): the legend is the top bar's popover.
+    await expect(canvas.queryByText(/^Unsure: we'd guess wrong about/)).toBeNull()
+    await expect(canvas.getByText(/^Fixing guitar/)).toBeVisible()
     // The top bar keeps only Display and More beside the pill: no legend chip while fixing.
     await expect(canvas.queryByRole('button', { name: /Auto-transcribed/ })).toBeNull()
   },
@@ -157,8 +186,15 @@ export const FirstSpot: Story = {
 export const NoteSpot: Story = {
   render: screen(),
   play: async ({ canvasElement }) => {
-    const { canvas, panel, body } = await fixing(canvasElement)
+    const { panel, body } = await fixing(canvasElement)
     const card = within(panel.getByRole('region', { name: 'Bar 4 · note 2' }))
+    // The selected note is named in words; the bar's notes are a list closed by default (brief §7).
+    await expect(
+      panel
+        .getByRole('region', { name: 'Bar 4 · note 2' })
+        .querySelector('[data-slot=selected-note]'),
+    ).toHaveTextContent(/^C3 · string 5, fret 3/)
+    await userEvent.click(card.getByText(/^All 4 notes in this bar$/))
     const unsure = card.getByRole('button', {
       name: 'C3 · string 5, fret 3, Unsure',
       pressed: true,
@@ -176,11 +212,70 @@ export const NoteSpot: Story = {
     await expect(card.getByRole('button', { name: 'Report wrong' })).toBeVisible()
     await userEvent.click(card.getByRole('button', { name: "It's right" }))
     await appears(await body.findByText('Edit saved · bar 4'))
-    await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('2'))
+    await spotsLeft(panel, 2)
     await expect(
       card.getByRole('button', { name: 'C3 · string 5, fret 3', pressed: true }),
     ).toBeVisible()
     await expect(card.queryByRole('button', { name: "It's right" })).toBeNull()
+  },
+}
+
+/** A note before the song's first beat (a count-in the beat tracker missed): music-core gives it
+ * a bar before bar 1, so the tab starts a bar earlier than the beat grid. The card, the selected
+ * bar, the selected note and the number printed over that bar still agree (27 §3.7.1). */
+export const BarBeforeTheFirstBeat: Story = {
+  render: screen({
+    ...FIX,
+    notes: {
+      ...notes,
+      notes: [
+        { ...notes.notes[0], id: 'n_count_in', onset_s: 0.05, offset_s: 0.3, confidence: 0.97 },
+        ...notes.notes,
+      ],
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const { panel } = await fixing(canvasElement)
+    await expect(panel.getByRole('heading', { name: 'Spot 1 of 3 · bar 4' })).toBeVisible()
+    const doc = canvasElement.ownerDocument
+    const bar = await waitFor(() => {
+      const target = doc.querySelector<HTMLElement>('[data-slot=bar-target][data-bar="3"]')
+      expect(target).not.toBeNull()
+      return target as HTMLElement
+    })
+    await expect(bar).toHaveAccessibleName(/^Bar 4\b/)
+    const inside = (target: Element, r: DOMRect) => {
+      const box = target.getBoundingClientRect()
+      const x = r.left + r.width / 2
+      const y = r.top + r.height / 2
+      // A bar's number is printed just above its staff.
+      return x >= box.left && x <= box.right && y >= box.top - 24 && y <= box.bottom
+    }
+    // The selected note sits in the bar the card names…
+    const note = await waitFor(() => {
+      const pressed = doc.querySelector<HTMLElement>('[data-slot=note-target][aria-pressed=true]')
+      expect(pressed).not.toBeNull()
+      return pressed as HTMLElement
+    })
+    await expect(inside(bar, note.getBoundingClientRect())).toBe(true)
+    // …and every number printed over the tab is the number of the bar it is printed over.
+    // alphaTab adds its drawing a chunk at a time, after the bars' boxes are known.
+    const numbers = await waitFor(
+      () => {
+        const found = [
+          ...doc.querySelectorAll<SVGTextElement>('[data-slot=notation] text[data-printed-bar]'),
+        ].filter((t) => /^\d+$/.test(t.textContent?.trim() ?? ''))
+        expect(found.length).toBeGreaterThan(0)
+        return found
+      },
+      { timeout: 10_000 },
+    )
+    for (const text of numbers) {
+      const shown = Number(text.textContent?.trim())
+      const target = doc.querySelector(`[data-slot=bar-target][data-bar="${shown - 1}"]`)
+      await expect(target).not.toBeNull()
+      await expect(inside(target as Element, text.getBoundingClientRect())).toBe(true)
+    }
   },
 }
 
@@ -200,7 +295,11 @@ export const ChordSpot: Story = {
     const rows = card.getAllByRole('listitem')
     await expect(rows[0]).toHaveTextContent(/Em.*about 1 in 3/)
     await expect(rows[1]).toHaveTextContent(/G7.*about 1 in 5/)
-    await expect(dock.getByText('Bars 7–8')).toBeVisible()
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot=position] > span:first-child'),
+      ).toHaveTextContent(/^Bar 7$/),
+    )
     const hear = card.getByRole('button', { name: 'Hear Em over the loop' })
     await userEvent.click(hear)
     await expect(hear).toHaveAttribute('aria-pressed', 'true')
@@ -230,28 +329,23 @@ export const KeysOnly: Story = {
     await press('k')
     await appears(await panel.findByRole('heading', { name: 'Spot 2 of 2 · bar 3–4' }))
     await press('{Escape}')
-    // The story opens in Fix, so this is the first time the top bar's own controls load: the pill
-    // stays in the document, hidden, until that chunk arrives.
-    await waitFor(() => expect(canvas.queryByText(m['fix.fixing']())).toBeNull(), {
+    // Esc leaves the Fix page for Practice (12 §4): the pill and the Fix inspector go with it.
+    await waitFor(() => expect(canvas.queryByText(/^Fixing/)).toBeNull(), {
       timeout: 5000,
     })
-    // Back on the tab this device used before Fix (Loop on a fresh device).
-    const before = { loop: 'Loop', mix: 'Mix', progress: 'Progress', fix: 'Fix' }[rememberedTab()]
-    await expect(canvas.getByRole('tab', { name: new RegExp(`^${before}`) })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    await expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveAttribute(
-      'aria-selected',
-      'false',
+    // Leaving puts the panel back as it was before Fix: closed here, so no inspector is left.
+    await waitFor(() =>
+      expect(
+        canvasElement.ownerDocument.querySelector('[data-slot=inspector][data-mode=fix]'),
+      ).toBeNull(),
     )
   },
 }
 
-/** From practice by key (12 §8): J enters Fix mode on the first spot with focus on its first
- * action, so Enter confirms it; nothing was open before. */
+/** From Practice by key (12 §8): J opens the Fix page on the first spot with focus on its first
+ * action, so Enter confirms it. */
 export const EnterByKey: Story = {
-  render: screen(FIX, { tab: 'loop' }),
+  render: screen(FIX, 'practice?tab=loop'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
@@ -259,7 +353,7 @@ export const EnterByKey: Story = {
     })
     await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
     await press('j')
-    const panel = within(await canvas.findByRole('tabpanel'))
+    const panel = within(await inspectorOf(canvasElement))
     await appears(
       await panel.findByRole('heading', { name: 'Spot 1 of 3 · bar 4' }, { timeout: 20_000 }),
     )
@@ -276,7 +370,7 @@ export const EnterByKey: Story = {
 export const AcceptByKey: Story = {
   render: screen(),
   play: async ({ canvasElement }) => {
-    const { canvas, panel, body } = await fixing(canvasElement)
+    const { panel, body } = await fixing(canvasElement)
     const note = within(panel.getByRole('region', { name: 'Bar 4 · note 2' }))
     await expect(note.getByRole('button', { name: "It's right" })).toHaveAttribute(
       'aria-keyshortcuts',
@@ -284,7 +378,7 @@ export const AcceptByKey: Story = {
     )
     await press('y')
     await appears(await body.findByText('Edit saved · bar 4'))
-    await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('2'))
+    await spotsLeft(panel, 2)
     await press('j')
     const chord = within(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
     await expect(chord.getByRole('button', { name: 'Use Em' })).toHaveAttribute(
@@ -303,7 +397,7 @@ export const AcceptByKey: Story = {
 export const ShakyBar: Story = {
   render: screen({ notes: FIX_NOTES_SHAKY }),
   play: async ({ canvasElement }) => {
-    const { canvas, panel, body } = await fixing(canvasElement)
+    const { panel, body } = await fixing(canvasElement)
     await expect(panel.getByRole('heading', { name: 'Spot 1 of 2 · bar 7' })).toBeVisible()
     const card = within(panel.getByRole('region', { name: 'Bar 7 · notes' }))
     await expect(
@@ -311,7 +405,7 @@ export const ShakyBar: Story = {
     ).toBeVisible()
     await userEvent.click(card.getByRole('button', { name: "It's right" }))
     await appears(await body.findByText('Edit saved · bar 7'))
-    await waitFor(() => expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('1'))
+    await spotsLeft(panel, 1)
   },
 }
 
@@ -358,6 +452,71 @@ export const AfterUse: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot=chord-guess]')).toHaveTextContent(/^G/),
     )
+  },
+}
+
+/** Revert all (brief §7): the mode's one confirmation, Cancel first and focused; confirming puts
+ * the transcription back, and the edits stay listed so Undo can bring them back. */
+export const RevertAll: Story = {
+  render: screen(),
+  play: async ({ canvasElement }) => {
+    const { panel, body } = await fixing(canvasElement)
+    await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
+    const card = within(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
+    await userEvent.click(card.getByRole('button', { name: 'Use Em' }))
+    await appears(await body.findByText(/bar 7, G → Em$/))
+    const edits = within(await panel.findByRole('region', { name: 'Your edits' }))
+    await userEvent.click(edits.getByRole('button', { name: m['edit.revert_all']() }))
+    const dialog = await body.findByRole('alertdialog', {
+      name: m['edit.revert_all_title_one'](),
+    })
+    const cancel = within(dialog).getByRole('button', { name: m['common.cancel']() })
+    await waitFor(() => expect(cancel).toHaveFocus())
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: m['edit.revert_all_confirm_one']() }),
+    )
+    await appears(await edits.findByText('Changed a chord · bar 7 · Em → G'))
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot=chord-guess]')).toHaveTextContent(/^G/),
+    )
+  },
+}
+
+/** Delete or Backspace deletes the selected note (brief §7), as the Delete note button does. */
+export const DeleteByKey: Story = {
+  render: screen(),
+  play: async ({ canvasElement }) => {
+    const { panel } = await fixing(canvasElement)
+    const card = within(panel.getByRole('region', { name: 'Bar 4 · note 2' }))
+    await expect(card.getByRole('button', { name: m['editor.delete_note']() })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Delete Backspace',
+    )
+    await press('{Delete}')
+    const edits = within(await panel.findByRole('region', { name: 'Your edits' }))
+    await appears(await edits.findByText('Deleted a note · bar 4'))
+  },
+}
+
+/** Undo says what it takes back (brief §7) and brings the bar it changed back into the selection;
+ * with nothing done, Your edits says how to start. */
+export const UndoShowsBar: Story = {
+  render: screen(),
+  play: async ({ canvasElement }) => {
+    const { canvas, panel, body } = await fixing(canvasElement)
+    await appears(await panel.findByText(m['edit.history_empty']()))
+    await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
+    const card = within(await panel.findByRole('region', { name: 'Bar 7 · chord' }))
+    await userEvent.click(card.getByRole('button', { name: 'Use Em' }))
+    await appears(await body.findByText(/bar 7, G → Em$/))
+    // Elsewhere in the song, then Undo.
+    await userEvent.click(panel.getByRole('button', { name: 'Previous unsure spot' }))
+    await appears(await panel.findByRole('heading', { name: 'Spot 2 of 2 · bar 3–4' }))
+    const undo = canvas.getByRole('button', { name: m['editor.undo']() })
+    await userEvent.hover(undo)
+    await appears(await body.findByText('Undo: Changed a chord · bar 7 · G → Em'))
+    await userEvent.click(undo)
+    await appears(await panel.findByRole('heading', { name: /bar 7/ }))
   },
 }
 
@@ -414,6 +573,41 @@ export const SavedEdits: Story = {
   },
 }
 
+/** A note the learner changed (26 §5): a 2 px solid underline in ink under its digit, beside the
+ * unsure notes' dashed outlines and "?". Shape tells them apart; the only hue is unsure's. */
+export const EditedNote: Story = {
+  render: screen({
+    ...FIX,
+    corrections: {
+      notes: [
+        { op: 'set_note', note_id: 'n000000', patch: { pitch_midi: 47, string: 5, fret: 2 } },
+      ],
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const { panel } = await fixing(canvasElement)
+    const doc = canvasElement.ownerDocument
+    const mark = await waitFor(
+      () => {
+        const found = doc.querySelector<HTMLElement>('[data-slot=edited-mark]')
+        expect(found).not.toBeNull()
+        return found as HTMLElement
+      },
+      { timeout: 10_000 },
+    )
+    const ink = getComputedStyle(panel.getByRole('heading', { name: /^Spot 1/ })).color
+    const line = getComputedStyle(mark)
+    await expect(line.backgroundColor).toBe(ink)
+    await expect(Math.round(mark.getBoundingClientRect().height)).toBe(2)
+    // An unsure note keeps its dashed outline: a different shape, not only a different colour.
+    const unsure = doc.querySelector<HTMLElement>('[data-slot=note-mark][data-confidence=low]')
+    await expect(unsure).not.toBeNull()
+    await expect(getComputedStyle(unsure as HTMLElement).borderTopStyle).toBe('dashed')
+  },
+}
+
+export const EditedNoteLight: Story = { ...EditedNote, globals: { appearance: 'light' } }
+
 /** Replace all in this song (12 §4): after a change, the other bars with the chord it had can
  * take the same change in one go, with one Undo. */
 export const ReplaceAll: Story = {
@@ -432,12 +626,11 @@ export const ReplaceAll: Story = {
   },
 }
 
-/** Well over 99 spots: the badge caps at 99+, the header counts them all, J still steps. */
+/** Well over 99 spots: the header counts them all, J still steps. */
 export const ManySpots: Story = {
   render: screen({ notes: FIX_NOTES_MANY }),
   play: async ({ canvasElement }) => {
-    const { canvas, panel } = await fixing(canvasElement)
-    await expect(canvas.getByRole('tab', { name: /^Fix/ })).toHaveTextContent('99+')
+    const { panel } = await fixing(canvasElement)
     await expect(panel.getByRole('heading', { name: /^Spot 1 of 128 · bar/ })).toBeVisible()
     await press('j')
     await appears(await panel.findByRole('heading', { name: /^Spot 2 of 128 · bar/ }))
@@ -474,7 +667,7 @@ export const ListenTo: Story = {
       await userEvent.click(listen.getByRole('button', { name }))
       await expect(listen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
     }
-    await userEvent.click(dock.getByRole('button', { name: 'Play bar 4' }))
+    await userEvent.click(dock.getByRole('button', { name: m['practice.play']() }))
     await appears(await dock.findByRole('button', { name: 'Pause' }))
     await userEvent.click(dock.getByRole('button', { name: 'Pause' }))
   },
@@ -489,21 +682,22 @@ export const Targets: Story = {
     const { canvas, panel, dock } = await fixing(canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Next unsure spot' }))
     await panel.findByRole('region', { name: 'Bar 7 · chord' })
-    await atLeast(dock.getByRole('button', { name: /^Play bars 7 to 8$/ }), 64)
+    await atLeast(dock.getByRole('button', { name: m['practice.play']() }), 64)
     for (const name of [/^Slower/, /^Faster/]) {
       await atLeast(dock.getByRole('button', { name }), 48)
     }
     const filled = [
       ...canvasElement.querySelectorAll('[data-variant=primary], [data-tone=primary]'),
     ].filter((element) => element.getBoundingClientRect().width > 0)
-    await expect(filled).toEqual([dock.getByRole('button', { name: /^Play bars 7 to 8$/ })])
+    await expect(filled).toEqual([dock.getByRole('button', { name: m['practice.play']() })])
     for (const item of within(dock.getByRole('group', { name: 'Listen to' })).getAllByRole(
       'button',
     )) {
       await expect(Math.round(item.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48)
     }
+    // Every drawn control: the bar's note list is closed by default, its chips not drawn.
     const controls = [
-      ...panel.getAllByRole('button'),
+      ...panel.getAllByRole('button').filter((button) => button.getClientRects().length > 0),
       canvas.getByRole('button', { name: m['fix.done']() }),
       canvas.getByRole('button', { name: m['editor.undo']() }),
     ]
@@ -513,21 +707,45 @@ export const Targets: Story = {
   },
 }
 
-/** Done hands the player back as it was: the learner's loop and speed, the tab used before. */
+/** Done goes back to Practice as it was left (12 §4): the learner's loop and speed, whatever the
+ * Fix page did with the player. */
 export const Done: Story = {
-  render: screen(FIX, { tab: 'fix', loop: '5-6', speed: 80 }),
+  render: screen(FIX, 'practice?loop=5-6&speed=80&tab=mix'),
   play: async ({ canvasElement }) => {
+    const practice = within(canvasElement)
+    await waitFor(() => expect(practice.getByRole('button', { name: 'Play' })).toBeEnabled(), {
+      timeout: 20_000,
+    })
+    // A mix of the learner's own, with the Mix drawer open.
+    const drawer = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m['practice.tools_label'](),
+      }),
+    )
+    await userEvent.click(await drawer.findByRole('radio', { name: /^Minus-one/ }))
+    await press('j')
     const { canvas, dock } = await fixing(canvasElement)
     await userEvent.click(dock.getByRole('button', { name: /^Slower/ }))
-    await expect(dock.getByText(/^75\s%$/)).toBeVisible()
+    await expect(dock.getByRole('button', { name: /^Speed: 75/ })).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: m['fix.done']() }))
     const transport = within(await canvas.findByRole('toolbar', { name: 'Playback' }))
-    await appears(await transport.findByRole('button', { name: /^Loop · bars 5–6/ }))
+    // The range is in words, with a phone's short copy beside it for narrow screens.
+    await appears((await transport.findAllByText('Bars 5–6'))[0] as HTMLElement)
     // The readout counts back up to the practice speed.
     await waitFor(() =>
       expect(transport.getByRole('button', { name: /^Speed: 80/ })).toHaveTextContent(/80\s%/),
     )
-    await expect(canvas.queryByText(m['fix.fixing']())).toBeNull()
+    await expect(canvas.queryByText(/^Fixing/)).toBeNull()
+    // The mix and the open drawer are as they were left.
+    await waitFor(() =>
+      expect(transport.getByRole('button', { name: /^Mix: Minus-one/ })).toBeVisible(),
+    )
+    const back = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m['practice.tools_label'](),
+      }),
+    )
+    await expect(back.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
   },
 }
 
@@ -565,13 +783,81 @@ export const DaylightIncreasedContrast: Story = {
 // A phone as its feature queries report it: touch, portrait, ≤ 640 wide.
 const phone = () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false })
 
-/** The touch editor sheet (s47 direction §6): E opens the bar that's playing in a sheet above the
- * transport that takes its room from the stage, so the bar being fixed stays in view; it says
+/** Fix on a phone with a bar of 22 notes (26 §6.3): the music is the picker, so every note of the
+ * bar is drawn apart on the one-line tab and can be tapped; the sheet names the bar. */
+export const CrowdedBarPhone: Story = {
+  beforeEach: phone,
+  render: screen({ notes: CROWDED_BAR }),
+  globals: { viewport: { value: 'phone375' } },
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument
+    const panel = within(await inspectorOf(canvasElement))
+    await panel.findByRole('heading', { name: /^Spot 1 of 1 · bar 4/ }, { timeout: 20_000 })
+    const score = doc.querySelector<HTMLElement>('[data-slot=alphatab-view]') as HTMLElement
+    await waitFor(() => expect(score).toHaveAttribute('data-line'), { timeout: 10_000 })
+    const bar = await waitFor(() => {
+      const target = score.querySelector<HTMLElement>('[data-slot=bar-target][data-bar="3"]')
+      expect(target).not.toBeNull()
+      return target as HTMLElement
+    })
+    // Every note of the bar is a target of its own, inside the bar.
+    const box = bar.getBoundingClientRect()
+    const inBar = [...score.querySelectorAll<HTMLElement>('[data-slot=note-target]')].filter(
+      (note) => {
+        const r = note.getBoundingClientRect()
+        const x = r.left + r.width / 2
+        return x >= box.left && x <= box.right
+      },
+    )
+    await expect(inBar).toHaveLength(22)
+    // The bar is wider than the phone: the selected note is the part of it brought into view.
+    const view = score.getBoundingClientRect()
+    await waitFor(
+      () => {
+        const pressed = score.querySelector('[data-slot=note-target][aria-pressed=true]')
+        const r = (pressed as HTMLElement).getBoundingClientRect()
+        expect(r.left).toBeGreaterThanOrEqual(view.left)
+        expect(r.right).toBeLessThanOrEqual(view.right)
+      },
+      { timeout: 5_000 },
+    )
+    // The ring is drawn on the note's own digit, not a string below it (the one-line layout's
+    // overlay is lifted onto what alphaTab paints).
+    const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+    await waitFor(
+      () => {
+        const ring = centre(
+          (
+            score.querySelector('[data-slot=note-target][aria-pressed=true]') as HTMLElement
+          ).getBoundingClientRect(),
+        )
+        const digits = [...score.querySelectorAll('text')]
+          .filter((t) => /^\d+$/.test(t.textContent ?? ''))
+          .map((t) => centre(t.getBoundingClientRect()))
+          .filter((c) => Math.abs(c.x - ring.x) < 16)
+        expect(
+          digits.some((c) => Math.abs(c.y - ring.y) < 8),
+          JSON.stringify({ ring, digits }),
+        ).toBe(true)
+      },
+      { timeout: 5_000 },
+    )
+    await expect(touchingDigits(score)).toEqual([])
+  },
+}
+
+export const CrowdedBarPhoneLight: Story = {
+  ...CrowdedBarPhone,
+  globals: { appearance: 'light', viewport: { value: 'phone375' } },
+}
+
+/** Fix mode on a phone (brief §7): E opens the bar that's playing in the inspector's sheet above
+ * the transport, which takes its room from the stage, so the bar being fixed stays in view; it says
  * where it is in the queue, steps through the unsure spots from inside the sheet, and closes
  * with a visible Close. */
 export const EditorSheetPhone: Story = {
   beforeEach: phone,
-  render: screen(FIX, {}),
+  render: screen(FIX, 'practice'),
   globals: { viewport: { value: 'phone375' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -580,15 +866,26 @@ export const EditorSheetPhone: Story = {
     })
     await press('e')
     const body = within(canvasElement.ownerDocument.body)
-    const sheet = await body.findByRole('dialog', { name: m['editor.title']() }, { timeout: 5_000 })
+    const sheet = await body.findByRole(
+      'dialog',
+      { name: m['edit.inspector']() },
+      { timeout: 5_000 },
+    )
     const inSheet = within(sheet)
     const queueHead = () =>
       within(sheet.querySelector('[data-slot=fix-queue]') as HTMLElement).getByRole('heading')
-    await waitFor(() => expect(queueHead()).toHaveTextContent(/^Pickup$/))
+    // Before the first downbeat E takes the first bar, as Fix mode does on every device.
+    await waitFor(() => expect(queueHead()).toHaveTextContent(/^Bar 1$/))
     const transport = canvas.getByRole('toolbar', { name: 'Playback' })
+    // Measured once the sheet has risen into place.
+    await waitFor(() =>
+      expect(sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        transport.getBoundingClientRect().top + 1,
+      ),
+    )
     const box = sheet.getBoundingClientRect()
-    expect(box.bottom).toBeLessThanOrEqual(transport.getBoundingClientRect().top + 1)
-    expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.4 + 1)
+    // 45 % of the height at most (layout.ts PANEL_SHEET), so the bar fits above it.
+    expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.45 + 1)
     await expect(inSheet.getByRole('button', { name: 'Next unsure spot' })).toBeVisible()
     await userEvent.click(inSheet.getByRole('button', { name: 'Next unsure spot' }))
     await waitFor(() => expect(queueHead()).toHaveTextContent(/^Spot 1 of 3 · bar 4$/))
@@ -618,14 +915,14 @@ export const EditorSheetPhone: Story = {
     await waitFor(() => expect(queueHead()).toHaveTextContent(/^Spot 2 of 3 · /))
     await press('k')
     await waitFor(() => expect(queueHead()).toHaveTextContent(/^Spot 1 of 3 · bar 4$/))
-    await userEvent.click(inSheet.getByRole('button', { name: m['system.close']() }))
+    await userEvent.click(inSheet.getByRole('button', { name: m['practice.close_tools']() }))
     await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: m['editor.title']() })).toBeNull(),
+      expect(body.queryByRole('dialog', { name: m['edit.inspector']() })).toBeNull(),
     )
     // Closed, J opens it again on the first unsure spot in the song.
     await press('j')
     await waitFor(() =>
-      expect(body.getByRole('dialog', { name: m['editor.title']() })).toBeVisible(),
+      expect(body.getByRole('dialog', { name: m['edit.inspector']() })).toBeVisible(),
     )
   },
 }
@@ -637,7 +934,7 @@ export const EditorSheetPhoneLight: Story = {
 /** On a tablet (768, touch) the same sheet; E takes the bar that's playing. */
 export const EditorSheetTablet: Story = {
   beforeEach: () => coarse({ '(orientation: landscape)': false }),
-  render: screen(FIX, {}),
+  render: screen(FIX, 'practice'),
   globals: { viewport: { value: 'tablet768' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -648,14 +945,14 @@ export const EditorSheetTablet: Story = {
     const sheet = within(
       await within(canvasElement.ownerDocument.body).findByRole(
         'dialog',
-        { name: m['editor.title']() },
+        { name: m['edit.inspector']() },
         { timeout: 5_000 },
       ),
     )
     await userEvent.click(sheet.getByRole('button', { name: 'Next unsure spot' }))
     await appears(await sheet.findByRole('region', { name: 'Bar 4 · note 2' }))
     await expect(sheet.getByRole('region', { name: m['practice.beat_off']() })).toBeVisible()
-    await expect(sheet.getByRole('button', { name: m['system.close']() })).toBeVisible()
+    await expect(sheet.getByRole('button', { name: m['practice.close_tools']() })).toBeVisible()
   },
 }
 export const EditorSheetTabletLight: Story = {
@@ -663,17 +960,10 @@ export const EditorSheetTabletLight: Story = {
   globals: { appearance: 'light', viewport: { value: 'tablet768' } },
 }
 
-/** The desktop editor (27 §3.8): Fix mode on a page of its own, from the same components. */
-const editor = () => (
-  <Toaster closeLabel={m['system.close']()}>
-    <AppStory path={`/songs/${SONG_ID}/edit`} seed={seed(ALL, FIX)}>
-      <EditPage songId={SONG_ID} fetchAudio={tone} />
-    </AppStory>
-  </Toaster>
-)
-
+/** The Fix page at its own address (27 §3.8), with the transport and the tab around the
+ * inspector, and the way back to the song in the top bar. */
 export const Editor: Story = {
-  render: editor,
+  render: screen(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const inspector = within(
@@ -692,8 +982,8 @@ export const Editor: Story = {
     await waitFor(() => expect(tab.querySelector('[data-slot=bar-target]')).not.toBeNull(), {
       timeout: 20_000,
     })
-    await expect(canvas.getByRole('button', { name: m['fix.hear_original']() })).toBeEnabled()
     await expect(canvas.getByRole('button', { name: m['editor.redo']() })).toBeDisabled()
+    await expect(canvas.getByRole('button', { name: m['fix.back_to_practice']() })).toBeVisible()
     await expect(canvas.getByRole('toolbar', { name: 'Playback' })).toBeVisible()
     await press('j')
     await appears(await inspector.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }))
@@ -702,20 +992,19 @@ export const Editor: Story = {
 
 export const EditorDaylight: Story = { ...Editor, globals: { appearance: 'light' } }
 
-/** Below 1024 px the editor's panel sits under the notation, so the music keeps the width. */
+/** Below 1024 px the inspector is the sheet above the transport, and the stage gives up its
+ * height, so the music keeps its width and is never under the sheet. */
 export const EditorNarrow: Story = {
-  render: editor,
+  render: screen(),
   globals: { viewport: { value: 'laptop900' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const inspector = await canvas.findByRole(
-      'complementary',
-      { name: 'Bar and note details' },
-      { timeout: 20_000 },
-    )
+    const inspector = await inspectorOf(canvasElement)
     const tab = await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
-    expect(inspector.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      tab.getBoundingClientRect().bottom - 1,
+    await waitFor(() =>
+      expect(inspector.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        tab.getBoundingClientRect().bottom - 1,
+      ),
     )
     expect(Math.round(tab.getBoundingClientRect().width)).toBeGreaterThanOrEqual(800)
   },
@@ -724,3 +1013,55 @@ export const EditorNarrowDaylight: Story = {
   ...EditorNarrow,
   globals: { appearance: 'light', viewport: { value: 'laptop900' } },
 }
+
+/** What the Fix page tells a learner who doesn't read notation (12 §4): under the spot, why it
+ * matters in words; below, every unsure spot of the part as a list to go to, each with where it is,
+ * what it is and how often a guess like it is wrong. */
+export const WhyAndAllSpots: Story = {
+  render: screen(),
+  play: async ({ canvasElement }) => {
+    const { panel } = await fixing(canvasElement)
+    await expect(panel.getByText(m['fix.why_pitch']())).toBeVisible()
+    await userEvent.click(panel.getByText(m['fix.all_spots']({ count: '3' })))
+    const list = within(canvasElement.querySelector('[data-slot=fix-spot-list] ol') as HTMLElement)
+    const rows = list.getAllByRole('button')
+    await expect(rows).toHaveLength(3)
+    await expect(rows[0]).toHaveAttribute('aria-current', 'true')
+    // A row goes to its spot, and the line under the header follows it.
+    await userEvent.click(rows[1] as HTMLElement)
+    await appears(await panel.findByRole('heading', { name: 'Spot 2 of 3 · bar 7–8' }))
+    await expect(panel.getByText(m['fix.why_chord_root']())).toBeVisible()
+  },
+}
+export const WhyAndAllSpotsLight: Story = {
+  ...WhyAndAllSpots,
+  globals: { appearance: 'light' },
+}
+
+/** From the key's popover (12 §4): "Fix 3 unsure" at its foot opens the Fix page, whose top bar
+ * goes back to the song. */
+export const FromTheKey: Story = {
+  render: screen(FIX, 'practice'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
+      timeout: 20_000,
+    })
+    const chip = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('[data-slot=confidence-legend-chip]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    await userEvent.click(chip)
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(
+      await body.findByRole('button', { name: m['fix.fix_unsure']({ count: '3' }) }),
+    )
+    const { panel } = await fixing(canvasElement)
+    await expect(panel.getByRole('heading', { name: 'Spot 1 of 3 · bar 4' })).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: m['fix.back_to_practice']() }))
+    await waitFor(() => expect(canvas.queryByText(/^Fixing/)).toBeNull(), { timeout: 10_000 })
+    await expect(canvasElement.querySelector('[data-slot=inspector][data-mode=fix]')).toBeNull()
+  },
+}
+export const FromTheKeyLight: Story = { ...FromTheKey, globals: { appearance: 'light' } }

@@ -212,15 +212,68 @@ function viewSwitch(
 /** A bar of tab needs about 11 digit heights of width before rests and fret digits start to
  * touch: 264 px at the desk's 24 px digit, more at the stand's and the floor's reading sizes. */
 const BAR_WIDTH_IN_DIGITS = 11
+/** A note column needs 1.65 digit heights on average: the score gives short notes less than
+ * their share, and two two-digit frets side by side must not touch. */
+const COLUMN_WIDTH_IN_DIGITS = 1.65
 /** The score's own side margins inside its pane. */
 const SCORE_MARGIN_PX = 64
 
+type NoteAt = { bar: number; beat: number; staff?: number }
+
+/** Each bar's note columns: the beats that start a note, per staff. */
+function columnCounts(noteMap: readonly NoteAt[]): number[] {
+  const columns = new Map<number, Set<string>>()
+  for (const note of noteMap) {
+    const seen = columns.get(note.bar) ?? new Set<string>()
+    seen.add(`${note.staff ?? 0}:${note.beat}`)
+    columns.set(note.bar, seen)
+  }
+  return [...columns.values()].map((seen) => seen.size)
+}
+
+/**
+ * How busy the song's bars are (27 §3.7.1): the note columns of a bar near the top of the range
+ * (nine bars in ten have this many or fewer), so one crowded fill does not widen a whole song.
+ */
+export function denseColumns(noteMap: readonly NoteAt[]) {
+  const counts = columnCounts(noteMap).sort((a, b) => a - b)
+  return counts[Math.floor((counts.length - 1) * 0.9)] ?? 0
+}
+
+/** The note columns of the song's busiest bar: the one bar a row must still be able to hold. */
+export function busiestColumns(noteMap: readonly NoteAt[]) {
+  return Math.max(0, ...columnCounts(noteMap))
+}
+
+/**
+ * Whether the busiest bar can share the page's rows (26 §6.3): it fits the pane at the smallest
+ * digits the reading distance allows. When it does not, no row can hold it without its digits
+ * running together, so the tab is drawn on one line at the reading size and scrolls sideways
+ * rather than hide or shrink notes.
+ */
+export function fitsRow(paneWidth: number, columns: number, floorPx: number): boolean {
+  return columns * COLUMN_WIDTH_IN_DIGITS * floorPx <= paneWidth - SCORE_MARGIN_PX
+}
+
 /**
  * Bars a system holds (27 §3.7.1): as many as fit legibly in the pane, one to four. It follows
- * the pane's width, not the device, so a docked panel, a tablet upright on a stand and a larger
- * reading size all get fewer, wider bars instead of digits that run together.
+ * the pane's width and how busy the bars are, not the device, so a docked panel, a tablet upright
+ * on a stand, a larger reading size and a song of sixteenth notes all get fewer, wider bars
+ * instead of digits that run together.
  */
-export function barsPerSystem(paneWidth: number, digitPx: number): number {
-  const fit = Math.floor((paneWidth - SCORE_MARGIN_PX) / (digitPx * BAR_WIDTH_IN_DIGITS))
+export function barsPerSystem(paneWidth: number, digitPx: number, columns = 0): number {
+  const bar = Math.max(BAR_WIDTH_IN_DIGITS, columns * COLUMN_WIDTH_IN_DIGITS)
+  const fit = Math.floor((paneWidth - SCORE_MARGIN_PX) / (digitPx * bar))
   return Math.min(4, Math.max(1, fit))
+}
+
+/**
+ * The digit size a pane can hold when even one busy bar is too wide for it (a phone at Music
+ * stand or Floor, 26 §6.3): smaller, since digits that run together cannot be read from anywhere,
+ * but never under the distance's floor (36 px at Music stand and Floor, 18 px otherwise).
+ */
+export function fitDigitPx(paneWidth: number, digitPx: number, columns: number, floorPx = 18) {
+  if (columns === 0) return digitPx
+  const room = (paneWidth - SCORE_MARGIN_PX) / (columns * COLUMN_WIDTH_IN_DIGITS)
+  return room >= digitPx ? digitPx : Math.max(floorPx, Math.floor(room))
 }

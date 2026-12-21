@@ -8,7 +8,9 @@ import { WithTooltip } from '@/ui/tooltip'
 // not printed on a control: the tooltip and `aria-keyshortcuts` name it. `pressed` makes it a
 // toggle; `active` marks a running loop without toggling. Disabled is never an opacity fade and
 // never a solid ring, which would read as "on"; `unavailableLabel` says why in the name and the
-// tooltip ("Unavailable · after the beat is found").
+// tooltip ("Unavailable · after the beat is found"). A control with a setting (Count-in, Click, Mix)
+// states it as a second line under its name, "Count-in" over "1 bar", so the name and its value
+// never run together into one label ("Mix Custom") and nothing is a bare glyph (27 §3.7.1).
 
 const base =
   'group/transport relative inline-flex min-h-target-practice min-w-target-practice shrink-0 items-center justify-center gap-2 rounded-full px-3 text-label whitespace-nowrap inset-ring transition-[color,background-color,box-shadow,transform] duration-(--duration-fast) ease-standard select-none active:scale-[0.97] disabled:pointer-events-none disabled:bg-transparent disabled:text-faint-foreground disabled:inset-ring-transparent disabled:outline-1 disabled:-outline-offset-1 disabled:outline-dashed disabled:outline-edge [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_.lucide]:stroke-[1.8]'
@@ -32,12 +34,16 @@ type TransportButtonProps = {
   label: string
   /**
    * Show the label beside the icon: from `md` (true), only from `xl` where the bar is crowded
-   * ('wide'), or never (false, for the universally known transport icons). Stand and Floor
-   * distances always show it unless false.
+   * ('wide'), at every width ('always'), or never (false, for the universally known transport
+   * icons). Stand and Floor distances always show it unless false.
    */
-  showLabel?: boolean | 'wide'
+  showLabel?: boolean | 'wide' | 'always'
   /** A quieter second word after the label, shown with it ("1 bar", "Your part loud"). */
   detail?: string | undefined
+  /** The setting's value, as a second line under the label ("1 bar", "On", "Your mix"). */
+  value?: string | undefined
+  /** No icon where the row is narrow (a phone): the words alone. */
+  iconless?: boolean
   /** The key (or keys) that do the same; named in the tooltip and to assistive tech. */
   shortcut?: string | string[] | undefined
   /**
@@ -53,8 +59,11 @@ type TransportButtonProps = {
   disabled?: boolean
   /** Why it can't be used yet, added to the name and tooltip while disabled. */
   unavailableLabel?: string | undefined
+  /** What a press does now, for the tooltip of a control whose name is a noun ("Turn the click
+   * on"); the name stays the accessible name. */
+  tooltip?: string | undefined
   onClick?: React.MouseEventHandler<HTMLButtonElement>
-  className?: string
+  className?: string | undefined
 }
 
 function TransportButton({
@@ -62,6 +71,8 @@ function TransportButton({
   label,
   showLabel = true,
   detail,
+  value,
+  iconless = false,
   shortcut,
   tone = 'neutral',
   pressed,
@@ -69,26 +80,58 @@ function TransportButton({
   active = false,
   disabled = false,
   unavailableLabel,
+  tooltip,
   onClick,
   className,
 }: TransportButtonProps) {
   const keys = shortcut === undefined ? [] : Array.isArray(shortcut) ? shortcut : [shortcut]
   const name = disabled && unavailableLabel ? `${label}, ${unavailableLabel}` : label
-  const shown = cn(
-    'hidden in-data-[distance=floor]:inline in-data-[distance=stand]:inline',
-    showLabel === 'wide' ? 'xl:inline' : 'md:inline',
-  )
+  const shown =
+    showLabel === 'always'
+      ? ''
+      : cn(
+          'hidden in-data-[distance=floor]:inline in-data-[distance=stand]:inline',
+          showLabel === 'wide' ? 'xl:inline' : 'md:inline',
+        )
   // The name is a visually hidden span, not aria-label: the printed label and detail are
   // decoration beside it, so the name and what is seen never disagree (WCAG 2.5.3).
   const content = (
     <>
-      <span className="sr-only">{name}</span>
-      {icon}
-      {showLabel && tone !== 'primary' && (
-        <span aria-hidden data-slot="transport-label" className={cn(shown, 'text-read-label')}>
-          {label}
-          {detail && <span className="ml-1.5 font-normal text-faint-foreground">{detail}</span>}
+      <span className="sr-only">
+        {name}
+        {value ? `: ${value}` : ''}
+      </span>
+      {!iconless && icon}
+      {showLabel && tone !== 'primary' && value !== undefined ? (
+        <span
+          aria-hidden
+          data-slot="transport-label"
+          className={cn(
+            showLabel === 'always'
+              ? 'flex'
+              : cn(
+                  'hidden in-data-[distance=floor]:flex in-data-[distance=stand]:flex',
+                  showLabel === 'wide' ? 'xl:flex' : 'md:flex',
+                ),
+            'flex-col items-start text-left leading-tight',
+          )}
+        >
+          <span className="block text-label-sm text-current">{label}</span>
+          <span
+            data-slot="transport-value"
+            className="block text-caption text-muted-foreground tabular-nums group-data-pressed/transport:text-foreground"
+          >
+            {value}
+          </span>
         </span>
+      ) : (
+        showLabel &&
+        tone !== 'primary' && (
+          <span aria-hidden data-slot="transport-label" className={cn(shown, 'text-read-label')}>
+            {label}
+            {detail && <span className="ml-1.5 font-normal text-faint-foreground">{detail}</span>}
+          </span>
+        )
       )}
     </>
   )
@@ -114,7 +157,7 @@ function TransportButton({
       </TogglePrimitive>
     )
   return (
-    <WithTooltip label={name} shortcut={shortcut}>
+    <WithTooltip label={disabled ? name : (tooltip ?? name)} shortcut={shortcut}>
       {control}
     </WithTooltip>
   )

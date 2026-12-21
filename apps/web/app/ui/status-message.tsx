@@ -35,8 +35,13 @@ function InlineError({
   title,
   description,
   actions,
+  ink = false,
   className,
-}: Partial<Pick<StatusMessageProps, 'tone'>> & Omit<StatusMessageProps, 'tone'>) {
+}: Partial<Pick<StatusMessageProps, 'tone'>> &
+  Omit<StatusMessageProps, 'tone'> & {
+    /** The glyph in ink, for a screen whose one hue is spoken for (Practice: unsure's blue). */
+    ink?: boolean
+  }) {
   const style = TONES[tone]
   return (
     <div
@@ -45,7 +50,12 @@ function InlineError({
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn('flex gap-3 py-2', className)}
     >
-      <span className={cn('mt-0.5 shrink-0 [&_svg]:size-5 [&_.lucide]:stroke-[1.8]', style.text)}>
+      <span
+        className={cn(
+          'mt-0.5 shrink-0 [&_svg]:size-5 [&_.lucide]:stroke-[1.8]',
+          ink ? 'text-foreground' : style.text,
+        )}
+      >
         {style.icon}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">

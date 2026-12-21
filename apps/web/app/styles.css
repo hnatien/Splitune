@@ -332,17 +332,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   }
 }
 
-/* A loop that has just been made: a wash of ink drains out of its capsule. It is a control the
-   moment it exists, so it is never faded, moved or resized on the way in. */
-.loop-set {
-  animation: loop-set var(--duration-slower) var(--ease-standard) backwards;
-}
-@keyframes loop-set {
-  from {
-    background-color: var(--pressed);
-  }
-}
-
 /* A view (Tab, Notes, Chords) arrives through a short fade, never a slide: the paper is the same
    paper. */
 .view-enter {
@@ -351,17 +340,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
 @keyframes view-enter {
   from {
     opacity: 0;
-  }
-}
-
-/* The tools panel comes from the edge it is docked to. */
-.panel-enter {
-  animation: panel-enter var(--duration-slow) var(--ease-enter) backwards;
-}
-@keyframes panel-enter {
-  from {
-    opacity: 0;
-    transform: translateX(1.5rem);
   }
 }
 
@@ -376,7 +354,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
 }
 [data-quiet] [data-recede] {
   opacity: 0;
-  transition-duration: calc(var(--duration-slower) * 2);
 }
 [data-quiet]
   [data-recede]:is(:hover, :focus-within, [aria-expanded="true"], :has([aria-expanded="true"])) {

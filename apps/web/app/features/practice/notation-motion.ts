@@ -26,20 +26,23 @@ export function useLoopLabel(): string | undefined {
   const { player, ladder } = usePractice()
   const loop = player.loop
   if (!loop) return undefined
+  const pass = String(ladder ? ladder.pass : player.pass)
+  const speed = formatPercent(ladder ? ladder.speedPct : player.speedPct)
+  // A loop of one bar is "bar 25", never "bars 25–25".
+  if (loop.startBar === loop.endBar) {
+    const bar = String(loop.startBar + 1)
+    if (ladder) {
+      return m['practice.loop_bracket_ladder_one']({ bar, pass, of: String(ladder.of), speed })
+    }
+    return player.pass > 0
+      ? m['practice.loop_bracket_one']({ bar, pass, speed })
+      : m['practice.loop_badge_one']({ bar })
+  }
   const bars = `${loop.startBar + 1}–${loop.endBar + 1}`
   if (ladder) {
-    return m['practice.loop_bracket_ladder']({
-      bars,
-      pass: String(ladder.pass),
-      of: String(ladder.of),
-      speed: formatPercent(ladder.speedPct),
-    })
+    return m['practice.loop_bracket_ladder']({ bars, pass, of: String(ladder.of), speed })
   }
   return player.pass > 0
-    ? m['practice.loop_bracket']({
-        bars,
-        pass: String(player.pass),
-        speed: formatPercent(player.speedPct),
-      })
+    ? m['practice.loop_bracket']({ bars, pass, speed })
     : m['practice.loop_badge']({ bars })
 }

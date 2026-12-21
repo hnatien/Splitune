@@ -1,36 +1,34 @@
-import { Link } from '@tanstack/react-router'
-import { KeyboardIcon, PencilRulerIcon, SearchIcon, SettingsIcon, VideoIcon } from 'lucide-react'
-import type * as React from 'react'
+import { KeyboardIcon, PencilIcon, VideoIcon } from 'lucide-react'
 import { m } from '@/lib/i18n'
-import { Button, buttonVariants } from '@/ui/button'
+import { Button } from '@/ui/button'
+import { Kbd } from '@/ui/kbd'
 import { PopoverContent } from '@/ui/popover-content'
-import { usePalette } from '../shell/palette-store'
-import { usePracticeUi } from './practice-store'
+import { enterFix, usePracticeUi } from './practice-store'
 import { useVideoUrl } from './video-url'
 
-// The ⋯ popover (27 §3.7.1, §3.7.2), quiet rows. Search is here on phones, where the top bar has
-// no room for its button.
+// The ⋯ popover (27 §3.7.1): Keyboard shortcuts, Video and Fix, at every width, and nothing else.
+// The part, the view, the level and Search have homes of their own (the bar, the phone's Part and
+// view sheet, the Aa popover, the shell's Search); pedal setup is Settings → Keyboard & pedal,
+// reached from the shortcuts overlay's "Set up a pedal". Video is listed only when the song has
+// one (a URL import's download).
 export function MorePanel({
-  desktop,
-  editor,
-  songId,
+  fix,
   onChosen,
-  children,
 }: {
-  /** Rows of the page's own that come first (a phone's part rows, 27 §3.7.7). */
-  children?: React.ReactNode
+  /** There is a transcription to fix. */
+  fix: boolean
   /** A row that opens something over the page was chosen: the popover gets out of its way. */
   onChosen: () => void
-  desktop: boolean
-  /** The desktop editor needs an account (not for a visitor's example song). */
-  editor: boolean
-  songId: string
 }) {
   const video = useVideoUrl()
   const videoOpen = usePracticeUi((s) => s.videoOpen)
   return (
-    <PopoverContent align="end" aria-label={m['practice.more']()} className="w-64 gap-1 p-2">
-      {children}
+    <PopoverContent
+      align="end"
+      aria-label={m['practice.more']()}
+      data-slot="more-panel"
+      className="w-64 gap-1 p-2"
+    >
       <Button
         variant="quiet"
         className="justify-start"
@@ -41,31 +39,11 @@ export function MorePanel({
         }}
       >
         <KeyboardIcon aria-hidden />
-        {m['practice.shortcuts']()}
+        <span className="flex-1 text-left">{m['practice.shortcuts']()}</span>
+        <Kbd aria-hidden className="pointer-coarse:hidden">
+          ?
+        </Kbd>
       </Button>
-      {desktop && editor && (
-        <Link
-          to="/songs/$songId/edit"
-          params={{ songId }}
-          className={buttonVariants({ variant: 'quiet', className: 'justify-start' })}
-        >
-          <PencilRulerIcon aria-hidden />
-          {m['practice.open_editor']()}
-        </Link>
-      )}
-      {!desktop && editor && (
-        <Button
-          variant="quiet"
-          className="justify-start sm:hidden"
-          onClick={() => {
-            onChosen()
-            usePalette.getState().setOpen(true)
-          }}
-        >
-          <SearchIcon aria-hidden />
-          {m['nav.search_short']()}
-        </Button>
-      )}
       {video.data && (
         <Button
           variant={videoOpen ? 'selected' : 'quiet'}
@@ -74,16 +52,26 @@ export function MorePanel({
           onClick={() => usePracticeUi.setState({ videoOpen: !videoOpen })}
         >
           <VideoIcon aria-hidden />
-          {m['practice.video']()}
+          <span className="flex-1 text-left">{m['practice.video']()}</span>
         </Button>
       )}
-      <Link
-        to="/settings/keyboard"
-        className={buttonVariants({ variant: 'quiet', className: 'justify-start' })}
-      >
-        <SettingsIcon aria-hidden />
-        {m['nav.keyboard']()}
-      </Link>
+      {fix && (
+        <Button
+          variant="quiet"
+          className="justify-start"
+          aria-keyshortcuts="E"
+          onClick={() => {
+            onChosen()
+            enterFix()
+          }}
+        >
+          <PencilIcon aria-hidden />
+          <span className="flex-1 text-left">{m['fix.enter_hint']()}</span>
+          <Kbd aria-hidden className="pointer-coarse:hidden">
+            E
+          </Kbd>
+        </Button>
+      )}
     </PopoverContent>
   )
 }

@@ -364,6 +364,45 @@ export const FIX_NOTES_MANY = partNotes(
   ]),
 )
 
+// Bar 4 is a run of sixteenths high on the neck with double stops: 22 notes in 16 columns, too
+// many for any row of a 375 px phone at the smallest digits (26 §6.3). One of them is unsure, so
+// Fix mode opens on it. The other bars hold four quarter notes.
+export const CROWDED_BAR = partNotes(
+  'guitar',
+  Array.from({ length: 8 }, (_, bar) => bar).flatMap((bar): Part[] =>
+    bar === 3
+      ? Array.from(
+          { length: 16 },
+          (_, step): Part => [
+            bar,
+            step / 4,
+            0.25,
+            step % 3 === 0 ? [71 + (step % 4), 76 + (step % 5)] : [76 + (step % 5)],
+            step === 5 ? 0.2 : 0.92,
+          ],
+        )
+      : Array.from({ length: 4 }, (_, beat): Part => [bar, beat, 1, [57 + beat * 2]]),
+  ),
+)
+
+/** Fret digits alphaTab drew that run into a neighbour on their string: "12 over 14" pairs. Bar
+ * numbers (printed with two trailing spaces) are not fret digits. */
+export function touchingDigits(score: Element): string[] {
+  const digits = [...score.querySelectorAll('text')]
+    .filter((t) => /^\d+$/.test(t.textContent ?? ''))
+    .map((t) => ({ text: t.textContent ?? '', box: t.getBoundingClientRect() }))
+    .filter(({ box }) => box.width > 0)
+  const touching: string[] = []
+  for (const [i, a] of digits.entries()) {
+    for (const b of digits.slice(i + 1)) {
+      const sameString = Math.abs(a.box.top + a.box.height / 2 - (b.box.top + b.box.height / 2)) < 3
+      const overlap = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+      if (sameString && overlap > 0) touching.push(`${a.text} over ${b.text}`)
+    }
+  }
+  return touching
+}
+
 export const BASS_LINE = partNotes(
   'bass',
   [33, 33, 29, 29, 36, 36, 31, 31].flatMap((root, bar): Part[] => [

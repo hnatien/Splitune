@@ -104,12 +104,10 @@ async function main() {
       throw new Error('audio could not load')
     }
     await play.click()
-    const badge = page.getByRole('button', { name: /^Loop · bars \d+–\d+/ })
-    await until(
-      async () => /pass 1/.test((await badge.textContent().catch(() => '')) ?? ''),
-      60_000,
-    )
-    result.loop = (await badge.textContent()).trim()
+    // After the first pass the transport asks how it went (27 §3.7.4), as helpers' passQuestion.
+    const question = page.getByRole('group', { name: /^Pass 1 at \d+\s%/ })
+    await until(() => question.isVisible().catch(() => false), 60_000)
+    result.loop = (await question.locator('legend').textContent()).trim()
   } catch (error) {
     result.failure = String(error?.message ?? error).split('\n')[0]
     result.url = page.url()

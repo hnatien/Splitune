@@ -13,6 +13,7 @@ import { isInAppBrowser } from '@/lib/capabilities'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
 import { useOnline } from '@/lib/use-online'
+import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { Banner } from '@/ui/status-message'
 
@@ -22,7 +23,14 @@ const INSTALL_HINT_KEY = 'splitune.install-hint'
 // is ready" is held back while audio plays, so a reload never cuts into practice. Each is one
 // quiet line, never a tinted bar. The UA is read only for the in-app banner (24 §4), after
 // hydration so server and client markup match.
-export function SystemBanners({ installHint = false }: { installHint?: boolean }) {
+export function SystemBanners({
+  installHint = false,
+  fill = false,
+}: {
+  installHint?: boolean
+  /** A full-bleed screen (Practice): the banners take its gutters, not the page's column. */
+  fill?: boolean
+}) {
   const online = useOnline()
   const [inApp, setInApp] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -50,7 +58,10 @@ export function SystemBanners({ installHint = false }: { installHint?: boolean }
   return (
     <div
       data-slot="system-banners"
-      className="mx-auto flex w-full max-w-page flex-col px-4 empty:hidden sm:px-6 lg:px-8"
+      className={cn(
+        'flex w-full flex-col empty:hidden',
+        fill ? 'px-3 sm:px-4' : 'mx-auto max-w-page px-4 sm:px-6 lg:px-8',
+      )}
     >
       {!online && (
         <Banner tone="warning" icon={<CloudOffIcon aria-hidden />} title={m['system.offline']()} />

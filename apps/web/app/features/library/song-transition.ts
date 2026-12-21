@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react'
 type Place = { pathname: string } | undefined
 
 const PRACTICE = /^\/songs\/([^/]+)\/practice\/?$/
+const FIX = /^\/songs\/([^/]+)\/edit\/?$/
 
 /** The song the learner has just come back from: its entry takes the transition's names. */
 let returning: string | null = null
@@ -24,6 +25,12 @@ export function navigationTypes({
   // Filtering and sorting move the songs themselves once the new list is in (useGlide).
   if (from === '/library' && to === '/library') return false
   if (from === '/library' && PRACTICE.test(to)) return ['song-open']
+  // Practice and its Fix page (12 §4) have none: going back lands on Practice's cached match, which
+  // the router shows and then commits again, and the second transition would cut the first off.
+  if (from && ((PRACTICE.test(from) && FIX.test(to)) || (FIX.test(from) && PRACTICE.test(to)))) {
+    returning = null
+    return false
+  }
   const left = from?.match(PRACTICE)?.[1]
   returning = to === '/library' && left ? left : null
   return returning ? ['song-close'] : []

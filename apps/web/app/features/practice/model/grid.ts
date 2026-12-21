@@ -85,3 +85,13 @@ export function barAt(grid: PracticeGrid, seconds: number): number {
   const { bar } = grid.positionAt(seconds)
   return Math.min(grid.lastBar, Math.max(grid.firstBar, bar))
 }
+
+/**
+ * The notation's time axis for a score whose bar 0 is grid bar `firstBar` (music-core's
+ * alphaTexFirstBar). That is not always the grid's first bar: a pickup with nothing in it is left
+ * out, and notes before the first detected beat get an extrapolated bar. Counting from the grid's
+ * put every printed number, ring and sync point one bar off the cards and the loop (27 §3.7.1).
+ */
+export function scoreTimes(grid: PracticeGrid, firstBar: number): BarTimes {
+  return firstBar === grid.times.firstBar ? grid.times : { firstBar, beatsOf: grid.beatsOf }
+}

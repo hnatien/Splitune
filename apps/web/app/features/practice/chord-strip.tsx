@@ -14,9 +14,7 @@ import { usePracticeUi } from './practice-store'
 const ChordShape = lazy(() =>
   import('./chord-shape').then((module) => ({ default: module.ChordShape })),
 )
-const ScoreTools = lazy(() =>
-  import('./score-tools').then((module) => ({ default: module.ScoreTools })),
-)
+const SHAPE_BOX = 'aspect-[60/72] h-[calc(var(--read-chord-current)*1.3)] shrink-0 text-ink'
 const PianoStrip = lazy(() =>
   import('./piano-strip').then((module) => ({ default: module.PianoStrip })),
 )
@@ -50,7 +48,7 @@ export function ChordStrip({
 }) {
   const { view, audio, layers, data, options } = usePractice()
   // Phones in portrait show the glance view instead, so the desktop default stands for the rest.
-  const { shown, scoreTools, pianoOptions } = useScreen('desktop')
+  const { shown, pianoOptions } = useScreen('desktop')
   const melody = layers.melody && shown === 'tab'
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const chords = view?.chords ?? []
@@ -145,9 +143,11 @@ export function ChordStrip({
                 />
               </span>
               {!compact && data.instrument === 'guitar' && (
-                <Suspense fallback={null}>
+                // The diagram's box is held while its code loads, so the row never grows under the
+                // learner's eye when Notes opens.
+                <Suspense fallback={<span aria-hidden className={SHAPE_BOX} />}>
                   <ChordShape
-                    className="aspect-[60/72] h-[calc(var(--read-chord-current)*1.3)] shrink-0 text-ink"
+                    className={SHAPE_BOX}
                     label={current.label}
                     name={current.name}
                     capo={options.capo}
@@ -167,11 +167,6 @@ export function ChordStrip({
         </ol>
       ) : null}
       <span ref={ghosts} aria-hidden className="pointer-events-none absolute inset-0" />
-      {scoreTools && !compact && (
-        <Suspense fallback={null}>
-          <ScoreTools capo={scoreTools.capo} />
-        </Suspense>
-      )}
       {pianoOptions === 'hands' && !compact && (
         <Suspense fallback={null}>
           <span data-recede className="ml-auto flex shrink-0 items-center gap-2">

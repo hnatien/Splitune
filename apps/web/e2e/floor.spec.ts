@@ -75,7 +75,7 @@ for (const { engine, image, core } of ENGINES.filter((e) => !only || e.engine ==
     expect(Object.keys(result.appearances)).toEqual(['light', 'dark', 'stage'])
     expect(result.capabilities).toMatchObject({ audioWorklet: true, wasmSimd: true })
     expect(result.unsupportedPage).toBe(true)
-    if (aac) expect(result.loop).toMatch(/pass 1/)
+    if (aac) expect(result.loop).toMatch(/^Pass 1 at \d+\s%/)
     expect(result.errors).toEqual([])
   })
 }

@@ -86,13 +86,13 @@ The ink (step 12) is the only accent. It is body text and notation, the one fill
 | `--success`, `--success-surface` | ready, saved, clean | a check glyph and words |
 | `--destructive`, `--destructive-surface` | failed, delete | a cross or a warning glyph and words |
 | `--unsure`, `--unsure-surface` | a transcription the model doubts | a dashed outline and "?" |
-| `--edited` | a note or chord the learner changed | a 2 px underline |
+| `--edited` | a note or chord the learner changed: the ink, not a hue | a 2 px solid underline |
 
 Warnings and information are muted text with a glyph: they have no hue. Every surface and line is opaque; only the scrim behind a modal is translucent.
 
 ### 4.4 Categorical: stems, strings, hands
 
-Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`) and the full mix (`--stem-mix`, the ink), plus the two hands on the keyboard diagram. A stem's hue is a 4 px rule that always sits beside the stem's name. The six stay at least 12 ΔE2000 apart for normal vision and for simulated protanopia, deuteranopia and tritanopia in every appearance (`palette.test.ts`).
+Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`) and the full mix (`--stem-mix`, the ink), plus the two hands on the keyboard diagram. A stem's hue is a 4 px rule that always sits beside the stem's name, except on Practice's Mix rows, which are plain (the learner's part an ink rule, the others a hairline). The six stay at least 12 ΔE2000 apart for normal vision and for simulated protanopia, deuteranopia and tritanopia in every appearance (`palette.test.ts`). On the Notes views the instrument's own hue draws its notes: the guitar and bass lanes and fretboard (`--fret-guitar`, `--fret-bass`) and the vocal melody (`--melody-vocals`); the piano roll, its chips and the keyboard diagram mark the hands with `--key-left` and `--key-right`, each with its letter, so hue is never alone.
 
 ### 4.5 Usage rules
 
@@ -139,7 +139,7 @@ Shape first, hue last. Every digit and chord name is ink in every state.
 | Sure | none | `--ink` |
 | Probably | a 1.5 px dotted outline | `--conf-medium-edge` |
 | Unsure | a 1.5 px dashed outline and a "?" (12 px, 500) | `--conf-low-edge`, the only place the unsure hue appears |
-| Edited by the learner | a 2 px underline | `--edited` |
+| Edited by the learner | a 2 px solid underline (told from unsure by shape: a line, no outline and no "?") | `--edited` (the ink) |
 | Mostly unsure bar | one dashed outline and one "?" for the bar | `--unsure` |
 | Timing flagged | a dotted underline | `--ink` |
 
@@ -278,19 +278,21 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props a
 
 | Component | Rule |
 |---|---|
-| **Panel** | The one docked panel: `--panel`, a hairline towards the content, no shadow. In a Drawer it is the same content as a sheet. |
+| **Panel** | The one docked panel (the Fix page's inspector): `--panel`, a hairline towards the content, no shadow. In a Drawer it is the same content as a sheet. |
+| **Tool drawer** (`features/practice/inspector.tsx`, `Drawer` with `modal={false}`) | A non-modal drawer between the music and the transport, full width, on `--raised` with a top hairline and the dialog radius; it takes height from the music, never width, and never covers the transport. Tabs and × in its head; its content runs in columns from 1024 px. Keys and the pedal keep working inside it (`data-practice-keys`). No layer opens from it: a dialog it starts (Progress) takes its place and hands it back. |
 | **ListGroup, ListRow** | A quiet group head over hairline rows. A row is media, a title, one meta line and an aside (a Status, one action, a ⋯ menu). The row's link stretches to the whole row. The current row has a 2 px ink edge on its leading side. |
 | **Status** | A glyph and words; each state has its own glyph shape. Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
 | **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
-| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. Controls that belong together share one capsule with a hairline edge (the loop switch and its name, ink-edged while the loop is on; the speed steppers and readout). The pass prompt sits in the transport, never on the notation. |
-| **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles S and M, a fader and a readout in words. Presets are rows with a check. |
+| **Transport** (`TransportButton`, `SpeedControl`, `LoopBadge`, `PassControl`) | Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. Controls that belong together share one capsule with a hairline edge (the loop switch and its name, ink-edged while the loop is on; the speed steppers and readout; the loop lengths, captioned "Bars" inside the capsule). A control that holds a value shows it under its name (`TransportButton` `value`: `text-label-sm` over `text-caption`, the value in ink while pressed), and its accessible name joins the two ("Count-in: 1 bar"); `iconless` drops the glyph on phones, never the words. The pass prompt sits in the transport, never on the notation. |
+| **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles S and M, a fader with a hairline tick at 0 dB and a readout in words directly after it. A container query sets the row: from 32 rem one line (rule · name · fader · readout · M · S), M and S with a 36 px face in their 48 px target so the target never outweighs the fader; narrower, the fader and readout on a line of their own. Presets are one radio group: rows with a check (`layout="rows"`, narrow columns) or a row of pills with the chosen one's gloss under it (`layout="segments"`, with `customGloss` for a mix that matches none). |
+| **ConfidenceLegendPopover** `action` | An optional action at the panel's foot under a hairline (Practice: "Fix n unsure", outline, pencil). |
 | **WaveformTimeline** | The song map: section chips over the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. |
 | **ChordChip, ConfidenceLegend** | §5. |
 | **PedalHud** | One quiet line naming the source and the action, on `--raised`, outside the music. |
 | **StageList, WorkerStatus, EmptyState, Skeleton, Progress, Banner, InlineError** | §13. |
 
-The part switcher and the arrival screen (`27` §3.7.7, §3.7.3, §3.7.8; `features/practice`, `arrival-screen.tsx`) add no shared component and no token. The switcher is a `DropdownMenu` of radio items on a quiet `Button` (on phones `ChoiceRow`s in their list form inside the ⋯ `Popover`). The arrival screen's lanes are the stems' own colours (§4.4) on hairlines with the instrument's drawing and name beside each (never colour alone); the part picker's rows follow `ChoiceRow`'s selection around native radios; the `StageList` is behind "Show every step". Its motion is in `styles.css` ("A song arrives") on the §10 tokens.
+The part switcher and the arrival screen (`27` §3.7.7, §3.7.3, §3.7.8; `features/practice`, `arrival-screen.tsx`) add no shared component and no token. The switcher is a `DropdownMenu` of radio items on a quiet `Button` (on phones `ChoiceRow`s in their list form inside the Part and view sheet, a modal `Drawer`, over the `ViewSwitch`). The arrival screen's lanes are the stems' own colours (§4.4) on hairlines with the instrument's drawing and name beside each (never colour alone); the part picker's rows follow `ChoiceRow`'s selection around native radios; the `StageList` is behind "Show every step". Its motion is in `styles.css` ("A song arrives") on the §10 tokens.
 
 ### 12.3 State matrix (every interactive component, both themes, both contrast levels)
 

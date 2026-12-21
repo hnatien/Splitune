@@ -65,6 +65,8 @@ export function PracticeBanners() {
     setClosed((current) => new Set(current).add(key))
   }
   const failures = analysisFailures(data).filter(isFallback)
+  // What the song has but this visit couldn't fetch (27 §4): said once, with the way to ask again.
+  const unloaded = [data.beats, data.chords, data.notes].filter((query) => query.isError)
   const reason = recommended.reasons.find((r) => r in VIEW_REASON)
   // The part came out rough but the tab still shows: say so, with the chords one tap away.
   const roughPart =
@@ -150,6 +152,26 @@ export function PracticeBanners() {
         <Banner
           tone="warning"
           title={online ? m['practice.audio_failed']() : m['practice.not_offline']()}
+          // Offline, the next step is the connection (27 §5.6): say so, not only what is missing.
+          description={online ? undefined : m['practice.not_offline_hint']()}
+        />
+      )}
+      {unloaded.length > 0 && (
+        <Banner
+          tone="warning"
+          title={online ? m['practice.notation_failed']() : m['practice.notation_offline']()}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={unloaded.some((query) => query.isFetching)}
+              onClick={() => {
+                for (const query of unloaded) void query.refetch()
+              }}
+            >
+              {m['common.try_again']()}
+            </Button>
+          }
         />
       )}
       {screenTip && (

@@ -187,11 +187,8 @@ test('a capo change redraws within 300 ms on a tablet-sized screen with the CPU 
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
     timeout: 60_000,
   })
-  // The capo steppers are in the level and capo popover at the end of the key row (27 §3.7.1).
-  await page
-    .getByRole('button', { name: /^Level and capo/ })
-    .last()
-    .click()
+  // Under 1024 px the capo steppers are in the panel's Display tab, opened by Aa (27 §3.7.4).
+  await page.getByRole('button', { name: 'Display and reading' }).click()
   const samples: number[] = []
   for (const control of ['Capo up', 'Capo down', 'Capo up', 'Capo down', 'Capo up']) {
     // Cleared first: the next redraw sets it again (two redraws can take the same time).

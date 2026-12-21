@@ -5,7 +5,16 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { barText } from './bar-text'
 import type { PracticeLayout } from './layout'
-import { barsPerSystem, resolveScreen, type Screen } from './model/screen'
+import { scoreTimes } from './model/grid'
+import {
+  barsPerSystem,
+  busiestColumns,
+  denseColumns,
+  fitDigitPx,
+  fitsRow,
+  resolveScreen,
+  type Screen,
+} from './model/screen'
 import { chordsInBar, noteName } from './model/view-model'
 import { useLoopLabel, useNotationMotion } from './notation-motion'
 import { usePractice } from './practice-context'
@@ -18,9 +27,6 @@ const ChordSheet = lazy(() =>
 )
 const AlphaTabView = lazy(() =>
   import('@splitune/notation/view').then((view) => ({ default: view.AlphaTabView })),
-)
-const ScoreTools = lazy(() =>
-  import('./score-tools').then((module) => ({ default: module.ScoreTools })),
 )
 // What the empty paper says (a failed run, a song without its file) loads only then.
 const AnalysisNotice = lazy(() =>
@@ -156,15 +162,14 @@ function TabView({
       tabViews.current -= 1
     }
   }, [tabViews])
-  const { scoreTools } = useScreen('desktop')
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const motion = useNotationMotion()
   const loopLabel = useLoopLabel()
   const selection = usePracticeUi((s) => s.selection)
-  // Fix mode washes the selected bars without the loop's badge, and has its own key line.
+  // Fix mode washes the selected bars without the loop's badge.
   const fixing = usePracticeUi((s) => s.fixing)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
-  const theme = useScoreTheme(host)
+  const read = useScoreTheme(host)
   const pane = useSize(host)
   const paneWidth = pane.width
   const ref = useRef<AlphaTabViewHandle>(null)
@@ -204,10 +209,51 @@ function TabView({
   // what is measured, and a reveal that came before them found none and was never asked again.
   const editingBar = usePracticeUi((s) => s.editor?.bar)
   const [placed, setPlaced] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `placed` and the pane's size say when the bar may have moved
+  // Entering Fix narrows the stage, so alphaTab lays the score out anew and the old scroll offset
+  // points at other bars until it has. The score is held back meanwhile and fades in once the bar
+  // is revealed, rather than showing the wrong bars and cutting (motion review, Fix entry).
+  // Derived in render, so the commit that enters Fix already holds the score back.
+  const [settledFor, setSettledFor] = useState(interaction)
+  const [shownFor, setShownFor] = useState(interaction)
+  if (shownFor !== interaction) {
+    setShownFor(interaction)
+    if (interaction !== 'notes') setSettledFor(interaction)
+  }
+  const settling = settledFor !== interaction
+  // Never held back for long: a score that does not redraw is shown within a second.
   useEffect(() => {
-    if (host && editingBar !== undefined) revealBar(host, editingBar, motion.smoothScroll)
-  }, [host, editingBar, placed, pane.width, pane.height, motion.smoothScroll])
+    if (!settling) return
+    const done = window.setTimeout(() => setSettledFor(interaction), 1000)
+    return () => window.clearTimeout(done)
+  }, [settling, interaction])
+  // Before paint, and only once the score is drawn for the pane it is in.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `placed`, the pane's size and the selected note say when what to show may have moved
+  useLayoutEffect(() => {
+    if (!host || !idle || editingBar === undefined) return
+    if (!settling) {
+      revealBar(host, editingBar, motion.smoothScroll)
+      return
+    }
+    // A redraw the new pane starts is only known an effect later: wait two frames, and show the
+    // score only if none began (one that did re-runs this when it is drawn).
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        revealBar(host, editingBar, false)
+        setSettledFor(interaction)
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [
+    host,
+    idle,
+    editingBar,
+    selectedNoteId,
+    placed,
+    pane.width,
+    pane.height,
+    motion.smoothScroll,
+    settling,
+  ])
 
   // Re-render timing after an edit or a capo/level change (12 §10: ≤150 / ≤300 ms).
   const onRendered = (renderMs: number) => {
@@ -223,10 +269,30 @@ function TabView({
   // What makes the score draw again (the view's own list): it is busy from then until it says it
   // has drawn.
   const tex = tab?.alphaTex
-  const times = grid?.times
-  const bars = theme ? barsPerSystem(paneWidth, theme.tabPx) : 0
+  const firstBar = tab?.firstBar
+  const times = useMemo(
+    () => (grid && firstBar !== undefined ? scoreTimes(grid, firstBar) : undefined),
+    [grid, firstBar],
+  )
+  const noteMap = tab?.noteMap
+  const columns = useMemo(() => (noteMap ? denseColumns(noteMap) : 0), [noteMap])
+  // A busy bar too wide for the pane gets smaller digits rather than digits that run together,
+  // down to the distance's floor (26 §6.3). `read` changes with the distance, so this follows it.
+  const distance = host?.closest('[data-distance]')?.getAttribute('data-distance')
+  // In Fix the music is the picker (brief §7): a busy bar fits down to the desk's floor, so every
+  // note can be told apart and tapped, at any reading distance.
+  const floorPx = interaction === 'bars' && (distance === 'stand' || distance === 'floor') ? 36 : 18
+  // A bar too busy for any row even at the floor puts the tab on one line, at the reading size.
+  const busiest = useMemo(() => (noteMap ? busiestColumns(noteMap) : 0), [noteMap])
+  const line = paneWidth > 0 && !fitsRow(paneWidth, busiest, floorPx)
+  const digitPx = read && (line ? read.tabPx : fitDigitPx(paneWidth, read.tabPx, columns, floorPx))
+  const theme = useMemo(
+    () => (read && digitPx && digitPx !== read.tabPx ? { ...read, tabPx: digitPx } : read),
+    [read, digitPx],
+  )
+  const bars = theme ? barsPerSystem(paneWidth, theme.tabPx, columns) : 0
   // biome-ignore lint/correctness/useExhaustiveDependencies: each of these starts a drawing
-  useEffect(() => setIdle(false), [tex, marks, times, theme, motion.layout, bars])
+  useEffect(() => setIdle(false), [tex, marks, times, theme, motion.layout, bars, line])
 
   if (!tab || !grid || !view || !theme || !marks || paneWidth === 0) {
     return (
@@ -237,7 +303,14 @@ function TabView({
     <div
       ref={setHost}
       data-slot="notation"
-      className={cn('relative flex min-h-0 flex-1 flex-col', className)}
+      data-columns={columns}
+      data-bars-per-row={bars}
+      data-settling={settling || undefined}
+      className={cn(
+        // Hidden at once, faded in only: the old layout never shows on the way out.
+        'relative flex min-h-0 flex-1 flex-col not-data-settling:*:motion-safe:transition-opacity not-data-settling:*:motion-safe:duration-(--duration-fast) data-settling:*:opacity-0 data-settling:*:transition-none',
+        className,
+      )}
     >
       <Suspense fallback={<div className="min-h-0 flex-1 bg-paper" aria-busy="true" />}>
         <AlphaTabView
@@ -247,10 +320,11 @@ function TabView({
           noteMap={tab.noteMap}
           marks={marks}
           markers={view.markers}
-          times={grid.times}
+          times={times ?? grid.times}
           theme={theme}
           layout={motion.layout}
           barsPerRow={bars}
+          line={line}
           playhead={motion.playhead}
           stepped={motion.stepped}
           shakyBars={view.unsureBars}
@@ -285,13 +359,10 @@ function TabView({
           smoothScroll={motion.smoothScroll}
         />
       </Suspense>
-      {!fixing && <KeyRow marks={showUncertainty} capo={scoreTools?.capo} />}
     </div>
   )
 }
 
-// The key row under the score (27 §3.7.1), in a row of its own so it never hides a note. Phones
-// keep the level and capo only, so the notation keeps the height.
 /** The element's size as it changes (0 × 0 until it is measured). */
 function useSize(element: HTMLElement | null): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -311,57 +382,33 @@ function useSize(element: HTMLElement | null): { width: number; height: number }
   return size
 }
 
-/** Scrolls the score, and only the score, by the least that brings `bar` whole into its view. */
+/** Scrolls the score, and only the score, by the least that brings `bar` whole into its view (or,
+ * when the bar is wider than the view, its selected note). */
 function revealBar(host: HTMLElement, bar: number, smooth: boolean) {
   const scroller = host.querySelector<HTMLElement>('[data-slot=alphatab-view]')
   const target = scroller?.querySelector<HTMLElement>(`[data-slot=bar-target][data-bar="${bar}"]`)
   if (!scroller || !target) return
   const view = scroller.getBoundingClientRect()
-  const box = target.getBoundingClientRect()
+  // A bar wider than the view (a busy bar on one line, 26 §6.3) shows its selected note instead.
+  const span = target.getBoundingClientRect()
+  const note =
+    span.width > view.width
+      ? scroller.querySelector<HTMLElement>('[data-slot=note-target][aria-pressed=true]')
+      : null
+  const box = note?.getBoundingClientRect() ?? span
   const least = (start: number, end: number, from: number, to: number) =>
     start < from ? start - from : end > to ? Math.min(end - to, start - from) : 0
   const top = least(box.top, box.bottom, view.top, view.bottom)
-  const left = least(box.left, box.right, view.left, view.right)
+  // A note out of sight is set a third of the way in, as the playhead is, so the notes that lead
+  // to it show too; one already in sight stays where it is.
+  const inSight = note && box.left >= view.left && box.right <= view.right
+  const left = note
+    ? inSight
+      ? 0
+      : box.left - view.left - view.width / 3
+    : least(box.left, box.right, view.left, view.right)
   if (top !== 0 || left !== 0)
-    scroller.scrollBy({ top, left, behavior: smooth ? 'smooth' : 'auto' })
-}
-
-function KeyRow({ marks, capo }: { marks: boolean; capo?: boolean | undefined }) {
-  const sample =
-    'inline-grid min-w-5 place-items-center rounded-media px-0.5 font-reading-mono leading-5 font-medium text-ink'
-  return (
-    <div
-      data-slot="key-row"
-      className="flex min-h-9 shrink-0 items-center gap-4 bg-paper px-3 text-caption text-muted-foreground sm:px-4"
-    >
-      {marks && (
-        <div aria-hidden data-slot="marks-key" className="flex items-center gap-4 max-sm:hidden">
-          <span className="inline-flex items-center gap-1.5">
-            <span className={cn(sample, 'border-[1.5px] border-dashed border-conf-low-edge')}>
-              3
-            </span>
-            {m['practice.unsure_key']()}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className={cn(sample, 'border-[1.5px] border-dotted border-conf-medium-edge')}>
-              5
-            </span>
-            {m['practice.probably_key']()}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className={cn(sample, 'bg-primary text-primary-foreground')}>0</span>
-            {m['practice.sounding_key']()}
-          </span>
-        </div>
-      )}
-      <p data-recede className="ml-auto pointer-coarse:hidden max-lg:hidden">
-        {m['practice.loop_hint']()}
-      </p>
-      {capo !== undefined && (
-        <Suspense fallback={null}>
-          <ScoreTools capo={capo} />
-        </Suspense>
-      )}
-    </div>
-  )
+    // A note is brought into view at once: a slide would still be under way when the view checks
+    // that the playing bar is in sight, and it would turn back to the bar's start.
+    scroller.scrollBy({ top, left, behavior: smooth && !note ? 'smooth' : 'auto' })
 }

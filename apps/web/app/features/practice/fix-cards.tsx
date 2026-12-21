@@ -10,7 +10,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import type * as React from 'react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -36,6 +36,7 @@ import {
   splitChord,
 } from './model/edits'
 import { oneIn, wrongOneIn } from './model/frequency'
+import { ignoredTarget } from './model/keymap'
 import { noteEvents } from './model/synth-schedule'
 import { type ChordModel, chordsInBar, type NoteModel, spelledNote } from './model/view-model'
 import { usePractice } from './practice-context'
@@ -94,10 +95,25 @@ export function SpotHeader({
   total: number
   onStep: (direction: 1 | -1) => void
 }) {
+  // The sheet opens before Fix's body has loaded, so its first focus falls on ×, which Enter
+  // would take as "close": the heading takes it as soon as it exists (finish review, Fix).
+  const heading = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => {
+    const own = heading.current?.closest('[data-slot=inspector]')
+    const active = document.activeElement
+    if (own && active && own.contains(active) && !active.closest('[data-slot=inspector-body]'))
+      heading.current?.focus({ preventScroll: true })
+  }, [])
   return (
     <div className="flex items-center gap-2" data-slot="fix-queue">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h3 className="text-title text-pretty tabular-nums">{title}</h3>
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          className="rounded-field text-title text-pretty tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {title}
+        </h3>
         {total > 0 && (
           <div
             role="progressbar"
@@ -609,6 +625,8 @@ export function NoteCard({
       ? m['fix.pickup_notes']()
       : m['fix.bar_notes']({ bar: barsLabel(bar, last) })
   const confirmable = (note && note.confidence !== 'high') || shaky
+  const noteOneIn =
+    note && note.confidence !== 'high' && effective ? wrongOneIn(effective.confidence) : null
 
   const place = (to: { string: number; fret: number }) => {
     if (!effective || !placed) return
@@ -646,24 +664,62 @@ export function NoteCard({
           {m['fix.shaky_bar']({ n: String(shakyN) })}
         </p>
       )}
-      <ul aria-label={m['fix.notes_in_bar']()} className="m-0 flex list-none flex-wrap gap-1 p-0">
-        {notes.map((n) => (
-          <li key={n.id}>
-            <Chip
-              selected={n.id === note?.id}
-              confidence={n.confidence}
-              aria-label={
-                n.confidence === 'low'
-                  ? `${noteText(n, names)}, ${m['practice.unsure']()}`
-                  : noteText(n, names)
+      {note && (
+        <p data-slot="selected-note" className="text-body tabular-nums">
+          {noteText(note, names)}
+          {note.confidence === 'low' && (
+            <span className="text-muted-foreground"> · {m['practice.unsure']()}</span>
+          )}
+        </p>
+      )}
+      {noteOneIn !== null && (
+        <p className="text-body-sm text-muted-foreground">
+          {m['fix.note_guess']({ n: String(noteOneIn) })}
+        </p>
+      )}
+      {/* The decision first (brief §7.2): what is unsure, the other way to play it, It's right;
+          then the bar's notes and the tools that change the note. */}
+      {(note || shaky) && (
+        <div className="flex flex-wrap gap-2">
+          {confirmable && (
+            <Button
+              size="practice"
+              variant="outline"
+              {...accept(active)}
+              data-fix-focus=""
+              onClick={() =>
+                note
+                  ? edit(markCorrect('notes', note.id), m['fix.detail_bar']({ bar: at }))
+                  : editAll(
+                      unsureInBar.map((n) => markCorrect('notes', n.id)),
+                      m['fix.detail_bar']({ bar: at }),
+                    )
               }
-              onClick={() => onSelect({ noteId: n.id })}
             >
-              {noteText(n, names)}
-            </Chip>
-          </li>
-        ))}
-      </ul>
+              <CheckIcon aria-hidden />
+              {m['fix.its_right']()}
+            </Button>
+          )}
+          {note && effective && (
+            <>
+              <Button
+                size="practice"
+                variant="quiet"
+                onClick={() => edit(reportWrong('notes', note.id))}
+              >
+                <FlagIcon aria-hidden />
+                {m['editor.report_wrong']()}
+              </Button>
+              <DeleteNote
+                onDelete={() => {
+                  edit(deleteNote(effective), m['fix.detail_bar']({ bar: at }))
+                  onSelect({ noteId: undefined })
+                }}
+              />
+            </>
+          )}
+        </div>
+      )}
       {note && placed && (event?.alt_fingerings?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-x-1">
           <span className="pr-1 text-body-sm text-muted-foreground">{m['fix.or_play_as']()}</span>
@@ -677,6 +733,35 @@ export function NoteCard({
           ))}
         </div>
       )}
+      {/* Closed by default (brief §7): the music is the picker; the list is for the keyboard and
+          screen readers. */}
+      <details className="group/notes flex flex-col">
+        <summary className="flex min-h-target-practice cursor-pointer list-none items-center gap-2 rounded-field text-label-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronRightIcon
+            aria-hidden
+            className="size-4 transition-transform duration-(--duration-fast) group-open/notes:rotate-90"
+          />
+          {m['fix.all_notes']({ count: String(notes.length) })}
+        </summary>
+        <ul aria-label={m['fix.notes_in_bar']()} className="m-0 flex list-none flex-wrap gap-1 p-0">
+          {notes.map((n) => (
+            <li key={n.id}>
+              <Chip
+                selected={n.id === note?.id}
+                confidence={n.confidence}
+                aria-label={
+                  n.confidence === 'low'
+                    ? `${noteText(n, names)}, ${m['practice.unsure']()}`
+                    : noteText(n, names)
+                }
+                onClick={() => onSelect({ noteId: n.id })}
+              >
+                {noteText(n, names)}
+              </Chip>
+            </li>
+          ))}
+        </ul>
+      </details>
       {note && effective && placed && (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -720,54 +805,39 @@ export function NoteCard({
           </div>
         </>
       )}
-      {(note || shaky) && (
-        <div className="flex flex-wrap gap-2">
-          {confirmable && (
-            <Button
-              size="practice"
-              variant="outline"
-              {...accept(active)}
-              data-fix-focus=""
-              onClick={() =>
-                note
-                  ? edit(markCorrect('notes', note.id), m['fix.detail_bar']({ bar: at }))
-                  : editAll(
-                      unsureInBar.map((n) => markCorrect('notes', n.id)),
-                      m['fix.detail_bar']({ bar: at }),
-                    )
-              }
-            >
-              <CheckIcon aria-hidden />
-              {m['fix.its_right']()}
-            </Button>
-          )}
-          {note && effective && (
-            <>
-              <Button
-                size="practice"
-                variant="quiet"
-                onClick={() => edit(reportWrong('notes', note.id))}
-              >
-                <FlagIcon aria-hidden />
-                {m['editor.report_wrong']()}
-              </Button>
-              <Button
-                size="practice"
-                variant="destructive"
-                className="ml-auto"
-                onClick={() => {
-                  edit(deleteNote(effective), m['fix.detail_bar']({ bar: at }))
-                  onSelect({ noteId: undefined })
-                }}
-              >
-                <Trash2Icon aria-hidden />
-                {m['editor.delete_note']()}
-              </Button>
-            </>
-          )}
-        </div>
-      )}
     </PanelSection>
+  )
+}
+
+/** Delete note, and its key (Delete or Backspace) while the note is selected and no field has
+ * the key (27 §3.7.4): the selection is what the key acts on, as in any editor. */
+function DeleteNote({ onDelete }: { onDelete: () => void }) {
+  const latest = useRef(onDelete)
+  latest.current = onDelete
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey) return
+      if (ignoredTarget(event)) return
+      event.preventDefault()
+      latest.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  // Outline, not red: Practice's one hue is unsure's blue (26 §4), and Undo brings the note back.
+  return (
+    <Button
+      size="practice"
+      variant="outline"
+      className="ml-auto"
+      aria-keyshortcuts="Delete Backspace"
+      shortcut={m['fix.key_delete']()}
+      onClick={onDelete}
+    >
+      <Trash2Icon aria-hidden />
+      {m['editor.delete_note']()}
+    </Button>
   )
 }
 

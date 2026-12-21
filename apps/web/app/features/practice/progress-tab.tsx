@@ -1,5 +1,5 @@
 import type { LoopClip } from '@splitune/contracts'
-import { HistoryIcon, TrendingUpIcon } from 'lucide-react'
+import { HistoryIcon, RepeatIcon } from 'lucide-react'
 import { useId } from 'react'
 import type { z } from 'zod'
 import { barNumber, formatPercent } from '@/lib/format'
@@ -13,10 +13,12 @@ import { ProgressChart } from '@/ui/progress-chart'
 import { Skeleton } from '@/ui/skeleton'
 import { Stat, Stats } from '@/ui/stat'
 import { SwitchRow } from '../common/switch-row'
+import { barsLabel, toggleLoop } from './loop-actions'
 import { openSessionId } from './model/practice-sync'
 import {
   type ClipSession,
   chartPoints,
+  cleanSummary,
   clipSessions,
   daysThisWeek,
   type Progress,
@@ -42,7 +44,7 @@ type Clip = z.infer<typeof LoopClip>
 
 const bars = (clip: Clip) => `${barNumber(clip.start_bar)}–${barNumber(clip.end_bar)}`
 
-const clipName = (clip: Clip) => clip.name ?? m['practice.loop_bars']({ bars: bars(clip) })
+const clipName = (clip: Clip) => clip.name ?? barsLabel(clip.start_bar, clip.end_bar)
 
 export function ProgressTab({ now = new Date() }: { now?: Date }) {
   const practice = usePractice()
@@ -90,14 +92,31 @@ function ProgressSkeleton() {
   )
 }
 
-/** The empty state (26 §13): an icon, a line and what to do, no box. */
+/** The empty state (26 §13): what fills this tab, and with no loop the one press that starts. */
 function Empty() {
+  const practice = usePractice()
   return (
-    <div data-slot="progress-empty" className="flex flex-col items-start gap-2 py-2">
-      <TrendingUpIcon aria-hidden strokeWidth={1.8} className="size-6 text-muted-foreground" />
+    <div data-slot="progress-empty" className="flex flex-col items-start gap-3 py-2">
       <p className="text-body-sm text-muted-foreground">{m['practice.progress_empty']()}</p>
+      {!practice.player.loop && practice.grid && (
+        <Button variant="outline" size="practice" shortcut="L" onClick={() => toggleLoop(practice)}>
+          <RepeatIcon aria-hidden />
+          {practice.layers.melody ? m['practice.loop_phrase']() : m['practice.loop_this_bar']()}
+        </Button>
+      )}
     </div>
   )
+}
+
+/** "Clean at 80 % this week, up from 70 % before." */
+function summaryLine(sessions: ClipSession[], now: Date): string {
+  const { recent, before } = cleanSummary(sessions, now)
+  if (recent !== null && before !== null && recent > before) {
+    return m['progress.summary_up']({ now: formatPercent(recent), before: formatPercent(before) })
+  }
+  if (recent !== null) return m['progress.summary_now']({ now: formatPercent(recent) })
+  if (before !== null) return m['progress.summary_before']({ before: formatPercent(before) })
+  return m['progress.summary_none']()
 }
 
 function ClipProgress({
@@ -129,6 +148,11 @@ function ClipProgress({
           {clip.name !== null && (
             <p className="text-body-sm text-muted-foreground tabular-nums">
               {m['progress.bars']({ bars: bars(clip) })}
+            </p>
+          )}
+          {bySession.length > 0 && (
+            <p data-slot="progress-summary" className="pt-1 text-body tabular-nums">
+              {summaryLine(bySession, now)}
             </p>
           )}
         </div>

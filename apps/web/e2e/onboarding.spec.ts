@@ -26,7 +26,9 @@ let errors: string[]
 let looped: { bars: string; ms: number }
 
 const PHONE = { width: 390, height: 844 }
-const loopBadge = () => page.getByRole('button', { name: /^Loop · bars \d+–\d+/ })
+// The loop's badge on the music names its bars, "Loop · bars 3–4" (27 §3.7.1); the transport's
+// Loop says only whether it is on.
+const loopRange = () => page.locator('[data-slot=loop-badge]').first()
 
 test.beforeAll(async ({ browser, browserName }, info) => {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = info.project.use
@@ -82,10 +84,10 @@ test('a fresh visitor reaches a slowed loop of their part without signing in', a
     await page.getByRole('button', { name: 'Play', exact: true }).click()
   }
   await expect(guide).toHaveText(/^Bars \d+–\d+ go round at 70\s%/)
-  await expect(loopBadge()).toBeVisible()
+  await expect(loopRange()).toHaveText(/^Loop · bars \d+–\d+/)
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
-  const bars = (await loopBadge().innerText()).match(/bars (\d+–\d+)/)?.[1] ?? ''
+  const bars = (await loopRange().innerText()).match(/bars (\d+–\d+)/)?.[1] ?? ''
   // After the first pass the transport asks how it went, in the loop's place.
   await expect(passQuestion(page, 1)).toBeVisible({ timeout: 60_000 })
   looped = { bars, ms: Date.now() - started }
@@ -147,6 +149,8 @@ test('signing up from "Save your progress?" keeps the loop and the pass', async 
   await expect(page.getByRole('link', { name: 'Add song' })).toBeVisible()
   await page.getByRole('link', { name: 'Keep practising' }).click()
   await expect(page).toHaveURL(new RegExp(`/songs/${song?.id}/practice`))
-  await expect(loopBadge()).toHaveText(`Loop · bars ${looped.bars}`, { timeout: 30_000 })
+  await expect(loopRange()).toHaveText(new RegExp(`^Loop · bars ${looped.bars}`), {
+    timeout: 30_000,
+  })
   expect(errors).toEqual([])
 })

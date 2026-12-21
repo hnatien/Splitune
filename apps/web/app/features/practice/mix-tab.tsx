@@ -10,6 +10,7 @@ import { PopoverContent } from '@/ui/popover-content'
 import { Status } from '@/ui/status'
 import { formatDb, GAIN_RANGE, StemRow } from '@/ui/stem-row'
 import { SwitchRow } from '../common/switch-row'
+import { isPhone, usePracticeLayout } from './layout'
 import { presetName } from './mix-copy'
 import { CLICK_RANGE, useMixerPrefs } from './mixer-prefs'
 import { type MixPreset, presetOf, presetsFor } from './model/mixer'
@@ -18,10 +19,12 @@ import { usePracticeUi } from './practice-store'
 import { stemKind, stemName } from './stem-names'
 import { VolumeFields } from './volume-panel'
 
-// The Mix tab (27 §3.7.4; s47 direction §8). "Band" is the mix-minus when the stems aren't the
-// whole song. While a stem is soloed every other row says "Not heard", so solo reads by more than
-// its filled S. A limiter keeps the master at or below 0 dBFS whatever the mix (12 §7). The tablet
-// drawer and the phone's "All stems" show the same body.
+// The Mix drawer's body (27 §3.7.4; s47 direction §8). "Band" is the mix-minus when the stems
+// aren't the whole song. While a stem is soloed every other row says "Not heard", so solo reads by
+// more than its filled S. A limiter keeps the master at or below 0 dBFS whatever the mix (12 §7).
+// From 1024 px it is two columns, so every control is in view at once: the presets (one segmented
+// row) over the stems, each one line with its fader at full run; beside them the volume, the
+// helpers and Reset. A phone stacks them, the presets as rows.
 
 function gloss(preset: MixPreset, part: string): string {
   switch (preset) {
@@ -49,7 +52,15 @@ const LABELS = () => ({
 
 /** Before the stems, or after they were removed: what the mixer waits for, as a glyph and words. */
 export function MixUnavailable() {
-  const { data } = usePractice()
+  const { data, channels, audioStatus } = usePractice()
+  // The stems exist and their audio is on its way: say that, not that the part isn't isolated.
+  if (!data.stemsExpired && channels.length > 0 && audioStatus === 'loading') {
+    return (
+      <Status kind="queued" className="[&>span:last-child]:whitespace-normal">
+        {m['practice.mix_loading']()}
+      </Status>
+    )
+  }
   return data.stemsExpired ? (
     <Status kind="expired" className="whitespace-normal [&>span:last-child]:whitespace-normal">
       {m['practice.stems_expired']()}
@@ -61,78 +72,96 @@ export function MixUnavailable() {
   )
 }
 
+const COLUMNS =
+  'flex flex-col lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-10 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-col [&>div>section:first-child]:pt-0 [&>div>section:first-child]:border-t-0'
+
 export function MixTab(_: { orientation?: 'horizontal' | 'vertical' }) {
   const { channels, mix, setMix, applyPreset, resetMix, saveDefaultMix, data, layers } =
     usePractice()
+  const phone = isPhone(usePracticeLayout())
   const part = instrumentLabel(data.instrument).toLowerCase()
   if (!layers.stems) {
     return (
-      <div data-slot="mix-tab" className="flex flex-col gap-4">
-        <MixUnavailable />
-        <Helpers />
-        <MasterVolume />
+      <div data-slot="mix-tab" className={COLUMNS}>
+        <div>
+          <PanelSection>
+            <MixUnavailable />
+          </PanelSection>
+        </div>
+        <div>
+          <MasterVolume />
+          <Helpers />
+        </div>
       </div>
     )
   }
   const labels = LABELS()
   const soloing = channels.some((channel) => mix[channel.stemId]?.solo)
   return (
-    <div data-slot="mix-tab" className="flex flex-col [&>section:first-child]:pt-0">
-      <PanelSection>
-        <MixPresetGroup
-          label={m['mixer.presets']()}
-          value={presetOf(channels, mix)}
-          onValueChange={applyPreset}
-          options={presetsFor(channels).map((preset) => ({
-            value: preset,
-            label: presetName(preset),
-            gloss: gloss(preset, part),
-          }))}
-        />
-      </PanelSection>
-      <PanelSection title={m['mixer.stems']()} className="gap-1">
-        {channels.map((channel) => {
-          const state = mix[channel.stemId] ?? { gain_db: 0, muted: false, solo: false }
-          const set = (patch: Partial<typeof state>) =>
-            setMix({ ...mix, [channel.stemId]: { ...state, ...patch } })
-          return (
-            <StemRow
-              key={channel.stemId}
-              stem={stemKind(channel)}
-              name={stemName(channel)}
-              yourPart={channel.role === 'part' ? m['mixer.your_part']() : undefined}
-              rough={
-                channel.rough
-                  ? { label: m['mixer.rough'](), reason: m['practice.rough_stem']() }
-                  : undefined
-              }
-              muted={state.muted}
-              soloed={state.solo}
-              notHeard={soloing && !state.solo}
-              gainDb={state.gain_db}
-              onMutedChange={(muted) => set({ muted })}
-              onSoloedChange={(solo) => set({ solo })}
-              onGainChange={(gain_db) =>
-                set({ gain_db: Math.min(GAIN_RANGE.max, Math.max(GAIN_RANGE.min, gain_db)) })
-              }
-              labels={labels}
-            />
-          )
-        })}
-      </PanelSection>
-      <Helpers />
-      <MasterVolume />
-      <PanelSection>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={resetMix}>
-            <RotateCcwIcon aria-hidden />
-            {m['mixer.reset']()}
-          </Button>
-          <Button variant="quiet" onClick={saveDefaultMix}>
-            {m['mixer.use_default']({ part })}
-          </Button>
-        </div>
-      </PanelSection>
+    <div data-slot="mix-tab" className={COLUMNS}>
+      <div>
+        <PanelSection>
+          <MixPresetGroup
+            label={m['mixer.presets']()}
+            layout={phone ? 'rows' : 'segments'}
+            customGloss={m['mixer.custom_gloss']()}
+            value={presetOf(channels, mix)}
+            onValueChange={applyPreset}
+            options={presetsFor(channels).map((preset) => ({
+              value: preset,
+              label: presetName(preset),
+              gloss: gloss(preset, part),
+            }))}
+          />
+        </PanelSection>
+        <PanelSection title={m['mixer.stems']()} className="gap-1">
+          {channels.map((channel) => {
+            const state = mix[channel.stemId] ?? { gain_db: 0, muted: false, solo: false }
+            const set = (patch: Partial<typeof state>) =>
+              setMix({ ...mix, [channel.stemId]: { ...state, ...patch } })
+            return (
+              <StemRow
+                key={channel.stemId}
+                stem={stemKind(channel)}
+                name={stemName(channel)}
+                plain
+                yourPart={channel.role === 'part' ? m['mixer.your_part']() : undefined}
+                muteShortcut={channel.role === 'part' ? 'M' : undefined}
+                rough={
+                  channel.rough
+                    ? { label: m['mixer.rough'](), reason: m['practice.rough_stem']() }
+                    : undefined
+                }
+                muted={state.muted}
+                soloed={state.solo}
+                notHeard={soloing && !state.solo}
+                gainDb={state.gain_db}
+                onMutedChange={(muted) => set({ muted })}
+                onSoloedChange={(solo) => set({ solo })}
+                onGainChange={(gain_db) =>
+                  set({ gain_db: Math.min(GAIN_RANGE.max, Math.max(GAIN_RANGE.min, gain_db)) })
+                }
+                labels={labels}
+              />
+            )
+          })}
+        </PanelSection>
+      </div>
+      <div>
+        <MasterVolume />
+        <Helpers />
+        <PanelSection>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={resetMix}>
+              <RotateCcwIcon aria-hidden />
+              {m['mixer.reset']()}
+            </Button>
+            <Button variant="quiet" onClick={saveDefaultMix}>
+              {m['mixer.use_default']({ part })}
+            </Button>
+          </div>
+        </PanelSection>
+      </div>
     </div>
   )
 }
@@ -187,7 +216,8 @@ export function Helpers() {
   )
 }
 
-/** The master volume on this device: mute and a fader (the transport's volume, here too). */
+/** The master volume on this device: mute and a fader (27 §3.7.4: its one place, at the head of
+ * the helpers, so a phone reaches it too). */
 function MasterVolume() {
   return (
     <PanelSection title={m['practice.volume']()}>

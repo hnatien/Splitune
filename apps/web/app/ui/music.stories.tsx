@@ -150,12 +150,15 @@ export const Levels: Story = {
         ),
       ).toBe(true)
       await expect(probably.querySelector('[data-slot=unsure-glyph]')).toBeNull()
-      // Edited: a 2 px underline in --edited under an ink name.
+      // Edited: a 2 px underline in --edited (the ink) under an ink name.
       const edited = canvas.getByRole('button', { name: 'Dm, edited' })
       const mark = getComputedStyle(edited.querySelector('[data-slot=chord-name]') as Element)
       await expect(mark.textDecorationLine).toBe('underline')
       await expect(mark.textDecorationThickness).toBe('2px')
       await expect(sameColour(mark.textDecorationColor, tokenColour('--edited', frame))).toBe(true)
+      // Ink, like every mark but unsure's (26 §5): told from unsure by its shape, a solid line.
+      await expect(mark.textDecorationStyle).toBe('solid')
+      await expect(sameColour(mark.textDecorationColor, tokenColour('--ink', frame))).toBe(true)
       // Current: the same ink at the larger reading size, on the bare paper. It has no wash and no
       // line of its own: the strip draws the line under it, which runs out as the next chord comes.
       const current = canvas.getByRole('button', { name: 'C' })
@@ -257,6 +260,8 @@ export const Legend: Story = {
       await expect(sameColour(edited.textDecorationColor, tokenColour('--edited', frame))).toBe(
         true,
       )
+      await expect(edited.textDecorationStyle).toBe('solid')
+      await expect(sameColour(edited.textDecorationColor, tokenColour('--ink', frame))).toBe(true)
       await expect(
         within(frame).getByText('About 1 in 8 notes in this song are marked unsure'),
       ).toBeVisible()

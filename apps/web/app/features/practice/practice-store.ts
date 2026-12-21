@@ -3,16 +3,18 @@ import type { FixListen } from './model/fix-listen'
 import type { LoopSelection } from './model/loops'
 
 // Practice screen UI state that isn't the player's (12 §2): loop selection in progress, which
-// overlay is open, the inspector tab, the editor target, the pass prompt and the PedalHud message.
-// One practice screen exists at a time; the provider resets this on mount.
+// overlay is open, the tool drawer's tool, the editor target, the pass prompt and the PedalHud
+// message. One practice screen (or Fix page) exists at a time; the provider resets this on mount.
 
-/** The inspector's tabs (27 §3.7.4), in order. */
-export const INSPECTOR_TABS = ['loop', 'mix', 'progress', 'fix'] as const
+/** The tool drawer's tools (27 §3.7.4), in order. Display is the Aa popover and Progress a dialog;
+ * Fix is a page of its own (12 §1.1, §4). */
+export const INSPECTOR_TABS = ['loop', 'mix'] as const
 export type InspectorTab = (typeof INSPECTOR_TABS)[number]
 
 const TAB_STORAGE_KEY = 'splitune.inspector-tab'
 
-/** The tab this device used last (27 §3.7.1), Loop on a new device or where storage is blocked. */
+/** The tool this device used last (27 §3.7.1), Loop on a new device, where storage is blocked or
+ * where the stored tool no longer is one (Progress, Display and Fix were tabs once). */
 export function rememberedTab(): InspectorTab {
   try {
     const stored = localStorage.getItem(TAB_STORAGE_KEY)
@@ -24,10 +26,7 @@ export function rememberedTab(): InspectorTab {
   }
 }
 
-// Fix is a mode with its own dock and loop (27 §3.7.4): it is entered, never resumed, so a new
-// visit opens on the tab used before it.
 function rememberTab(tab: InspectorTab) {
-  if (tab === 'fix') return
   try {
     localStorage.setItem(TAB_STORAGE_KEY, tab)
   } catch {
@@ -47,13 +46,27 @@ export type EditorTarget = {
 /** J / K (the next or previous unsure spot) or E (a bar), for Fix mode to act on. */
 export type FixCommand = { kind: 'next' | 'previous' } | { kind: 'bar'; bar: number }
 
+/** A way into Fix pressed on Practice (12 §4): the screen writes down where the learner is and
+ * opens the Fix page on it. */
+export type FixRequest = {
+  editor?: NonNullable<EditorTarget> | undefined
+  command?: FixCommand | undefined
+  sequence: number
+}
+
 export interface PracticeUi {
   selection: LoopSelection
   /** What is selected in Fix: a bar with, when chosen, one of its chords or notes. */
   editor: EditorTarget
-  /** Fix mode (27 §3.7.4): on while Fix is the inspector's tab. */
+  /** This screen is the Fix page (27 §3.8): the panel is the inspector for what is selected and
+   * the transport loops the selected bars. Never true on Practice, whose ways into Fix open the
+   * page (`fixRequest`). */
   fixing: boolean
-  /** What the Fix dock plays over the selected bars. */
+  /** The last way into Fix pressed on Practice, for the screen to act on. */
+  fixRequest: FixRequest | null
+  /** Done or Esc on the Fix page, counted, for the page to go back to Practice. */
+  leaveRequest: number
+  /** What the transport plays over the selected bars in Fix mode. */
   fixListen: FixListen
   /** The last J / K / E, kept until Fix mode (loaded on demand) has taken it. */
   fixCommand: (FixCommand & { sequence: number }) | null
@@ -62,17 +75,21 @@ export interface PracticeUi {
   /** "Hear the chords" (12 §7): a soft synth plays the transcribed chords with the song. */
   hearChords: boolean
   shortcutsOpen: boolean
-  /** The tools panel's tab, and whether the panel is open (docked, a drawer or a sheet). */
+  /** The tool drawer's tool, and whether the drawer is open (27 §3.7.4; on the Fix page the
+   * inspector's panel). */
   tab: InspectorTab
   inspectorOpen: boolean
-  /** The Display and reading popover (opened from the top bar or ⌘K). */
+  /** The Aa popover (Display) and the Progress dialog. */
   displayOpen: boolean
+  progressOpen: boolean
+  /** The tool drawer was open when Progress opened: it comes back when Progress closes. */
+  progressFromDrawer: boolean
+  /** The phone's Part and view sheet (27 §3.7.7). */
+  partSheetOpen: boolean
   /** The transport's speed panel (opened by its readout or by S, on its typed field). */
   speedOpen: boolean
   /** The pass whose "Felt clean / Not yet" is being asked (0 = none). */
   promptPass: number
-  /** The Loop button or key was used with no loop: the hint on how to pick bars shows. */
-  loopHint: boolean
   hud: Hud
   /** The header's Tab / Notes / Chords choice (piano: Chart / Notes / Staff, its Notes the roll);
    * null is the layout's default (glance on phone portrait). */
@@ -104,6 +121,8 @@ export const INITIAL_UI: PracticeUi = {
   selection: { kind: 'none' },
   editor: null,
   fixing: false,
+  fixRequest: null,
+  leaveRequest: 0,
   fixListen: 'original',
   fixCommand: null,
   showOriginal: false,
@@ -112,9 +131,11 @@ export const INITIAL_UI: PracticeUi = {
   tab: 'loop',
   inspectorOpen: false,
   displayOpen: false,
+  progressOpen: false,
+  progressFromDrawer: false,
+  partSheetOpen: false,
   speedOpen: false,
   promptPass: 0,
-  loopHint: false,
   hud: { message: null, sequence: 0 },
   view: null,
   forceTab: false,
@@ -151,15 +172,41 @@ export function pressedWith(source: string, run: () => void) {
   }
 }
 
-/** Opens an inspector tab (and its drawer where the inspector is one), remembered per device.
- * Fix is a mode: choosing it enters Fix mode, choosing another tab leaves it. */
+/** Opens the tool drawer on a tool, remembered per device. The Fix page has no tools. */
 export function openTab(tab: InspectorTab) {
+  if (usePracticeUi.getState().fixing) return
   rememberTab(tab)
-  usePracticeUi.setState(
-    tab === 'fix'
-      ? { tab, inspectorOpen: true, fixing: true }
-      : { tab, inspectorOpen: true, fixing: false, editor: null, showOriginal: false },
-  )
+  usePracticeUi.setState({ tab, inspectorOpen: true, displayOpen: false })
+}
+
+/** Closes the drawer; on the Fix page the panel is the inspector, so that goes back. */
+export function closePanel() {
+  if (usePracticeUi.getState().fixing) leaveFix()
+  else usePracticeUi.setState({ inspectorOpen: false })
+}
+
+/** Opens or closes the Aa popover (Display). */
+export function setDisplayOpen(open: boolean) {
+  usePracticeUi.setState({ displayOpen: open })
+}
+
+/** Opens the Progress dialog (from the Loop drawer and ⌘K). It takes the drawer's place rather
+ * than opening over it (no layer opened from another, 12 §1.1); closing it brings the drawer back. */
+export function openProgress() {
+  usePracticeUi.setState((state) => ({
+    progressOpen: true,
+    progressFromDrawer: state.inspectorOpen && !state.fixing,
+    inspectorOpen: state.fixing ? state.inspectorOpen : false,
+    displayOpen: false,
+  }))
+}
+
+export function closeProgress() {
+  usePracticeUi.setState((state) => ({
+    progressOpen: false,
+    progressFromDrawer: false,
+    inspectorOpen: state.inspectorOpen || state.progressFromDrawer,
+  }))
 }
 
 /** The view switch's choice (27 §3.7.5): a notation over a chords-only recommendation is "Show
@@ -170,25 +217,39 @@ export function chooseView(view: NonNullable<PracticeUi['view']>) {
   )
 }
 
-/** Enters Fix mode (if it isn't on) with a J / K / E for it to act on. */
+const requestFix = (request: Omit<FixRequest, 'sequence'>) =>
+  usePracticeUi.setState((state) => ({
+    fixRequest: { ...request, sequence: (state.fixRequest?.sequence ?? 0) + 1 },
+    editor: null,
+  }))
+
+/** Fix (⋯, the legend, a "?" or a chord tapped): on Practice, opens the Fix page on `editor` when
+ * one is given; on the Fix page, selects it. */
+export function enterFix(editor?: NonNullable<EditorTarget>) {
+  if (!usePracticeUi.getState().fixing) {
+    requestFix({ editor })
+    return
+  }
+  // A phone's closed sheet opens again on what was asked for.
+  usePracticeUi.setState(editor ? { editor, inspectorOpen: true } : { inspectorOpen: true })
+}
+
+/** J / K / E: on Practice, opens the Fix page with it; on the Fix page, does it there. */
 export function fixCommand(command: FixCommand) {
+  if (!usePracticeUi.getState().fixing) {
+    requestFix({ command })
+    return
+  }
   usePracticeUi.setState((state) => ({
-    tab: 'fix',
+    fixCommand: { ...command, sequence: (state.fixCommand?.sequence ?? 0) + 1 },
     inspectorOpen: true,
-    fixing: true,
-    fixCommand: { ...command, sequence: (state.fixCommand?.sequence ?? 0) + 1 },
   }))
 }
 
-/** J / K for the touch editor sheet while it is open: the same command, without Fix mode (which
- * is the tools panel's, on screens that dock it). */
-export function sheetCommand(command: FixCommand) {
-  usePracticeUi.setState((state) => ({
-    fixCommand: { ...command, sequence: (state.fixCommand?.sequence ?? 0) + 1 },
-  }))
-}
-
-/** Done or Esc: back to the tab used before Fix. */
+/** Done or Esc on the Fix page: back to Practice as it was left (12 §4). On Practice (a part
+ * switch) it only drops the selection. */
 export function leaveFix() {
-  openTab(rememberedTab())
+  usePracticeUi.setState((state) =>
+    state.fixing ? { leaveRequest: state.leaveRequest + 1 } : { editor: null, showOriginal: false },
+  )
 }

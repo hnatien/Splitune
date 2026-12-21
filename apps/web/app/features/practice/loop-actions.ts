@@ -1,0 +1,61 @@
+import { m } from '@/lib/i18n'
+import { barAt } from './model/grid'
+import type { LoopBars } from './model/keymap'
+import { barRange } from './model/loops'
+import { phraseAtTime } from './model/phrases'
+import type { usePractice } from './practice-context'
+import { showHud } from './practice-store'
+
+// The loop's one-press actions (12 §5, 27 §3.7.6), shared by the transport's buttons, their keys
+// and the panel's empty states, so a button and its key are one path.
+
+type Practice = ReturnType<typeof usePractice>
+
+/** A loop's bars in words, from its 0-based bars: "Bar 25", or "Bars 25–28". */
+export const barsLabel = (startBar: number, endBar: number) =>
+  startBar === endBar
+    ? m['practice.bar']({ bar: String(startBar + 1) })
+    : m['practice.loop_bars']({ bars: `${startBar + 1}–${endBar + 1}` })
+
+/**
+ * 1, 2, 4 or 8 bars become the loop, and it is on. With a loop the playhead is inside, the loop
+ * keeps its first bar and changes length; anywhere else the bars start at the bar that is playing.
+ */
+export function loopBars(practice: Practice, bars: LoopBars) {
+  const { grid, player, audio } = practice
+  if (!grid) {
+    showHud(m['practice.hud_no_beats']())
+    return
+  }
+  const now = barAt(grid, audio.position())
+  const loop = player.loop
+  const inside = loop !== null && now >= loop.startBar && now <= loop.endBar
+  const start = inside ? loop.startBar : now
+  const end = Math.min(grid.lastBar, start + bars - 1)
+  practice.setLoop(barRange(grid, start, end), 'numeric')
+  showHud(
+    start === end
+      ? m['practice.hud_loop_bar']({ bar: String(start + 1) })
+      : m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }),
+  )
+}
+
+/** L: the loop on or off. With no loop yet, the bar that is playing becomes one (a sung song
+ * loops the phrase being sung). */
+export function toggleLoop(practice: Practice) {
+  const { player, grid } = practice
+  if (player.loop) {
+    practice.send({ type: 'SET_LOOP_ON', on: !player.loopOn })
+    showHud(player.loopOn ? m['practice.hud_loop_off']() : m['practice.hud_loop_on']())
+    return
+  }
+  if (practice.layers.melody && grid) {
+    const phrases = practice.music?.melody?.phrases ?? []
+    const index = phraseAtTime(grid, phrases, practice.audio.position())
+    if (index >= 0) {
+      practice.loopPhrase(index)
+      return
+    }
+  }
+  loopBars(practice, 1)
+}

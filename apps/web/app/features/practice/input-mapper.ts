@@ -2,19 +2,19 @@ import { useEffect } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { useKeys } from './keys-store'
-import { type Action, ignoredTarget, keyOf, type LoopBars, resolveKey } from './model/keymap'
+import { loopBars, toggleLoop } from './loop-actions'
+import { type Action, ignoredTarget, keyOf, resolveKey } from './model/keymap'
 import { barRange } from './model/loops'
 import { toggleMutePart } from './model/mixer'
-import { phraseAtTime } from './model/phrases'
 import { noteInput } from './model/practice-sync'
 import type { ChosenView } from './model/screen'
 import { usePractice } from './practice-context'
 import {
   chooseView,
+  closePanel,
   fixCommand,
   openTab,
   pressedWith,
-  sheetCommand,
   showHud,
   usePracticeUi,
 } from './practice-store'
@@ -62,6 +62,19 @@ export function useInputMapper({
         return
       }
       if (ignoredTarget(event)) return
+      // Esc backs out of the nearest thing: a loop being chosen, then the panel. (Fix mode's own
+      // Esc is in fix-mode.tsx; popovers and dialogs take theirs before it reaches the page.)
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        const ui = usePracticeUi.getState()
+        if (ui.selection.kind === 'armed') {
+          event.preventDefault()
+          usePracticeUi.setState({ selection: { kind: 'none' } })
+        } else if (ui.inspectorOpen && !ui.fixing) {
+          event.preventDefault()
+          closePanel()
+        }
+        return
+      }
       if (event.key === '?' && desktop && keys.singleKeys) {
         event.preventDefault()
         usePracticeUi.setState({ shortcutsOpen: true })
@@ -89,23 +102,11 @@ export function useInputMapper({
             ? m['practice.pedal_left']()
             : m['practice.hud_pedal']()
       pressedWith(pedal ? side : m['practice.hud_key']({ key: keyLabel(keyOf(event)) }), () => {
-        if (result.kind === 'loop-bars') loopBars(result.bars)
-        else if (result.kind === 'speed') practice.setSpeed(result.pct)
+        if (result.kind === 'loop-bars') {
+          if (!usePracticeUi.getState().fixing) loopBars(practice, result.bars)
+        } else if (result.kind === 'speed') practice.setSpeed(result.pct)
         else run(result.action, result.fine)
       })
-    }
-
-    // 1, 2, 4, 8: that many bars from the bar that's playing become the loop, and it is on.
-    const loopBars = (bars: LoopBars) => {
-      const { grid } = practice
-      if (!grid) {
-        showHud(m['practice.hud_no_beats']())
-        return
-      }
-      const start = Math.max(grid.firstBar, grid.positionAt(practice.audio.position()).bar)
-      const end = Math.min(grid.lastBar, start + bars - 1)
-      practice.setLoop(barRange(grid, start, end), 'numeric')
-      showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
     }
 
     // Shift with ← or →: the loop moves by its own length, staying inside the song.
@@ -113,7 +114,6 @@ export function useInputMapper({
       const { grid, player } = practice
       const loop = player.loop
       if (!grid || !loop) {
-        usePracticeUi.setState({ loopHint: true })
         showHud(m['practice.hud_no_loop']())
         return
       }
@@ -127,34 +127,35 @@ export function useInputMapper({
       showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
     }
 
-    // J, K and E (12 §8). With the tools panel that is Fix mode. Touch layouts fix in the editor sheet:
-    // open, it steps through the same queue; closed, J or K opens it on the first unsure spot
-    // (practice-page's useSheetFix), and E on the bar that's playing.
+    // J, K and E (12 §8) enter Fix mode on every layout: on the next or previous unsure spot, or
+    // on the bar that is playing.
     const stepUnsure = (action: 'nextUnsure' | 'previousUnsure' | 'fixBar') => {
       const { grid } = practice
       if (!grid) return
       const now = grid.positionAt(practice.audio.position()).bar
-      const step = { kind: action === 'nextUnsure' ? 'next' : 'previous' } as const
-      if (desktop) {
-        fixCommand(action === 'fixBar' ? { kind: 'bar', bar: now } : step)
-        return
-      }
-      if (action === 'fixBar') {
-        usePracticeUi.setState({ editor: { kind: 'bar', bar: now } })
-        showHud(m['practice.hud_bar']({ bar: String(now + 1) }))
-      } else if (usePracticeUi.getState().editor) {
-        sheetCommand(step)
-      } else {
-        usePracticeUi.setState({ fixing: true })
-      }
+      fixCommand(
+        action === 'fixBar'
+          ? { kind: 'bar', bar: now }
+          : { kind: action === 'nextUnsure' ? 'next' : 'previous' },
+      )
     }
 
     const run = (action: Action, fine: boolean) => {
       const { player, state } = practice
-      // Fix mode loops bars to listen to, not to practise: nothing is rated, and the learner's
-      // mix isn't what is playing (27 §3.7.4).
+      // Fix mode loops bars to listen to, not to practise: nothing is rated, the learner's mix
+      // isn't what is playing and the loop and the panel are the mode's own (27 §3.7.4).
       const fixing = usePracticeUi.getState().fixing
-      if (fixing && (action === 'clean' || action === 'notYet' || action === 'mutePart')) return
+      if (
+        fixing &&
+        (action === 'clean' ||
+          action === 'notYet' ||
+          action === 'mutePart' ||
+          action === 'tools' ||
+          action === 'toggleLoop' ||
+          action === 'loopBack' ||
+          action === 'loopForward')
+      )
+        return
       // Outside Fix (and the bar editor) there is no spot to accept.
       if (action === 'acceptFix' && !fixing && usePracticeUi.getState().editor === null) return
       switch (action) {
@@ -217,7 +218,7 @@ export function useInputMapper({
         case 'tools': {
           const ui = usePracticeUi.getState()
           if (ui.inspectorOpen && ui.tab === 'mix') {
-            usePracticeUi.setState({ inspectorOpen: false })
+            closePanel()
             showHud(m['practice.hud_tools_closed']())
           } else {
             openTab('mix')
@@ -267,22 +268,7 @@ export function useInputMapper({
           else showHud(m['practice.hud_no_loop']())
           return
         case 'toggleLoop':
-          // A sung song with no loop yet loops the phrase being sung.
-          if (!player.loop && practice.layers.melody && practice.grid) {
-            const phrases = practice.music?.melody?.phrases ?? []
-            const index = phraseAtTime(practice.grid, phrases, practice.audio.position())
-            if (index >= 0) {
-              practice.loopPhrase(index)
-              return
-            }
-          }
-          if (!player.loop) {
-            usePracticeUi.setState({ loopHint: true })
-            showHud(m['practice.hud_no_loop']())
-            return
-          }
-          practice.send({ type: 'SET_LOOP_ON', on: !player.loopOn })
-          showHud(player.loopOn ? m['practice.hud_loop_off']() : m['practice.hud_loop_on']())
+          toggleLoop(practice)
           return
         case 'mutePart': {
           if (practice.channels.length === 0) {
@@ -345,6 +331,8 @@ export function keyLabel(key: string): string {
       return m['practice.key_page_down']()
     case 'Home':
       return m['practice.key_home']()
+    case 'Escape':
+      return 'Esc'
     default:
       if (key.startsWith('Shift+')) return `⇧${keyLabel(key.slice('Shift+'.length))}`
       return key.length === 1 ? key.toUpperCase() : key

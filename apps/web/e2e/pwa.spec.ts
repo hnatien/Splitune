@@ -12,7 +12,9 @@ test.describe.configure({ mode: 'serial' })
 let context: BrowserContext
 let page: Page
 
-const loopBadge = () => page.getByRole('button', { name: /^Loop · bars \d+–\d+/ })
+// The loop's badge on the music names its bars, "Loop · bars 3–4" (27 §3.7.1); the transport's
+// Loop says only whether it is on.
+const loopRange = () => page.locator('[data-slot=loop-badge]').first()
 
 test.beforeAll(async ({ browser, browserName, isMobile }) => {
   test.skip(
@@ -60,7 +62,7 @@ test('an example song played once practises offline, and the app shell opens off
   const play = await openExample(page)
   const practiceUrl = page.url()
   await play.click()
-  await expect(loopBadge()).toBeVisible()
+  await expect(loopRange()).toHaveText(/^Loop · bars \d+–\d+/)
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
 
   await context.setOffline(true)
@@ -70,7 +72,7 @@ test('an example song played once practises offline, and the app shell opens off
     await expect(again).toBeEnabled({ timeout: 60_000 })
     await again.click()
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
-    await expect(loopBadge()).toBeVisible()
+    await expect(loopRange()).toHaveText(/^Loop · bars \d+–\d+/)
     expect(page.url()).toBe(practiceUrl)
 
     // /start offers the example again if its list is cached, else says it can't load it.

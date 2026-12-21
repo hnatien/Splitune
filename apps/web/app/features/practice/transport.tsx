@@ -11,41 +11,40 @@ import {
   VolumeXIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef } from 'react'
-import { usePracticeDefaults } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { CountInIcon } from '@/ui/icons'
-import { LoopBadge, type LoopState } from '@/ui/loop-badge'
+import type { LoopState } from '@/ui/loop-badge'
 import { PassControl } from '@/ui/pass-control'
 import { PedalHud } from '@/ui/pedal-hud'
-import { Popover, PopoverTrigger } from '@/ui/popover'
 import { SpeedControl } from '@/ui/speed-control'
 import { TransportButton } from '@/ui/transport-button'
-import { barAndBeat } from './bar-text'
 import { pedalMoment } from './input-mapper'
 import { isPhone, type PracticeLayout, useTransportStacked } from './layout'
-import { presetName } from './mix-copy'
-import { LOOP_BARS, type LoopBars } from './model/keymap'
-import { barRange } from './model/loops'
+import { barsLabel } from './loop-actions'
+import { presetName, presetShortName } from './mix-copy'
 import { presetOf } from './model/mixer'
 import { usePractice } from './practice-context'
-import { openTab, showHud, usePracticeUi } from './practice-store'
+import { closePanel, openTab, usePracticeUi } from './practice-store'
 import { useWaitAvailability } from './wait-availability'
 
 // Piano's wait mode loads only where it is offered (12 §10 route budget).
 const WaitForMe = lazy(() =>
   import('./wait-for-me').then((module) => ({ default: module.WaitForMe })),
 )
-// The volume's fields load on first open (12 §10 route budget).
-const VolumePanel = lazy(() =>
-  import('./volume-panel').then((module) => ({ default: module.VolumePanel })),
+// The Fix page's "Listen to" loads with the page (27 §3.8).
+const FixListenChoice = lazy(() =>
+  import('./fix-mode').then((module) => ({ default: module.FixListenChoice })),
 )
 
-// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): the play deck's controls, the one island at the
-// bottom of the practice screen. Nothing arriving ever moves it. After a looped pass the pass
-// prompt takes the loop capsule's place, so it never covers the music. Every control keeps its
-// own 48 px target and nothing wraps or overflows at 375 px.
+// The transport (27 §3.7.1–§3.7.2, 26 §7–§8): one toolbar at the bottom of the practice screen,
+// four groups in one order at every width: the loop, the position with Play, the speed, the
+// helpers. Nothing arriving ever moves it. After a looped pass the pass question takes the loop
+// group's place, and on the Fix page "Listen to" does, so neither covers the music. Every control
+// keeps its own target (48 px; 44 on a phone's second row) and nothing wraps or overflows at
+// 375 px. The helpers say their name and their value in words at every width ("Count-in" over
+// "1 bar"); the master volume is in the Mix drawer.
 
 export const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
@@ -54,19 +53,29 @@ const time = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** The loop line's state and words (27 §3.7.1): "Loop · bars 25–28" / "pass 2 · rest 1 beat"; off
- * "No loop" / "tap two bars, or a section"; armed "Loop · from bar 17, tap the last bar". */
-export function useLoopPill(): { state: LoopState; text: string; detail?: string } {
+/** The loop's range as the transport says it (27 §3.7.1): "Bars 25–28" over "pass 2 · rest 1
+ * beat"; with none, how to make one; while one is being chosen, "From bar 17: tap the last bar". */
+export function useLoopPill(): {
+  state: LoopState
+  text: string
+  /** The range alone, "14–17", for a phone's row, under its caption. */
+  short?: string
+  /** "Bar" or "Bars", the phone's caption over `short`, so the range is never a bare number. */
+  caption?: string
+  detail?: string
+} {
   const { player, state, layers, ladder } = usePractice()
   const selection = usePracticeUi((s) => s.selection)
   const loop = player.loop
   if (selection.kind === 'armed') {
     return { state: 'armed', text: m['practice.loop_armed']({ bar: String(selection.bar + 1) }) }
   }
-  if (!loop) {
-    return { state: 'off', text: m['practice.loop_off'](), detail: m['practice.loop_off_hint']() }
-  }
-  const text = m['practice.loop_badge']({ bars: `${loop.startBar + 1}–${loop.endBar + 1}` })
+  if (!loop) return { state: 'off', text: m['practice.loop_pick']() }
+  const text = barsLabel(loop.startBar, loop.endBar)
+  const short =
+    loop.startBar === loop.endBar
+      ? String(loop.startBar + 1)
+      : `${loop.startBar + 1}–${loop.endBar + 1}`
   const detail = !player.loopOn
     ? m['practice.hud_loop_off']()
     : [
@@ -97,52 +106,121 @@ export function useLoopPill(): { state: LoopState; text: string; detail?: string
         ? 'resting'
         : 'active',
     text,
+    short,
+    caption:
+      loop.startBar === loop.endBar
+        ? m['practice.bar_prefix']()
+        : m['practice.loop_lengths_label'](),
     ...(detail ? { detail } : {}),
   }
 }
 
-// Each readout is written straight into its element once per frame when its text changes (no
-// re-render, no layout read).
-export function Position({ part, className }: { part: 'bars' | 'time'; className?: string }) {
+/** A bar has at most this many beats drawn as pips (12/8 has twelve). */
+const MAX_PIPS = 12
+const PIPS = Array.from({ length: MAX_PIPS }, (_, index) => index)
+
+// Each readout is written straight into its elements once per frame when it changes (no
+// re-render, no layout read). The place is words and shape, "Bar 26" with one pip per beat and
+// the beat playing filled, so it reads at a glance and from a distance (26 §6.3).
+export function Position({
+  part,
+  compact = false,
+  className,
+}: {
+  part: 'bars' | 'time'
+  /** Two-row transport: the bar alone, without its pips and the song's length. */
+  compact?: boolean
+  className?: string
+}) {
   const { audio, grid, data } = usePractice()
   const main = useRef<HTMLSpanElement>(null)
+  const beat = useRef<HTMLSpanElement>(null)
+  const pips = useRef<HTMLSpanElement>(null)
   const duration = audio.duration || data.song.data?.duration_s || 0
   useEffect(() => {
     let frame = 0
     let last = ''
+    let lastBar: number | undefined
     const tick = () => {
       frame = requestAnimationFrame(tick)
       const seconds = audio.position()
-      const at = grid?.positionAt(seconds)
-      const text = part === 'time' ? time(seconds) : at ? barAndBeat(at) : '–'
+      if (part === 'time') {
+        const text = time(seconds)
+        if (text === last) return
+        last = text
+        if (main.current) main.current.textContent = text
+        return
+      }
+      const found = grid?.positionAt(seconds)
+      // The recording's tail after the last beat still reads as the last bar, never "95 of 93".
+      const at = found && grid && found.bar > grid.lastBar ? { ...found, bar: grid.lastBar } : found
+      // Before the first bar there is no bar to name (the score shows none either).
+      const named = at !== undefined && at.bar >= 0
+      const text = named ? `${at.bar + 1}.${at.beat}` : '–'
       if (text === last) return
       last = text
-      if (main.current) main.current.textContent = text
+      if (main.current) main.current.textContent = named ? String(at.bar + 1) : '–'
+      if (beat.current) beat.current.textContent = named ? String(at.beat) : ''
+      const row = pips.current
+      if (!row || !grid || !at) return
+      if (at.bar !== lastBar) {
+        lastBar = at.bar
+        const count = named ? Math.min(MAX_PIPS, grid.beatsOf(at.bar).length) : 0
+        for (let i = 0; i < row.children.length; i++) {
+          const pip = row.children[i] as HTMLElement
+          pip.hidden = i >= count
+        }
+      }
+      for (let i = 0; i < row.children.length; i++) {
+        row.children[i]?.toggleAttribute('data-on', named && i === at.beat - 1)
+      }
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [audio, grid, part])
-  const total = part === 'time' ? time(duration) : grid ? String(grid.lastBar + 1) : ''
+  if (part === 'time') {
+    return (
+      <p
+        data-slot="position-time"
+        className={cn(
+          'flex h-10 shrink-0 items-center justify-end gap-1 text-label-sm whitespace-nowrap text-muted-foreground tabular-nums',
+          className,
+        )}
+      >
+        <span className="sr-only">{m['practice.position_time']()}: </span>
+        <span ref={main} />
+        <span className="text-faint-foreground">/ {time(duration)}</span>
+      </p>
+    )
+  }
   return (
     <p
-      data-slot={part === 'time' ? 'position-time' : 'position'}
+      data-slot="position"
       className={cn(
-        'flex h-10 shrink-0 items-center gap-1 whitespace-nowrap tabular-nums',
-        part === 'time' ? 'justify-end text-label-sm text-muted-foreground' : 'text-title',
+        'flex h-10 shrink-0 items-center gap-2 whitespace-nowrap tabular-nums',
         className,
       )}
     >
-      <span className="sr-only">
-        {part === 'time' ? m['practice.position_time']() : m['practice.position']()}:{' '}
+      <span className="font-reading text-read-readout font-medium">
+        {m['practice.bar_prefix']()} <span ref={main} />
       </span>
-      <span ref={main} />
-      {total && (
-        <span
-          className={
-            part === 'time' ? 'text-faint-foreground' : 'text-body-sm text-faint-foreground'
-          }
-        >
-          / {total}
+      <span className="sr-only">
+        , {m['practice.position_beat']()} <span ref={beat} />
+      </span>
+      {!compact && (
+        <span ref={pips} aria-hidden data-slot="beat-pips" className="flex items-center gap-1">
+          {PIPS.map((index) => (
+            <span
+              key={index}
+              hidden={index >= 4}
+              className="size-1.5 rounded-full bg-beat-slot data-on:bg-beat-now"
+            />
+          ))}
+        </span>
+      )}
+      {!compact && grid && (
+        <span className="text-body-sm text-faint-foreground">
+          {m['practice.position_of']({ total: String(grid.lastBar + 1) })}
         </span>
       )}
     </p>
@@ -167,45 +245,34 @@ export function PlayMark({ playing }: { playing: boolean }) {
 export const volumeIcon = (volume: number) =>
   volume === 0 ? VolumeXIcon : volume < 50 ? Volume1Icon : Volume2Icon
 
-/** The master volume behind its icon: the transport keeps one row at every width. */
-function VolumeControl() {
-  const volume = usePracticeDefaults((s) => s.volumePct)
-  const Icon = volumeIcon(volume)
-  return (
-    <Popover>
-      <PopoverTrigger
-        aria-label={`${m['practice.volume']()}: ${formatPercent(volume)}`}
-        className="inline-grid size-target-practice shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-(--duration-fast) hover:bg-hover hover:text-foreground [&_svg]:size-5"
-      >
-        <Icon aria-hidden strokeWidth={1.8} />
-      </PopoverTrigger>
-      <Suspense fallback={null}>
-        <VolumePanel />
-      </Suspense>
-    </Popover>
-  )
-}
-
-/** Tools (27 §3.7.1): opens the panel on Mix and names the mix in play, so the transport shows
- * what is heard without a second readout. X does the same. */
-function ToolsButton({ compact }: { compact: boolean }) {
+/** Mix (27 §3.7.1): opens the Mix drawer, or closes it, as X does. Its name never changes; the
+ * mix in play is its second line, the way a setting states its value. */
+function MixButton({ phone }: { phone: boolean }) {
   const { channels, mix, layers } = usePractice()
-  const open = usePracticeUi((s) => s.inspectorOpen)
+  const open = usePracticeUi((s) => s.inspectorOpen && s.tab === 'mix')
   const preset = layers.stems ? presetOf(channels, mix) : null
-  const name = preset ? presetName(preset) : m['practice.tools']()
+  // A mix the learner set by hand is still a value: "Your mix", never nothing (brief §3). With no
+  // stems there is no mix to name, and it says "Mix" alone.
+  const value = !layers.stems
+    ? undefined
+    : preset
+      ? phone
+        ? presetShortName(preset)
+        : presetName(preset)
+      : m['mixer.custom']()
   return (
     <TransportButton
       size="practice"
       icon={<SlidersVerticalIcon aria-hidden />}
-      label={compact ? m['practice.tools']() : name}
-      // The mix's name can be long ("Your part loud"): it shows from 1280 px, where there is room.
-      showLabel={compact ? false : 'wide'}
+      iconless={phone}
+      label={m['practice.tab_mix']()}
+      value={value}
+      showLabel="always"
+      tooltip={m['practice.mix_toggle']()}
       shortcut="X"
       pressed={open}
-      // The same as its key: open on Mix (the button names the mix in play), or close.
-      onPressedChange={(next) =>
-        next ? openTab('mix') : usePracticeUi.setState({ inspectorOpen: false })
-      }
+      onPressedChange={(next) => (next ? openTab('mix') : closePanel())}
+      className={phone ? 'px-2' : undefined}
     />
   )
 }
@@ -288,130 +355,43 @@ function PedalLegend({ className }: { className?: string }) {
   )
 }
 
-/** The loop toggle (L): the loop on or off, once there is one. */
-function LoopToggle({ ready, className }: { ready: boolean; className?: string }) {
-  const { player, send } = usePractice()
-  const loopActive = player.loop !== null
+/** Loop opens the Loop drawer, where the loop is turned on or off and its bars set; pressed again
+ * it closes it. L still turns the loop on or off without opening anything. */
+function LoopButton({ ready, phone }: { ready: boolean; phone: boolean }) {
+  const practice = usePractice()
+  const { player } = practice
+  const open = usePracticeUi((s) => s.inspectorOpen && s.tab === 'loop')
+  const on = player.loop !== null && player.loopOn
   return (
     <TransportButton
       size="practice"
       icon={<RepeatIcon aria-hidden />}
       label={m['practice.loop']()}
-      showLabel={false}
-      shortcut="L"
-      {...(loopActive
-        ? {
-            pressed: player.loopOn,
-            onPressedChange: (on: boolean) => send({ type: 'SET_LOOP_ON', on }),
-          }
-        : { onClick: () => usePracticeUi.setState({ loopHint: true }) })}
+      value={on ? m['practice.value_on']() : m['practice.value_off']()}
+      showLabel={phone ? false : 'always'}
+      tooltip={m['practice.loop_settings']()}
+      active={on}
+      onClick={() => (open ? closePanel() : openTab('loop'))}
       disabled={!ready}
-      {...(className ? { className } : {})}
     />
   )
 }
 
-/**
- * The loop itself, one press: 1, 2, 4 or 8 bars from the bar that is playing become the loop, as
- * their keys do. It stands where the loop line will be, so the place to make a loop and the place
- * that names it are the same place.
- */
-function LoopLengths({ ready, className }: { ready: boolean; className?: string }) {
-  const practice = usePractice()
-  const { grid, audio } = practice
-  const loopBars = (bars: LoopBars) => {
-    if (!grid) return
-    const start = Math.max(grid.firstBar, grid.positionAt(audio.position()).bar)
-    const end = Math.min(grid.lastBar, start + bars - 1)
-    practice.setLoop(barRange(grid, start, end), 'numeric')
-    showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
-  }
-  return (
-    <fieldset
-      aria-label={m['shortcuts.loop_bars']()}
-      data-slot="loop-lengths"
-      disabled={!ready || !grid}
-      className={cn('group/lengths m-0 flex shrink-0 items-center border-0 p-0', className)}
-    >
-      {LOOP_BARS.map((bars) => (
-        <button
-          key={bars}
-          type="button"
-          aria-keyshortcuts={String(bars)}
-          onClick={() => loopBars(bars)}
-          className="grid size-target-practice shrink-0 place-items-center rounded-full font-reading text-label text-foreground tabular-nums transition-[background-color,scale] duration-(--duration-fast) ease-standard hover:bg-hover active:scale-[0.94] disabled:text-faint-foreground"
-        >
-          <span aria-hidden>{bars}</span>
-          <span className="sr-only">
-            {bars === 1
-              ? m['practice.loop_one_from_here']()
-              : m['practice.loop_from_here']({ bars: String(bars) })}
-          </span>
-        </button>
-      ))}
-      <span aria-hidden className="pr-3 pl-1 text-caption text-muted-foreground max-xl:hidden">
-        {m['practice.loop_lengths_unit']()}
-      </span>
-    </fieldset>
-  )
-}
-
-/** The loop's place in the deck: with no loop, the capsule that makes one; with a loop, its
- * toggle joined to the loop line, which opens the Loop tab. */
-function LoopControl({ ready }: { ready: boolean }) {
+/** While a loop is being chosen on the music, what to tap next ("From bar 17: tap the last bar"). */
+function LoopArmed({ className }: { className?: string }) {
   const pill = useLoopPill()
-  const { player } = usePractice()
-  const none = player.loop === null && pill.state !== 'armed'
-  if (none) {
-    return (
-      <fieldset
-        aria-label={m['practice.group_loop']()}
-        data-slot="loop-control"
-        data-state="off"
-        className="m-0 flex min-w-0 items-center rounded-full border-0 p-0 inset-ring inset-ring-border-strong"
-      >
-        <LoopBadge
-          state="off"
-          onClick={() => openTab('loop')}
-          className="shrink-0 pr-3 inset-ring-transparent"
-        >
-          {m['practice.loop']()}
-        </LoopBadge>
-        <span aria-hidden className="h-5 w-px shrink-0 bg-border-strong" />
-        <LoopLengths ready={ready} className="pl-1 max-xl:pr-1" />
-      </fieldset>
-    )
-  }
-  if (pill.state === 'armed') {
-    return (
-      <LoopBadge state="armed" onClick={() => openTab('loop')} className="max-w-80 min-w-0 shrink">
-        {pill.text}
-      </LoopBadge>
-    )
-  }
-  // One capsule: its edge is the loop's state (ink while it runs, a hairline while it is off),
-  // so the toggle and the line inside carry no edge of their own.
   return (
-    <fieldset
-      aria-label={m['practice.group_loop']()}
-      data-slot="loop-control"
+    <p
+      data-slot="loop-range"
       data-state={pill.state}
+      aria-live="polite"
       className={cn(
-        'm-0 flex min-w-0 items-center rounded-full border-0 p-0 inset-ring transition-[box-shadow] duration-(--duration-base) ease-standard loop-set',
-        player.loopOn ? 'inset-ring-[1.5px] inset-ring-selected' : 'inset-ring-border-strong',
+        'm-0 flex min-h-target-practice min-w-0 items-center px-3 font-reading text-read-label font-medium text-foreground tabular-nums max-sm:text-label',
+        className,
       )}
     >
-      <LoopToggle ready={ready} className="data-pressed:inset-ring-transparent" />
-      <LoopBadge
-        state={pill.state}
-        icon={false}
-        detail={pill.detail}
-        onClick={() => openTab('loop')}
-        className="max-w-72 min-w-0 shrink pl-1 inset-ring-transparent"
-      >
-        {pill.text}
-      </LoopBadge>
-    </fieldset>
+      <span className="truncate">{pill.text}</span>
+    </p>
   )
 }
 
@@ -438,24 +418,38 @@ function Hud({ className }: { className?: string }) {
   )
 }
 
+/** One short rule between two groups of the transport: space and a line, never a box (26 §7). */
+function Divider({ className }: { className?: string }) {
+  return <span aria-hidden className={cn('h-6 w-px shrink-0 bg-border', className)} />
+}
+
 export function Transport({ layout }: { layout: PracticeLayout }) {
   const practice = usePractice()
-  const { player, state, layers, grid, audioStatus, send, ladder } = practice
+  const { player, state, layers, grid, audioStatus, send, ladder, best } = practice
   const playing = PLAYING.has(state)
   const loopActive = player.loop !== null
   const ready = audioStatus === 'ready' && state !== 'loading'
   const phone = isPhone(layout)
   const compact = useTransportStacked(layout)
   const pass = usePass()
-  const loopLine = useLoopPill()
   const speedOpen = usePracticeUi((s) => s.speedOpen)
+  const armed = usePracticeUi((s) => s.selection.kind === 'armed')
+  // Fix mode (27 §3.7.4): the same transport on the selected bars. "Listen to" stands where the
+  // loop was, the helpers leave, and back and next step the selection.
+  const fixing = usePracticeUi((s) => s.fixing)
+  const target = usePracticeUi((s) => s.editor)
   const waitAvailability = useWaitAvailability()
   // "Wait for me" (21 V5): piano with a MIDI keyboard's browser only; absent everywhere else.
-  const wait = waitAvailability !== 'none' && (
+  const wait = waitAvailability !== 'none' && !fixing && (
     <Suspense fallback={null}>
       <WaitForMe availability={waitAvailability} />
     </Suspense>
   )
+  const stepSelection = (direction: 1 | -1) => {
+    if (!grid || !target) return
+    const bar = Math.min(grid.lastBar, Math.max(grid.firstBar, target.bar + direction))
+    usePracticeUi.setState({ editor: { kind: 'bar', bar } })
+  }
 
   const restart = (
     <TransportButton
@@ -476,7 +470,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       showLabel={false}
       shortcut="←"
       disabled={!ready}
-      onClick={() => practice.stepBar(-1)}
+      onClick={() => (fixing ? stepSelection(-1) : practice.stepBar(-1))}
     />
   )
   const play = (
@@ -498,29 +492,45 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       showLabel={false}
       shortcut="→"
       disabled={!ready}
-      onClick={() => practice.stepBar(1)}
+      onClick={() => (fixing ? stepSelection(1) : practice.stepBar(1))}
     />
   )
+  const countInOn = player.countIn && layers.beats
   const countIn = (
     <TransportButton
       size="practice"
       icon={<CountInIcon aria-hidden />}
+      iconless={phone}
       label={m['practice.count_in']()}
-      showLabel={false}
+      value={
+        !countInOn
+          ? m['practice.value_off']()
+          : player.countInBars === 2
+            ? m['practice.count_in_two']()
+            : m['practice.count_in_one']()
+      }
+      showLabel="always"
+      tooltip={countInOn ? m['practice.count_in_turn_off']() : m['practice.count_in_turn_on']()}
+      unavailableLabel={m['practice.needs_beat']()}
       shortcut="I"
-      pressed={player.countIn && layers.beats}
+      pressed={countInOn}
       disabled={!layers.beats}
       onPressedChange={(on) => send({ type: 'SET_COUNT_IN', on })}
+      className={phone ? 'px-2' : undefined}
     />
   )
+  const clickOn = player.metronome && layers.beats
   const click = (
     <TransportButton
       size="practice"
       icon={<MetronomeIcon aria-hidden />}
       label={m['practice.metronome']()}
-      showLabel={false}
+      value={clickOn ? m['practice.value_on']() : m['practice.value_off']()}
+      showLabel="always"
+      tooltip={clickOn ? m['practice.click_turn_off']() : m['practice.click_turn_on']()}
+      unavailableLabel={m['practice.needs_beat']()}
       shortcut="T"
-      pressed={player.metronome && layers.beats}
+      pressed={clickOn}
       disabled={!layers.beats}
       onPressedChange={(on) => send({ type: 'SET_METRONOME', on })}
     />
@@ -540,6 +550,15 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
           : undefined
       }
       inlinePresets={false}
+      best={
+        best !== null && !ladder
+          ? {
+              value: best,
+              text: m['practice.best_tempo']({ pct: String(best) }),
+              action: m['practice.speed_use_best']({ speed: formatPercent(best) }),
+            }
+          : undefined
+      }
       labels={{
         speed: m['practice.speed'](),
         decrease: m['shortcuts.slower'](),
@@ -549,10 +568,13 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       shortcuts={{ decrease: ',', increase: '.', open: 'S' }}
       open={speedOpen}
       onOpenChange={(open) => usePracticeUi.setState({ speedOpen: open })}
-      // The loop's twin on the other side of Play: the two things changed all session, as capsules.
-      capsule
       className="shrink-0"
     />
+  )
+  const listen = (
+    <Suspense fallback={null}>
+      <FixListenChoice />
+    </Suspense>
   )
   const announce = (
     <span className="sr-only" aria-live="polite">
@@ -572,46 +594,64 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         aria-label={m['practice.transport']()}
         data-slot="transport"
         data-layout="compact"
-        // A phone keeps the click in the Mix tab and uses the device's volume; wider screens have room.
         className="flex shrink-0 flex-col"
       >
-        <div data-slot="transport-status" className="px-3">
-          <div className="relative mx-auto flex min-h-13 w-full max-w-xl items-center gap-1">
-            <Hud className="top-1/2 right-0 -translate-y-1/2" />
-            {pass.asking ? (
-              <PassControl {...pass.props} compact className="w-full justify-between" />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  data-slot="loop-line"
-                  onClick={() => openTab('loop')}
-                  className="flex min-h-target min-w-0 flex-1 items-center rounded-field px-1 text-left text-label-sm text-muted-foreground hover:bg-hover"
+        {/* Row one: the loop and the speed, the two things changed all session. */}
+        <div className="mx-auto flex min-h-target-practice w-full max-w-3xl items-center gap-1 px-2">
+          {pass.asking && !fixing ? (
+            <PassControl {...pass.props} compact className="w-full justify-between px-1" />
+          ) : (
+            <>
+              {fixing ? (
+                // A phone has no room for "Listen to" here: it heads the Fix sheet instead.
+                <div className="flex min-w-0 flex-1 items-center">
+                  <div className="max-sm:hidden">{listen}</div>
+                </div>
+              ) : (
+                <fieldset
+                  aria-label={m['practice.group_loop']()}
+                  data-slot="loop-control"
+                  className="m-0 flex min-w-0 flex-1 items-center gap-1 border-0 p-0"
                 >
-                  <span className="truncate">
-                    <span className="text-foreground">{loopLine.text}</span>
-                    {loopLine.detail && loopActive && ` · ${loopLine.detail}`}
-                  </span>
-                </button>
-                {!loopActive && loopLine.state !== 'armed' && <LoopLengths ready={ready} />}
-              </>
-            )}
+                  <LoopButton ready={ready} phone={phone} />
+                  {armed && <LoopArmed className="flex-1" />}
+                </fieldset>
+              )}
+              {speed}
+            </>
+          )}
+        </div>
+        {/* Row two: the position, with the helpers at its sides. A phone keeps the click and the
+            volume in the Mix drawer, and its row's controls at 44 px so the words fit. */}
+        <div
+          className={cn(
+            'mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center pt-1',
+            phone
+              ? 'gap-0.5 px-1 [&_[data-slot=transport-button]:not([data-tone=primary])]:min-w-target [&_[data-slot=transport-button]:not([data-tone=primary])]:min-h-target'
+              : 'gap-1 px-2',
+          )}
+        >
+          <div className="flex items-center gap-1">
+            {!fixing && <MixButton phone={phone} />}
+            {!fixing && !phone && countIn}
           </div>
-        </div>
-        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2">
-          <LoopToggle ready={ready} />
-          {countIn}
-          {speed}
-        </div>
-        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-1 px-2 pt-1 pb-2">
-          <ToolsButton compact />
-          {!phone && click}
-          {wait}
-          {previous}
-          {play}
-          {next}
-          {restart}
-          {!phone && <VolumeControl />}
+          <fieldset
+            aria-label={m['practice.group_position']()}
+            className={cn(
+              'm-0 flex shrink-0 items-center border-0 p-0',
+              phone ? 'gap-0.5' : 'gap-1',
+            )}
+          >
+            {restart}
+            {previous}
+            {play}
+            {next}
+          </fieldset>
+          <div className="flex items-center justify-end gap-1">
+            {!fixing && phone && countIn}
+            {!fixing && !phone && click}
+            {wait}
+          </div>
         </div>
         {announce}
       </div>
@@ -624,12 +664,26 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.transport']()}
       data-slot="transport"
       data-layout="wide"
-      // Play stands in the middle of the deck once both sides have the room (1280 px); under that
-      // the loop takes what the helpers leave.
-      className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 pb-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+      // Play stands on the screen's centre line when both sides have the room (27 §3.7.1); the
+      // helpers never shrink below their width, or speed slid under Play at 1280 px.
+      className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 px-4"
     >
       <div className="flex min-w-0 items-center gap-3">
-        {pass.asking ? <PassControl {...pass.props} /> : <LoopControl ready={ready} />}
+        {fixing ? (
+          listen
+        ) : pass.asking ? (
+          <PassControl {...pass.props} />
+        ) : (
+          <fieldset
+            aria-label={m['practice.group_loop']()}
+            data-slot="loop-control"
+            data-state={loopActive ? (player.loopOn ? 'on' : 'off') : 'none'}
+            className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
+          >
+            <LoopButton ready={ready} phone={false} />
+            {armed && <LoopArmed />}
+          </fieldset>
+        )}
         {/* The pass question needs the room: the pedal line steps aside while it is up. */}
         {!pass.asking && <PedalLegend className="max-2xl:hidden" />}
       </div>
@@ -641,35 +695,43 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         {previous}
         {play}
         {next}
-        {/* Balances From the top, so Play is the centre of its group and of the deck. */}
-        <span aria-hidden className="size-target-practice shrink-0 max-xl:hidden" />
+        {/* Balances From the top, so Play is the centre of its group and of the screen. */}
+        <span aria-hidden className="size-target-practice shrink-0 max-2xl:hidden" />
       </fieldset>
-      <div className="flex min-w-0 items-center justify-end gap-2">
+      <div className="flex min-w-0 items-center justify-end gap-3">
         {speed}
-        <div data-recede className="flex shrink-0 items-center gap-1">
-          <fieldset
-            aria-label={m['practice.group_helpers']()}
-            // Under 1536 px the pass question's two answers need this room while it is up (their
-            // keys, I and T, keep working); the controls after it don't move.
-            className={cn(
-              'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
-              pass.asking && 'max-2xl:hidden',
-            )}
-          >
-            {countIn}
-            {click}
-            {wait}
-          </fieldset>
-          <ToolsButton compact={false} />
-          <VolumeControl />
-        </div>
+        {!fixing && (
+          <div data-recede className="flex shrink-0 items-center gap-1">
+            <Divider className="mr-2" />
+            <fieldset
+              aria-label={m['practice.group_helpers']()}
+              // Under 1536 px the pass question's two answers need this room while it is up (their
+              // keys, I and T, keep working); the controls after it don't move.
+              className={cn(
+                'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
+                pass.asking && 'max-2xl:hidden',
+              )}
+            >
+              {countIn}
+              {click}
+              {wait}
+            </fieldset>
+            <MixButton phone={false} />
+          </div>
+        )}
       </div>
       {announce}
     </div>
   )
 }
 
-/** The key and pedal line of the deck: it shows over the deck's top edge, beside the music. */
-export function DeckHud() {
-  return <Hud className="bottom-full left-1/2 mb-1 -translate-x-1/2" />
+/** The key and pedal line: over the transport's top edge on one row, over the song map on two. */
+export function DeckHud({ stacked }: { stacked: boolean }) {
+  return (
+    <Hud
+      className={
+        stacked ? 'top-1 left-1/2 -translate-x-1/2' : 'bottom-full left-1/2 mb-2 -translate-x-1/2'
+      }
+    />
+  )
 }

@@ -11,16 +11,19 @@ import {
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { Label } from '@/ui/label'
-import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { Slider } from '@/ui/slider'
 import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
 import { followLabel, playheadLabel } from './display-options'
+import { usePanelDocked, usePracticeLayout } from './layout'
+import { LevelToggle } from './level-toggle'
+import { useScreen } from './notation-pane'
 
-// The Display and reading popover's body (Aa, 27 §3.7.4): the same controls as Settings →
-// Display & practice, per device and applied at once, so the music behind shows each change
-// (26 §2). A stored `stage` shows Dark and the distance it resolved to; the store turns it
-// into `dark` on the next change to either (26 §2).
+// The panel's Display tab (Aa, 27 §3.7.4): the same controls as Settings → Display & practice,
+// per device and applied at once. It is a tab of the panel and not a popover so the music stays
+// whole beside it: a reading size is judged on the notation while it is being set (26 §2). A
+// stored `stage` shows Dark and the distance it resolved to; the store turns it into `dark` on
+// the next change to either (26 §2).
 
 function SwitchRow({
   label,
@@ -64,19 +67,21 @@ function resolvedDistance(): 'desk' | 'stand' | 'floor' {
   return applied === 'desk' || applied === 'floor' ? applied : 'stand'
 }
 
-export function DisplayPanel() {
+export function DisplayTab() {
   const display = useDisplay()
   const practice = usePracticeDefaults()
   const calibrationId = useId()
   const stage = display.appearance === 'stage'
+  // Under 1024 px the top bar has no room for the level and the capo: they are set here.
+  const docked = usePanelDocked()
+  const { scoreTools } = useScreen(usePracticeLayout())
   return (
-    <PopoverContent
-      align="end"
-      aria-label={m['nav.display_reading']()}
-      // It ends above the transport on every layout and scrolls inside itself (2.4.11).
-      className="max-h-[calc(100dvh-var(--transport-height,0px)-5rem)] w-[min(26rem,calc(100vw-2rem))] gap-4 overflow-y-auto"
-    >
-      <PopoverTitle>{m['nav.display_reading']()}</PopoverTitle>
+    <div data-slot="display-tab" className="flex flex-col gap-4">
+      {!docked && scoreTools && (
+        <Group title={scoreTools.capo ? m['practice.level_and_capo']() : m['practice.level']()}>
+          <LevelToggle capo={scoreTools.capo} />
+        </Group>
+      )}
       <Group>
         <OptionSegments
           label={m['nav.appearance']()}
@@ -88,6 +93,7 @@ export function DisplayPanel() {
       <Group title={m['settings.reading']()}>
         <OptionSegments
           label={m['settings.distance']()}
+          grid
           value={stage ? (display.distance ?? resolvedDistance()) : (display.distance ?? 'auto')}
           options={[
             { value: 'auto', label: m['settings.distance_auto']() },
@@ -153,6 +159,6 @@ export function DisplayPanel() {
           onChange={(motion) => display.update({ motion })}
         />
       </Group>
-    </PopoverContent>
+    </div>
   )
 }

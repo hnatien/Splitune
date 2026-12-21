@@ -1,16 +1,21 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { m } from '@/lib/i18n'
 import { buttonVariants } from '@/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog'
 import { PedalIcon } from '@/ui/icons'
+import { Input } from '@/ui/input'
 import { Kbd, KbdGroup } from '@/ui/kbd'
 import { actionLabel, keyLabel } from './input-mapper'
 import { useKeys } from './keys-store'
 import { type Action, keysFor, LOOP_BARS, SPEED_KEYS } from './model/keymap'
+import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
 // The `?` shortcuts overlay (27 §3.7.4, s47 direction §7), on every layout. Each row is the action
 // in words with its keys as caps, so the list reads as a reference and not as a wall of buttons.
+// The field at the top narrows it by an action's words or a key; the vocals' keys are listed only
+// for a sung part.
 
 type Row = { label: string; keys: string[] }
 
@@ -42,12 +47,16 @@ const GROUPS: { title: () => string; actions: Action[] }[] = [
 export function ShortcutsOverlay() {
   const open = usePracticeUi((s) => s.shortcutsOpen)
   const learned = useKeys((s) => s.learned)
+  const sung = usePractice().layers.melody
+  const [query, setQuery] = useState('')
   const rows = (actions: Action[]): Row[] =>
     actions.map((action) => ({
       label: actionLabel(action),
       keys: keysFor(action, learned).map(keyLabel),
     }))
-  const sections: { title: string; rows: Row[] }[] = GROUPS.map((group) => ({
+  const sections: { title: string; rows: Row[] }[] = GROUPS.filter(
+    (group) => sung || !group.actions.includes('cueNote'),
+  ).map((group) => ({
     title: group.title(),
     rows: rows(group.actions),
   }))
@@ -64,6 +73,9 @@ export function ShortcutsOverlay() {
     label: m['shortcuts.speed_keys'](),
     keys: Object.keys(SPEED_KEYS).map(keyLabel),
   })
+  // Fix's own: Delete acts on the note selected in the music (27 §3.7.4).
+  const fix = sections.find((section) => section.title === m['shortcuts.group_fix']())
+  fix?.rows.push({ label: m['editor.delete_note'](), keys: [m['fix.key_delete']()] })
   sections.push({
     title: m['shortcuts.group_app'](),
     rows: [
@@ -72,21 +84,57 @@ export function ShortcutsOverlay() {
         keys: [m['nav.palette_key_mac'](), m['nav.palette_key']()],
       },
       { label: m['shortcuts.this_list'](), keys: ['?'] },
+      { label: m['shortcuts.escape'](), keys: [keyLabel('Escape')] },
       {
         label: m['shortcuts.undo'](),
         keys: [m['shortcuts.key_undo_mac'](), m['shortcuts.key_undo']()],
       },
+      {
+        label: m['shortcuts.redo'](),
+        keys: [m['shortcuts.key_redo_mac'](), m['shortcuts.key_redo']()],
+      },
     ],
   })
+  const wanted = query.trim().toLowerCase()
+  const shown = sections
+    .map((section) => ({
+      ...section,
+      rows: wanted
+        ? section.rows.filter(
+            (row) =>
+              row.label.toLowerCase().includes(wanted) ||
+              row.keys.some((key) => key.toLowerCase() === wanted),
+          )
+        : section.rows,
+    }))
+    .filter((section) => section.rows.length > 0)
   return (
-    <Dialog open={open} onOpenChange={(next) => usePracticeUi.setState({ shortcutsOpen: next })}>
-      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        usePracticeUi.setState({ shortcutsOpen: next })
+        if (!next) setQuery('')
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{m['practice.shortcuts']()}</DialogTitle>
           <DialogDescription>{m['shortcuts.description']()}</DialogDescription>
         </DialogHeader>
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label={m['shortcuts.search']()}
+          placeholder={m['shortcuts.search']()}
+        />
+        {shown.length === 0 && (
+          <p role="status" className="text-body-sm text-muted-foreground">
+            {m['shortcuts.search_none']({ query: query.trim() })}
+          </p>
+        )}
         <div data-slot="shortcut-groups" className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          {sections.map((section) => (
+          {shown.map((section) => (
             <section key={section.title} className="flex flex-col">
               <h3 className="border-b border-border pb-1.5 text-label-sm text-muted-foreground">
                 {section.title}

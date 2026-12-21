@@ -159,6 +159,7 @@ function WaveformTimeline({
   const [palette, setPalette] = useState<ReturnType<typeof colors> | null>(null)
   const band = useRef<Band | null>(loop && { ...loop, alpha: 1 })
   const tween = useRef<{ from: Band; to: Band; at: number } | null>(null)
+  const dragging = useRef<{ edge: 'start' | 'end'; pointer: number } | null>(null)
   const redraw = useRef(() => {})
   const loopStart = loop?.start
   const loopEnd = loop?.end
@@ -280,7 +281,8 @@ function WaveformTimeline({
         ? null
         : { start: loopStart, end: loopEnd, alpha: 1 }
     if (from?.start === to?.start && from?.end === to?.end && from?.alpha === to?.alpha) return
-    if (reducedMotion()) {
+    // A dragged edge follows the pointer: easing each move would leave the band behind the grip.
+    if (reducedMotion() || dragging.current) {
       tween.current = null
       band.current = to
       redraw.current()
@@ -337,7 +339,6 @@ function WaveformTimeline({
     onSeek(fraction * duration, scrubbing)
   }
 
-  const dragging = useRef<{ edge: 'start' | 'end'; pointer: number } | null>(null)
   const handle = (edge: 'start' | 'end') => {
     if (!loop || compact) return null
     const at = x(loop[edge])

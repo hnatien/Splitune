@@ -26,9 +26,13 @@ const LEVEL_LABEL: Partial<Record<(typeof PIANO.levels)[number], () => string>> 
 
 export function PianoOptions({
   handsOnly = false,
+  inBar = false,
   className,
 }: {
   handsOnly?: boolean
+  /** In the top bar beside the view switch: a quiet text button stating its value, like the
+   * level menu of the other parts (brief §5). */
+  inBar?: boolean
   className?: string
 }) {
   const { options, setOptions } = usePractice()
@@ -55,7 +59,9 @@ export function PianoOptions({
       <PopoverTrigger
         render={
           <Button
-            variant="outline"
+            data-recede={inBar || undefined}
+            variant={inBar ? 'quiet' : 'outline'}
+            size={inBar ? 'sm' : undefined}
             className={cn('shrink-0 in-data-[appearance=stage]:hidden', className)}
             aria-label={`${m['practice.piano_options']()}: ${summary}`}
           />
@@ -63,7 +69,7 @@ export function PianoOptions({
       >
         <PianoIcon aria-hidden />
         {/* Narrow strips keep the icon; the name stays in the label. */}
-        <span className="hidden @5xl:inline">{summary}</span>
+        <span className={inBar ? undefined : 'hidden @5xl:inline'}>{summary}</span>
         <ChevronDownIcon aria-hidden className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[22rem] gap-4">

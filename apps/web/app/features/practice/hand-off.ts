@@ -66,8 +66,13 @@ export function useHandOff(
     const exit = style.getPropertyValue('--ease-exit').trim() || 'linear'
     const before = stood.current
     const after = new Map<string, Stood>()
-    const first = before.size === 0
     const marks = Array.from(root.querySelectorAll<HTMLElement>('[data-chord]'))
+    // Only a new Now is a hand-off. The line also changes when a view shows more or fewer chords
+    // ahead (Notes opening); then names simply stand where they now are (26 §10: a paper switched
+    // to only fades in).
+    const nowMark = marks.find((mark) => mark.hasAttribute('data-chord-now'))
+    const moved = was.current !== null && was.current.id !== nowMark?.getAttribute('data-chord')
+    const first = before.size === 0 || !moved
     // A change that comes while the last one is still moving starts from where things belong.
     for (const mark of marks) {
       for (const animation of mark.getAnimations()) {

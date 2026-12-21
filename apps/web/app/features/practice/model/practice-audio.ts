@@ -76,6 +76,8 @@ export class PracticeAudio implements PlayerEngine {
   #displayOffset = 0
   #volume = 1
   #position = 0
+  /** The engine has reported a running transport at least once since it was created. */
+  #reported = false
   #beats: BeatMarker[] = []
   #mixer: ChannelMix[] = []
   #duration = 0
@@ -192,6 +194,7 @@ export class PracticeAudio implements PlayerEngine {
 
   async #start(created: Promise<Engine>): Promise<Engine> {
     const engine = await created
+    this.#reported = false
     this.#engine = engine
     const emit = (event: AudioEvent) => this.#listener(event)
     this.#offs = [
@@ -274,7 +277,13 @@ export class PracticeAudio implements PlayerEngine {
   }
 
   position(): number {
-    return this.#engine ? this.#engine.position() : this.#position
+    const engine = this.#engine
+    if (!engine) return this.#position
+    // A new engine (made on the first Play) knows no place until its first report, ~150 ms, and
+    // reads 0 meanwhile: the notation jumped to bar 1 and back. Until then, the place is ours.
+    if (!this.#reported && engine.transport === 'stopped') return this.#position
+    this.#reported = true
+    return engine.position()
   }
 
   playing(): boolean {

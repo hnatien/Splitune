@@ -1,3 +1,4 @@
+import type * as React from 'react'
 import { lazy, Suspense, useId } from 'react'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverTrigger } from '@/ui/popover'
@@ -126,12 +127,18 @@ function ConfidenceLegend({
 
 function ConfidenceLegendPopover({
   buttonLabel,
+  shortLabel,
   shortcut,
   className,
+  action,
   ...legend
 }: Omit<ConfidenceLegendProps, 'className'> & {
+  /** What to do about the marks, at the panel's foot (practice: "Fix unsure spots", 27 §3.7.1). */
+  action?: React.ReactNode
   /** Catalogue `practice.legend_short`, e.g. "6 unsure". */
   buttonLabel: string
+  /** What stays beside the mark under 1024 px, e.g. the count alone (brief: "? 62"). */
+  shortLabel?: string | undefined
   /** The key that shows or hides the marks ("U"), named to assistive tech. */
   shortcut?: string | undefined
   className?: string
@@ -160,10 +167,15 @@ function ConfidenceLegendPopover({
             ?
           </span>
           <span className="max-lg:sr-only">{buttonLabel}</span>
+          {shortLabel && (
+            <span aria-hidden className="tabular-nums lg:hidden">
+              {shortLabel}
+            </span>
+          )}
         </span>
       </PopoverTrigger>
       <Suspense fallback={null}>
-        <LegendPanel {...legend} />
+        <LegendPanel {...legend} action={action} />
       </Suspense>
     </Popover>
   )

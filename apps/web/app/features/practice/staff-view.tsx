@@ -4,8 +4,8 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { chordText } from '@/ui/chord-chip'
 import { barText } from './bar-text'
-import { barAt } from './model/grid'
-import { barsPerSystem } from './model/screen'
+import { barAt, scoreTimes } from './model/grid'
+import { barsPerSystem, denseColumns } from './model/screen'
 import { chordsInBar, staffMarks } from './model/view-model'
 import { useLoopLabel, useNotationMotion } from './notation-motion'
 import { usePractice } from './practice-context'
@@ -75,6 +75,14 @@ export function StaffView({
     )
   }, [grid, view, piano, music?.noteNames])
 
+  // Bar 0 of the staff is its own first bar, as in the tab (scoreTimes).
+  const firstBar = score?.staff.firstBar
+  const times = useMemo(
+    () => (grid && firstBar !== undefined ? scoreTimes(grid, firstBar) : undefined),
+    [grid, firstBar],
+  )
+  // Busy bars get fewer to a row, as in the tab (12 §3).
+  const columns = useMemo(() => denseColumns(score?.staff.noteMap ?? []), [score])
   if (!score || !grid || !theme || paneWidth === 0) {
     return (
       <div ref={setHost} className={cn('min-h-0 flex-1 bg-paper', className)} aria-busy="true" />
@@ -92,10 +100,10 @@ export function StaffView({
           tex={score.staff.alphaTex}
           noteMap={score.staff.noteMap}
           marks={marks}
-          times={grid.times}
+          times={times ?? grid.times}
           theme={theme}
           layout={motion.layout}
-          barsPerRow={barsPerSystem(paneWidth, theme.tabPx)}
+          barsPerRow={barsPerSystem(paneWidth, theme.tabPx, columns)}
           playhead={motion.playhead}
           stepped={motion.stepped}
           loopLabel={loopLabel}

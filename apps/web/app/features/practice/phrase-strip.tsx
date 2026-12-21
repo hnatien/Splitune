@@ -1,11 +1,5 @@
 import { degreeName } from '@splitune/notation'
-import {
-  ArrowRightIcon,
-  ChevronDownIcon,
-  RepeatIcon,
-  SlidersHorizontalIcon,
-  Volume2Icon,
-} from 'lucide-react'
+import { ArrowRightIcon, ChevronDownIcon, SlidersHorizontalIcon, Volume2Icon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
@@ -13,12 +7,10 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
-import { Toggle } from '@/ui/toggle'
-import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { OptionSegments } from '../common/option-segments'
 import { nextInBeats } from './bar-text'
 import { type GuideLevel, guideLevel, withGuide } from './model/mixer'
-import { loopedPhrase, phraseAtTime } from './model/phrases'
+import { phraseAtTime } from './model/phrases'
 import { spelledNote } from './model/view-model'
 import { usePractice } from './practice-context'
 
@@ -56,7 +48,7 @@ export function phraseBars(startBar: number, endBar: number): string {
 }
 
 export function PhraseStrip({ compact = false }: { compact?: boolean }) {
-  const { music, grid, audio, player, channels, mix, setMix, loopPhrase, cueNote } = usePractice()
+  const { music, grid, audio, channels, mix, cueNote } = usePractice()
   const melody = music?.melody
   const phrases = melody?.phrases ?? []
   const [now, setNow] = useState<Now>({ current: -1, next: -1, beats: 0, entered: -1 })
@@ -107,8 +99,6 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
         ? nextInBeats(now.beats)
         : m['practice.next_at_bar']({ bar: String(next.startBar + 1) })
   const nextFirst = next ? melody.notes[next.first] : undefined
-  const looped = loopedPhrase(phrases, player.loopOn ? player.loop : null)
-  const loopTarget = looped >= 0 ? looped : now.entered >= 0 ? now.entered : now.next
   const guide = guideLevel(channels, mix)
   const letter = (p: (typeof phrases)[number]) => `${p.letter}${p.repeat ? '′' : ''}`
 
@@ -182,40 +172,6 @@ export function PhraseStrip({ compact = false }: { compact?: boolean }) {
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {loopTarget >= 0 && (
-          <Toggle
-            variant="outline"
-            size="practice"
-            dot
-            pressed={looped >= 0}
-            onPressedChange={() => loopPhrase(looped >= 0 ? looped : loopTarget)}
-            aria-label={m['practice.loop_phrase']()}
-            aria-keyshortcuts="L"
-          >
-            <RepeatIcon aria-hidden />
-          </Toggle>
-        )}
-        {guide && !compact && (
-          <ToggleGroup
-            aria-label={m['practice.guide_vocal']()}
-            value={[guide]}
-            onValueChange={(value) => {
-              const level = value[0] as GuideLevel | undefined
-              if (level) setMix(withGuide(channels, mix, level))
-            }}
-            className="hidden @4xl:flex"
-          >
-            {(['on', 'quiet', 'off'] as const).map((level) => (
-              <ToggleGroupItem key={level} value={level} className="px-3 text-body-sm">
-                {level === 'on'
-                  ? m['practice.guide_on']()
-                  : level === 'quiet'
-                    ? m['practice.guide_quiet']()
-                    : m['practice.guide_off']()}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
         {!compact && (
           <MelodyOptions
             guide={guide}
@@ -252,11 +208,12 @@ function MelodyOptions({
             variant="outline"
             size="practice"
             className="shrink-0 in-data-[appearance=stage]:hidden"
-            aria-label={m['practice.melody_options']()}
           />
         }
       >
         <SlidersHorizontalIcon aria-hidden />
+        {/* Its name is its words, shown where there is room (WCAG 2.5.3). */}
+        <span className="sr-only @4xl:not-sr-only">{m['practice.melody_options']()}</span>
         <ChevronDownIcon aria-hidden className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[22rem] gap-4">

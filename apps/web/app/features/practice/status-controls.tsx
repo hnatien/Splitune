@@ -1,6 +1,8 @@
+import { PencilIcon } from 'lucide-react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
+import { Button } from '@/ui/button'
 import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { keyLabel } from './input-mapper'
@@ -10,11 +12,15 @@ import type { Screen, ViewLabel } from './model/screen'
 import { unsureSpots } from './model/view-model'
 import { useScreen } from './notation-pane'
 import { PartSwitcher } from './part-switcher'
+import { PianoOptions } from './piano-options'
 import { usePractice } from './practice-context'
-import { chooseView } from './practice-store'
+import { chooseView, enterFix } from './practice-store'
+import { ScoreTools } from './score-tools'
 
 // The top bar's own controls, loaded on demand (12 §10 route budget): the part switcher
-// (27 §3.7.7), the view switch (27 §3.7.5) and the legend chip (26 §5).
+// (27 §3.7.7), the view switch (27 §3.7.5) with the view's options beside it (the level and the
+// capo: they change what the view shows, so they stand with the view and not under the music),
+// and the unsure count with its legend (26 §5).
 
 export function StatusControls({ layout }: { layout: PracticeLayout }) {
   const screen = useScreen(layout)
@@ -31,20 +37,33 @@ export function StatusControls({ layout }: { layout: PracticeLayout }) {
           onFindParts={findParts}
         />
       )}
-      {screen.viewSwitch && (
+      {screen.viewSwitch && !isPhone(layout) && (
         <ViewSwitch
           viewSwitch={screen.viewSwitch}
           notationEvent={screen.notationEvent}
           layout={layout}
         />
       )}
+      {/* Under 1024 px the bar has no room for them: they are in the Display tab (level and
+          capo) and in the piano strip there. */}
+      {screen.scoreTools && (
+        <div className="flex max-lg:hidden">
+          <ScoreTools capo={screen.scoreTools.capo} />
+        </div>
+      )}
+      {data.instrument === 'piano' && (
+        <div className="flex max-lg:hidden">
+          <PianoOptions inBar />
+        </div>
+      )}
     </>
   )
 }
 
-/** "? Auto-transcribed · 6 unsure" and its popover (26 §5), once there's something transcribed. */
+/** "? 6 unsure" and its popover (26 §5): what the marks mean and how often they are wrong. With
+ * nothing flagged the chip says "Auto-transcribed" itself; otherwise the title line does. */
 export function StatusLegend() {
-  const { data, view, layers } = usePractice()
+  const { data, view, layers, music } = usePractice()
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const update = usePracticeDefaults((s) => s.update)
   if (!layers.chords && !layers.tab && !layers.roll && !layers.melody && !layers.drums) return null
@@ -63,6 +82,7 @@ export function StatusLegend() {
           ? m['practice.legend_short']({ count: String(spots.count) })
           : m['practice.legend_short_none']()
       }
+      shortLabel={spots.count > 0 ? String(spots.count) : undefined}
       text={m['practice.legend']({ model })}
       labels={{
         showUncertainty: m['practice.show_uncertainty'](),
@@ -74,20 +94,37 @@ export function StatusLegend() {
       frequency={band ? m['practice.legend_frequency']({ n: String(band) }) : undefined}
       showUncertainty={showUncertainty}
       onShowUncertaintyChange={(show) => update({ showUncertainty: show })}
+      action={
+        music && spots.count > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-slot="legend-fix"
+            aria-keyshortcuts="E"
+            onClick={() => enterFix()}
+          >
+            <PencilIcon aria-hidden />
+            {m['fix.fix_unsure']({ count: String(spots.count) })}
+          </Button>
+        ) : undefined
+      }
     />
   )
 }
 
 // Choosing a notation over a chords-only recommendation is the banner's "Show tab anyway";
 // choosing the chords takes it back, so the banner returns and the chords are what's saved.
-function ViewSwitch({
+export function ViewSwitch({
   viewSwitch,
   notationEvent,
   layout,
+  onChosen,
 }: {
   viewSwitch: NonNullable<Screen['viewSwitch']>
   notationEvent: Screen['notationEvent']
   layout: PracticeLayout
+  /** A view was chosen (the phone's sheet closes). */
+  onChosen?: () => void
 }) {
   return (
     // Centred while there is room; from the start of the row once a phone's bar scrolls it.
@@ -106,6 +143,7 @@ function ViewSwitch({
             chooseView('chords')
             track('view_changed', { view: layout === 'phone-portrait' ? 'glance' : 'chords' })
           }
+          onChosen?.()
         }}
       >
         {viewSwitch.items.map(({ value, label }) => (

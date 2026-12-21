@@ -14,7 +14,7 @@ import { progressQuery } from './progress-data'
 import { useWeeklyGoal } from './progress-goal'
 import { climb, type StorySession, storyProgress } from './progress-story-data'
 
-// The Progress tab (27 §3.7.4, Practice-Piano.dc.html; s39). Sessions are placed relative to the
+// The Progress dialog (27 §3.7.4, 12 §1.1, Practice-Piano.dc.html; s39). Sessions are placed relative to the
 // run's own clock, so "Today" is today.
 const VIEWPORTS = {
   desktop1440: {
@@ -83,24 +83,19 @@ const screen = (seeder: (client: QueryClient) => void) => () => (
   </AppStory>
 )
 
-/** The Progress tab's body once the screen and its clip are ready. */
+/** The Progress dialog's body once the screen and its clip are ready. `?tab=progress` opens it
+ * over the screen (12 §1.1), which it hides from assistive tech while open. */
 const tab = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-    timeout: 20_000,
-  })
-  // `?tab=progress` opens the panel on that tab (27 §3.7.1): Tools (X) shows it open.
-  const tools = canvas
-    .getByRole('toolbar', { name: 'Playback' })
-    .querySelector<HTMLElement>('[aria-keyshortcuts="X"]')
-  if (!tools) throw new Error('No Tools in the transport')
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
-  const panel = await canvas.findByRole('tabpanel')
-  // The tab's body loads when it is first shown, then its progress.
-  await waitFor(() => expect(panel.querySelector('[data-slot=progress-tab]')).not.toBeNull(), {
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+    'dialog',
+    { name: m['practice.tab_progress']() },
+    { timeout: 20_000 },
+  )
+  // The body loads when it is first shown, then its progress.
+  await waitFor(() => expect(dialog.querySelector('[data-slot=progress-tab]')).not.toBeNull(), {
     timeout: 10_000,
   })
-  return within(panel)
+  return within(dialog)
 }
 
 /** Today's figure named `label` (a Stat: the figure over its label, no card). */
@@ -122,6 +117,13 @@ export const NineSessions: Story = {
   play: async ({ canvasElement }) => {
     const panel = await tab(canvasElement)
     await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
+    // It opens at its top with the dialog focused: its first control, the weekly goal at the foot,
+    // would scroll the heading and the chart out of view.
+    const dialog = canvasElement.ownerDocument.querySelector<HTMLElement>(
+      '[data-slot=progress-dialog]',
+    )
+    await waitFor(() => expect(dialog).toHaveFocus())
+    await expect(dialog?.scrollTop).toBe(0)
     await expect(panel.getByText(m['progress.clip']())).toBeVisible()
     await expect(panel.getByText('bars 5–6')).toBeVisible()
     const chart = panel.getByRole('img', { name: nineLabel })
@@ -297,22 +299,35 @@ export const PhoneSheet: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
       timeout: 20_000,
     })
-    await userEvent.click(canvas.getByRole('button', { name: m['practice.tools']() }))
-    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-      name: m['practice.tools_label'](),
-    })
-    await userEvent.click(within(sheet).getByRole('tab', { name: m['practice.tab_progress']() }))
-    const panel = within(await within(sheet).findByRole('tabpanel'))
-    await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
-    expect(todayFigure(panel, m['progress.clean_passes']())).toBe('3 / 7')
-    const transport = canvas.getByRole('toolbar', { name: 'Playback' })
-    // Once the sheet has slid in, it stops above the transport.
-    await waitFor(() =>
-      expect(sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        transport.getBoundingClientRect().top + 2,
+    // Mix (X) opens the tool drawer; its Loop tab ends with Progress.
+    await userEvent.click(
+      canvas
+        .getByRole('toolbar', { name: 'Playback' })
+        .querySelector<HTMLElement>('[aria-keyshortcuts="X"]') as HTMLElement,
+    )
+    const body = within(canvasElement.ownerDocument.body)
+    const sheet = await body.findByRole('dialog', { name: m['practice.tools_label']() })
+    await userEvent.click(within(sheet).getByRole('tab', { name: m['practice.tab_loop']() }))
+    await userEvent.click(
+      await within(sheet).findByRole(
+        'button',
+        { name: m['practice.progress_open']() },
+        { timeout: 10_000 },
       ),
     )
-    expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight * 0.6 + 1)
+    // Progress takes the drawer's place, never opening over it.
+    const dialog = await body.findByRole('dialog', { name: m['practice.tab_progress']() })
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: m['practice.tools_label']() })).toBeNull(),
+    )
+    const panel = within(dialog)
+    await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
+    expect(todayFigure(panel, m['progress.clean_passes']())).toBe('3 / 7')
+    // Nothing spills sideways on a phone.
+    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1)
+    // Closing it gives the drawer back.
+    await userEvent.click(panel.getByRole('button', { name: m['system.close']() }))
+    await appears(await body.findByRole('dialog', { name: m['practice.tools_label']() }))
   },
 }
 export const PhoneSheetLight: Story = {

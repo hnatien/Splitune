@@ -18,7 +18,16 @@ describe('navigationTypes', () => {
     expect(go('/library', '/library')).toBe(false)
     expect(go('/settings', '/library')).toEqual([])
     expect(returningSong()).toBeNull()
-    expect(go('/songs/abc/practice', '/songs/abc/edit')).toEqual([])
+    expect(go('/songs/abc/practice', '/settings')).toEqual([])
     expect(go(undefined, '/library')).toEqual([])
+  })
+
+  it('runs none between Practice and its Fix page, either way', () => {
+    // Going back lands on Practice's cached match, committed twice: a second transition would
+    // cut the first off (an unhandled "Transition was skipped" in the page).
+    expect(go('/songs/abc/practice', '/songs/abc/edit')).toBe(false)
+    expect(go('/songs/abc/edit', '/songs/abc/practice')).toBe(false)
+    expect(returningSong()).toBeNull()
+    expect(go('/songs/abc/edit', '/library')).toEqual([])
   })
 })

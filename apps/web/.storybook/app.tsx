@@ -4,19 +4,29 @@ import {
   createRootRoute,
   createRouter,
   RouterProvider,
+  useLocation,
 } from '@tanstack/react-router'
 import type * as React from 'react'
 import { useState } from 'react'
 
 // Feature stories render screens the way the app does: inside a router (links, search params)
 // with a Query cache seeded from fixtures, so nothing reaches the network. A query left unseeded
-// fails against Storybook's own server, which is how the error states are shown.
+// fails against Storybook's own server, which is how the error states are shown. A story that
+// moves between screens (Practice and the Fix page, 12 §4) passes `pages`, which picks the screen
+// for the address the router is at.
+export interface StoryLocation {
+  pathname: string
+  search: Record<string, unknown>
+}
+
 export function AppStory({
   children,
+  pages,
   path = '/',
   seed,
 }: {
-  children: React.ReactNode
+  children?: React.ReactNode
+  pages?: (location: StoryLocation) => React.ReactNode
   path?: string
   seed?: (client: QueryClient) => void
 }) {
@@ -33,7 +43,9 @@ export function AppStory({
   })
   const [router] = useState(() =>
     createRouter({
-      routeTree: createRootRoute({ component: () => <>{children}</> }),
+      routeTree: createRootRoute({
+        component: () => (pages ? <Pages pages={pages} /> : children),
+      }),
       history: createMemoryHistory({ initialEntries: [path] }),
       context: { queryClient: client },
     }),
@@ -43,4 +55,9 @@ export function AppStory({
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+}
+
+function Pages({ pages }: { pages: (location: StoryLocation) => React.ReactNode }) {
+  const { pathname, search } = useLocation()
+  return <>{pages({ pathname, search: search as Record<string, unknown> })}</>
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type Clip,
   chartPoints,
+  cleanSummary,
   clipSessions,
   dayDotOpacity,
   dayKey,
@@ -215,6 +216,30 @@ describe('trend', () => {
     expect(trend([70, 65])).toEqual({ kind: 'went', from: 70, to: 65, sessions: 2 })
     expect(trend([60, 70, 60])).toEqual({ kind: 'same', from: 60, to: 60, sessions: 3 })
     expect(trend([55])).toEqual({ kind: 'one', to: 55 })
+  })
+})
+
+describe('the loop in one line', () => {
+  it('takes the best clean speed of the last seven days and the best before them', () => {
+    const data = {
+      sessions: [
+        session(1, '2026-11-05T10:00:00Z', '2026-11-05T10:20:00Z'),
+        session(2, '2026-11-18T10:00:00Z', '2026-11-18T10:20:00Z'),
+        session(3, '2026-11-19T10:00:00Z', '2026-11-19T10:20:00Z'),
+      ],
+      clips: [
+        clip([
+          pass(1, '2026-11-05T10:05:00Z', 70),
+          pass(2, '2026-11-18T10:05:00Z', 75),
+          pass(3, '2026-11-19T10:05:00Z', 80),
+          pass(3, '2026-11-19T10:10:00Z', 90, false),
+        ]),
+      ],
+    }
+    const sessions = clipSessions(data.clips[0] as Clip, sessionStats(data, { now: NOW }))
+    expect(cleanSummary(sessions, NOW)).toEqual({ recent: 80, before: 70 })
+    expect(cleanSummary(sessions.slice(0, 1), NOW)).toEqual({ recent: null, before: 70 })
+    expect(cleanSummary([], NOW)).toEqual({ recent: null, before: null })
   })
 })
 

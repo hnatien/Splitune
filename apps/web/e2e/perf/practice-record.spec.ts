@@ -47,9 +47,9 @@ const SELECTORS = {
   slower: { role: 'button', name: /^Slower( by 5\s%)?$/ },
   faster: { role: 'button', name: /^Faster( by 5\s%)?$/ },
   loopStartEdge: { role: 'button', name: /^Loop start, bar \d+$/ },
-  // The transport's Tools opens the tools panel and names the mix in play (27 §3.7.1, s47);
+  // The transport's Mix opens the panel on its Mix tab (27 §3.7.1);
   // the stem faders are on its Mix tab.
-  mixer: { role: 'button', name: /^(Tools|Your part loud|Minus-one|Rhythm only|Original)\b/ },
+  mixer: { role: 'button', name: /^Mix$/ },
   mixTab: { role: 'tab', name: /^Mix/ },
   // The stem faders ("Volume Guitar", "Volume Band"), not the master "Volume".
   fader: { role: 'slider', name: /^Volume / },

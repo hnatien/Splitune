@@ -1,9 +1,10 @@
+import { Navigate, useRouter } from '@tanstack/react-router'
 import type * as React from 'react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { errorCode } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import { instrumentLabel } from '@/lib/instruments'
+import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
 import { cn } from '@/lib/utils'
 
@@ -12,14 +13,16 @@ import { type PaletteAction, parseLoopQuery, usePaletteActions } from '../shell/
 import { ChordStrip } from './chord-strip'
 import { useInputMapper } from './input-mapper'
 import {
-  EDITOR_SHEET,
   isPhone,
+  PANEL_SHEET,
   type PracticeLayout,
+  toolSheet,
   usePanelDocked,
   usePracticeLayout,
   useTransportStacked,
 } from './layout'
 import { awaitsPart, isWaiting, useSongAnalysis } from './model/data'
+import { markReturning, readReturn, saveReturn } from './model/fix-return'
 import { barRange } from './model/loops'
 import { hasSwitcher } from './model/parts'
 import type { ViewLabel } from './model/screen'
@@ -31,8 +34,9 @@ import {
   usePractice,
 } from './practice-context'
 import { PracticeError, PracticeLoading } from './practice-loading'
-import { openTab, showHud, usePracticeUi } from './practice-store'
+import { enterFix, openProgress, setDisplayOpen, usePracticeUi } from './practice-store'
 import { PracticeTimeline } from './practice-timeline'
+import { preloadable, whenIdle } from './preloadable'
 import { PracticeStatus } from './status-bar'
 import { DeckHud, PLAYING, Position, Transport } from './transport'
 import { useVideoUrl } from './video-url'
@@ -44,9 +48,6 @@ const ArrivalRoute = lazy(() =>
 )
 const HearChords = lazy(() =>
   import('./hear-chords').then((module) => ({ default: module.HearChords })),
-)
-const EditorSheet = lazy(() =>
-  import('./editor-sheet').then((module) => ({ default: module.EditorSheet })),
 )
 const GlanceView = lazy(() =>
   import('./glance-view').then((module) => ({ default: module.GlanceView })),
@@ -63,10 +64,14 @@ const ShortcutsOverlay = lazy(() =>
 const Inspector = lazy(() =>
   import('./inspector').then((module) => ({ default: module.Inspector })),
 )
-// Fix mode (27 §3.7.4): its controller, key line and dock load when Fix is entered.
-const FixMode = lazy(() => import('./fix-mode').then((module) => ({ default: module.FixMode })))
-const FixKey = lazy(() => import('./fix-mode').then((module) => ({ default: module.FixKey })))
-const FixDock = lazy(() => import('./fix-mode').then((module) => ({ default: module.FixDock })))
+const ProgressDialog = lazy(() =>
+  import('./progress-dialog').then((module) => ({ default: module.ProgressDialog })),
+)
+// The Fix page's controller (27 §3.8), fetched as the page opens; Practice never loads it.
+const FixMode = preloadable(
+  () => import('./fix-mode'),
+  (module) => module.FixMode,
+)
 
 /** True from the first time `open` is true, so an overlay keeps its closing animation. */
 function useOpened(open: boolean): boolean {
@@ -82,15 +87,19 @@ function useOpened(open: boolean): boolean {
 // learner plays (27 §3.7.8). Then (or at once, for a song practised before) it is the practice
 // screen, mounted once and complete, with the part's name in the bar to switch.
 //
-// The practice screen is one structure for every layout around one provider: two decks. The page
-// is exactly the viewport. The read deck is the music from edge to edge under the quiet top bar,
-// with the chords as type at its head. The play deck is the one island at the bottom edge: the
-// song map between the position's two readouts, and the transport under it, which nothing
-// arriving ever moves (27 §3.7.3). The one panel (Loop · Mix · Progress · Fix) is closed until
-// asked for; it stands beside the music from 1180 px and is a sheet above the deck on phones.
-// Nothing floats on the notation except the count-in and a URL import's video: the pass prompt
-// lives in the deck. While the song plays and nothing is touched, everything but the music and
-// the controls used all session goes quiet (styles.css, [data-quiet]).
+// The practice screen is one structure for every layout around one provider, three regions and
+// one panel. The page is exactly the viewport. The top bar says where you are and what you are
+// looking at. The music runs from edge to edge under it, with the chords as type at its head. The
+// transport is one flat bar at the bottom edge, set off by a hairline: the song map with the
+// position's readouts, and the controls under it, which nothing arriving ever moves (27 §3.7.3).
+// The tool drawer (Loop or Mix) is closed until asked for; at every width it rises between the
+// music and the transport, full width and non-modal, and the music gives up its height (12 §1.1).
+// Display is the Aa popover, Progress a dialog. The Fix page (27 §3.8) is this screen on its own
+// route: the same regions, with the panel as the inspector for what is selected, and its way back
+// restores Practice as it was left. Nothing floats on the notation except the count-in and a URL
+// import's video: the pass question lives in the transport. While the song plays and nothing is
+// touched, everything but the music and the controls used all session goes quiet (styles.css,
+// [data-quiet]).
 
 export function PracticePage({
   songId,
@@ -98,6 +107,7 @@ export function PracticePage({
   guest = false,
   fetchAudio,
   children,
+  fix,
 }: {
   songId: string
   search: PracticeSearch
@@ -107,6 +117,8 @@ export function PracticePage({
   /** The caller's own line above the song map and its dialogs (onboarding's guide and save
    * sheet). */
   children?: React.ReactNode
+  /** The Fix page (27 §3.8) on this part, rather than Practice. */
+  fix?: { part?: InstrumentName | undefined } | undefined
 }) {
   const source = useSongAnalysis(songId)
   const { song } = source
@@ -133,6 +145,10 @@ export function PracticePage({
       />
     )
   }
+  // A song still on its way, or never opened, has nothing to fix yet: Practice says why (27 §3.8).
+  if (fix && (isWaiting(source) || awaitsPart(source))) {
+    return <Navigate to="/songs/$songId/practice" params={{ songId }} replace />
+  }
   // One element for both, so the lanes watched while waiting are the parts chosen from.
   if (isWaiting(source) || (!arrived && !guest && awaitsPart(source))) {
     return (
@@ -153,6 +169,7 @@ export function PracticePage({
       search={search}
       guest={guest}
       source={source}
+      fix={fix}
       {...(fetchAudio ? { fetchAudio } : {})}
     >
       <PracticeScreen>{children}</PracticeScreen>
@@ -163,18 +180,17 @@ export function PracticePage({
 function PracticeScreen({ children }: { children?: React.ReactNode }) {
   const practice = usePractice()
   const layout = usePracticeLayout()
-  const wide = usePanelDocked()
+  const docked = usePanelDocked()
   const desktop = layout === 'desktop'
   const screen = useScreen(layout)
   const views = useMemo(
     () => (screen.viewSwitch?.items ?? []).map((item) => item.value),
     [screen.viewSwitch],
   )
-  const editing = usePracticeUi((s) => s.editor)
-  const fixing = usePracticeUi((s) => s.fixing) && desktop
+  const fixing = usePracticeUi((s) => s.fixing)
   useInputMapper({ desktop, views })
   usePracticePalette(layout)
-  useSheetFix(!desktop)
+  const back = useFixRoutes()
   const transport = useTransportHeight()
   const quiet = useQuiet(PLAYING.has(practice.state))
 
@@ -189,6 +205,7 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
       fill
       quiet={quiet}
       exit={practice.guest}
+      back={back && { label: m['fix.back_to_practice'](), onClick: back }}
       status={<PracticeStatus layout={layout} />}
     >
       {/* The caller's own line (onboarding's guide) comes first, in view and in Tab order. */}
@@ -200,27 +217,98 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
         </Suspense>
       </div>
       <div className="flex min-h-0 flex-1">
-        <Stage layout={layout} fixing={fixing} />
+        <Stage layout={layout} fixing={fixing} docked={docked} />
         <Suspense fallback={null}>
-          <Inspector docked={desktop && wide} layout={layout} />
+          <Inspector docked={docked} layout={layout} />
         </Suspense>
       </div>
       <Deck ref={transport} layout={layout}>
-        {fixing && editing ? (
-          <Suspense fallback={<div className="h-18" />}>
-            <FixDock />
-          </Suspense>
-        ) : (
-          <Transport layout={layout} />
-        )}
+        <Transport layout={layout} />
       </Deck>
-      <Overlays layout={layout} />
+      <Overlays />
     </FocusShell>
   )
 }
 
-// The play deck stands where the loading screen's deck rose into place, so the song arrives
-// without the controls moving.
+/**
+ * The ways between Practice and the Fix page (12 §4, 27 §3.8). On Practice a way into Fix (⋯, the
+ * legend, E, J / K, a "?") writes down where the learner is and opens the page on it. On the Fix
+ * page, Done, Esc and "‹ Back to practice" go back the way they came, so the browser's Back does
+ * the same and Practice reads back what was written down. Returns the page's way back.
+ */
+function useFixRoutes(): (() => void) | undefined {
+  const practice = usePractice()
+  const router = useRouter()
+  const fixing = usePracticeUi((s) => s.fixing)
+  const request = usePracticeUi((s) => s.fixRequest)
+  const leave = usePracticeUi((s) => s.leaveRequest)
+  const latest = useRef(practice)
+  latest.current = practice
+  // The requests live in the screen's store, which outlives a page: only one made after this page
+  // came in is acted on, never the one that brought it here.
+  const seen = useRef({ request, leave })
+  const back = useCallback(() => {
+    const { songId } = latest.current
+    const left = readReturn(songId)
+    markReturning(songId)
+    if (left && router.history.canGoBack()) router.history.back()
+    else void router.navigate({ to: '/songs/$songId/practice', params: { songId }, replace: true })
+  }, [router])
+  useEffect(() => {
+    if (leave === seen.current.leave) return
+    seen.current.leave = leave
+    back()
+  }, [leave, back])
+  useEffect(() => {
+    if (!request || request === seen.current.request) return
+    seen.current.request = request
+    const { songId, data, player, clip, mix, options, audio } = latest.current
+    const ui = usePracticeUi.getState()
+    saveReturn(songId, {
+      part: data.instrument,
+      positionS: audio.position(),
+      loop: player.loop ? { startBar: player.loop.startBar, endBar: player.loop.endBar } : null,
+      loopOn: player.loopOn,
+      clipId: clip?.id ?? null,
+      speedPct: player.speedPct,
+      mix,
+      view: ui.view,
+      forceTab: ui.forceTab,
+      level: options.level,
+      capo: options.capo,
+      tool: ui.tab,
+      toolOpen: ui.inspectorOpen,
+    })
+    // Bars travel 1-based, as in ?loop= (27 §5.3).
+    const target = request.editor
+    const command = request.command
+    const at = target
+      ? {
+          bar: target.bar + 1,
+          ...(target.endBar !== undefined && target.endBar !== target.bar
+            ? { end: target.endBar + 1 }
+            : {}),
+          ...(target.noteId ? { note: target.noteId } : {}),
+          ...(target.chordId ? { chord: target.chordId } : {}),
+        }
+      : command?.kind === 'bar'
+        ? { bar: command.bar + 1 }
+        : command
+          ? { step: command.kind }
+          : {}
+    void router.navigate({
+      to: '/songs/$songId/edit',
+      params: { songId },
+      search: { part: data.instrument, ...at },
+    })
+  }, [request, router])
+  return fixing ? back : undefined
+}
+
+// The transport's bar: the song map with the position's readouts over the controls. It is flat
+// and opaque, set off from the music by one hairline (26 §7: hairlines, not cards), and it stands
+// where the loading screen's deck rose into place, so the song arrives without the controls
+// moving.
 function Deck({
   ref,
   layout,
@@ -236,25 +324,28 @@ function Deck({
     <div
       ref={ref}
       data-slot="deck"
-      className="shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),--spacing(3))] max-sm:px-2 max-sm:pb-[max(env(safe-area-inset-bottom),--spacing(2))]"
+      // Below 1024 px the panel's sheet rises from behind the deck while it opens and closes
+      // (27 §3.7), never over Play; a modal dialog's scrim still covers it.
+      className="relative shrink-0 border-t border-border bg-panel pb-[max(env(safe-area-inset-bottom),--spacing(2))] [body:has([data-slot=inspector][data-swipe-direction]):not(:has([aria-modal=true]))_&]:z-[calc(var(--z-overlay)+1)]"
     >
-      <div className="relative rounded-dialog bg-raised shadow-popover inset-ring inset-ring-border">
-        {!stacked && <DeckHud />}
-        <div
-          className={cn('flex items-start', phone ? 'px-3 pt-2' : 'gap-4 px-5 pt-3 max-lg:px-4')}
-        >
-          {!stacked && <Position part="bars" className="w-22" />}
-          <PracticeTimeline compact={phone} />
-          {!stacked && <Position part="time" className="w-22" />}
-        </div>
-        {children}
+      <DeckHud stacked={stacked} />
+      <div
+        className={cn(
+          'flex items-center',
+          stacked ? 'mx-auto max-w-3xl gap-3 px-3 pt-1' : 'gap-4 px-4 pt-2',
+        )}
+      >
+        <Position part="bars" compact={stacked} className={stacked ? '' : 'w-44'} />
+        <PracticeTimeline compact={stacked} />
+        {!phone && <Position part="time" className={stacked ? '' : 'w-24'} />}
       </div>
+      {children}
     </div>
   )
 }
 
-/** The deck's height (its inset included) as `--transport-height` on the page, for the layers that
- * stop above it (the tools sheet and drawer are portalled out of the practice tree). */
+/** The transport bar's height as `--transport-height` on the page, for the layer that stops above
+ * it (the panel's sheet is portalled out of the practice tree). */
 function useTransportHeight() {
   // One observer per deck element, not one per render: a new observer's first report in the
   // middle of the notation's own resizes left WebKit with undelivered notifications (an error).
@@ -286,7 +377,6 @@ function useQuiet(playing: boolean) {
   const held = usePracticeUi(
     (s) =>
       s.inspectorOpen ||
-      s.displayOpen ||
       s.speedOpen ||
       s.shortcutsOpen ||
       s.fixing ||
@@ -316,60 +406,74 @@ function useQuiet(playing: boolean) {
 }
 
 // In Fix mode a tap selects the bar or the note instead of looping (27 §3.7.4).
-function Stage({ layout, fixing }: { layout: PracticeLayout; fixing: boolean }) {
+function Stage({
+  layout,
+  fixing,
+  docked,
+}: {
+  layout: PracticeLayout
+  fixing: boolean
+  docked: boolean
+}) {
   const { view } = usePractice()
   const screen = useScreen(layout)
   const editing = usePracticeUi((s) => s.editor)
-  const desktop = layout === 'desktop'
+  const panelOpen = usePracticeUi((s) => s.inspectorOpen)
   // The paper the screen opened on is simply there (it is what the page loads for); only a view
   // chosen afterwards arrives through the fade.
   const [opened] = useState(screen.paper)
   const [switched, setSwitched] = useState(false)
   if (!switched && screen.paper !== opened) setSwitched(true)
-  // A chord, a "?", E or J / K opens the bar in the Fix tab.
   useEffect(() => {
-    if (editing && desktop) openTab('fix')
-  }, [editing, desktop])
-  // The touch editor sheet takes its room from the stage instead of lying over it, so the bar
-  // being fixed is in view above (or beside) the sheet.
-  const sheetRoom =
-    editing && !desktop
-      ? layout === 'tablet-landscape'
-        ? EDITOR_SHEET.side.stage
-        : EDITOR_SHEET.bottom.stage
-      : undefined
+    if (fixing) whenIdle(() => void FixMode.fetch())
+  }, [fixing])
+  // A chord or a "?" tapped in the music is something to fix: it opens the Fix page on that spot.
+  useEffect(() => {
+    if (editing && !fixing) enterFix(editing)
+  }, [editing, fixing])
+  // The drawer (or the Fix page's sheet) takes its room from the stage instead of lying over it,
+  // so the bar being played or fixed is in view above it.
+  const tool = usePracticeUi((s) => s.tab)
+  const sheetRoom = !panelOpen
+    ? undefined
+    : fixing
+      ? docked
+        ? undefined
+        : PANEL_SHEET.stage
+      : toolSheet(tool, layout).stage
   return (
     <div className={cn('relative flex min-w-0 flex-1 flex-col', sheetRoom)}>
-      {screen.glance ? (
+      {screen.glance && !fixing ? (
         <Suspense fallback={null}>
           <GlanceView />
         </Suspense>
       ) : (
         <>
           {screen.strip && <ChordStrip compact={isPhone(layout)} />}
-          {fixing ? (
-            <NotationPane
-              interaction="notes"
-              selectedNoteId={editing?.noteId ?? null}
-              onBarActivate={(bar) => usePracticeUi.setState({ editor: { kind: 'bar', bar } })}
-              onNoteActivate={(noteId) => {
-                const note = view?.notes.find((n) => n.id === noteId)
-                if (note) usePracticeUi.setState({ editor: { kind: 'bar', bar: note.bar, noteId } })
-              }}
-            />
-          ) : (
-            // Each paper is its own mount, so a view that is switched to arrives through a short fade.
-            <NotationPane
-              key={screen.paper}
-              compact={screen.compactNotes}
-              {...(switched ? { className: 'view-enter' } : {})}
-            />
-          )}
+          {/* One mount across Fix and practice: entering Fix by E keeps the drawn page instead of
+              waiting on a new render (brief §7). Each paper is still its own mount, so a view that
+              is switched to arrives through a short fade. */}
+          <NotationPane
+            key={screen.paper}
+            {...(fixing
+              ? {
+                  interaction: 'notes' as const,
+                  selectedNoteId: editing?.noteId ?? null,
+                  onBarActivate: (bar: number) =>
+                    usePracticeUi.setState({ editor: { kind: 'bar', bar } }),
+                  onNoteActivate: (noteId: string) => {
+                    const note = view?.notes.find((n) => n.id === noteId)
+                    if (note)
+                      usePracticeUi.setState({ editor: { kind: 'bar', bar: note.bar, noteId } })
+                  },
+                }
+              : { compact: screen.compactNotes })}
+            {...(switched ? { className: 'view-enter' } : {})}
+          />
         </>
       )}
       {fixing && (
         <Suspense fallback={null}>
-          <FixKey />
           <FixMode />
         </Suspense>
       )}
@@ -395,39 +499,18 @@ function Floating() {
   )
 }
 
-function Overlays({ layout }: { layout: PracticeLayout }) {
-  const editor = useOpened(usePracticeUi((s) => s.editor !== null))
+function Overlays() {
   const shortcuts = useOpened(usePracticeUi((s) => s.shortcutsOpen))
-  const desktop = layout === 'desktop'
+  const progress = useOpened(usePracticeUi((s) => s.progressOpen))
   const { layers } = usePractice()
   const hearChords = usePracticeUi((s) => s.hearChords && !s.fixing) && layers.chords
   return (
     <Suspense fallback={null}>
       {hearChords && <HearChords />}
-      {editor && !desktop && <EditorSheet side={layout === 'tablet-landscape'} />}
       {shortcuts && <ShortcutsOverlay />}
+      {progress && <ProgressDialog />}
     </Suspense>
   )
-}
-
-// Touch layouts fix a bar in the editor sheet: `?tab=fix` (the desktop editor's way back for a
-// touch device, 27 §3.8) opens the first unsure bar there instead of entering Fix mode.
-function useSheetFix(compact: boolean) {
-  const { view } = usePractice()
-  const wanted = usePracticeUi((s) => s.fixing)
-  useEffect(() => {
-    if (!compact || !wanted || !view) return
-    const chord = view.chords.find((c) => c.confidence === 'low')
-    const note = view.notes.find((n) => n.confidence === 'low')
-    const first =
-      chord && (!note || chord.t0 <= note.onset)
-        ? { bar: chord.bar, chordId: chord.id }
-        : note
-          ? { bar: note.bar, noteId: note.id }
-          : undefined
-    usePracticeUi.setState({ fixing: false, editor: first ? { kind: 'bar', ...first } : null })
-    if (!first) showHud(m['practice.hud_no_unsure']())
-  }, [compact, wanted, view])
 }
 
 // The visual count-in (27 §3.7.4, 26 §10): a number, not a flash, so it stays under 3 changes a
@@ -503,7 +586,12 @@ function usePracticePalette(layout: PracticeLayout) {
       {
         id: 'display',
         label: m['nav.display_reading'](),
-        run: () => usePracticeUi.setState({ displayOpen: true }),
+        run: () => setDisplayOpen(true),
+      },
+      {
+        id: 'progress',
+        label: m['practice.progress_open'](),
+        run: openProgress,
       },
     ],
     [grid, setLoop, screen.viewSwitch, parts, part, setPart],

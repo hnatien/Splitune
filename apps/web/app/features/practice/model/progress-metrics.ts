@@ -177,6 +177,27 @@ export function trend(values: number[]): Trend | null {
   return { kind, from, to, sessions: values.length }
 }
 
+export type CleanSummary = {
+  /** The fastest clean pass of the last seven days. */
+  recent: number | null
+  /** The fastest clean pass before those seven days. */
+  before: number | null
+}
+
+/** The loop in one line (27 §3.7.4): where the clean speed stands, and where it stood before. */
+export function cleanSummary(sessions: ClipSession[], now: Date): CleanSummary {
+  const weekAgo = now.getTime() - 7 * 86_400_000
+  const best = (list: ClipSession[]) =>
+    list.reduce<number | null>(
+      (top, s) => (s.best === null ? top : Math.max(top ?? 0, s.best)),
+      null,
+    )
+  return {
+    recent: best(sessions.filter((s) => s.session.startedAt.getTime() >= weekAgo)),
+    before: best(sessions.filter((s) => s.session.startedAt.getTime() < weekAgo)),
+  }
+}
+
 export type Today = {
   /** The first clean pass of today's first session that has one. */
   cold: number | null

@@ -48,6 +48,7 @@ import {
 } from './model/data'
 import type { Edit } from './model/edits'
 import { listenMix } from './model/fix-listen'
+import { clearReturn, readReturn } from './model/fix-return'
 import { type PracticeGrid, practiceGrid } from './model/grid'
 import {
   defaultLadder,
@@ -58,7 +59,7 @@ import {
   ladderView,
   toTrainer,
 } from './model/ladder'
-import { clipBeats, type LoopRange, restSeconds, tapBar } from './model/loops'
+import { barRange, clipBeats, type LoopRange, restSeconds, tapBar } from './model/loops'
 import {
   defaultMix,
   limitToUnity,
@@ -272,6 +273,9 @@ interface ProviderProps {
   guest?: boolean
   /** The API by default; stories pass generated audio. */
   fetchAudio?: FetchAudio
+  /** The Fix page (27 §3.8): the screen is the inspector's, nothing of it is a practice session
+   * (no session, no resume state written) and `part` is the part being fixed. */
+  fix?: { part?: InstrumentName | undefined } | undefined
   children: React.ReactNode
 }
 
@@ -288,10 +292,14 @@ export function PracticeSession({
   search,
   guest = false,
   fetchAudio = fetchFromApi,
+  fix,
   source,
   children,
 }: ProviderProps & { source: SongAnalysis }) {
-  const data = usePracticeData(source)
+  // Practice as the learner left it for the Fix page (12 §4): read once, cleared once restored,
+  // and only on the way back; the Fix page reads its part from it.
+  const [handBack] = useState(() => readReturn(songId, { returning: !fix }))
+  const data = usePracticeData(source, fix?.part ?? handBack?.part)
   const queryClient = useQueryClient()
   const defaults = usePracticeDefaults()
   const [audio] = useState(() => new PracticeAudio())
@@ -313,29 +321,38 @@ export function PracticeSession({
     level: instrumentProfile(part).defaultLevel,
     fingeringMode: 'easiest',
   })
-  const [options, setOptionsState] = useState<MusicOptions>(() => startOptions(instrument))
+  const [options, setOptionsState] = useState<MusicOptions>(() =>
+    handBack?.part === instrument
+      ? { ...startOptions(instrument), level: handBack.level, capo: handBack.capo }
+      : startOptions(instrument),
+  )
 
-  // One practice screen at a time: fresh UI state (the inspector on ?tab= or this device's last
-  // tab), the stored edits, a session and the wake lock.
-  const searchTab = useRef(search.tab)
+  // One practice screen at a time: fresh UI state (the tool drawer on ?tab=, or as it was left for
+  // the Fix page), the stored edits, a session and the wake lock. The Fix page is no session.
+  const opening = useRef({ tab: search.tab, fix: fix !== undefined, handBack })
   useEffect(() => {
-    const tab = searchTab.current ?? rememberedTab()
-    // `?tab=` opens the panel on that tab (27 §1); otherwise it stays closed until asked for.
+    const { tab: asked, fix: fixPage, handBack: left } = opening.current
+    // `?tab=` opens the drawer on Loop or Mix, the Progress dialog or the Aa popover (27 §1);
+    // otherwise the drawer is as it was left for the Fix page, or closed until asked for.
+    const tool = asked === 'loop' || asked === 'mix' ? asked : (left?.tool ?? rememberedTab())
     usePracticeUi.setState({
       ...INITIAL_UI,
-      tab,
-      fixing: tab === 'fix',
-      inspectorOpen: searchTab.current !== undefined,
+      tab: tool,
+      fixing: fixPage,
+      inspectorOpen: fixPage || asked === 'loop' || asked === 'mix' || (!asked && !!left?.toolOpen),
+      progressOpen: !fixPage && asked === 'progress',
+      displayOpen: !fixPage && asked === 'display',
+      ...(left ? { view: left.view, forceTab: left.forceTab } : {}),
     })
     configureCorrections({ queryClient })
     void hydrateCorrections()
-    startSession(songId, instrumentRef.current)
+    if (!fixPage) startSession(songId, instrumentRef.current)
     void audio
       .keepScreenOn()
       .then((held) => !held && usePracticeUi.setState({ screenMayLock: true }))
       .catch(() => undefined)
     return () => {
-      endSession()
+      if (!fixPage) endSession()
       void audio.dispose()
     }
   }, [songId, audio, queryClient])
@@ -978,7 +995,13 @@ export function PracticeSession({
     const song = data.song.data
     if (resumed.current || !song || !clipsQuery.isFetched) return
     // A saved clip or a ?loop= needs the bars, so wait for the beat grid when the song has one.
-    if ((song.player_state.selected_loop_id || search.loop) && !grid && data.entry.beats) return
+    const left = fix ? undefined : handBack
+    if (
+      (song.player_state.selected_loop_id || search.loop || left?.loop) &&
+      !grid &&
+      data.entry.beats
+    )
+      return
     resumed.current = true
     setIsResumed(true)
     for (const [part, saved] of Object.entries(song.player_state.parts ?? {})) {
@@ -997,11 +1020,31 @@ export function PracticeSession({
       clips,
     })
     const { level } = plan
-    if (level) setOptionsState((current) => ({ ...current, level }))
-    if (plan.speed !== undefined) actor.send({ type: 'SET_SPEED', pct: plan.speed })
-    setSavedMix('preset' in plan.mix ? presetMix(channels, plan.mix.preset) : plan.mix.saved)
-    if (plan.view === 'tab') usePracticeUi.setState({ forceTab: true })
-    else if (plan.view === 'chords') usePracticeUi.setState({ view: 'chords' })
+    if (level && !handBack) setOptionsState((current) => ({ ...current, level }))
+    const speed = handBack?.speedPct ?? plan.speed
+    if (speed !== undefined) actor.send({ type: 'SET_SPEED', pct: speed })
+    setSavedMix(
+      left
+        ? left.mix
+        : 'preset' in plan.mix
+          ? presetMix(channels, plan.mix.preset)
+          : plan.mix.saved,
+    )
+    if (!handBack && plan.view === 'tab') usePracticeUi.setState({ forceTab: true })
+    else if (!handBack && plan.view === 'chords') usePracticeUi.setState({ view: 'chords' })
+    // The Fix page's loop is the selected spot's (fix-mode.tsx); Practice comes back as left.
+    if (fix) return
+    if (left) {
+      const leftClip = left.clipId ? clips.find((c) => c.id === left.clipId) : undefined
+      if (leftClip) selectClip(leftClip)
+      else if (left.loop && grid) setLoop(barRange(grid, left.loop.startBar, left.loop.endBar))
+      if (left.loop && !left.loopOn) actor.send({ type: 'SET_LOOP_ON', on: false })
+      // The clip's own speed gives way to the one the learner left at.
+      if (leftClip) actor.send({ type: 'SET_SPEED', pct: left.speedPct })
+      actor.send({ type: 'SEEK', seconds: left.positionS })
+      clearReturn(songId)
+      return
+    }
     if (plan.loop && 'range' in plan.loop) {
       setLoop(plan.loop.range)
     } else if (plan.loop) {
@@ -1033,20 +1076,22 @@ export function PracticeSession({
     },
   }
   const resumeKey = JSON.stringify(resumeState)
+  // The Fix page's loop and speed are the spot's, never the learner's to resume.
+  const writes = fix === undefined
   useEffect(() => {
-    if (!resumed.current) return
+    if (!resumed.current || !writes) return
     writer.write(
       { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
       instrument,
     )
-  }, [resumeKey, writer, audio, instrument])
+  }, [resumeKey, writer, audio, instrument, writes])
   useEffect(() => {
-    if (!resumed.current || busy) return
+    if (!resumed.current || busy || !writes) return
     writer.write(
       { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
       instrument,
     )
-  }, [busy, resumeKey, writer, audio, instrument])
+  }, [busy, resumeKey, writer, audio, instrument, writes])
   useEffect(() => {
     const leave = () => {
       writer.flush()
@@ -1274,6 +1319,11 @@ export function PracticeSession({
       noteInput('touch')
       const next = tapBar(usePracticeUi.getState().selection, bar, grid)
       usePracticeUi.setState({ selection: next })
+      // A tap means "go here": while paused the first tap also takes the playhead to the bar.
+      // While it plays it only marks the loop's start, so a stray touch never moves the song.
+      if (next.kind === 'armed' && !audio.playing()) {
+        actor.send({ type: 'SEEK', seconds: grid.barStart(bar) })
+      }
       if (next.kind === 'active') {
         setLoop(next.range, 'tap')
         showHud(hudText({ kind: 'loop', range: next.range }))

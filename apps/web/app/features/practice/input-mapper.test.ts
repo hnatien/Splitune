@@ -77,16 +77,20 @@ describe('input mapper: toggle loop', () => {
     practice.player.loopOn = false
     practice.layers.melody = false
     practice.loopPhrase.mockClear()
+    practice.setLoop.mockClear()
     useInputMapper({ desktop: true })
   })
 
-  it('with no loop, asks for the loop hint and says so in the HUD', () => {
+  it('with no loop, loops the bar that is playing and says so in the HUD', () => {
     const event = press('l')
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(usePracticeUi.getState().loopHint).toBe(true)
+    expect(practice.setLoop).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startBar: 6, endBar: 6 }),
+      'numeric',
+    )
     // "{source} · {action}" (27 §3.7.4).
     expect(usePracticeUi.getState().hud).toMatchObject({
-      message: 'No loop — tap two bars',
+      message: 'Loop bar 7',
       source: 'Key L',
     })
     expect(practice.send).not.toHaveBeenCalled()
@@ -96,15 +100,15 @@ describe('input mapper: toggle loop', () => {
     practice.layers.melody = true
     press('l')
     expect(practice.loopPhrase).toHaveBeenCalledWith(2)
-    expect(usePracticeUi.getState().loopHint).toBe(false)
+    expect(practice.setLoop).not.toHaveBeenCalled()
   })
 
-  it('with a loop, toggles it and leaves the hint alone', () => {
+  it('with a loop, turns it off and keeps its bars', () => {
     practice.player.loop = { startBar: 3, endBar: 4 }
     practice.player.loopOn = true
     press('l')
     expect(practice.send).toHaveBeenCalledWith({ type: 'SET_LOOP_ON', on: false })
-    expect(usePracticeUi.getState().loopHint).toBe(false)
+    expect(practice.setLoop).not.toHaveBeenCalled()
     expect(usePracticeUi.getState().hud.message).toBe('Loop off')
   })
 })
@@ -215,10 +219,10 @@ describe('input mapper: a loop and a speed in one key each', () => {
     )
   })
 
-  it('Shift with → asks for a loop when there is none', () => {
+  it('Shift with → says there is no loop to move when there is none', () => {
     press('ArrowRight', true)
     expect(practice.setLoop).not.toHaveBeenCalled()
-    expect(usePracticeUi.getState().loopHint).toBe(true)
+    expect(usePracticeUi.getState().hud.message).toBe('No loop — tap two bars')
   })
 
   it('Shift with 7 sets 70 %, whatever character the layout types', () => {
@@ -314,7 +318,7 @@ describe('input mapper: the two pedal sides', () => {
   it('steps through the unsure spots in Fix and rates nothing there', () => {
     usePracticeUi.setState({ fixing: true, promptPass: 2 })
     practice.player.loop = { startBar: 4, endBar: 7 }
-    // The editor sheet is open on a spot: each side asks it for the next or the previous one.
+    // Each side asks Fix mode for the next or the previous spot.
     usePracticeUi.setState({ editor: { kind: 'bar', bar: 2 } })
     press('PageDown')
     expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'next' })
@@ -323,18 +327,19 @@ describe('input mapper: the two pedal sides', () => {
     expect(practice.markPass).not.toHaveBeenCalled()
   })
 
-  it('on a touch layout J steps the open editor sheet without entering Fix mode', () => {
-    usePracticeUi.setState({ editor: { kind: 'bar', bar: 2 } })
+  it('J on Practice asks for the Fix page on a touch layout too, with the step for it to take', () => {
     press('j')
-    // Fix mode would hand the selection back to the first unsure spot (practice-page).
-    expect(usePracticeUi.getState()).toMatchObject({ fixing: false, inspectorOpen: false })
-    expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'next' })
+    // The screen opens the Fix page on the request (27 §3.8); Practice itself never fixes.
+    expect(usePracticeUi.getState()).toMatchObject({ fixing: false })
+    expect(usePracticeUi.getState().fixRequest).toMatchObject({ command: { kind: 'next' } })
+    expect(usePracticeUi.getState().fixCommand).toBeNull()
   })
 
-  it('on a touch layout J asks for the first unsure spot while the editor sheet is closed', () => {
-    press('j')
-    // practice-page's useSheetFix answers `fixing` by opening the sheet on that spot.
-    expect(usePracticeUi.getState()).toMatchObject({ fixing: true, editor: null, fixCommand: null })
+  it('E on the Fix page selects the bar playing there', () => {
+    usePracticeUi.setState({ fixing: true })
+    press('e')
+    expect(usePracticeUi.getState().fixRequest).toBeNull()
+    expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'bar' })
   })
 
   it('works with single keys off, because a pedal sends no character', () => {

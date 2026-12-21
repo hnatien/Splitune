@@ -1,5 +1,5 @@
 import { ExampleId, Instrument, Level } from '@splitune/contracts'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
 import { z } from 'zod'
 import { PracticeError, PracticeLoading } from '@/features/practice/practice-loading'
@@ -10,7 +10,8 @@ import { requireSignIn } from '@/lib/require-sign-in'
 
 // Practice (12, 27 §3.7): client-only (10 §1), the progressive practice screen. Typed search params
 // make setups bookmarkable (?view=tab|chords&loop=17-20&speed=70&mix=minus-one; bars 1-based), and
-// ?tab= opens an inspector tab (27 §1).
+// ?tab= opens the tool drawer on Loop or Mix, the Progress dialog or the Aa popover; ?tab=fix, an
+// older link, opens the Fix page (27 §1, §3.8).
 const Search = z.object({
   view: z.enum(['tab', 'chords']).optional().catch(undefined),
   loop: z
@@ -24,7 +25,7 @@ const Search = z.object({
     .enum(['chords_only', 'simplified', 'as_transcribed', 'roots', 'full', 'core_groove'])
     .optional()
     .catch(undefined),
-  tab: z.enum(['loop', 'mix', 'progress', 'fix']).optional().catch(undefined),
+  tab: z.enum(['loop', 'mix', 'progress', 'display', 'fix']).optional().catch(undefined),
   // Seconds into the song: the place picked on the library's waveform (27 §3.5).
   at: z.coerce.number().min(0).optional().catch(undefined),
   // An example song opened from "Try an example song" (27 §3.3): which one, and the answers it was
@@ -45,7 +46,14 @@ export const Route = createFileRoute('/_focus/songs/$songId/practice')({
   validateSearch: Search,
   // A signed-out visitor may practise an example song, kept on the device until they sign in
   // (13 §1); every other song needs an account.
-  beforeLoad: async ({ context, location, params }) => {
+  beforeLoad: async ({ context, location, params, search }) => {
+    if (search.tab === 'fix') {
+      throw redirect({
+        to: '/songs/$songId/edit',
+        params: { songId: params.songId },
+        replace: true,
+      })
+    }
     let guest = false
     if (!context.me) {
       const { enterAsGuest } = await import('@/features/onboarding/guest-entry')

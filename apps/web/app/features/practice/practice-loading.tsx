@@ -39,13 +39,14 @@ export function PracticeLoading({ slowText }: { slowText?: string }) {
           {slow ? slowText : null}
         </p>
       </div>
-      <div aria-hidden className="h-9 shrink-0 bg-paper" />
+      {/* The deck as it will stand: flat, on the panel tone, one hairline above it (brief §8), not
+          a card floating over the page. */}
       <div
         aria-hidden
         data-slot="loading-deck"
-        className="shrink-0 px-3 pt-1 pb-[max(env(safe-area-inset-bottom),--spacing(3))] max-sm:px-2 max-sm:pb-[max(env(safe-area-inset-bottom),--spacing(2))]"
+        className="shrink-0 border-t border-border bg-panel pb-[max(env(safe-area-inset-bottom),--spacing(2))]"
       >
-        <div className="deck-enter rounded-dialog bg-raised shadow-popover inset-ring inset-ring-border">
+        <div className="deck-enter">
           <div data-slot="loading-map" className="px-5 pt-3 max-lg:px-4 max-sm:px-3 max-sm:pt-2">
             <Skeleton className="h-8 rounded-media sm:h-14" />
           </div>
@@ -101,6 +102,7 @@ export function PracticeError({
     <FocusShell exit={guest}>
       <div data-slot="practice-error" className="mx-auto w-full max-w-reading px-4 py-10">
         <InlineError
+          ink
           title={title}
           description={description}
           actions={

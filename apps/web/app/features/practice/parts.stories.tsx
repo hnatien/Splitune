@@ -1,7 +1,6 @@
 import summary from '@splitune/contracts/fixtures/summary.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
-import { useRouterState } from '@tanstack/react-router'
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -10,7 +9,6 @@ import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
-import { EditPage } from './edit-page'
 import type { AudioRequest, FetchAudio } from './practice-context'
 import { PracticePage } from './practice-page'
 import {
@@ -85,14 +83,18 @@ const screen = (kinds: Kind[], patch: Patch, search: { loop?: string; speed?: nu
     )
   }
 
-// Ready to practise, with the bar's centre controls (the part switcher and the view tabs) loaded:
-// they arrive in their own chunk, on a slow machine seconds after Play is enabled.
+// Ready to practise, with the bar's centre controls loaded: the part switcher and the view tabs,
+// or on a phone the one Part and view button (27 §3.7.7). They arrive in their own chunk, on a
+// slow machine seconds after Play is enabled.
 const playable = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await waitFor(
     () => {
       expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled()
-      expect(canvas.getByRole('group', { name: 'View' })).toBeVisible()
+      expect(
+        canvas.queryByRole('group', { name: 'View' }) ??
+          canvas.getByRole('button', { name: /^Part and view: / }),
+      ).toBeVisible()
     },
     { timeout: 20_000 },
   )
@@ -212,7 +214,8 @@ export const Switching: Story = {
     )
     // Still playing, the same loop at the same speed, and no audio asked for again.
     await expect(canvas.getByRole('button', { name: 'Pause' })).toBeVisible()
-    await expect(canvasElement).toHaveTextContent('Loop · bars 3–4')
+    // The loop's range is the transport's text button (brief §3).
+    await expect(canvasElement).toHaveTextContent('Bars 3–4')
     await expect(canvasElement).toHaveTextContent(/70\s%/)
     await expect(requests.filter((request) => request.kind === 'stem').length).toBe(stems)
     await expect(requests.some((request) => request.kind === 'source')).toBe(false)
@@ -225,9 +228,11 @@ export const MixerFollows: Story = {
   render: screen(BAND_KINDS, band()),
   globals: WIDE,
   play: async ({ canvasElement }) => {
-    const canvas = await playable(canvasElement)
+    await playable(canvasElement)
     await userEvent.keyboard('x')
-    const panel = await canvas.findByRole('complementary', { name: 'Practice tools' })
+    const panel = await page(canvasElement).findByRole('dialog', {
+      name: m['practice.tools_label'](),
+    })
     const yours = () => within(panel).getByText(m['mixer.your_part']()).closest('[data-slot]')
     await waitFor(() => expect(yours()).toHaveTextContent('Guitar'))
     await userEvent.keyboard('b')
@@ -235,7 +240,8 @@ export const MixerFollows: Story = {
   },
 }
 
-/** A phone's bar has no room for the switcher: the parts are the first rows of the ⋯ panel. */
+/** A phone's bar has no room for the switcher and the view tabs: one button names both, and its
+ * sheet holds the parts, then the views (27 §3.7.7). */
 export const Phone: Story = {
   beforeEach: phone,
   render: screen(BAND_KINDS, band('chords_only')),
@@ -243,29 +249,43 @@ export const Phone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     await expect(canvas.queryByRole('button', { name: /^Part: / })).toBeNull()
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
-    const rows = await page(canvasElement).findByRole('radiogroup', { name: 'Parts in this song' })
+    await expect(canvas.queryByRole('group', { name: 'View' })).toBeNull()
+    const button = canvas.getByRole('button', { name: /^Part and view: / })
+    await expect(button).toHaveTextContent(/Guitar · Tab/)
+    await userEvent.click(button)
+    const sheet = within(
+      await page(canvasElement).findByRole('dialog', { name: m['practice.part_and_view']() }),
+    )
+    const rows = sheet.getByRole('radiogroup', { name: 'Parts in this song' })
     await expect(within(rows).getByRole('radio', { name: /Guitar/ })).toBeChecked()
     await expect(within(rows).getByRole('radio', { name: /Bass/ })).toHaveTextContent('Chords only')
-    await waitFor(() =>
-      expect(page(canvasElement).getByText('No piano or drums in this song')).toBeVisible(),
-    )
+    await expect(sheet.getByText('No piano or drums in this song')).toBeVisible()
+    // Choosing a part closes the sheet; the button names the new part and its view.
     await userEvent.click(within(rows).getByRole('radio', { name: /Vocals/ }))
     await waitFor(() =>
       expect(
-        within(canvas.getByRole('group', { name: 'View' }))
-          .getAllByRole('button')
-          .map((button) => button.textContent),
-      ).toEqual(['Melody', 'Chords']),
+        page(canvasElement).queryByRole('dialog', { name: m['practice.part_and_view']() }),
+      ).toBeNull(),
     )
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: /^Part and view: / })).toHaveTextContent(
+        /^Vocals · Melody/,
+      ),
+    )
+    await userEvent.click(canvas.getByRole('button', { name: /^Part and view: / }))
+    const views = await page(canvasElement).findByRole('group', { name: 'View' })
+    await expect(
+      within(views)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Melody', 'Chords'])
   },
 }
 
 export const PhoneLight: Story = { ...Phone, globals: { ...PHONE, ...LIGHT } }
 
-/** The narrowest phone (320 px): three view tabs are wider than the bar has room for, so they
- * scroll in their own place. The bar stays the screen's width, ⋯ is whole, and opening it does not
- * move the page sideways. */
+/** The narrowest phone (320 px): the bar keeps the screen's width with Part and view, Aa and ⋯
+ * whole, and its sheet's view tabs fit without moving the page sideways. */
 export const Phone320: Story = {
   beforeEach: phone,
   render: screen(BAND_KINDS, band()),
@@ -281,20 +301,26 @@ export const Phone320: Story = {
     const more = canvas.getByRole('button', { name: 'More' })
     const width = canvasElement.ownerDocument.documentElement.clientWidth
     await expect(more.getBoundingClientRect().right).toBeLessThanOrEqual(width)
-    await userEvent.click(more)
-    await page(canvasElement).findByRole('radiogroup', { name: 'Parts in this song' })
+    const button = canvas.getByRole('button', { name: /^Part and view: / })
+    await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+      more.getBoundingClientRect().left,
+    )
+    await userEvent.click(button)
+    const sheet = await page(canvasElement).findByRole('dialog', {
+      name: m['practice.part_and_view'](),
+    })
+    const views = within(sheet).getByRole('group', { name: 'View' })
+    await waitFor(() =>
+      expect(views.getBoundingClientRect().right).toBeLessThanOrEqual(
+        sheet.getBoundingClientRect().right,
+      ),
+    )
     await held()
     await userEvent.keyboard('{Escape}')
     await waitFor(() =>
-      expect(page(canvasElement).queryByRole('dialog', { name: 'More' })).toBeNull(),
-    )
-    await held()
-    // The view that was out of sight is reached by scrolling the tabs, not the page.
-    const views = canvas.getByRole('group', { name: 'View' })
-    const chords = within(views).getByRole('button', { name: 'Chords' })
-    chords.scrollIntoView({ inline: 'end' })
-    await expect(chords.getBoundingClientRect().right).toBeLessThanOrEqual(
-      more.getBoundingClientRect().left,
+      expect(
+        page(canvasElement).queryByRole('dialog', { name: m['practice.part_and_view']() }),
+      ).toBeNull(),
     )
     await held()
   },
@@ -355,6 +381,8 @@ export const FindingParts: Story = {
     await expect(menu).toHaveTextContent('Finding the other parts.')
   },
 }
+
+export const FindingPartsLight: Story = { ...FindingParts, globals: { ...WIDE, ...LIGHT } }
 
 /** The other parts have been found while the song is open: it moves to the new analysis, says so
  * once, and the switcher has every part. The line above the music goes. */
@@ -773,41 +801,5 @@ export const OnePartOpens: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
     await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
-  },
-}
-
-function Path() {
-  const path = useRouterState({ select: (state) => state.location.pathname })
-  return (
-    <output data-testid="path" hidden>
-      {path}
-    </output>
-  )
-}
-
-/** The full editor of a song still being analysed (27 §3.8): it mounts nothing of practice, asks
- * for no audio and goes to the song's practice route, which is the waiting screen. */
-export const EditorWaits: Story = {
-  render: () => (
-    <AppStory
-      path={`/songs/${SONG_ID}/edit`}
-      seed={(client) => {
-        requests = []
-        seed([], { running: true, songLevel: WAITING_PARTS })(client)
-      }}
-    >
-      <EditPage songId={SONG_ID} fetchAudio={audio} />
-      <Path />
-    </AppStory>
-  ),
-  globals: WIDE,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await waitFor(() =>
-      expect(canvas.getByTestId('path')).toHaveTextContent(`/songs/${SONG_ID}/practice`),
-    )
-    await expect(canvas.queryByRole('region', { name: 'Tab' })).toBeNull()
-    await expect(canvas.queryByRole('toolbar', { name: 'Editing tools' })).toBeNull()
-    await noPractice(canvasElement)
   },
 }

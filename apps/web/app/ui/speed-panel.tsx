@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import { useRef, useState } from 'react'
+import { Button } from '@/ui/button'
 import { NumberField } from '@/ui/number-field'
 import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { SPEED_FINE_STEP } from '@/ui/speed-control'
@@ -51,6 +52,7 @@ export function SpeedPanel({
   onValueChange,
   labels,
   goal,
+  best,
   onDone,
   fieldRef,
 }: {
@@ -68,6 +70,8 @@ export function SpeedPanel({
   }
   /** "ladder goal 100 %" while the speed ladder is on. */
   goal?: string | undefined
+  /** The best clean speed on this loop, with the press that goes back to it. */
+  best?: { value: number; text: string; action: string } | undefined
   /** A typed speed was set with Enter: the panel's work is done (SpeedControl closes it). */
   onDone?: () => void
   /** The typed field, for the control to select its text once the panel has opened. */
@@ -129,6 +133,16 @@ export function SpeedPanel({
         <p className="text-body-sm text-muted-foreground first-letter:uppercase tabular-nums">
           {goal}
         </p>
+      )}
+      {best && (
+        <div data-slot="speed-best" className="flex items-center justify-between gap-3">
+          <p className="text-body-sm text-muted-foreground tabular-nums">{best.text}</p>
+          {best.value !== value && (
+            <Button variant="outline" size="sm" onClick={() => onValueChange(best.value)}>
+              {best.action}
+            </Button>
+          )}
+        </div>
       )}
     </PopoverContent>
   )

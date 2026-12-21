@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import type { TimelineLane } from '@/ui/waveform-timeline'
 import { barAt } from './model/grid'
 import { barRange, type LoopRange, nudge } from './model/loops'
+import { useNotationMotion } from './notation-motion'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
@@ -66,6 +67,14 @@ export function PracticeTimeline({
     } else practice.setLoop(range)
   }
   const scrubbed = useRef<number | null>(null)
+  // Reduced motion (26 §10): the now-line steps by beat, like the playhead and the piano chart.
+  const { stepped } = useNotationMotion()
+  const position = () => {
+    const seconds = audio.position()
+    if (!stepped || !grid) return seconds
+    const beats = grid.beatsOf(barAt(grid, seconds))
+    return beats.findLast((beat) => beat <= seconds) ?? seconds
+  }
   const height = compact ? 'h-8' : 'h-17.5'
   return (
     <section
@@ -80,7 +89,7 @@ export function PracticeTimeline({
           bars={bars}
           loop={loop}
           unsure={unsure}
-          position={() => audio.position()}
+          position={position}
           compact={compact}
           onSeek={(seconds, scrubbing) => {
             const target = grid ? grid.barStart(barAt(grid, seconds)) : seconds

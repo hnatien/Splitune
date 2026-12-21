@@ -87,17 +87,6 @@ export interface ArrivalScreenProps {
   children?: React.ReactNode
 }
 
-// A lane is its stem: the colour is the one the mixer gives that stem (26 §4.4), never the only
-// cue (the name stands beside it).
-const STEM: Record<InstrumentName, string> = {
-  guitar: 'text-stem-guitar',
-  bass: 'text-stem-bass',
-  piano: 'text-stem-keys',
-  drums: 'text-stem-drums',
-  vocals: 'text-stem-vocals',
-  other: 'text-stem-other',
-}
-
 const NEW = Symbol('new')
 
 /**
@@ -457,11 +446,8 @@ function LaneRow({
         data-slot="lane-track"
         className={cn(
           'lane-track relative col-span-full row-start-2 block h-6 sm:col-span-1 sm:col-start-3 sm:row-start-1',
-          merged || !instrument
-            ? 'text-foreground'
-            : absent
-              ? 'text-faint-foreground'
-              : STEM[instrument],
+          // Ink, as on the practice screen it becomes: a lane is told by its name, not a hue.
+          absent && !merged && instrument ? 'text-faint-foreground' : 'text-foreground',
         )}
       >
         <span

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { barsPerSystem, type Layers, resolveScreen, type ScreenInput } from './screen'
+import {
+  barsPerSystem,
+  busiestColumns,
+  denseColumns,
+  fitDigitPx,
+  fitsRow,
+  type Layers,
+  resolveScreen,
+  type ScreenInput,
+} from './screen'
 
 const NONE: Layers = {
   beats: true,
@@ -288,6 +297,25 @@ describe('barsPerSystem', () => {
     expect(barsPerSystem(375, 24)).toBe(1)
   })
 
+  it('gives busy bars more room: sixteen note columns a bar halves a desktop row', () => {
+    expect(barsPerSystem(1440, 24, 8)).toBe(4)
+    expect(barsPerSystem(1024, 24, 8)).toBe(3)
+    // Triplet eighths, twelve columns a bar: two bars with or without the panel docked.
+    expect(barsPerSystem(1440, 24, 12)).toBe(2)
+    expect(barsPerSystem(1100, 24, 12)).toBe(2)
+    expect(barsPerSystem(1440, 24, 16)).toBe(2)
+    expect(barsPerSystem(1040, 24, 16)).toBe(1)
+  })
+
+  it('counts the note columns of a bar near the busiest, not of the one crowded fill', () => {
+    const bar = (index: number, beats: number) =>
+      Array.from({ length: beats }, (_, beat) => ({ bar: index, beat }))
+    // A chord is one column; nine bars of four columns and one fill of sixteen.
+    const song = [...Array.from({ length: 9 }, (_, i) => bar(i, 4)).flat(), ...bar(9, 16)]
+    expect(denseColumns([...song, { bar: 0, beat: 0 }])).toBe(4)
+    expect(denseColumns([])).toBe(0)
+  })
+
   it('gives larger reading sizes fewer, wider bars', () => {
     expect(barsPerSystem(1440, 36)).toBe(3)
     expect(barsPerSystem(768, 36)).toBe(1)
@@ -296,5 +324,47 @@ describe('barsPerSystem', () => {
 
   it('never returns less than one bar, even before the pane is measured', () => {
     expect(barsPerSystem(0, 24)).toBe(1)
+  })
+})
+
+describe('a bar too busy for any row', () => {
+  const bar = (index: number, beats: number) =>
+    Array.from({ length: beats }, (_, beat) => ({ bar: index, beat }))
+
+  it('finds the busiest bar, one crowded fill included', () => {
+    const song = [...Array.from({ length: 9 }, (_, i) => bar(i, 4)).flat(), ...bar(9, 16)]
+    expect(busiestColumns(song)).toBe(16)
+    expect(busiestColumns([])).toBe(0)
+  })
+
+  it('keeps the page where the busiest bar fits at the floor', () => {
+    expect(fitsRow(1440, 16, 18)).toBe(true)
+    expect(fitsRow(375, 8, 18)).toBe(true)
+  })
+
+  it('puts the tab on one line where it cannot: sixteenths on a phone, eighths at the stand', () => {
+    expect(fitsRow(375, 16, 18)).toBe(false)
+    expect(fitsRow(375, 8, 36)).toBe(false)
+    // Unmeasured, nothing is decided against the page.
+    expect(fitsRow(375, 0, 18)).toBe(true)
+  })
+})
+
+describe('fitDigitPx', () => {
+  it('keeps the reading size wherever one bar fits', () => {
+    expect(fitDigitPx(1440, 36, 12)).toBe(36)
+    expect(fitDigitPx(375, 36, 4)).toBe(36)
+    expect(fitDigitPx(375, 36, 0)).toBe(36)
+  })
+
+  it('shrinks a busy bar on a phone toward the 18 px floor, never under it', () => {
+    // 311 px of score over 8 columns of 1.65 digits: 23 px.
+    expect(fitDigitPx(375, 36, 8)).toBe(23)
+    expect(fitDigitPx(375, 36, 12)).toBe(18)
+  })
+
+  it('keeps a far distance at its own floor', () => {
+    expect(fitDigitPx(375, 54, 10, 36)).toBe(36)
+    expect(fitDigitPx(768, 54, 10, 36)).toBe(42)
   })
 })

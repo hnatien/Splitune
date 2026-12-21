@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { ChordTiming } from '@/ui/chord-chip'
-import { ChordSymbol } from '@/ui/chord-chip'
 import { nextInBeats } from './bar-text'
 import { useHandOff } from './hand-off'
 import { type ChordModel, chordsAround, noteName } from './model/view-model'
@@ -237,21 +236,11 @@ export function PianoStrip({
       )}
 
       <div className="ml-auto flex shrink-0 flex-col items-end gap-2 group-data-[size=roll]/line:flex-row group-data-[size=roll]/line:items-center group-data-[size=roll]/line:gap-5">
-        {then.length > 0 && (
-          <div className="hidden flex-col items-end gap-1 @6xl:flex group-data-[size=roll]/line:flex-row group-data-[size=roll]/line:items-center group-data-[size=roll]/line:gap-3">
-            <span className={label}>{m['practice.then']()}</span>
-            <span className="flex gap-4 font-reading text-read-chord font-medium text-muted-foreground">
-              {then.map((chord) => (
-                <span key={chord.id} data-chord={chord.id} className="inline-block">
-                  <ChordSymbol name={chord.name} />
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
         <div data-recede className="flex items-center gap-2">
           {layers.roll && !keyboards && <PianoHands />}
-          <PianoOptions />
+          {/* From 1024 px the options stand with the view in the top bar (brief §5: view options
+              leave the content); a narrower window keeps them here. */}
+          <PianoOptions className="lg:hidden" />
         </div>
       </div>
     </div>
