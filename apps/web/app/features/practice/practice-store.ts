@@ -3,36 +3,13 @@ import type { FixListen } from './model/fix-listen'
 import type { LoopSelection } from './model/loops'
 
 // Practice screen UI state that isn't the player's (12 §2): loop selection in progress, which
-// overlay is open, the tool drawer's tool, the editor target, the pass prompt and the PedalHud
-// message. One practice screen (or Fix page) exists at a time; the provider resets this on mount.
+// overlay is open (a tool dialog, Progress, Display), the editor target, the pass prompt and the
+// PedalHud message. One practice screen (or Fix page) exists at a time; the provider resets this on mount.
 
-/** The tool drawer's tools (27 §3.7.4), in order. Display is the Aa popover and Progress a dialog;
- * Fix is a page of its own (12 §1.1, §4). */
-export const INSPECTOR_TABS = ['loop', 'mix'] as const
-export type InspectorTab = (typeof INSPECTOR_TABS)[number]
-
-const TAB_STORAGE_KEY = 'splitune.inspector-tab'
-
-/** The tool this device used last (27 §3.7.1), Loop on a new device, where storage is blocked or
- * where the stored tool no longer is one (Progress, Display and Fix were tabs once). */
-export function rememberedTab(): InspectorTab {
-  try {
-    const stored = localStorage.getItem(TAB_STORAGE_KEY)
-    return (INSPECTOR_TABS as readonly string[]).includes(stored ?? '')
-      ? (stored as InspectorTab)
-      : 'loop'
-  } catch {
-    return 'loop'
-  }
-}
-
-function rememberTab(tab: InspectorTab) {
-  try {
-    localStorage.setItem(TAB_STORAGE_KEY, tab)
-  } catch {
-    // Remembered for this page only.
-  }
-}
+/** Practice's two tool dialogs (12 §1.1, 27 §3.7.4): Loop and Mix, one at a time. Display is the Aa
+ * popover and Progress a dialog of its own; Fix is a page of its own (12 §4). */
+export const TOOLS = ['loop', 'mix'] as const
+export type Tool = (typeof TOOLS)[number]
 
 export type EditorTarget = {
   kind: 'bar'
@@ -75,15 +52,13 @@ export interface PracticeUi {
   /** "Hear the chords" (12 §7): a soft synth plays the transcribed chords with the song. */
   hearChords: boolean
   shortcutsOpen: boolean
-  /** The tool drawer's tool, and whether the drawer is open (27 §3.7.4; on the Fix page the
-   * inspector's panel). */
-  tab: InspectorTab
+  /** The Loop or Mix dialog that is open, if one is (27 §3.7.4). */
+  tool: Tool | null
+  /** The Fix page's inspector is open (beside the music from 1024 px, a sheet below that). */
   inspectorOpen: boolean
   /** The Aa popover (Display) and the Progress dialog. */
   displayOpen: boolean
   progressOpen: boolean
-  /** The tool drawer was open when Progress opened: it comes back when Progress closes. */
-  progressFromDrawer: boolean
   /** The phone's Part and view sheet (27 §3.7.7). */
   partSheetOpen: boolean
   /** The transport's speed panel (opened by its readout or by S, on its typed field). */
@@ -128,11 +103,10 @@ export const INITIAL_UI: PracticeUi = {
   showOriginal: false,
   hearChords: false,
   shortcutsOpen: false,
-  tab: 'loop',
+  tool: null,
   inspectorOpen: false,
   displayOpen: false,
   progressOpen: false,
-  progressFromDrawer: false,
   partSheetOpen: false,
   speedOpen: false,
   promptPass: 0,
@@ -172,17 +146,25 @@ export function pressedWith(source: string, run: () => void) {
   }
 }
 
-/** Opens the tool drawer on a tool, remembered per device. The Fix page has no tools. */
-export function openTab(tab: InspectorTab) {
+/** Opens the Loop or Mix dialog; the other one closes, so a dialog never opens over another. The
+ * Fix page has no tools. */
+export function openTool(tool: Tool) {
   if (usePracticeUi.getState().fixing) return
-  rememberTab(tab)
-  usePracticeUi.setState({ tab, inspectorOpen: true, displayOpen: false })
+  usePracticeUi.setState({ tool, displayOpen: false, progressOpen: false, speedOpen: false })
 }
 
-/** Closes the drawer; on the Fix page the panel is the inspector, so that goes back. */
-export function closePanel() {
-  if (usePracticeUi.getState().fixing) leaveFix()
-  else usePracticeUi.setState({ inspectorOpen: false })
+/** Closes the tool dialog; a loop being chosen in it is let go too. */
+export function closeTool() {
+  usePracticeUi.setState((state) => ({
+    tool: null,
+    selection: state.selection.kind === 'armed' ? { kind: 'none' } : state.selection,
+  }))
+}
+
+/** The transport's Loop and Mix, and X: open that dialog, or close it when it is the one open. */
+export function toggleTool(tool: Tool) {
+  if (usePracticeUi.getState().tool === tool) closeTool()
+  else openTool(tool)
 }
 
 /** Opens or closes the Aa popover (Display). */
@@ -190,23 +172,14 @@ export function setDisplayOpen(open: boolean) {
   usePracticeUi.setState({ displayOpen: open })
 }
 
-/** Opens the Progress dialog (from the Loop drawer and ⌘K). It takes the drawer's place rather
- * than opening over it (no layer opened from another, 12 §1.1); closing it brings the drawer back. */
+/** Opens the Progress dialog (⋯ and ⌘K). A tool dialog that is open closes first: no dialog opens
+ * over another (12 §1.1). */
 export function openProgress() {
-  usePracticeUi.setState((state) => ({
-    progressOpen: true,
-    progressFromDrawer: state.inspectorOpen && !state.fixing,
-    inspectorOpen: state.fixing ? state.inspectorOpen : false,
-    displayOpen: false,
-  }))
+  usePracticeUi.setState({ progressOpen: true, tool: null, displayOpen: false })
 }
 
 export function closeProgress() {
-  usePracticeUi.setState((state) => ({
-    progressOpen: false,
-    progressFromDrawer: false,
-    inspectorOpen: state.inspectorOpen || state.progressFromDrawer,
-  }))
+  usePracticeUi.setState({ progressOpen: false })
 }
 
 /** The view switch's choice (27 §3.7.5): a notation over a chords-only recommendation is "Show

@@ -2,14 +2,12 @@ import { useId, useRef } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
-import { Label } from '@/ui/label'
 import { NumberField } from '@/ui/number-field'
 import { PanelSection } from '@/ui/panel'
-import { Popover } from '@/ui/popover'
-import { PopoverContent } from '@/ui/popover-content'
-import { LadderChip, LadderIcon, SpeedLadder } from '@/ui/speed-ladder'
+import { LadderIcon, SpeedLadder } from '@/ui/speed-ladder'
 import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
+import { SwitchRow } from '../common/switch-row'
 import {
   defaultLadder,
   LADDER_MAX_PCT,
@@ -20,8 +18,8 @@ import {
 } from './model/ladder'
 import { usePractice } from './practice-context'
 
-// The Speed ladder section of the Loop tab (27 §3.7.4, Main.dc.html; 12 §5). Every number is the
-// learner's to change: the ladder is a default, not a method. It loads with the Loop tab, outside
+// The Speed ladder column of the Loop dialog (27 §3.7.4; 12 §5). Every number is the learner's to
+// change, in place: the ladder is a default, not a method. It loads with the Loop dialog, outside
 // the practice route's budget.
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -62,10 +60,9 @@ function summary(settings: LadderSettings, view: LadderView, speedPct: number): 
   return `${rule} ${last ? m['ladder.goal_stop_last'](pass) : m['ladder.goal_stop'](pass)}`
 }
 
-// A chip and the stepper it opens. The popover sits outside the practice shell, so it asks for the
-// practice density itself: the stepper's halves are 48 px there (26 §8).
-function StepperChip({
-  chip,
+// One of the ladder's numbers: its name over a stepper, in place (no popover: the Loop dialog has
+// the room, and nothing opens from a dialog, loop-mix-dialogs research §2).
+function Stepper({
   label,
   value,
   min,
@@ -76,7 +73,6 @@ function StepperChip({
   more,
   onChange,
 }: {
-  chip: string
   label: string
   value: number
   min: number
@@ -87,93 +83,24 @@ function StepperChip({
   more: string
   onChange: (value: number) => void
 }) {
-  const id = useId()
   return (
-    <Popover>
-      <LadderChip>{chip}</LadderChip>
-      <PopoverContent
-        data-density="practice"
-        aria-label={label}
-        align="start"
-        className="w-auto gap-2"
-      >
-        <Label htmlFor={id}>{label}</Label>
-        <NumberField
-          id={id}
-          value={value}
-          min={min}
-          max={max}
-          step={step}
-          {...(unit ? { unit } : {})}
-          decrementLabel={fewer}
-          incrementLabel={more}
-          onValueChange={(next) => next !== null && onChange(Math.round(next))}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function MoreChip({
-  settings,
-  onChange,
-}: {
-  settings: LadderSettings
-  onChange: (patch: Partial<LadderSettings>) => void
-}) {
-  const missesId = useId()
-  const countInId = useId()
-  const misses = settings.drop_after_misses
-  return (
-    <Popover>
-      <LadderChip>{m['ladder.chip_more']()}</LadderChip>
-      <PopoverContent
-        data-density="practice"
-        aria-label={m['ladder.chip_more']()}
-        align="end"
-        className="w-72 gap-4"
-      >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={missesId}>{m['ladder.back_down']()}</Label>
-          <NumberField
-            id={missesId}
-            value={misses}
-            min={0}
-            max={5}
-            step={1}
-            decrementLabel={m['ladder.fewer_misses']()}
-            incrementLabel={m['ladder.more_misses']()}
-            onValueChange={(next) =>
-              next !== null && onChange({ drop_after_misses: Math.round(next) })
-            }
-          />
-          <p className="text-body-sm text-muted-foreground">
-            {misses === 0
-              ? m['ladder.back_down_off']()
-              : misses === 1
-                ? m['ladder.back_down_hint_one']()
-                : m['ladder.back_down_hint']({ misses: String(misses) })}
-          </p>
-        </div>
-        <div className="flex min-h-target-practice items-center gap-3">
-          <Switch
-            id={countInId}
-            checked={settings.count_in_each_pass}
-            onCheckedChange={(on) => onChange({ count_in_each_pass: on })}
-          />
-          <Label htmlFor={countInId}>{m['ladder.count_in_each']()}</Label>
-        </div>
-        <OptionSegments
-          label={m['ladder.on_goal']()}
-          value={settings.on_goal}
-          options={[
-            { value: 'keep', label: m['ladder.on_goal_keep']() },
-            { value: 'stop', label: m['ladder.on_goal_stop']() },
-          ]}
-          onChange={(on_goal) => onChange({ on_goal })}
-        />
-      </PopoverContent>
-    </Popover>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span aria-hidden className="text-label-sm text-muted-foreground">
+        {label}
+      </span>
+      <NumberField
+        fill
+        inputLabel={label}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        {...(unit ? { unit } : {})}
+        decrementLabel={fewer}
+        incrementLabel={more}
+        onValueChange={(next) => next !== null && onChange(Math.round(next))}
+      />
+    </div>
   )
 }
 
@@ -216,9 +143,8 @@ export function LadderCard() {
           <p className="text-body-sm text-muted-foreground tabular-nums">
             {summary(settings, view, view.speedPct)}
           </p>
-          <div className="-my-1 flex flex-wrap gap-x-1">
-            <StepperChip
-              chip={m['ladder.chip_start']({ speed: formatPercent(settings.start_pct) })}
+          <div className="grid grid-cols-2 gap-3">
+            <Stepper
               label={m['ladder.start']()}
               value={settings.start_pct}
               min={LADDER_MIN_PCT}
@@ -229,8 +155,7 @@ export function LadderCard() {
               more={m['ladder.start_raise']()}
               onChange={(start_pct) => change({ start_pct })}
             />
-            <StepperChip
-              chip={m['ladder.chip_goal']({ speed: formatPercent(settings.end_pct) })}
+            <Stepper
               label={m['ladder.goal']()}
               value={settings.end_pct}
               min={LADDER_MIN_PCT}
@@ -241,8 +166,7 @@ export function LadderCard() {
               more={m['ladder.goal_raise']()}
               onChange={(end_pct) => change({ end_pct })}
             />
-            <StepperChip
-              chip={m['ladder.chip_step']({ step: formatPercent(settings.step_pct) })}
+            <Stepper
               label={m['ladder.step']()}
               value={settings.step_pct}
               min={1}
@@ -253,12 +177,7 @@ export function LadderCard() {
               more={m['ladder.step_bigger']()}
               onChange={(step_pct) => change({ step_pct })}
             />
-            <StepperChip
-              chip={
-                settings.plays_per_step === 1
-                  ? m['ladder.chip_passes_one']()
-                  : m['ladder.chip_passes']({ passes: String(settings.plays_per_step) })
-              }
+            <Stepper
               label={m['ladder.passes']()}
               value={settings.plays_per_step}
               min={1}
@@ -268,8 +187,38 @@ export function LadderCard() {
               more={m['ladder.more_passes']()}
               onChange={(plays_per_step) => change({ plays_per_step })}
             />
-            <MoreChip settings={settings} onChange={change} />
+            <Stepper
+              label={m['ladder.back_down']()}
+              value={settings.drop_after_misses}
+              min={0}
+              max={5}
+              step={1}
+              fewer={m['ladder.fewer_misses']()}
+              more={m['ladder.more_misses']()}
+              onChange={(drop_after_misses) => change({ drop_after_misses })}
+            />
+            <p className="self-end pb-1 text-body-sm text-muted-foreground">
+              {settings.drop_after_misses === 0
+                ? m['ladder.back_down_off']()
+                : settings.drop_after_misses === 1
+                  ? m['ladder.back_down_hint_one']()
+                  : m['ladder.back_down_hint']({ misses: String(settings.drop_after_misses) })}
+            </p>
           </div>
+          <SwitchRow
+            label={m['ladder.count_in_each']()}
+            checked={settings.count_in_each_pass}
+            onCheckedChange={(on) => change({ count_in_each_pass: on })}
+          />
+          <OptionSegments
+            label={m['ladder.on_goal']()}
+            value={settings.on_goal}
+            options={[
+              { value: 'keep', label: m['ladder.on_goal_keep']() },
+              { value: 'stop', label: m['ladder.on_goal_stop']() },
+            ]}
+            onChange={(on_goal) => change({ on_goal })}
+          />
         </>
       ) : (
         <p className="text-body-sm text-muted-foreground">{m['ladder.off_hint']()}</p>

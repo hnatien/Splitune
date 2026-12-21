@@ -392,11 +392,11 @@ describe('input mapper: count-in, marks and the keys named in the HUD', () => {
     })
   })
 
-  it('X opens the tools on Mix and closes them again', () => {
+  it('X opens the Mix dialog and closes it again', () => {
     press('x')
-    expect(usePracticeUi.getState()).toMatchObject({ inspectorOpen: true, tab: 'mix' })
+    expect(usePracticeUi.getState().tool).toBe('mix')
     press('x')
-    expect(usePracticeUi.getState().inspectorOpen).toBe(false)
+    expect(usePracticeUi.getState().tool).toBeNull()
   })
 
   it('names Shift keys in the HUD', () => {

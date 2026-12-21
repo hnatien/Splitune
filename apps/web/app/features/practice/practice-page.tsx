@@ -16,7 +16,6 @@ import {
   isPhone,
   PANEL_SHEET,
   type PracticeLayout,
-  toolSheet,
   usePanelDocked,
   usePracticeLayout,
   useTransportStacked,
@@ -66,6 +65,15 @@ const Inspector = lazy(() =>
 )
 const ProgressDialog = lazy(() =>
   import('./progress-dialog').then((module) => ({ default: module.ProgressDialog })),
+)
+// Loop and Mix (12 §1.1) are fetched once the page is idle, so a press opens the dialog whole.
+const LoopDialog = preloadable(
+  () => import('./loop-dialog'),
+  (module) => module.LoopDialog,
+)
+const MixDialog = preloadable(
+  () => import('./mix-dialog'),
+  (module) => module.MixDialog,
 )
 // The Fix page's controller (27 §3.8), fetched as the page opens; Practice never loads it.
 const FixMode = preloadable(
@@ -218,9 +226,7 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
       </div>
       <div className="flex min-h-0 flex-1">
         <Stage layout={layout} fixing={fixing} docked={docked} />
-        <Suspense fallback={null}>
-          <Inspector docked={docked} layout={layout} />
-        </Suspense>
+        <Suspense fallback={null}>{fixing && <Inspector docked={docked} />}</Suspense>
       </div>
       <Deck ref={transport} layout={layout}>
         <Transport layout={layout} />
@@ -276,8 +282,8 @@ function useFixRoutes(): (() => void) | undefined {
       forceTab: ui.forceTab,
       level: options.level,
       capo: options.capo,
-      tool: ui.tab,
-      toolOpen: ui.inspectorOpen,
+      tool: ui.tool ?? 'loop',
+      toolOpen: ui.tool !== null,
     })
     // Bars travel 1-based, as in ?loop= (27 §5.3).
     const target = request.editor
@@ -376,6 +382,7 @@ const QUIET_AFTER_MS = 2500
 function useQuiet(playing: boolean) {
   const held = usePracticeUi(
     (s) =>
+      s.tool !== null ||
       s.inspectorOpen ||
       s.speedOpen ||
       s.shortcutsOpen ||
@@ -431,16 +438,9 @@ function Stage({
   useEffect(() => {
     if (editing && !fixing) enterFix(editing)
   }, [editing, fixing])
-  // The drawer (or the Fix page's sheet) takes its room from the stage instead of lying over it,
-  // so the bar being played or fixed is in view above it.
-  const tool = usePracticeUi((s) => s.tab)
-  const sheetRoom = !panelOpen
-    ? undefined
-    : fixing
-      ? docked
-        ? undefined
-        : PANEL_SHEET.stage
-      : toolSheet(tool, layout).stage
+  // The Fix page's sheet takes its room from the stage instead of lying over it, so the bar being
+  // fixed is in view above it.
+  const sheetRoom = panelOpen && fixing && !docked ? PANEL_SHEET.stage : undefined
   return (
     <div className={cn('relative flex min-w-0 flex-1 flex-col', sheetRoom)}>
       {screen.glance && !fixing ? (
@@ -504,12 +504,45 @@ function Overlays() {
   const progress = useOpened(usePracticeUi((s) => s.progressOpen))
   const { layers } = usePractice()
   const hearChords = usePracticeUi((s) => s.hearChords && !s.fixing) && layers.chords
+  const tool = usePracticeUi((s) => s.tool)
+  const loop = useOpened(tool === 'loop')
+  const mix = useOpened(tool === 'mix')
+  useEffect(() => {
+    whenIdle(() => {
+      void LoopDialog.fetch()
+      void MixDialog.fetch()
+    })
+  }, [])
+  // Each on its own boundary: a lazy one loading (Hear the chords, switched on in Mix) must not
+  // hide a dialog that is open.
   return (
-    <Suspense fallback={null}>
-      {hearChords && <HearChords />}
-      {shortcuts && <ShortcutsOverlay />}
-      {progress && <ProgressDialog />}
-    </Suspense>
+    <>
+      {hearChords && (
+        <Suspense fallback={null}>
+          <HearChords />
+        </Suspense>
+      )}
+      {loop && (
+        <Suspense fallback={null}>
+          <LoopDialog />
+        </Suspense>
+      )}
+      {mix && (
+        <Suspense fallback={null}>
+          <MixDialog />
+        </Suspense>
+      )}
+      {shortcuts && (
+        <Suspense fallback={null}>
+          <ShortcutsOverlay />
+        </Suspense>
+      )}
+      {progress && (
+        <Suspense fallback={null}>
+          <ProgressDialog />
+        </Suspense>
+      )}
+    </>
   )
 }
 

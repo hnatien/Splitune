@@ -7,6 +7,7 @@ import { Button } from '@/ui/button'
 // Doc 26 §12.1 (`.sheet` + `.overlay`), s47 direction §4: a floating layer is --raised with one
 // --border hairline, the dialog radius (20 px) and --elevation-dialog, over the --scrim. Nothing
 // inside it casts a shadow. At most one dialog at a time; AlertDialog is for irreversible actions.
+// A dialog is chrome, so it appears and leaves at once, with no fade or zoom (26 §10).
 
 function Dialog(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -28,10 +29,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn(
-        'fixed inset-0 isolate z-(--z-overlay) bg-scrim duration-(--duration-slow) data-open:animate-in data-open:ease-enter data-open:fade-in-0 data-closed:animate-out data-closed:ease-exit data-closed:fade-out-0',
-        className,
-      )}
+      className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', className)}
       {...props}
     />
   )
@@ -52,7 +50,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-(--z-overlay) grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-dialog border border-border bg-raised p-6 text-body text-foreground shadow-dialog duration-(--duration-slow) sm:max-w-md data-open:animate-in data-open:ease-enter data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:ease-exit data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-(--z-overlay) grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-dialog border border-border bg-raised p-6 text-body text-foreground shadow-dialog sm:max-w-md',
           className,
         )}
         {...props}

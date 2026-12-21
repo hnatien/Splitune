@@ -284,8 +284,8 @@ export const WeeklyGoalOn: Story = {
   },
 }
 
-/** On a phone (375, touch) Progress is a tab of the one Tools sheet above the transport: the
- * figures and the sessions are reachable there too. */
+/** On a phone (375, touch) Progress opens from ⋯ (12 §1.1): the figures and the sessions are
+ * reachable there too, and nothing spills sideways. */
 export const PhoneSheet: Story = {
   beforeEach: () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false }),
   render: () => (
@@ -299,35 +299,18 @@ export const PhoneSheet: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
       timeout: 20_000,
     })
-    // Mix (X) opens the tool drawer; its Loop tab ends with Progress.
-    await userEvent.click(
-      canvas
-        .getByRole('toolbar', { name: 'Playback' })
-        .querySelector<HTMLElement>('[aria-keyshortcuts="X"]') as HTMLElement,
-    )
+    await userEvent.click(canvas.getByRole('button', { name: m['practice.more']() }))
     const body = within(canvasElement.ownerDocument.body)
-    const sheet = await body.findByRole('dialog', { name: m['practice.tools_label']() })
-    await userEvent.click(within(sheet).getByRole('tab', { name: m['practice.tab_loop']() }))
     await userEvent.click(
-      await within(sheet).findByRole(
-        'button',
-        { name: m['practice.progress_open']() },
-        { timeout: 10_000 },
-      ),
+      await body.findByRole('button', { name: m['practice.tab_progress']() }, { timeout: 10_000 }),
     )
-    // Progress takes the drawer's place, never opening over it.
     const dialog = await body.findByRole('dialog', { name: m['practice.tab_progress']() })
-    await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: m['practice.tools_label']() })).toBeNull(),
-    )
     const panel = within(dialog)
     await appears(await panel.findByRole('heading', { name: 'Chorus riff' }))
     expect(todayFigure(panel, m['progress.clean_passes']())).toBe('3 / 7')
-    // Nothing spills sideways on a phone.
     expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1)
-    // Closing it gives the drawer back.
     await userEvent.click(panel.getByRole('button', { name: m['system.close']() }))
-    await appears(await body.findByRole('dialog', { name: m['practice.tools_label']() }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
   },
 }
 export const PhoneSheetLight: Story = {

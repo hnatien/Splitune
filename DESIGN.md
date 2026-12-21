@@ -1,6 +1,6 @@
 ---
 name: Splitune
-description: A calm practice desk in black, white and twelve greys, where the learner's song and notation take the ink and the tools wait in the drawer; its public pages are wide bands of the same greys with the product standing on pastel plates.
+description: A calm practice desk in black, white and twelve greys, where the learner's song and notation take the ink and the tools wait until asked for; its public pages are wide bands of the same greys with the product standing on pastel plates.
 colors:
   dark-page: "oklch(0.168 0 0)"
   dark-panel: "oklch(0.195 0 0)"

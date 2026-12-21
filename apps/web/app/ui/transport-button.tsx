@@ -28,6 +28,28 @@ const tones = {
   box: `text-foreground inset-ring-border-strong hover:bg-hover hover:inset-ring-edge ${on} [&_svg:not([class*='size-'])]:size-5`,
 }
 
+/** A transport control's look, for a control that isn't a TransportButton (a popover trigger). */
+export const transportButtonClass = (tone: keyof typeof tones = 'neutral') => cn(base, tones[tone])
+
+/** "Volume" over "80 %": a value control's two lines, as TransportButton draws them. */
+export function TransportValue({ label, value }: { label: string; value: string }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="transport-label"
+      className="flex flex-col items-start text-left leading-tight"
+    >
+      <span className="block text-label-sm text-current">{label}</span>
+      <span
+        data-slot="transport-value"
+        className="block text-caption text-muted-foreground tabular-nums"
+      >
+        {value}
+      </span>
+    </span>
+  )
+}
+
 type TransportButtonProps = {
   icon: React.ReactNode
   /** Verb naming the action ("Play", "Restart loop"); also the accessible name. */

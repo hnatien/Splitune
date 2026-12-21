@@ -7,14 +7,16 @@ import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
 import { ALL, coarse, SONG_ID, seed, storyClip, tone } from './practice-story-data'
 
-// The Loop drawer (27 §3.7.4, 12 §1.1; s47 direction §3, §7) on the contracts' 8-bar fixture with
-// bars 5–6 looped, at 1440 in columns and in the phone's sheet, in Dark and Light.
+// The Loop dialog (12 §1.1, 27 §3.7.4; docs/research/loop-mix-dialogs.md) on the contracts' 8-bar
+// fixture with bars 5–6 looped, at 1280 × 800 (every control in view, nothing scrolls), at 768 and
+// on a 375 phone (the whole screen), in Dark and Light.
 const VIEWPORTS = {
-  desktop1440: {
-    name: 'Desktop 1440',
-    styles: { width: '1440px', height: '900px' },
+  desktop1280: {
+    name: 'Desktop 1280',
+    styles: { width: '1280px', height: '800px' },
     type: 'desktop',
   },
+  tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
 }
 const meta = {
@@ -27,150 +29,184 @@ type Story = StoryObj<typeof meta>
 const CHORUS = storyClip(1, 'Chorus riff', 5, 6, { best_clean_tempo_pct: 80 })
 const BRIDGE = storyClip(2, 'Bridge bends', 3, 4, { best_clean_tempo_pct: 65 })
 
-const screen = (search: PracticeSearch) => () => (
-  <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, { clips: [CHORUS, BRIDGE] })}>
-    <PracticePage songId={SONG_ID} search={search} fetchAudio={tone} />
-  </AppStory>
-)
+const screen =
+  (search: PracticeSearch = { tab: 'loop' }, clips = [CHORUS, BRIDGE]) =>
+  () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, { clips })}>
+      <PracticePage songId={SONG_ID} search={search} fetchAudio={tone} />
+    </AppStory>
+  )
 
-/** `?tab=loop` opens the panel on the Loop tab (27 §3.7.1). */
-const loopTab = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-    timeout: 20_000,
-  })
-  // The panel is open in practice mode (the Tools button it once pressed is gone: brief §2).
+const DESKTOP = { viewport: { value: 'desktop1280' } }
+const TABLET = { viewport: { value: 'tablet768' } }
+const PHONE = { viewport: { value: 'phone375' } }
+const phone = () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false })
+const tablet = () => coarse({ '(orientation: landscape)': false })
+
+/** `?tab=loop` opens the Loop dialog (27 §3.7.1). It is a layer of its own, so it is found in the
+ * document; its body loads on demand, so the first story of a run waits for it. */
+const loopDialog = async (canvasElement: HTMLElement) => {
   await waitFor(
     () =>
       expect(
-        canvasElement.ownerDocument.querySelector('[data-slot=inspector][data-mode=practice]'),
-      ).not.toBeNull(),
-    // The panel's code loads on demand; the first story of a run waits for it.
-    { timeout: 10_000 },
+        within(canvasElement.ownerDocument.body).getAllByRole('button', { name: 'Play' })[0],
+      ).toBeEnabled(),
+    {
+      timeout: 20_000,
+    },
   )
-  const panel = await within(canvasElement.ownerDocument.body).findByRole('tabpanel')
-  // The tab's body loads when it is first shown.
-  await within(panel).findByRole('heading', { name: /^Bars / }, { timeout: 15_000 })
-  return within(panel)
+  const element = (await within(canvasElement.ownerDocument.body).findByRole(
+    'dialog',
+    { name: m['practice.loop']() },
+    { timeout: 15_000 },
+  )) as HTMLElement
+  const dialog = within(element)
+  await dialog.findByRole('group', { name: m['practice.bar_map']() }, { timeout: 15_000 })
+  return { dialog, element }
 }
 
-/** The loop switch carries L; the length, the move and the count-in act at once. */
-export const Docked: Story = {
-  render: screen({ tab: 'loop' }),
-  globals: { viewport: { value: 'desktop1440' } },
+const summaryOf = (element: HTMLElement) =>
+  element.querySelector('[data-slot=tool-summary]')?.textContent ?? ''
+
+/** Nothing in the dialog scrolls sideways (owner's review): a box that may scroll has no more
+ * width than it shows, and no control or text reaches past a column's edge, where it would be cut
+ * off. A switch's invisible hit area may. */
+const noSidewaysScroll = (element: HTMLElement) => {
+  for (const box of element.querySelectorAll<HTMLElement>(
+    '[data-slot=tool-body], [data-slot=loop-column], [data-slot=bar-map]',
+  )) {
+    const sideways = getComputedStyle(box).overflowX
+    if (sideways === 'auto' || sideways === 'scroll') {
+      expect({ slot: box.dataset['slot'], width: box.scrollWidth }).toEqual({
+        slot: box.dataset['slot'],
+        width: box.clientWidth,
+      })
+    }
+    const edge = box.getBoundingClientRect().right
+    const past = [...box.querySelectorAll<HTMLElement>('*')].filter(
+      (child) => child.getBoundingClientRect().right > edge + 0.5,
+    )
+    expect(past.map((child) => child.outerHTML.slice(0, 80))).toEqual([])
+  }
+  expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
+}
+
+/** At 1280 × 800 every control is in view at once: the body does not scroll, the bars, each
+ * repeat, the saved clips and the speed ladder stand in three columns, and Play is the one
+ * filled button. */
+export const AllInView: Story = {
+  render: screen(),
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
-    const panel = await loopTab(canvasElement)
-    await expect(panel.getByRole('heading', { name: 'Bars 5–6' })).toBeVisible()
-    const loop = panel.getByRole('button', { name: 'Loop' })
-    await expect(loop).toHaveAttribute('aria-keyshortcuts', 'L')
-    await expect(loop).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(loop)
-    await expect(loop).toHaveAttribute('aria-pressed', 'false')
-    await userEvent.click(loop)
-    // The length it has is marked with the ink edge; 4 bars keeps the start. Each says its
-    // length in words, never a bare number (27 §3.7.4).
-    const length = within(panel.getByRole('group', { name: m['practice.loop_length']() }))
+    const { dialog, element } = await loopDialog(canvasElement)
+    await expect(summaryOf(element)).toMatch(/^Bars 5–6 · 2 bars/)
+    const body = element.querySelector('[data-slot=tool-body]') as HTMLElement
+    expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1)
+    noSidewaysScroll(element)
+    for (const control of [
+      dialog.getByRole('switch', { name: 'Repeat bars 5–6' }),
+      dialog.getByRole('button', { name: '4 bars' }),
+      dialog.getByRole('button', { name: /^Previous 2 bars/ }),
+      dialog.getByRole('button', { name: /^Next 2 bars/ }),
+      dialog.getByRole('button', { name: m['practice.clear_loop']() }),
+      dialog.getByRole('group', { name: m['practice.loop_rest']() }),
+      dialog.getByRole('switch', { name: m['practice.ask_after_pass']() }),
+      dialog.getByRole('button', { name: /^Chorus riff/ }),
+      dialog.getByRole('switch', { name: /Speed ladder/ }),
+      dialog.getByRole('button', { name: m['practice.tool_done']() }),
+    ]) {
+      await expect(control).toBeVisible()
+      const box = control.getBoundingClientRect()
+      expect(box.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom + 80)
+    }
+    const filled = element.querySelectorAll('[data-variant=primary]')
+    expect(filled).toHaveLength(1)
+  },
+}
+export const AllInViewLight: Story = {
+  ...AllInView,
+  globals: { ...DESKTOP, appearance: 'light' },
+}
+
+/** The bars are chosen in the dialog: tap the first, the line says what to tap next, tap the last.
+ * Esc after the first tap lets go of it and the dialog stays; the next Esc closes it. */
+export const TapBars: Story = {
+  render: screen(),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    const map = within(dialog.getByRole('group', { name: m['practice.bar_map']() }))
+    await expect(dialog.getByText(m['practice.bar_map_hint']())).toBeVisible()
+    await userEvent.click(map.getByRole('button', { name: /^Bar 2\b/ }))
+    await appears(await dialog.findByText('From bar 2: tap the last bar'))
+    await expect(map.getByRole('button', { name: /^Bar 2\b.*first bar chosen/ })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await appears(await dialog.findByText(m['practice.bar_map_hint']()))
+    await expect(element).toBeVisible()
+    await userEvent.click(map.getByRole('button', { name: /^Bar 2\b/ }))
+    await userEvent.click(map.getByRole('button', { name: /^Bar 4\b/ }))
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars 2–4 · 3 bars/))
+    for (const bar of [2, 3, 4]) {
+      await expect(
+        map.getByRole('button', { name: new RegExp(`^Bar ${bar}\\b.*in the loop`) }),
+      ).toHaveAttribute('data-loop')
+    }
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(element).not.toBeInTheDocument())
+  },
+}
+export const TapBarsLight: Story = { ...TapBars, globals: { ...DESKTOP, appearance: 'light' } }
+
+/** Length, Move, From and To and the switch act at once, and the head says the result. */
+export const SetTheBars: Story = {
+  render: screen(),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    const length = within(dialog.getByRole('group', { name: m['practice.loop_length']() }))
     await expect(length.getByRole('button', { name: '2 bars' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
     await userEvent.click(length.getByRole('button', { name: '4 bars' }))
-    await appears(await panel.findByRole('heading', { name: 'Bars 5–8' }))
-    await userEvent.click(panel.getByRole('button', { name: m['practice.loop_half']() }))
-    await appears(await panel.findByRole('heading', { name: 'Bars 5–6' }))
-    // Back by its own length, as Shift ← does.
-    const earlier = panel.getByRole('button', { name: m['practice.loop_move_back']() })
-    await expect(earlier).toHaveAttribute('aria-keyshortcuts', '⇧←')
-    await userEvent.click(earlier)
-    await appears(await panel.findByRole('heading', { name: 'Bars 3–4' }))
-    // Count-in: one of three, the key I printed beside it.
-    const countIn = panel.getByRole('group', { name: m['settings.count_in']() })
-    await expect(countIn).toHaveAttribute('aria-keyshortcuts', 'I')
-    await userEvent.click(within(countIn).getByRole('button', { name: '2 bars' }))
-    await expect(within(countIn).getByRole('button', { name: '2 bars' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await expect(panel.getByRole('switch', { name: m['practice.ask_after_pass']() })).toBeVisible()
-  },
-}
-export const DockedLight: Story = {
-  ...Docked,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-}
-
-/** Saved clips are hairline rows: the one playing has the ink edge and is the current item; a
- * row loops its clip; Rename and Delete sit in its ⋯ menu. */
-export const SavedClips: Story = {
-  render: screen({ tab: 'loop' }),
-  play: async ({ canvasElement }) => {
-    const panel = await loopTab(canvasElement)
-    const chorus = panel.getByRole('button', { name: /^Chorus riff/ })
-    await expect(chorus).toHaveAttribute('aria-current', 'true')
-    await expect(chorus.closest('[data-slot=list-row]')).toHaveAttribute('data-current', 'true')
-    await expect(panel.getByRole('button', { name: 'More for Bridge bends' })).toBeVisible()
-    await userEvent.click(panel.getByRole('button', { name: /^Bridge bends/ }))
-    await appears(await panel.findByRole('heading', { name: 'Bars 3–4' }))
-    await waitFor(() =>
-      expect(panel.getByRole('button', { name: /^Bridge bends/ })).toHaveAttribute(
-        'aria-current',
-        'true',
-      ),
-    )
-  },
-}
-export const SavedClipsLight: Story = { ...SavedClips, globals: { appearance: 'light' } }
-
-/** On a phone the same tab is in the Tools sheet above the transport; nothing spills sideways. */
-export const PhoneSheet: Story = {
-  beforeEach: () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false }),
-  render: screen({ tab: 'loop' }),
-  globals: { viewport: { value: 'phone375' } },
-  play: async ({ canvasElement }) => {
-    const panel = await loopTab(canvasElement)
-    const sheet = (await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-      name: m['practice.tools_label'](),
-    })) as HTMLElement
-    await expect(
-      within(panel.getByRole('group', { name: m['practice.loop_length']() })).getByRole('button', {
-        name: '4 bars',
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars 5–8 · 4 bars/))
+    const previous = dialog.getByRole('button', { name: /^Previous 4 bars/ })
+    await expect(previous).toHaveAttribute('aria-keyshortcuts', '⇧←')
+    await userEvent.click(previous)
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars 1–4/))
+    await userEvent.click(dialog.getByRole('button', { name: m['practice.later_end']() }))
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars 1–5 · 5 bars/))
+    const repeat = dialog.getByRole('switch', { name: 'Repeat bars 1–5' })
+    await expect(repeat).toHaveAttribute('aria-keyshortcuts', 'L')
+    await userEvent.click(repeat)
+    await expect(repeat).not.toBeChecked()
+    await waitFor(() => expect(summaryOf(element)).toMatch(/Loop off/))
+    await userEvent.click(
+      within(dialog.getByRole('group', { name: m['practice.loop_rest']() })).getByRole('button', {
+        name: m['settings.rest_bar'](),
       }),
-    ).toBeVisible()
-    expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth + 1)
-    const transport = within(canvasElement).getByRole('toolbar', { name: 'Playback' })
-    // Once the sheet has slid in, it stops above the transport.
-    await waitFor(() =>
-      expect(sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        transport.getBoundingClientRect().top + 2,
-      ),
     )
+    await expect(
+      within(dialog.getByRole('group', { name: m['practice.loop_rest']() })).getByRole('button', {
+        name: m['settings.rest_bar'](),
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
   },
 }
-export const PhoneSheetLight: Story = {
-  ...PhoneSheet,
-  globals: { appearance: 'light', viewport: { value: 'phone375' } },
+export const SetTheBarsLight: Story = {
+  ...SetTheBars,
+  globals: { ...DESKTOP, appearance: 'light' },
 }
 
-/** No loop yet (27 §3.7.4): the drawer offers 1 bar, 2, 4 and 8 bars from the bar playing, each
- * in words with its key, and ends with Progress, which takes the drawer's place. */
+/** No loop yet: the lengths loop from the bar playing, each in words with its key. */
 export const NoLoopYet: Story = {
-  render: screen({ tab: 'loop' }),
-  globals: { viewport: { value: 'desktop1440' } },
+  render: screen(),
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-      timeout: 20_000,
-    })
-    const body = within(canvasElement.ownerDocument.body)
-    const panel = within(await body.findByRole('tabpanel', undefined, { timeout: 10_000 }))
-    // A saved clip is not a loop until it is played: clear the one the song opened on, once the
-    // tab's body (loaded on demand) is there.
-    await panel.findByRole('button', { name: m['practice.progress_open']() }, { timeout: 10_000 })
-    const clear = panel.queryByRole('button', { name: m['practice.clear_loop']() })
-    if (clear) await userEvent.click(clear)
-    const fresh = within(
-      await panel.findByRole('group', { name: m['practice.loop_new']() }, { timeout: 10_000 }),
-    )
+    const { dialog, element } = await loopDialog(canvasElement)
+    await userEvent.click(dialog.getByRole('button', { name: m['practice.clear_loop']() }))
+    await waitFor(() => expect(summaryOf(element)).toBe(m['practice.loop_none']()))
+    const fresh = within(dialog.getByRole('group', { name: m['practice.loop_new']() }))
     const lengths = fresh.getAllByRole('button')
     await expect(lengths.map((b) => b.textContent)).toEqual(['1 bar', '2 bars', '4 bars', '8 bars'])
     await expect(lengths.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
@@ -179,13 +215,122 @@ export const NoLoopYet: Story = {
       '4',
       '8',
     ])
+    await expect(dialog.queryByRole('switch', { name: /^Repeat/ })).toBeNull()
     await userEvent.click(lengths[2] as HTMLElement)
-    await appears(await panel.findByRole('heading', { name: /^Bars \d+–\d+$/ }))
-    await userEvent.click(panel.getByRole('button', { name: m['practice.progress_open']() }))
-    await appears(await body.findByRole('dialog', { name: m['practice.tab_progress']() }))
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars \d+–\d+ · 4 bars/))
   },
 }
-export const NoLoopYetLight: Story = {
-  ...NoLoopYet,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+export const NoLoopYetLight: Story = { ...NoLoopYet, globals: { ...DESKTOP, appearance: 'light' } }
+
+/** Saved clips are hairline rows: the one playing is the current item; a row loops its clip. */
+export const SavedClips: Story = {
+  render: screen(),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    const chorus = dialog.getByRole('button', { name: /^Chorus riff/ })
+    await expect(chorus).toHaveAttribute('aria-current', 'true')
+    await expect(dialog.getByRole('button', { name: 'More for Bridge bends' })).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: /^Bridge bends/ }))
+    await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars 3–4/))
+    await waitFor(() =>
+      expect(dialog.getByRole('button', { name: /^Bridge bends/ })).toHaveAttribute(
+        'aria-current',
+        'true',
+      ),
+    )
+  },
 }
+export const SavedClipsLight: Story = {
+  ...SavedClips,
+  globals: { ...DESKTOP, appearance: 'light' },
+}
+
+/** No clip saved yet: one line says what a clip is for. */
+export const NoClips: Story = {
+  render: screen({ loop: '5-6', tab: 'loop' }, []),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog } = await loopDialog(canvasElement)
+    await expect(dialog.getByText(m['practice.clips_empty']())).toBeVisible()
+  },
+}
+export const NoClipsLight: Story = { ...NoClips, globals: { ...DESKTOP, appearance: 'light' } }
+
+/** The learner listens without closing: Play in the foot plays and says Pause, Space does the
+ * same with the dialog focused, and Done closes it with the song still playing. */
+export const Listen: Story = {
+  render: screen(),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    const listen = within(dialog.getByRole('group', { name: m['practice.listen']() }))
+    await userEvent.click(listen.getByRole('button', { name: 'Play' }))
+    await appears(await listen.findByRole('button', { name: 'Pause' }))
+    await userEvent.click(dialog.getByRole('button', { name: '4 bars' }))
+    await expect(listen.getByRole('button', { name: 'Pause' })).toBeVisible()
+    element.focus()
+    await userEvent.keyboard(' ')
+    await appears(await listen.findByRole('button', { name: 'Play' }))
+    await userEvent.click(dialog.getByRole('button', { name: m['practice.tool_done']() }))
+    await waitFor(() => expect(element).not.toBeInTheDocument())
+  },
+}
+export const ListenLight: Story = { ...Listen, globals: { ...DESKTOP, appearance: 'light' } }
+
+/** Loop in the transport opens the dialog, and focus comes back to it on close. */
+export const FromTheTransport: Story = {
+  render: screen({}),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
+      timeout: 20_000,
+    })
+    const loop = canvas.getByRole('button', { name: /^Loop: / })
+    await expect(loop).toHaveAccessibleName('Loop: Bars 5–6')
+    await userEvent.click(loop)
+    const { element } = await loopDialog(canvasElement)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(element).not.toBeInTheDocument())
+    await waitFor(() => expect(loop).toHaveFocus())
+  },
+}
+
+/** A tablet: the columns pair up and the body scrolls down, never sideways. */
+export const Tablet: Story = {
+  beforeEach: tablet,
+  render: screen(),
+  globals: TABLET,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    noSidewaysScroll(element)
+    await expect(dialog.getByRole('button', { name: '8 bars' })).toBeVisible()
+    const box = element.getBoundingClientRect()
+    expect(box.width).toBeLessThanOrEqual(768)
+  },
+}
+export const TabletLight: Story = { ...Tablet, globals: { ...TABLET, appearance: 'light' } }
+
+/** A phone: the dialog is the whole screen, one column, Play and Done always at its foot. */
+export const Phone: Story = {
+  beforeEach: phone,
+  render: screen(),
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const { dialog, element } = await loopDialog(canvasElement)
+    noSidewaysScroll(element)
+    const box = element.getBoundingClientRect()
+    expect(Math.round(box.width)).toBe(375)
+    expect(Math.round(box.top)).toBe(0)
+    const done = dialog.getByRole('button', { name: m['practice.tool_done']() })
+    expect(done.getBoundingClientRect().bottom).toBeLessThanOrEqual(812)
+    await userEvent.click(
+      within(dialog.getByRole('group', { name: m['practice.bar_map']() })).getByRole('button', {
+        name: /^Bar 7\b/,
+      }),
+    )
+    await appears(await dialog.findByText('From bar 7: tap the last bar'))
+  },
+}
+export const PhoneLight: Story = { ...Phone, globals: { ...PHONE, appearance: 'light' } }

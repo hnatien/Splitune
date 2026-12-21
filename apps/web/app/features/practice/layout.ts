@@ -40,26 +40,8 @@ export function usePanelDocked() {
 /** The panel as a sheet, and the room the stage gives up for it so the bar being played or fixed
  * stays in view above it; the sheet and the stage read the same value. 45 % rather than the brief's
  * half: on an 812 px phone half left 181 px of music for a 186 px bar (brief §7 keeps the bar in
- * view). Its first focus is the open tool (inspector.tsx), never the sheet itself. */
+ * view). Fix's inspector is its one user (inspector.tsx). */
 export const PANEL_SHEET = {
   sheet: 'bottom-(--transport-height)! [--bleed:0px] [--drawer-height:min(45dvh,26rem)]',
   stage: 'pb-[min(45dvh,26rem)]',
 } as const
-
-/** The tool drawer (12 §1.1): Loop keeps the bar in view above it, as the panel sheet did; Mix is
- * set by ear, so it takes the height every stem needs, and on a phone the whole screen above the
- * transport. */
-export function toolSheet(tool: 'loop' | 'mix', layout: PracticeLayout) {
-  if (tool === 'loop') return PANEL_SHEET
-  if (isPhone(layout)) {
-    return {
-      sheet:
-        'bottom-(--transport-height)! [--bleed:0px] [--drawer-height:calc(100dvh-var(--transport-height)-3rem)]',
-      stage: '',
-    } as const
-  }
-  return {
-    sheet: 'bottom-(--transport-height)! [--bleed:0px] [--drawer-height:min(62dvh,36rem)]',
-    stage: 'pb-[min(62dvh,36rem)]',
-  } as const
-}

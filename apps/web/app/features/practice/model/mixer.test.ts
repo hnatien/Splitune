@@ -18,8 +18,6 @@ import {
   sameMix,
   toDefault,
   toggleMutePart,
-  withBandLevel,
-  withBandMuted,
   withGuide,
 } from './mixer'
 
@@ -295,23 +293,14 @@ describe('mix', () => {
   })
 })
 
-describe('band fader (phone mini-mixer)', () => {
-  const range = { min: -30, max: 6 }
-
-  it('moves every stem but your part together, keeping their balance', () => {
+describe('band level (a saved default)', () => {
+  it('is the loudest stem but your part, and muted only when all of them are', () => {
     const mix: Mix = { ...defaultMix(all), drums: { gain_db: -2, muted: false, solo: false } }
     expect(bandLevel(all, mix)).toEqual({ gain_db: -2, muted: false })
-    const quieter = withBandLevel(all, mix, -8, range)
-    expect(stem(quieter, 'drums')?.gain_db).toBe(-8)
-    expect(stem(quieter, 'bass')?.gain_db).toBe(-12)
-    expect(stem(quieter, 'guitar')).toEqual(stem(mix, 'guitar'))
-    expect(stem(withBandLevel(all, mix, -30, range), 'bass')?.gain_db).toBe(-30)
-  })
-
-  it('mutes the band as one, and reads muted only when all of it is', () => {
-    const muted = withBandMuted(all, defaultMix(all), true)
+    const muted: Mix = Object.fromEntries(
+      Object.entries(defaultMix(all)).map(([id, state]) => [id, { ...state, muted: true }]),
+    )
     expect(bandLevel(all, muted)?.muted).toBe(true)
-    expect(stem(muted, 'guitar')?.muted).toBe(false)
     expect(
       bandLevel(all, { ...muted, bass: { gain_db: -6, muted: false, solo: false } })?.muted,
     ).toBe(false)

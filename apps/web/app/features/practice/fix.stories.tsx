@@ -342,16 +342,19 @@ export const KeysOnly: Story = {
   },
 }
 
-/** From Practice by key (12 §8): J opens the Fix page on the first spot with focus on its first
- * action, so Enter confirms it. */
+/** From Practice by key (12 §8), even with the Loop dialog open (its keys pass through): J opens
+ * the Fix page on the first spot with focus on its first action, so Enter confirms it. */
 export const EnterByKey: Story = {
   render: screen(FIX, 'practice?tab=loop'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-      timeout: 20_000,
-    })
-    await canvas.findByRole('region', { name: 'Tab' }, { timeout: 20_000 })
+    // The screen behind the dialog is hidden from roles while it is open.
+    await waitFor(
+      () => expect(canvas.getByRole('button', { name: 'Play', hidden: true })).toBeEnabled(),
+      { timeout: 20_000 },
+    )
+    await canvas.findByRole('region', { name: 'Tab', hidden: true }, { timeout: 20_000 })
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Loop' })
     await press('j')
     const panel = within(await inspectorOf(canvasElement))
     await appears(
@@ -713,14 +716,17 @@ export const Done: Story = {
   render: screen(FIX, 'practice?loop=5-6&speed=80&tab=mix'),
   play: async ({ canvasElement }) => {
     const practice = within(canvasElement)
-    await waitFor(() => expect(practice.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-      timeout: 20_000,
-    })
-    // A mix of the learner's own, with the Mix drawer open.
+    await waitFor(
+      () => expect(practice.getByRole('button', { name: 'Play', hidden: true })).toBeEnabled(),
+      { timeout: 20_000 },
+    )
+    // A mix of the learner's own, with the Mix dialog open.
     const drawer = within(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-        name: m['practice.tools_label'](),
-      }),
+      await within(canvasElement.ownerDocument.body).findByRole(
+        'dialog',
+        { name: 'Mix' },
+        { timeout: 15_000 },
+      ),
     )
     await userEvent.click(await drawer.findByRole('radio', { name: /^Minus-one/ }))
     await press('j')
@@ -728,24 +734,30 @@ export const Done: Story = {
     await userEvent.click(dock.getByRole('button', { name: /^Slower/ }))
     await expect(dock.getByRole('button', { name: /^Speed: 75/ })).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: m['fix.done']() }))
-    const transport = within(await canvas.findByRole('toolbar', { name: 'Playback' }))
-    // The range is in words, with a phone's short copy beside it for narrow screens.
-    await appears((await transport.findAllByText('Bars 5–6'))[0] as HTMLElement)
+    // The Mix dialog comes back open, as it was left: the screen behind it is hidden from roles.
+    const back = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Mix' },
+      { timeout: 15_000 },
+    )
+    await waitFor(() =>
+      expect(back.querySelector('[data-slot=tool-summary]')).toHaveTextContent('Minus-one'),
+    )
+    const transport = within(await canvas.findByRole('toolbar', { name: 'Playback', hidden: true }))
+    // The loop's range is in words as Loop's value.
+    await expect(
+      transport.getByRole('button', { name: 'Loop: Bars 5–6', hidden: true }),
+    ).toBeInTheDocument()
     // The readout counts back up to the practice speed.
     await waitFor(() =>
-      expect(transport.getByRole('button', { name: /^Speed: 80/ })).toHaveTextContent(/80\s%/),
+      expect(transport.getByRole('button', { name: /^Speed: 80/, hidden: true })).toHaveTextContent(
+        /80\s%/,
+      ),
     )
     await expect(canvas.queryByText(/^Fixing/)).toBeNull()
-    // The mix and the open drawer are as they were left.
-    await waitFor(() =>
-      expect(transport.getByRole('button', { name: /^Mix: Minus-one/ })).toBeVisible(),
-    )
-    const back = within(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-        name: m['practice.tools_label'](),
-      }),
-    )
-    await expect(back.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(
+      transport.getByRole('button', { name: /^Mix: Minus-one/, hidden: true }),
+    ).toBeInTheDocument()
   },
 }
 

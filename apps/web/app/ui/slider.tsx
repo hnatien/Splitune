@@ -34,10 +34,13 @@ function Slider({
       min={min}
       max={max}
       largeStep={largeStep}
-      thumbAlignment="edge"
+      // The knob's centre is the value, so the fill ends under it: at the minimum there is none
+      // (a muted volume showed a stub of fill). The control is padded by half the thumb's box, so
+      // the box, the target, never leaves it; Base UI takes that padding out of a press.
+      thumbAlignment="center"
       {...props}
     >
-      <SliderPrimitive.Control className="relative flex min-h-control w-full touch-none items-center select-none data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:min-w-control data-vertical:flex-col">
+      <SliderPrimitive.Control className="relative flex min-h-control w-full touch-none items-center select-none data-horizontal:px-[calc(var(--control-size)/2)] data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:min-w-control data-vertical:flex-col data-vertical:py-[calc(var(--control-size)/2)]">
         <SliderPrimitive.Track
           data-slot="slider-track"
           className="relative grow rounded-full bg-hover inset-ring inset-ring-edge select-none data-horizontal:h-1.5 data-horizontal:w-full data-vertical:h-full data-vertical:w-1.5"
@@ -46,17 +49,17 @@ function Slider({
             data-slot="slider-range"
             className="rounded-full bg-signal select-none data-horizontal:h-full data-vertical:w-full data-disabled:bg-edge"
           />
+          {values.map((_, index) => (
+            <SliderPrimitive.Thumb
+              data-slot="slider-thumb"
+              // Thumbs are positional; their order never changes.
+              // biome-ignore lint/suspicious/noArrayIndexKey: one thumb per value index
+              key={index}
+              aria-label={thumbLabels[index] ?? thumbLabels[0]}
+              className="block size-control shrink-0 rounded-full border-[calc((var(--control-size)-1.25rem)/2)] border-transparent bg-signal bg-clip-padding transition-transform duration-(--duration-fast) ease-standard select-none has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-[calc(2px-(var(--control-size)-1.25rem)/2)] has-focus-visible:outline-ring has-focus-visible:outline-solid data-disabled:bg-faint-foreground data-dragging:scale-110"
+            />
+          ))}
         </SliderPrimitive.Track>
-        {values.map((_, index) => (
-          <SliderPrimitive.Thumb
-            data-slot="slider-thumb"
-            // Thumbs are positional; their order never changes.
-            // biome-ignore lint/suspicious/noArrayIndexKey: one thumb per value index
-            key={index}
-            aria-label={thumbLabels[index] ?? thumbLabels[0]}
-            className="block size-control shrink-0 rounded-full border-[calc((var(--control-size)-1.25rem)/2)] border-transparent bg-signal bg-clip-padding transition-transform duration-(--duration-fast) ease-standard select-none has-focus-visible:outline-(length:--focus-width) has-focus-visible:outline-offset-[calc(2px-(var(--control-size)-1.25rem)/2)] has-focus-visible:outline-ring has-focus-visible:outline-solid data-disabled:bg-faint-foreground data-dragging:scale-110"
-          />
-        ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>
   )

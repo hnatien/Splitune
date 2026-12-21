@@ -1,7 +1,6 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 import { createIcon } from '@/ui/icons/create'
-import { PopoverTrigger } from '@/ui/popover'
 
 // Doc 26 §12.2, §12.3, s47 direction §4: the speed ladder's rungs. Fill, edge width and label
 // differ, so the state never rests on colour alone (forced colours draw the edges as borders); the
@@ -72,30 +71,4 @@ function SpeedLadder({ rungs, current, label, className }: SpeedLadderProps) {
 /** The ladder mark (Main.dc.html): four steps rising to the right. */
 const LadderIcon = createIcon('ladder', [['path', { d: 'M4 20h4v-4h4v-4h4V8h4', key: 'steps' }]])
 
-/**
- * A ladder parameter chip ("Start 70 %", "Goal 100 %", "Step 5 %", "3 clean passes", "More")
- * that opens its stepper: a 32 px pill with a hairline edge painted inside a 48 px box (§8); while
- * its stepper is open the edge is the 1.5 px ink.
- */
-function LadderChip({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof PopoverTrigger>) {
-  return (
-    <PopoverTrigger
-      data-slot="ladder-chip"
-      className={cn(
-        'group/chip inline-flex min-h-target-practice items-center rounded-full focus-visible:outline-offset-[-6px]',
-        className,
-      )}
-      {...props}
-    >
-      <span className="inline-flex h-8 items-center rounded-full px-3 text-label-sm whitespace-nowrap text-muted-foreground tabular-nums inset-ring inset-ring-border-strong transition-[color,background-color,box-shadow] duration-(--duration-fast) ease-standard group-hover/chip:bg-hover group-hover/chip:text-foreground group-aria-expanded/chip:text-foreground group-aria-expanded/chip:inset-ring-[1.5px] group-aria-expanded/chip:inset-ring-selected">
-        {children}
-      </span>
-    </PopoverTrigger>
-  )
-}
-
-export { LadderChip, LadderIcon, SpeedLadder }
+export { LadderIcon, SpeedLadder }

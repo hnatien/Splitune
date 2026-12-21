@@ -47,20 +47,16 @@ const SELECTORS = {
   slower: { role: 'button', name: /^Slower( by 5\s%)?$/ },
   faster: { role: 'button', name: /^Faster( by 5\s%)?$/ },
   loopStartEdge: { role: 'button', name: /^Loop start, bar \d+$/ },
-  // The transport's Mix opens the panel on its Mix tab (27 §3.7.1);
-  // the stem faders are on its Mix tab.
-  mixer: { role: 'button', name: /^Mix$/ },
-  mixTab: { role: 'tab', name: /^Mix/ },
+  // The transport's Mix opens the Mix dialog (27 §3.7.1), where the stem faders are; its name
+  // carries the mix in play ("Mix: Your part loud").
+  mixer: { role: 'button', name: /^Mix(: |$)/ },
   // The stem faders ("Volume Guitar", "Volume Band"), not the master "Volume".
   fader: { role: 'slider', name: /^Volume / },
   countIn: { css: '[data-slot=count-in]' },
   // The visitor's example offers saving in the guide's strip once playback stops after a pass.
   guide: { css: '[data-slot=onboarding-guide]' },
   notNow: { role: 'button', name: /^Not now$/ },
-} as const satisfies Record<
-  string,
-  { role: 'button' | 'slider' | 'tab'; name: RegExp } | { css: string }
->
+} as const satisfies Record<string, { role: 'button' | 'slider'; name: RegExp } | { css: string }>
 
 type Selector = (typeof SELECTORS)[keyof typeof SELECTORS]
 const find = (scope: Page | Locator, selector: Selector): Locator =>
@@ -463,12 +459,10 @@ async function recordRun(
       // Play starts with the count-in; give each state a moment before the next press.
       await page.waitForTimeout(300)
     })
-    // The fader steps while the loop plays. The mixer stays open to the end: the drawer may cover
-    // its own toggle on narrower screens.
+    // The fader steps while the loop plays, with the Mix dialog open over the music.
     await press(find(page, SELECTORS.playPause))
     await expect(find(page, SELECTORS.pause)).toBeVisible()
     await press(find(page, SELECTORS.mixer))
-    await press(find(page, SELECTORS.mixTab))
     const fader = find(page, SELECTORS.fader).first()
     await expect(fader).toBeVisible()
     latency.faderStep = await latencies(page, async (i) => {

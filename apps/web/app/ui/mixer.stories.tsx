@@ -7,7 +7,6 @@ import {
   contrastRatio,
   FIXTURE_STEMS,
   inkEdgeOf,
-  rgbOf,
   sameColour,
   surfaceOf,
   tokenColour,
@@ -15,7 +14,7 @@ import {
 import { Meter, MeterLabel, MeterValue } from './meter.tsx'
 import { type MixPreset, MixPresetGroup } from './mix-preset-group.tsx'
 import { PanelSection } from './panel.tsx'
-import { StemRow, StemRowSkeleton, StemToggle } from './stem-row.tsx'
+import { StemRow, StemRowSkeleton } from './stem-row.tsx'
 import { BOTH_THEMES, expectTargets, themeFrames } from './story-kit.tsx'
 
 // Doc 26 §12.2, s47 direction §6 (practice--mixer-open): the fader readout says the state in words.
@@ -36,8 +35,6 @@ const LABELS = {
   mute: 'Mute',
   solo: 'Solo',
   volume: 'Volume',
-  decrease: 'Quieter',
-  increase: 'Louder',
   muted: 'Muted',
   soloed: 'solo',
   notHeard: 'Not heard',
@@ -130,7 +127,7 @@ const row = (root: HTMLElement, name: string) =>
     .getByRole('button', { name: `Mute ${name}` })
     .closest('[data-slot=stem-row]') as HTMLElement
 const readout = (root: HTMLElement, name: string) =>
-  within(root).getByRole('button', { name: new RegExp(`^Volume ${name}: `) })
+  row(root, name).querySelector('[data-slot=stem-readout]') as HTMLElement
 
 export const Default: Story = { render: () => <Mixer />, globals: BOTH_THEMES }
 
@@ -188,7 +185,8 @@ export const StemRules: Story = {
   },
 }
 
-/** M and S are 48 px letter toggles; on is the ink fill (an inversion), ≥ 3:1 on the panel. */
+/** Mute and Solo are 48 px toggles that say their word; on is the ink fill (an inversion), ≥ 3:1
+ * on the panel. */
 export const MuteAndSolo: Story = {
   render: () => <Mixer />,
   globals: BOTH_THEMES,
@@ -235,9 +233,7 @@ export const SoloDimsTheRest: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Solo Bass' }))
     await expect(readout(canvasElement, 'Bass')).toHaveTextContent('−6 dB · solo')
     for (const stem of STEMS.filter((s) => s.name !== 'Bass')) {
-      await expect(readout(canvasElement, stem.name)).toHaveAccessibleName(
-        `Volume ${stem.name}: Not heard`,
-      )
+      await expect(readout(canvasElement, stem.name)).toHaveTextContent('Not heard')
       await expect(row(canvasElement, stem.name)).toHaveAttribute('data-heard', 'false')
     }
     await expect(row(canvasElement, 'Bass')).toHaveAttribute('data-heard', 'true')
@@ -256,19 +252,17 @@ export const GainByKeyboard: Story = {
     const before = readout(canvasElement, 'Drums').getBoundingClientRect().width
     canvas.getByRole('slider', { name: 'Volume Drums' }).focus()
     await userEvent.keyboard('{ArrowLeft}')
-    // The readout says it, and opens a stepper for setting it without a drag (WCAG 2.5.7).
-    const level = canvas.getByRole('button', { name: /^Volume Drums: −3\sdB$/ })
+    // The readout says it right after the fader, at the same width.
+    const level = readout(canvasElement, 'Drums')
+    await expect(level).toHaveTextContent('−3 dB')
     await expect(level.getBoundingClientRect().width).toBe(before)
     await expect(getComputedStyle(level).fontVariantNumeric).toContain('tabular-nums')
-    await userEvent.click(level)
-    const body = within(canvasElement.ownerDocument.body)
-    await expect(await body.findByRole('textbox', { name: 'Volume Drums' })).toHaveValue('-3')
   },
 }
 
 /** Every level is reachable without a drag (WCAG 2.5.7): one press on the track sets the fader
- * where it lands, and the readout's stepper moves it a decibel at a time. Taken over from e2e's
- * mixer spec (docs/research/e2e-audit.md). */
+ * where it lands, and the arrow keys move it a decibel at a time. Taken over from e2e's mixer spec
+ * (docs/research/e2e-audit.md). */
 export const GainWithoutDrag: Story = {
   render: () => <Mixer />,
   play: async ({ canvasElement }) => {
@@ -292,11 +286,10 @@ export const GainWithoutDrag: Story = {
     await expect(slider).toHaveAttribute('aria-valuenow', '-30')
     await press(box.x + box.width - 1)
     await expect(slider).toHaveAttribute('aria-valuenow', '6')
-    await userEvent.click(readout(canvasElement, 'Drums'))
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await body.findByRole('button', { name: 'Quieter Drums' }))
-    await userEvent.click(body.getByRole('button', { name: 'Quieter Drums' }))
+    slider.focus()
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     await expect(slider).toHaveAttribute('aria-valuenow', '4')
+    await expect(readout(canvasElement, 'Drums')).toHaveTextContent('+4 dB')
   },
 }
 
@@ -344,29 +337,6 @@ export const Phone: Story = {
 export const PhoneDark: Story = { ...Phone, globals: { ...PHONE, appearance: 'dark' } }
 
 export const Loading: Story = { render: () => <Mixer loading />, globals: BOTH_THEMES }
-
-/** The phone Tools sheet's M: the same inverted 48 px toggle. */
-export const ToolsMute: Story = {
-  globals: BOTH_THEMES,
-  render: function Render() {
-    const [muted, setMuted] = useState(false)
-    return (
-      <StemToggle size="tools" pressed={muted} onPressedChange={setMuted} label="Mute Band">
-        M
-      </StemToggle>
-    )
-  },
-  play: async ({ canvasElement }) => {
-    for (const frame of themeFrames(canvasElement)) {
-      const mute = within(frame).getByRole('button', { name: 'Mute Band' })
-      const box = mute.getBoundingClientRect()
-      await expect([Math.round(box.width), Math.round(box.height)]).toEqual([48, 48])
-      await expect(rgbOf(getComputedStyle(mute).backgroundColor)[3]).toBe(0)
-      await userEvent.click(mute)
-      await expect(mute).toHaveAttribute('aria-pressed', 'true')
-    }
-  },
-}
 
 function PanelTiles() {
   const [rest, setRest] = useState('beat')

@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { useMixerPrefs } from './mixer-prefs'
+import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
 import { usePracticeUi } from './practice-store'
 import {
@@ -16,25 +17,27 @@ import {
   tone,
 } from './practice-story-data'
 
-// The Mix tab with every stem (27 §3.7.4, Practice-Mix.dc.html; s40b) and the phone mini-mixer
-// (27 §3.7.2, Phone-Tools), at 1440 and 1180, in Dark and Light and with increased contrast.
+// The Mix dialog (12 §1.1, 27 §3.7.4; docs/research/loop-mix-dialogs.md) with every stem: at
+// 1280 × 800 every control in view and nothing scrolls, at 768 and on a phone (the whole screen),
+// in Dark and Light and with increased contrast.
 const VIEWPORTS = {
+  desktop1280: {
+    name: 'Desktop 1280',
+    styles: { width: '1280px', height: '800px' },
+    type: 'desktop',
+  },
   desktop1440: {
     name: 'Desktop 1440',
     styles: { width: '1440px', height: '900px' },
     type: 'desktop',
   },
-  desktop1180: {
-    name: 'Desktop 1180',
-    styles: { width: '1180px', height: '820px' },
-    type: 'desktop',
-  },
   tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
-  phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' }, type: 'mobile' },
+  phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
 }
 const meta = {
   title: 'Screens/Practice Mix',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
+  globals: { viewport: { value: 'desktop1280' } },
   beforeEach: () => {
     useMixerPrefs.setState({ defaults: {}, clickDb: 0 })
     usePracticeUi.setState({ hearChords: false })
@@ -43,37 +46,57 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const DESKTOP = { viewport: { value: 'desktop1280' } }
+const TABLET = { viewport: { value: 'tablet768' } }
+const PHONE = { viewport: { value: 'phone375' } }
+
 const mixTab =
-  (patch: Patch = {}) =>
+  (patch: Patch = {}, search: PracticeSearch = { tab: 'mix' }) =>
   () => (
     <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, patch)}>
-      <PracticePage songId={SONG_ID} search={{ tab: 'mix' }} fetchAudio={tone} />
+      <PracticePage songId={SONG_ID} search={search} fetchAudio={tone} />
     </AppStory>
   )
 
-/** `?tab=mix` opens the panel on Mix (27 §3.7.1): the transport's Mix (X) shows it open. */
-const openTools = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-    timeout: 20_000,
-  })
-  const tools = canvas
+/** The transport's Mix (X), behind the dialog. */
+const mixButton = (canvasElement: HTMLElement) =>
+  within(canvasElement)
     .getByRole('toolbar', { name: 'Playback' })
-    .querySelector<HTMLElement>('[aria-keyshortcuts="X"]')
-  if (!tools) throw new Error('No Mix in the transport')
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
+    .querySelector<HTMLElement>('[aria-keyshortcuts="X"]') as HTMLElement
+
+/** `?tab=mix` opens the Mix dialog (27 §3.7.1). It is a layer of its own, so it is found in the
+ * document; with stems, once they play through the mixer, its presets are there. */
+const mixDialog = async (canvasElement: HTMLElement, { presets = true } = {}) => {
+  const canvas = within(canvasElement)
+  await waitFor(
+    () =>
+      expect(
+        within(canvasElement.ownerDocument.body).getAllByRole('button', { name: 'Play' })[0],
+      ).toBeEnabled(),
+    {
+      timeout: 20_000,
+    },
+  )
+  const element = (await within(canvasElement.ownerDocument.body).findByRole(
+    'dialog',
+    { name: 'Mix' },
+    { timeout: 20_000 },
+  )) as HTMLElement
+  const panel = within(element)
+  if (presets) {
+    await panel.findByRole('radiogroup', { name: 'Start from' }, { timeout: 20_000 })
+  }
+  return { canvas, panel, element }
 }
 
-/** The Mix drawer's panel once the stems play through the mixer. The drawer is a layer of its
- * own (12 §1.1), so it is found in the document, not inside the screen. */
-const mixPanel = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  await openTools(canvasElement)
-  const panel = await within(canvasElement.ownerDocument.body).findByRole('tabpanel', undefined, {
-    timeout: 20_000,
-  })
-  await within(panel).findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 })
-  return { canvas, panel: within(panel), element: panel }
+const summaryOf = (element: HTMLElement) =>
+  element.querySelector('[data-slot=tool-summary]')?.textContent ?? ''
+
+/** Nothing scrolls sideways; at 1280 × 800 nothing scrolls down either (owner's review). */
+const fits = (element: HTMLElement, { down }: { down: boolean }) => {
+  const body = element.querySelector('[data-slot=tool-body]') as HTMLElement
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth)
+  if (down) expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight)
 }
 
 const rowNames = (panel: HTMLElement) =>
@@ -81,46 +104,49 @@ const rowNames = (panel: HTMLElement) =>
     (row) => row.querySelector('.truncate')?.textContent,
   )
 
-/** Six stems: your part first and badged, then vocals, bass, drums, piano (Rough) and other. */
+/** Six stems at 1280 × 800: your part first and badged, then vocals, bass, drums, piano (Rough)
+ * and other; every control in view, nothing scrolls, and Play is the one filled button. */
 export const SixStems: Story = {
   render: mixTab({ stems: SIX_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel, element } = await mixPanel(canvasElement)
+    const { panel, element } = await mixDialog(canvasElement)
+    fits(element, { down: true })
     expect(rowNames(element)).toEqual(['Guitar', 'Vocals', 'Bass', 'Drums', 'Piano', 'Other'])
     const first = element.querySelector('[data-slot=stem-row]') as HTMLElement
     await expect(within(first).getByText('Your part')).toBeVisible()
     await expect(panel.getAllByRole('radio')).toHaveLength(4)
     await expect(panel.getByRole('radio', { name: /^Rhythm only/ })).toBeVisible()
-    await expect(panel.queryByText('Band')).toBeNull()
     const piano = [...element.querySelectorAll('[data-slot=stem-row]')][4] as HTMLElement
     await expect(within(piano).getByText('Rough')).toBeVisible()
-    for (const row of element.querySelectorAll('[data-slot=stem-ms]')) {
-      const box = row.getBoundingClientRect()
+    for (const toggle of element.querySelectorAll('[data-slot=stem-ms]')) {
+      const box = toggle.getBoundingClientRect()
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48)
     }
+    await expect(panel.getByRole('textbox', { name: 'Click volume' })).toBeVisible()
+    await expect(panel.getByRole('switch', { name: 'Hear the chords' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeVisible()
+    expect(element.querySelectorAll('[data-variant=primary]')).toHaveLength(1)
   },
 }
-
+export const SixStemsLight: Story = { ...SixStems, globals: { ...DESKTOP, appearance: 'light' } }
+export const SixStemsIncreasedContrast: Story = {
+  ...SixStems,
+  globals: { ...DESKTOP, contrast: 'more' },
+}
+export const SixStemsLightIncreasedContrast: Story = {
+  ...SixStems,
+  globals: { ...DESKTOP, appearance: 'light', contrast: 'more' },
+}
 export const SixStemsAt1440: Story = {
   ...SixStems,
   globals: { viewport: { value: 'desktop1440' } },
-}
-export const SixStemsAt1180: Story = {
-  ...SixStems,
-  globals: { viewport: { value: 'desktop1180' } },
-}
-export const SixStemsLight: Story = { ...SixStems, globals: { appearance: 'light' } }
-export const SixStemsIncreasedContrast: Story = { ...SixStems, globals: { contrast: 'more' } }
-export const SixStemsLightIncreasedContrast: Story = {
-  ...SixStems,
-  globals: { appearance: 'light', contrast: 'more' },
 }
 
 /** The fixture's run (guitar, drums, other): no bass, so no Rhythm only; the drums are Rough. */
 export const RoughStemNoRhythm: Story = {
   render: mixTab(),
   play: async ({ canvasElement }) => {
-    const { panel, element } = await mixPanel(canvasElement)
+    const { panel, element } = await mixDialog(canvasElement)
     expect(rowNames(element)).toEqual(['Guitar', 'Drums', 'Other'])
     await expect(panel.queryByRole('radio', { name: /^Rhythm only/ })).toBeNull()
     const drums = [...element.querySelectorAll('[data-slot=stem-row]')][1] as HTMLElement
@@ -132,14 +158,14 @@ export const RoughStemNoRhythm: Story = {
 }
 export const RoughStemNoRhythmLight: Story = {
   ...RoughStemNoRhythm,
-  globals: { appearance: 'light' },
+  globals: { ...DESKTOP, appearance: 'light' },
 }
 
 /** Before s40a, or a run with only the target: your part and the Band (the mix-minus). */
 export const TwoStemsFallback: Story = {
   render: mixTab({ stems: TWO_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel, element } = await mixPanel(canvasElement)
+    const { panel, element } = await mixDialog(canvasElement)
     expect(rowNames(element)).toEqual(['Guitar', 'Band'])
     await expect(panel.getAllByRole('radio')).toHaveLength(3)
     // The Band is the mix-minus: no Rhythm only without bass and drums of their own.
@@ -148,27 +174,26 @@ export const TwoStemsFallback: Story = {
 }
 export const TwoStemsFallbackLight: Story = {
   ...TwoStemsFallback,
-  globals: { appearance: 'light' },
+  globals: { ...DESKTOP, appearance: 'light' },
 }
 
-/** Solo: S filled, "solo" in the readout and its name, the other rows "Not heard" and dimmed; the
- * tab gets its changed-mix dot. */
+const readout = (row: HTMLElement) => row.querySelector('[data-slot=stem-readout]')
+
+/** Solo: Solo pressed, "solo" in the readout, the other rows "Not heard" and dimmed; the head says
+ * it is the learner's own mix. */
 export const Soloed: Story = {
   render: mixTab({ stems: SIX_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel, element } = await mixPanel(canvasElement)
-    await expect(
-      within(canvasElement.ownerDocument.body).queryByRole('tab', { name: /Mix changed/ }),
-    ).toBeNull()
+    const { panel, element } = await mixDialog(canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Solo Bass' }))
     await expect(panel.getByRole('button', { name: 'Solo Bass' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await expect(panel.getByRole('button', { name: /^Volume Bass: .+ · solo$/ })).toBeVisible()
-    // Every other stem says it isn't heard and dims: solo reads by more than the filled S.
-    await expect(panel.getByRole('button', { name: 'Volume Guitar: Not heard' })).toBeVisible()
     const rows = [...element.querySelectorAll<HTMLElement>('[data-slot=stem-row]')]
+    await expect(readout(rows[2] as HTMLElement)).toHaveTextContent(/· solo$/)
+    // Every other stem says it isn't heard and dims: solo reads by more than the pressed button.
+    await expect(readout(rows[0] as HTMLElement)).toHaveTextContent('Not heard')
     expect(rows.map((row) => row.getAttribute('data-heard'))).toEqual([
       'false',
       'false',
@@ -177,40 +202,41 @@ export const Soloed: Story = {
       'false',
       'false',
     ])
-    await expect(
-      within(canvasElement.ownerDocument.body).getByRole('tab', { name: /Mix changed/ }),
-    ).toBeVisible()
+    await waitFor(() => expect(summaryOf(element)).toBe('Your mix'))
   },
 }
-export const SoloedLight: Story = { ...Soloed, globals: { appearance: 'light' } }
+export const SoloedLight: Story = { ...Soloed, globals: { ...DESKTOP, appearance: 'light' } }
 
-/** Muted (M or the key M): "muted" in the readout; Reset mix brings the default back. */
+/** Muted: "muted" right after the fader; Reset mix brings the preset back. */
 export const Muted: Story = {
   render: mixTab({ stems: SIX_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel } = await mixPanel(canvasElement)
+    const { panel, element } = await mixDialog(canvasElement)
+    const before = summaryOf(element)
     await userEvent.click(panel.getByRole('button', { name: 'Mute Guitar' }))
-    await expect(panel.getByRole('button', { name: 'Volume Guitar: muted' })).toHaveTextContent(
-      'muted',
-    )
+    const guitar = element.querySelector<HTMLElement>('[data-slot=stem-row]') as HTMLElement
+    await expect(readout(guitar)).toHaveTextContent('muted')
+    // The readout sits right after its fader whatever it says.
+    const fader = guitar.querySelector('[data-slot=slider]') as HTMLElement
+    const gap =
+      (readout(guitar) as HTMLElement).getBoundingClientRect().left -
+      fader.getBoundingClientRect().right
+    expect(gap).toBeLessThanOrEqual(16)
     await userEvent.click(panel.getByRole('button', { name: 'Reset mix' }))
     await expect(panel.getByRole('button', { name: 'Mute Guitar' })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
-    await expect(
-      within(canvasElement.ownerDocument.body).queryByRole('tab', { name: /Mix changed/ }),
-    ).toBeNull()
+    await waitFor(() => expect(summaryOf(element)).toBe(before))
   },
 }
-export const MutedLight: Story = { ...Muted, globals: { appearance: 'light' } }
+export const MutedLight: Story = { ...Muted, globals: { ...DESKTOP, appearance: 'light' } }
 
-/** Rhythm only: bass and drums, the rest muted; the dock's pill names it. */
+/** Rhythm only: bass and drums, the rest muted; the head and the transport's Mix name it. */
 export const RhythmOnly: Story = {
   render: mixTab({ stems: SIX_STEMS }),
-  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
-    const { canvas, panel } = await mixPanel(canvasElement)
+    const { panel, element } = await mixDialog(canvasElement)
     await userEvent.click(panel.getByRole('radio', { name: /^Rhythm only/ }))
     await expect(panel.getByRole('radio', { name: /^Rhythm only/ })).toHaveAttribute(
       'aria-checked',
@@ -226,29 +252,23 @@ export const RhythmOnly: Story = {
       'aria-pressed',
       'false',
     )
-    // The transport's Mix names the mix in play as its value ("Mix · Rhythm only", brief §3).
-    await expect(
-      canvas
-        .getByRole('toolbar', { name: 'Playback' })
-        .querySelector<HTMLElement>('[aria-keyshortcuts="X"]'),
-    ).toHaveTextContent(/Rhythm only/)
+    await waitFor(() => expect(summaryOf(element)).toBe('Rhythm only'))
+    await expect(mixButton(canvasElement)).toHaveTextContent(/Rhythm only/)
   },
 }
 export const RhythmOnlyLight: Story = {
   ...RhythmOnly,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
+  globals: { ...DESKTOP, appearance: 'light' },
 }
 
-/** Helpers: the click's level opens a stepper; Hear the chords switches the chord synth on. */
+/** Helpers: Click volume steps in place; Hear the chords switches the chord synth on. */
 export const Helpers: Story = {
   render: mixTab({ stems: SIX_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel } = await mixPanel(canvasElement)
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(panel.getByRole('button', { name: 'Click level: 0 dB' }))
-    await userEvent.click(await body.findByRole('button', { name: 'Louder Click' }))
+    const { panel } = await mixDialog(canvasElement)
+    await userEvent.click(panel.getByRole('button', { name: 'Click louder' }))
     await waitFor(() => expect(useMixerPrefs.getState().clickDb).toBe(1))
-    await userEvent.keyboard('{Escape}')
+    await expect(panel.getByRole('textbox', { name: 'Click volume' })).toHaveValue('1')
     const chords = panel.getByRole('switch', { name: 'Hear the chords' })
     await expect(chords).toHaveAccessibleDescription('A soft synth plays what we transcribed')
     await userEvent.click(chords)
@@ -256,17 +276,7 @@ export const Helpers: Story = {
     await expect(usePracticeUi.getState().hearChords).toBe(true)
   },
 }
-/** Hear the chords on: the chord synth loads and plays with the song (none in the story runner). */
-export const HearChordsOn: Story = {
-  render: mixTab({ stems: SIX_STEMS }),
-  play: async ({ canvasElement }) => {
-    const { panel } = await mixPanel(canvasElement)
-    const chords = panel.getByRole('switch', { name: 'Hear the chords' })
-    await userEvent.click(chords)
-    await expect(chords).toBeChecked()
-  },
-}
-export const HearChordsOnLight: Story = { ...HearChordsOn, globals: { appearance: 'light' } }
+export const HelpersLight: Story = { ...Helpers, globals: { ...DESKTOP, appearance: 'light' } }
 
 /** The guitar level in this device's guitar default. */
 const GUITAR = 'guitar'
@@ -276,169 +286,118 @@ const guitarDefault = () => useMixerPrefs.getState().defaults[GUITAR]?.[GUITAR]
 export const UseAsDefault: Story = {
   render: mixTab({ stems: SIX_STEMS }),
   play: async ({ canvasElement }) => {
-    const { panel } = await mixPanel(canvasElement)
+    const { panel } = await mixDialog(canvasElement)
     await userEvent.click(panel.getByRole('radio', { name: /^Minus-one/ }))
-    await expect(
-      within(canvasElement.ownerDocument.body).getByRole('tab', { name: /Mix changed/ }),
-    ).toBeVisible()
     await userEvent.click(panel.getByRole('button', { name: 'Use as default for guitar' }))
     await expect(guitarDefault()?.muted).toBe(true)
-    await waitFor(() =>
-      expect(
-        within(canvasElement.ownerDocument.body).queryByRole('tab', { name: /Mix changed/ }),
-      ).toBeNull(),
-    )
   },
 }
 
-/** The stems were removed: the tab says so with the expired glyph and keeps the helpers and the
- * master volume, which don't need them. */
+/** The stems were removed: the dialog says so with the expired glyph and keeps the helpers. */
 export const StemsExpired: Story = {
   render: mixTab({ stemsPurged: true }),
   play: async ({ canvasElement }) => {
-    await openTools(canvasElement)
-    const panel = within(
-      await within(canvasElement.ownerDocument.body).findByRole('tabpanel', undefined, {
-        timeout: 20_000,
-      }),
-    )
+    const { panel, element } = await mixDialog(canvasElement, { presets: false })
     const status = await panel.findByText(m['practice.stems_expired']())
     await expect(status.closest('[data-slot=status]')).toHaveAttribute('data-kind', 'expired')
-    await expect(panel.queryByRole('radiogroup', { name: 'Mix' })).toBeNull()
-    await expect(panel.queryByText(m['practice.mix_wait']())).toBeNull()
-    await expect(panel.getByRole('switch', { name: 'Click' })).toBeVisible()
+    await expect(panel.queryByRole('radiogroup', { name: 'Start from' })).toBeNull()
+    await expect(panel.getByRole('textbox', { name: 'Click volume' })).toBeVisible()
+    await expect(summaryOf(element)).toBe(m['practice.mix_summary_none']())
   },
 }
-export const StemsExpiredLight: Story = { ...StemsExpired, globals: { appearance: 'light' } }
+export const StemsExpiredLight: Story = {
+  ...StemsExpired,
+  globals: { ...DESKTOP, appearance: 'light' },
+}
 
-/** The master volume (this device) in the tab: mute and a fader, so every layout reaches it. */
-export const MasterVolume: Story = {
-  render: mixTab({ stems: SIX_STEMS }),
+/** The learner changes the mix while the song plays: Play in the foot, a fader by keys, and the
+ * song keeps playing; Esc closes the dialog and focus goes back to Mix in the transport. */
+export const ListenWhileMixing: Story = {
+  render: mixTab({ stems: SIX_STEMS }, {}),
   play: async ({ canvasElement }) => {
-    const { panel } = await mixPanel(canvasElement)
-    const volume = panel.getByRole('slider', { name: 'Volume' })
-    await expect(volume).toBeVisible()
-    const mute = panel.getByRole('button', { name: m['practice.mute']() })
-    await userEvent.click(mute)
-    await expect(mute).toHaveAttribute('aria-pressed', 'true')
-    await expect(volume).toHaveAttribute('aria-valuenow', '0')
-    await userEvent.click(mute)
-    await expect(volume).not.toHaveAttribute('aria-valuenow', '0')
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
+      timeout: 20_000,
+    })
+    const mix = mixButton(canvasElement)
+    await userEvent.click(mix)
+    const { panel, element } = await mixDialog(canvasElement)
+    const listen = within(panel.getByRole('group', { name: m['practice.listen']() }))
+    await userEvent.click(listen.getByRole('button', { name: 'Play' }))
+    await listen.findByRole('button', { name: 'Pause' })
+    const fader = panel.getByRole('slider', { name: 'Volume Drums' })
+    fader.focus()
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+    await expect(fader).toHaveAttribute('aria-valuenow', '-8')
+    await expect(listen.getByRole('button', { name: 'Pause' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(element).not.toBeInTheDocument())
+    await waitFor(() => expect(mix).toHaveFocus())
   },
 }
-export const MasterVolumeLight: Story = { ...MasterVolume, globals: { appearance: 'light' } }
+export const ListenWhileMixingLight: Story = {
+  ...ListenWhileMixing,
+  globals: { ...DESKTOP, appearance: 'light' },
+}
 
-/** A tablet (768, touch): the tools are a drawer between the top bar and the transport, so the
- * transport's loop and speed stay in reach while the mixer is open. */
-export const TabletDrawer: Story = {
+/** A tablet: the presets and the helpers over the stems, the body scrolling down only. */
+export const Tablet: Story = {
   beforeEach: () => coarse({ '(orientation: landscape)': false }),
   render: mixTab({ stems: SIX_STEMS }),
-  globals: { viewport: { value: 'tablet768' } },
+  globals: TABLET,
   play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await openTools(canvasElement)
-    const sheet = await body.findByRole('dialog', { name: m['practice.tools_label']() })
-    await within(sheet).findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 })
-    const transport = within(canvasElement).getByRole('toolbar', { name: 'Playback' })
-    // Once the sheet has slid in, it stops above the transport.
-    await waitFor(() =>
-      expect(sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        transport.getBoundingClientRect().top + 2,
-      ),
-    )
-    await expect(within(sheet).getByRole('button', { name: 'Solo Bass' })).toBeVisible()
+    const { panel, element } = await mixDialog(canvasElement)
+    fits(element, { down: false })
+    await expect(panel.getByRole('button', { name: 'Solo Bass' })).toBeVisible()
   },
 }
-export const TabletDrawerLight: Story = {
-  ...TabletDrawer,
-  globals: { appearance: 'light', viewport: { value: 'tablet768' } },
-}
+export const TabletLight: Story = { ...Tablet, globals: { ...TABLET, appearance: 'light' } }
 
 // The phone layout as its feature queries report it: portrait, ≤ 640 wide.
 const phone = () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false })
 
-/** Mix (X) on a phone: the drawer rises on Mix to just under the top bar (12 §1.1), the whole
- * mixer in one column. */
-const openPhoneMix = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
-    timeout: 20_000,
-  })
-  await userEvent.click(
-    canvas
-      .getByRole('toolbar', { name: 'Playback' })
-      .querySelector<HTMLElement>('[aria-keyshortcuts="X"]') as HTMLElement,
-  )
-  const body = within(canvasElement.ownerDocument.body)
-  const sheet = await body.findByRole('dialog', { name: m['practice.tools_label']() })
-  await expect(within(sheet).getByRole('tab', { name: /^Mix/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await within(sheet).findByRole('radiogroup', { name: 'Mix' }, { timeout: 20_000 })
-  return { sheet: within(sheet), element: sheet }
-}
-
-const phoneScreen =
-  (patch: Patch = {}) =>
-  () => (
-    <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, patch)}>
-      <PracticePage songId={SONG_ID} search={{}} fetchAudio={tone} />
-    </AppStory>
-  )
-
-/** The phone's Mix: presets as rows with their glosses, then every stem with its fader on a line
- * of its own and M and S as 48 px targets, then the volume and the click. The sheet stops above
- * the transport, so play and the loop stay in reach. */
+/** The phone's Mix: the whole screen; presets as rows with their glosses, then every stem with its
+ * fader, its level and Mute and Solo; Play and Done stay at the foot. */
 export const PhoneMix: Story = {
   beforeEach: phone,
-  render: phoneScreen({ stems: SIX_STEMS }),
-  globals: { viewport: { value: 'phone390' } },
+  render: mixTab({ stems: SIX_STEMS }, {}),
+  globals: PHONE,
   play: async ({ canvasElement }) => {
-    const { sheet, element } = await openPhoneMix(canvasElement)
-    const transport = within(canvasElement).getByRole('toolbar', { name: 'Playback' })
-    await waitFor(() =>
-      expect(element.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        transport.getBoundingClientRect().top + 2,
-      ),
+    await waitFor(
+      () => expect(within(canvasElement).getByRole('button', { name: 'Play' })).toBeEnabled(),
+      { timeout: 20_000 },
     )
-    await expect(sheet.getByRole('radio', { name: /^Rhythm only/ })).toBeVisible()
+    await userEvent.click(mixButton(canvasElement))
+    const { panel, element } = await mixDialog(canvasElement)
+    fits(element, { down: false })
+    expect(Math.round(element.getBoundingClientRect().width)).toBe(375)
+    await expect(panel.getByRole('radio', { name: /^Rhythm only/ })).toBeVisible()
     expect(rowNames(element)).toEqual(['Guitar', 'Vocals', 'Bass', 'Drums', 'Piano', 'Other'])
-    const mute = sheet.getByRole('button', { name: 'Mute Drums' })
+    const mute = panel.getByRole('button', { name: 'Mute Drums' })
     const box = mute.getBoundingClientRect()
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48)
-    // The fader runs the row's width under the name, not squeezed beside M and S.
-    const row = mute.closest('[data-slot=stem-row]') as HTMLElement
-    const fader = within(row).getByRole('slider', { name: 'Volume Drums' })
-    expect(fader.closest('[data-slot=slider]')?.getBoundingClientRect().width ?? 0).toBeGreaterThan(
-      row.getBoundingClientRect().width / 2,
-    )
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
     await userEvent.click(mute)
     await expect(mute).toHaveAttribute('aria-pressed', 'true')
-    await expect(sheet.getByRole('button', { name: 'Volume Drums: muted' })).toBeVisible()
-    await userEvent.click(sheet.getByRole('radio', { name: /^Minus-one/ }))
-    await expect(sheet.getByRole('switch', { name: 'Click' })).toBeInTheDocument()
-    await expect(sheet.getByRole('slider', { name: 'Volume' })).toBeInTheDocument()
+    await userEvent.click(panel.getByRole('radio', { name: /^Minus-one/ }))
+    const done = panel.getByRole('button', { name: 'Done' })
+    expect(done.getBoundingClientRect().bottom).toBeLessThanOrEqual(812)
   },
 }
-export const PhoneMixLight: Story = {
-  ...PhoneMix,
-  globals: { appearance: 'light', viewport: { value: 'phone390' } },
-}
+export const PhoneMixLight: Story = { ...PhoneMix, globals: { ...PHONE, appearance: 'light' } }
 export const PhoneMixIncreasedContrast: Story = {
   ...PhoneMix,
-  globals: { contrast: 'more', viewport: { value: 'phone390' } },
+  globals: { ...PHONE, contrast: 'more' },
 }
 
 /** A two-channel song on a phone: no Rhythm only, Minus-one turns the part down. */
 export const PhoneMixFallback: Story = {
   beforeEach: phone,
-  render: phoneScreen({ stems: TWO_STEMS }),
-  globals: { viewport: { value: 'phone390' } },
+  render: mixTab({ stems: TWO_STEMS }),
+  globals: PHONE,
   play: async ({ canvasElement }) => {
-    const { sheet } = await openPhoneMix(canvasElement)
-    await expect(sheet.queryByRole('radio', { name: /^Rhythm only/ })).toBeNull()
-    await userEvent.click(sheet.getByRole('radio', { name: /^Minus-one/ }))
-    await expect(sheet.getByRole('radio', { name: /^Minus-one/ })).toBeChecked()
+    const { panel } = await mixDialog(canvasElement)
+    await expect(panel.queryByRole('radio', { name: /^Rhythm only/ })).toBeNull()
+    await userEvent.click(panel.getByRole('radio', { name: /^Minus-one/ }))
+    await expect(panel.getByRole('radio', { name: /^Minus-one/ })).toBeChecked()
   },
 }

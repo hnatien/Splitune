@@ -1,18 +1,12 @@
 import type { LoopClip } from '@splitune/contracts'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  ChartLineIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  EllipsisIcon,
-  RepeatIcon,
-  XIcon,
-} from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, XIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { client, orpc } from '@/lib/api'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import {
   DropdownMenu,
@@ -25,22 +19,26 @@ import { Label } from '@/ui/label'
 import { ListRow } from '@/ui/list-row'
 import { NumberField } from '@/ui/number-field'
 import { PanelSection } from '@/ui/panel'
-import { Status } from '@/ui/status'
+import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
 import { SwitchRow } from '../common/switch-row'
+import { BarMap } from './bar-map'
 import { deleteClip, renameClip, useHiddenClips } from './clip-actions'
 import { keyLabel } from './input-mapper'
 import { LadderCard } from './ladder-card'
-import { barsLabel, loopBars, toggleLoop } from './loop-actions'
-import { barRange, type LoopRange, moveLoop, nudge, restSeconds } from './model/loops'
+import { barsLabel, loopBars } from './loop-actions'
+import { barRange, type LoopRange, restSeconds } from './model/loops'
 import type { RestBetween } from './model/player-machine'
 import { usePractice } from './practice-context'
-import { openProgress, usePracticeUi } from './practice-store'
+import { usePracticeUi } from './practice-store'
+import { ToolDialog } from './tool-dialog'
 
-// The Loop drawer's body (27 §3.7.4; s47 direction §3, §7). Sections are set apart by hairlines,
-// never boxed; from 1024 px they run in columns, so the range, the repeats and the clips are all
-// in view with the music above. The Speed ladder shows only with `v1.speed_trainer` on
-// (ladder-card.tsx). Progress opens its dialog from the last section.
+// The Loop dialog (27 §3.7.4, 12 §1.1, §5; design in docs/research/loop-mix-dialogs.md §2). Every
+// loop control in one view, no tabs and nothing folded away: the bars (the bar map, From and To,
+// the length, Move, Clear) in the widest column; each repeat and the saved clips beside it; the
+// speed ladder in a column of its own when `v1.speed_trainer` is on. At 1280 × 800 all of it is in
+// view; only the bar map of a long song scrolls within itself. The head says the loop in words and
+// holds its switch (L).
 
 type Clip = z.infer<typeof LoopClip>
 
@@ -48,147 +46,140 @@ const LENGTHS = [1, 2, 4, 8] as const
 
 const lengthOf = (loop: LoopRange) => loop.endBar - loop.startBar + 1
 
-export function LoopTab() {
+const lengthWords = (bars: number) =>
+  bars === 1 ? m['practice.bars_one']() : m['practice.bars_n']({ n: String(bars) })
+
+export function LoopDialog() {
   const practice = usePractice()
-  const { player, grid } = practice
+  const { player, grid, best, ladderEnabled } = practice
   const loop = player.loop
-  if (!grid) {
-    return (
-      <div data-slot="loop-tab" className="flex flex-col gap-4">
-        <Status kind="queued">{m['practice.loop_needs_beats']()}</Status>
-        <SavedClips />
-        <LoopFoot />
-      </div>
-    )
-  }
+  const summary = !grid
+    ? m['practice.loop_needs_beats']()
+    : !loop
+      ? m['practice.loop_none']()
+      : [
+          barsLabel(loop.startBar, loop.endBar),
+          lengthWords(lengthOf(loop)),
+          player.loopOn ? '' : m['practice.hud_loop_off'](),
+          best !== null ? m['practice.best_tempo']({ pct: String(best) }) : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+  const ladder = ladderEnabled && loop !== null
   return (
-    <div
-      data-slot="loop-tab"
-      className="flex flex-col gap-x-10 lg:block lg:columns-2 xl:columns-3 [&>*]:break-inside-avoid [&>section:first-child]:pt-0"
+    <ToolDialog
+      tool="loop"
+      title={m['practice.loop']()}
+      summary={summary}
+      aside={loop && <RepeatSwitch loop={loop} />}
     >
-      <LoopHead />
-      {/* With no loop there is nothing to adjust: the lengths make one from the bar playing. */}
-      {!loop && (
-        <PanelSection title={m['practice.loop_new']()}>
-          <NewLoop />
-        </PanelSection>
+      {!grid ? (
+        <div data-slot="loop-body" className="flex flex-col">
+          <SavedClips />
+        </div>
+      ) : (
+        <div
+          data-slot="loop-body"
+          className={cn(
+            'grid gap-x-10 md:grid-cols-2 lg:h-full',
+            ladder
+              ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]'
+              : 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]',
+            // Columns stand apart by space and one hairline; stacked, sections do.
+            '[&>*]:min-w-0 lg:[&>*+*]:border-l lg:[&>*+*]:border-border lg:[&>*+*]:pl-10',
+          )}
+        >
+          <Bars />
+          {/* A column scrolls down only, never sideways: a switch's hit area (switch.tsx) reaches
+              past its edge and made a sideways scrollbar (owner's review). */}
+          <div
+            data-slot="loop-column"
+            className="flex min-h-0 flex-col max-md:border-t max-md:border-border lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 max-md:[&>section:first-child]:pt-4"
+          >
+            {loop && <EachRepeat loop={loop} />}
+            <SavedClips />
+          </div>
+          {ladder && (
+            <div
+              data-slot="loop-column"
+              className="flex min-h-0 flex-col border-t border-border md:col-span-2 lg:col-span-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1 lg:border-t-0 [&>section]:border-t-0 [&>section]:pt-4 lg:[&>section]:pt-0"
+            >
+              <LadderCard />
+            </div>
+          )}
+        </div>
       )}
-      {loop && (
-        <PanelSection title={m['practice.loop_section_bars']()}>
-          <LoopBars />
-          <Length loop={loop} />
-          <Move loop={loop} />
-          <FineTune loop={loop} />
-        </PanelSection>
-      )}
-      {loop && <BetweenRepeats loop={loop} />}
-      {loop && practice.ladderEnabled && <LadderCard />}
-      <SavedClips />
-      <LoopFoot />
+    </ToolDialog>
+  )
+}
+
+/** "Repeat bars 25–28": the loop on or off, as L does, without losing its bars. */
+function RepeatSwitch({ loop }: { loop: LoopRange }) {
+  const { player, send } = usePractice()
+  const id = useId()
+  return (
+    <div className="flex min-h-target-practice items-center gap-3">
+      <Label htmlFor={id} className="text-label">
+        {loop.startBar === loop.endBar
+          ? m['practice.loop_repeat_one']({ bar: String(loop.startBar + 1) })
+          : m['practice.loop_repeat']({ bars: `${loop.startBar + 1}–${loop.endBar + 1}` })}
+      </Label>
+      <Switch
+        id={id}
+        aria-keyshortcuts="L"
+        checked={player.loopOn}
+        onCheckedChange={(on) => send({ type: 'SET_LOOP_ON', on })}
+      />
     </div>
   )
 }
 
-/** Progress (a dialog, 12 §1.1) and Clear loop. */
-function LoopFoot() {
+// The bars: tap them in the map, or set them by number, by length or by moving the loop along.
+function Bars() {
   const practice = usePractice()
+  const loop = practice.player.loop
+  const armed = usePracticeUi((s) => (s.selection.kind === 'armed' ? s.selection.bar : null))
   return (
-    <PanelSection>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" data-slot="open-progress" onClick={openProgress}>
-          <ChartLineIcon aria-hidden />
-          {m['practice.progress_open']()}
-        </Button>
-        {practice.player.loop && (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              practice.setLoop(null)
-              usePracticeUi.setState({ selection: { kind: 'none' } })
-              practice.send({ type: 'SET_LOOP_ON', on: false })
-            }}
-          >
-            <XIcon aria-hidden />
-            {m['practice.clear_loop']()}
-          </Button>
-        )}
-      </div>
-    </PanelSection>
-  )
-}
-
-/** With no loop: 1 · 2 · 4 · 8 bars from the bar playing, as their keys do, each in words. */
-function NewLoop() {
-  const practice = usePractice()
-  return (
-    <fieldset
-      aria-label={m['practice.loop_new']()}
-      className="m-0 flex flex-wrap gap-1 border-0 p-0"
+    <section
+      aria-labelledby="loop-bars-title"
+      data-slot="loop-bars"
+      className="flex min-h-0 flex-col gap-4 max-md:pb-4"
     >
-      {LENGTHS.map((bars) => (
-        <Button
-          key={bars}
-          variant="outline"
-          size="practice"
-          className="tabular-nums"
-          shortcut={String(bars)}
-          onClick={() => loopBars(practice, bars)}
-        >
-          {bars === 1 ? m['practice.bars_one']() : m['practice.bars_n']({ n: String(bars) })}
-        </Button>
-      ))}
-    </fieldset>
-  )
-}
-
-// "Bars 25–28 · Best clean pass 70 %" and the loop switch (L). With no loop, how to make one and
-// the one press that makes it: the bar that is playing (a sung song: its phrase).
-function LoopHead() {
-  const practice = usePractice()
-  const { player, best, send } = practice
-  const loop = player.loop
-  return (
-    <section data-slot="loop-head" className="flex items-center gap-3 pb-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {loop ? (
-          <>
-            <h2 className="text-title tabular-nums">{barsLabel(loop.startBar, loop.endBar)}</h2>
-            <p className="text-body-sm text-muted-foreground tabular-nums">
-              {best !== null
-                ? m['practice.best_tempo']({ pct: String(best) })
-                : player.loopOn
-                  ? m['practice.hud_loop_on']()
-                  : m['practice.hud_loop_off']()}
-            </p>
-          </>
-        ) : (
-          <p className="text-body-sm text-muted-foreground">{m['practice.loop_empty']()}</p>
-        )}
+      <div className="flex flex-col gap-0.5">
+        <h3 id="loop-bars-title" className="text-label">
+          {m['practice.loop_section_bars']()}
+        </h3>
+        <p aria-live="polite" className="text-body-sm text-muted-foreground">
+          {armed === null
+            ? m['practice.bar_map_hint']()
+            : m['practice.loop_armed']({ bar: String(armed + 1) })}
+        </p>
       </div>
-      {!loop && (
-        <Button variant="outline" size="practice" shortcut="L" onClick={() => toggleLoop(practice)}>
-          <RepeatIcon aria-hidden />
-          {practice.layers.melody ? m['practice.loop_phrase']() : m['practice.loop_this_bar']()}
-        </Button>
-      )}
+      <BarMap className="max-h-[40dvh] lg:max-h-none lg:flex-1" />
+      <FromTo />
+      <Length loop={loop} />
+      {loop && <Move loop={loop} />}
       {loop && (
         <Button
-          variant={player.loopOn ? 'selected' : 'outline'}
+          variant="quiet"
           size="practice"
-          aria-pressed={player.loopOn}
-          shortcut="L"
-          onClick={() => send({ type: 'SET_LOOP_ON', on: !player.loopOn })}
+          className="self-start"
+          onClick={() => {
+            practice.setLoop(null)
+            usePracticeUi.setState({ selection: { kind: 'none' } })
+            practice.send({ type: 'SET_LOOP_ON', on: false })
+          }}
         >
-          <RepeatIcon aria-hidden />
-          {m['practice.loop']()}
+          <XIcon aria-hidden />
+          {m['practice.clear_loop']()}
         </Button>
       )}
     </section>
   )
 }
 
-// From bar / To bar (‹ 25 ›): one bar per step; typing a bar works too.
-function LoopBars() {
+// From bar / To bar (− 25 +): one bar per step; typing a bar works too.
+function FromTo() {
   const practice = usePractice()
   const { grid, player } = practice
   const loop = player.loop
@@ -216,7 +207,7 @@ function LoopBars() {
     },
   ]
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid shrink-0 grid-cols-2 gap-3">
       {edges.map(({ edge, label, earlier, later, value, set }) => (
         <div key={edge} className="flex min-w-0 flex-col gap-1.5">
           <span aria-hidden className="text-label-sm text-muted-foreground">
@@ -239,58 +230,45 @@ function LoopBars() {
   )
 }
 
-// The loop's length from its first bar: 1 · 2 · 4 · 8 bars, ÷2 and ×2. The one it has is marked.
-function Length({ loop }: { loop: LoopRange }) {
+// 1 · 2 · 4 · 8 bars, each in words (keys 1 2 4 8). With a loop they set its length from its first
+// bar and the one it has carries the ink edge; with none they loop that many from the bar playing.
+function Length({ loop }: { loop: LoopRange | null }) {
   const practice = usePractice()
   const { grid } = practice
   const titleId = useId()
   if (!grid) return null
-  const length = lengthOf(loop)
-  const halve = moveLoop(grid, loop, 'half')
-  const double = moveLoop(grid, loop, 'double')
+  const length = loop ? lengthOf(loop) : null
   return (
-    <fieldset aria-labelledby={titleId} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+    <fieldset
+      aria-labelledby={titleId}
+      className="m-0 flex min-w-0 shrink-0 flex-col gap-1.5 border-0 p-0"
+    >
       <span id={titleId} className="text-label-sm text-muted-foreground">
-        {m['practice.loop_length']()}
+        {loop ? m['practice.loop_length']() : m['practice.loop_new']()}
       </span>
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="grid grid-cols-4 gap-1">
         {LENGTHS.map((bars) => {
-          const end = Math.min(grid.lastBar, loop.startBar + bars - 1)
-          const fits = end - loop.startBar + 1 === bars
+          const end = loop ? Math.min(grid.lastBar, loop.startBar + bars - 1) : 0
+          const fits = !loop || end - loop.startBar + 1 === bars
           return (
             <Button
               key={bars}
               variant={length === bars ? 'selected' : 'outline'}
               size="practice"
-              aria-pressed={length === bars}
+              aria-pressed={loop ? length === bars : undefined}
+              aria-keyshortcuts={String(bars)}
               disabled={!fits}
-              className="tabular-nums"
-              onClick={() => practice.setLoop(barRange(grid, loop.startBar, end), 'numeric')}
+              className="px-2 tabular-nums"
+              onClick={() =>
+                loop
+                  ? practice.setLoop(barRange(grid, loop.startBar, end), 'numeric')
+                  : loopBars(practice, bars)
+              }
             >
-              {/* Words, not bare digits (27 §3.7.4), and the words are the name (WCAG 2.5.3). */}
-              {bars === 1 ? m['practice.bars_one']() : m['practice.bars_n']({ n: String(bars) })}
+              {lengthWords(bars)}
             </Button>
           )
         })}
-      </div>
-      {/* Half and double keep each other's company on a row of their own, with their words. */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="practice"
-          disabled={halve === loop}
-          onClick={() => practice.setLoop(halve, 'numeric')}
-        >
-          {m['practice.loop_half']()}
-        </Button>
-        <Button
-          variant="outline"
-          size="practice"
-          disabled={double === loop}
-          onClick={() => practice.setLoop(double, 'numeric')}
-        >
-          {m['practice.loop_double']()}
-        </Button>
       </div>
     </fieldset>
   )
@@ -311,7 +289,7 @@ function shiftedLoop(
   return barRange(grid, start, Math.min(grid.lastBar, start + length - 1))
 }
 
-// Move the loop by its own length: the same as Shift ← / Shift →, with the keys on the buttons.
+// "Previous 4 bars" · "Next 4 bars": the loop moved by its own length, as Shift ← / → do.
 function Move({ loop }: { loop: LoopRange }) {
   const practice = usePractice()
   const { grid } = practice
@@ -319,30 +297,39 @@ function Move({ loop }: { loop: LoopRange }) {
   if (!grid) return null
   const back = shiftedLoop(grid, loop, -1)
   const on = shiftedLoop(grid, loop, 1)
+  const length = lengthOf(loop)
+  const n = { n: String(length) }
   return (
-    <fieldset aria-labelledby={titleId} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+    <fieldset
+      aria-labelledby={titleId}
+      className="m-0 flex min-w-0 shrink-0 flex-col gap-1.5 border-0 p-0"
+    >
       <span id={titleId} className="text-label-sm text-muted-foreground">
         {m['practice.loop_move']()}
       </span>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-1">
         <Button
           variant="outline"
           size="practice"
-          shortcut={keyLabel('Shift+ArrowLeft')}
+          className="px-3"
+          aria-keyshortcuts={keyLabel('Shift+ArrowLeft')}
           disabled={back === loop}
           onClick={() => practice.setLoop(back, 'numeric')}
         >
           <ChevronLeftIcon aria-hidden />
-          {m['practice.loop_move_back']()}
+          {length === 1
+            ? m['practice.loop_move_previous_one']()
+            : m['practice.loop_move_previous'](n)}
         </Button>
         <Button
           variant="outline"
           size="practice"
-          shortcut={keyLabel('Shift+ArrowRight')}
+          className="px-3"
+          aria-keyshortcuts={keyLabel('Shift+ArrowRight')}
           disabled={on === loop}
           onClick={() => practice.setLoop(on, 'numeric')}
         >
-          {m['practice.next_phrase']()}
+          {length === 1 ? m['practice.loop_move_next_one']() : m['practice.loop_move_next'](n)}
           <ChevronRightIcon aria-hidden />
         </Button>
       </div>
@@ -350,55 +337,10 @@ function Move({ loop }: { loop: LoopRange }) {
   )
 }
 
-// "Fine-tune edges": each edge by a sixteenth note (12 §5).
-function FineTune({ loop }: { loop: LoopRange }) {
+// What happens each time round: the pause between repeats, and the question after each pass.
+function EachRepeat({ loop }: { loop: LoopRange }) {
   const practice = usePractice()
-  const { grid } = practice
-  if (!grid) return null
-  const edges = [
-    { edge: 'start' as const, name: m['practice.nudge_start']() },
-    { edge: 'end' as const, name: m['practice.nudge_end']() },
-  ]
-  return (
-    <details className="group/fine flex flex-col">
-      <summary className="flex min-h-target-practice cursor-pointer list-none items-center gap-2 rounded-field text-label-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon
-          aria-hidden
-          className="size-4 transition-transform duration-(--duration-fast) group-open/fine:rotate-90"
-        />
-        {m['practice.fine_tune']()}
-      </summary>
-      <div className="flex flex-col pl-6">
-        {edges.map(({ edge, name }) => (
-          <div key={edge} className="flex min-h-target-practice items-center gap-1">
-            <span className="min-w-0 flex-1 text-body-sm">{name}</span>
-            <Button
-              size="icon-practice"
-              variant="quiet"
-              aria-label={m['practice.nudge_earlier']({ edge: name })}
-              onClick={() => practice.setLoop(nudge(grid, loop, edge, -1))}
-            >
-              <ChevronLeftIcon aria-hidden />
-            </Button>
-            <Button
-              size="icon-practice"
-              variant="quiet"
-              aria-label={m['practice.nudge_later']({ edge: name })}
-              onClick={() => practice.setLoop(nudge(grid, loop, edge, 1))}
-            >
-              <ChevronRightIcon aria-hidden />
-            </Button>
-          </div>
-        ))}
-        <p className="text-body-sm text-muted-foreground">{m['practice.nudge_hint']()}</p>
-      </div>
-    </details>
-  )
-}
-
-function BetweenRepeats({ loop }: { loop: LoopRange }) {
-  const practice = usePractice()
-  const { player, grid, send, layers } = practice
+  const { player, grid, send } = practice
   const passPrompt = usePracticeDefaults((s) => s.passPrompt)
   const update = usePracticeDefaults((s) => s.update)
   const rests: Record<RestBetween, string> = {
@@ -410,9 +352,10 @@ function BetweenRepeats({ loop }: { loop: LoopRange }) {
     <PanelSection
       title={m['practice.loop_section_repeats']()}
       aria-label={m['practice.loop_section_repeats']()}
+      className="[&>div:first-child_h3]:text-label [&>div:first-child_h3]:text-foreground"
     >
       <OptionSegments
-        label={m['settings.rest']()}
+        label={m['practice.loop_rest']()}
         value={player.rest}
         options={(['none', 'beat', 'bar'] as const).map((value) => ({
           value,
@@ -425,29 +368,6 @@ function BetweenRepeats({ loop }: { loop: LoopRange }) {
           if (practice.clip) {
             void client.loops
               .update({ id: practice.songId, loop_id: practice.clip.id, rest_between: rest })
-              .catch(() => undefined)
-          }
-        }}
-      />
-      <OptionSegments
-        label={m['settings.count_in']()}
-        shortcut={layers.beats ? keyLabel('i') : undefined}
-        value={player.countIn ? String(player.countInBars) : '0'}
-        options={['0', '1', '2'].map((value) => ({
-          value,
-          label:
-            value === '0'
-              ? m['settings.count_in_off']()
-              : value === '1'
-                ? m['settings.count_in_one_bar']()
-                : m['settings.count_in_bars']({ bars: value }),
-        }))}
-        onChange={(value) => {
-          const bars = Number(value)
-          send({ type: 'SET_COUNT_IN', on: bars > 0, ...(bars > 0 ? { bars } : {}) })
-          if (practice.clip) {
-            void client.loops
-              .update({ id: practice.songId, loop_id: practice.clip.id, count_in_bars: bars })
               .catch(() => undefined)
           }
         }}
@@ -477,19 +397,25 @@ function SavedClips() {
   const id = useId()
   const named = practice.clips.filter((c) => c.name !== null && !hidden.includes(c.id))
   const unsaved = clip !== undefined && clip.name === null
-  if (!unsaved && named.length === 0) return null
   return (
     <PanelSection
       title={m['practice.clips']()}
-      action={
-        unsaved &&
-        !naming && (
-          <Button variant="quiet" size="sm" onClick={() => setNaming(true)}>
-            {m['practice.save_this_loop']()}
-          </Button>
-        )
-      }
+      data-slot="saved-clips"
+      className="[&>div:first-child_h3]:text-label [&>div:first-child_h3]:text-foreground"
     >
+      {named.length === 0 && !naming && (
+        <p className="text-body-sm text-muted-foreground">{m['practice.clips_empty']()}</p>
+      )}
+      {unsaved && !naming && (
+        <Button
+          variant="outline"
+          size="practice"
+          className="self-start"
+          onClick={() => setNaming(true)}
+        >
+          {m['practice.save_this_loop']()}
+        </Button>
+      )}
       {unsaved && naming && (
         <form
           className="flex items-end gap-2"
@@ -506,6 +432,12 @@ function SavedClips() {
                   queryKey: orpc.loops.list.queryKey({ input: { id: practice.songId } }),
                 })
               })
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            // Esc leaves the name, not the dialog.
+            event.stopPropagation()
+            setNaming(false)
           }}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">

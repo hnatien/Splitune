@@ -122,10 +122,13 @@ test.describe('keyboard and pedal only', () => {
     await page.keyboard.press('l')
     await expect(page.getByText('Loop on').first()).toBeVisible()
 
-    // The mixer opens from the keyboard: X opens the panel on its Mix tab (27 §3.7.6).
+    // The mixer opens from the keyboard: X opens the Mix dialog (27 §3.7.6), and Esc closes it.
     await page.keyboard.press('x')
-    await expect(page.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('radiogroup', { name: 'Mix' })).toBeVisible()
+    const mix = page.getByRole('dialog', { name: 'Mix' })
+    await expect(mix).toBeVisible()
+    await expect(mix.getByRole('radiogroup', { name: 'Start from' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(mix).toBeHidden()
     expect(errors).toEqual([])
     await context.close()
   })

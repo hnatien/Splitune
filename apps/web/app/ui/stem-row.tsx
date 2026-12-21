@@ -1,21 +1,18 @@
 import type { StemKind } from '@splitune/ui-tokens'
 import { cn } from '@/lib/utils'
-import { NumberField } from '@/ui/number-field'
-import { Popover, PopoverTrigger } from '@/ui/popover'
-import { PopoverContent } from '@/ui/popover-content'
 import { Skeleton } from '@/ui/skeleton'
 import { Slider } from '@/ui/slider'
 import { Status } from '@/ui/status'
 import { Toggle } from '@/ui/toggle'
 import { WithTooltip } from '@/ui/tooltip'
 
-// Doc 26 §4.4, §12.2, s47 direction §6: one row per stem. Colour is never the only cue: the name
-// is always there. A stem that isn't heard dims its name and readout to faint text, never by
-// opacity. A tap on the fader's track sets it and the readout opens a stepper, so nothing needs a
-// drag (WCAG 2.5.7). `StemToggle` is the same M/S toggle, for the phone Tools sheet.
-// Where the row has the width (a container of 32rem, the Mix drawer) it is one line: name, the
-// long fader with its 0 dB mark, the readout at the fader's end, then M and S drawn smaller than
-// the fader's run with their 48 px hit area kept (26 §12.2, practice-controls research §4).
+// Doc 26 §4.4, §12.2: one row per stem. Colour is never the only cue: the name is always there. A
+// stem that isn't heard dims its name and readout to faint text, never by opacity. A tap on the
+// fader's track sets it and its thumb takes the arrow keys, so nothing needs a drag (WCAG 2.5.7).
+// Mute and Solo say their word (loop-mix-dialogs research §2). Where the row has the width (a
+// container of 32rem, the Mix dialog) it is one line: name, the long fader with its 0 dB mark,
+// the readout right after it, then Mute and Solo drawn smaller than the fader's run with their
+// 48 px hit area kept.
 
 const STEM_RULE: Record<StemKind, string> = {
   guitar: 'bg-stem-guitar',
@@ -73,8 +70,6 @@ type StemRowProps = {
     mute: string
     solo: string
     volume: string
-    decrease: string
-    increase: string
     /** The readout while muted ("Muted"). */
     muted?: string
     /** Added to the level while soloed ("solo": "−6 dB · solo"). */
@@ -91,7 +86,6 @@ function StemToggle({
   label,
   children,
   className,
-  size: _size,
   ...rest
 }: Omit<
   React.ComponentProps<typeof Toggle>,
@@ -101,8 +95,6 @@ function StemToggle({
   onPressedChange: (pressed: boolean) => void
   label: string
   children: string
-  /** Kept for the screens: the row and the phone Tools sheet both paint the full 48 px circle. */
-  size?: 'row' | 'tools'
   className?: string
 }) {
   return (
@@ -113,7 +105,7 @@ function StemToggle({
       onPressedChange={onPressedChange}
       aria-label={label}
       data-slot="stem-ms"
-      className={cn('px-0', className)}
+      className={cn('px-3', className)}
       // A tooltip around it hands its trigger props through here.
       {...rest}
     >
@@ -141,7 +133,8 @@ export function stemReadout(
 const ROW =
   "grid grid-cols-[0.25rem_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 py-1.5 pr-1 pl-1 [grid-template-areas:'rule_name_m_s'_'rule_fader_fader_fader'] @lg:grid-cols-[0.25rem_minmax(0,9rem)_minmax(0,1fr)_auto_auto] @lg:[grid-template-areas:'rule_name_fader_m_s']"
 
-/** The M and S faces in a one-line row: smaller than the fader's run, the hit area still 48 px. */
+/** The Mute and Solo faces in a one-line row: smaller than the fader's run, the hit area still
+ * 48 px. */
 const COMPACT_MS = '@lg:text-label-sm @lg:[--face:2.25rem]'
 
 /** Where 0 dB sits on the fader's run, for its mark. */
@@ -210,7 +203,7 @@ function StemRow({
             label={`${labels.mute} ${name}`}
             className={cn('[grid-area:m]', COMPACT_MS)}
           >
-            M
+            {labels.mute}
           </StemToggle>
         </WithTooltip>
         <WithTooltip label={`${labels.solo} ${name}`}>
@@ -220,17 +213,20 @@ function StemRow({
             label={`${labels.solo} ${name}`}
             className={cn('[grid-area:s]', COMPACT_MS)}
           >
-            S
+            {labels.solo}
           </StemToggle>
         </WithTooltip>
         <span className="flex min-w-0 items-center gap-2 [grid-area:fader]">
           <span className="relative flex min-w-0 flex-1">
-            {/* Unity gain, so "back to where it was" needs no reading. */}
+            {/* Unity gain, so "back to where it was" needs no reading; on the track, which starts
+                half a thumb's box in (slider.tsx). */}
             <span
               aria-hidden
               data-slot="stem-unity"
               className="pointer-events-none absolute top-1/2 mt-2 h-1.5 w-px bg-border-strong"
-              style={{ left: `${UNITY}%` }}
+              style={{
+                left: `calc(var(--control-size) / 2 + (100% - var(--control-size)) * ${UNITY / 100})`,
+              }}
             />
             <Slider
               className="min-w-0 flex-1"
@@ -245,31 +241,16 @@ function StemRow({
               thumbLabels={[`${labels.volume} ${name}`]}
             />
           </span>
-          <Popover>
-            <PopoverTrigger
-              data-slot="stem-readout"
-              aria-label={`${labels.volume} ${name}: ${readout}`}
-              className={cn(
-                'inline-flex min-h-target-practice w-24 shrink-0 items-center justify-start rounded-full px-2 text-body-sm whitespace-nowrap tabular-nums inset-ring inset-ring-transparent hover:bg-hover hover:text-foreground aria-expanded:inset-ring-[1.5px] aria-expanded:inset-ring-selected',
-                quiet ? 'text-faint-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {readout}
-            </PopoverTrigger>
-            <PopoverContent side="top" aria-label={`${labels.volume} ${name}`} className="w-auto">
-              <NumberField
-                value={gainDb}
-                min={GAIN_RANGE.min}
-                max={GAIN_RANGE.max}
-                step={1}
-                onValueChange={(next) => next !== null && onGainChange(next)}
-                unit="dB"
-                inputLabel={`${labels.volume} ${name}`}
-                decrementLabel={`${labels.decrease} ${name}`}
-                incrementLabel={`${labels.increase} ${name}`}
-              />
-            </PopoverContent>
-          </Popover>
+          {/* Right after its fader, in words: the level, or why it isn't heard. */}
+          <span
+            data-slot="stem-readout"
+            className={cn(
+              'w-24 shrink-0 px-2 text-body-sm whitespace-nowrap tabular-nums',
+              quiet ? 'text-faint-foreground' : 'text-muted-foreground',
+            )}
+          >
+            {readout}
+          </span>
         </span>
       </div>
     </div>
@@ -283,12 +264,12 @@ function StemRowSkeleton({ className }: { className?: string }) {
       <div data-slot="stem-row-skeleton" className={ROW}>
         <Skeleton className="w-1 self-stretch rounded-full [grid-area:rule]" />
         <Skeleton className="h-5 w-32 [grid-area:name]" />
-        <Skeleton className="size-target-practice rounded-full [grid-area:m] @lg:size-9" />
-        <Skeleton className="size-target-practice rounded-full [grid-area:s] @lg:size-9" />
+        <Skeleton className="h-target-practice w-16 rounded-full [grid-area:m] @lg:h-9" />
+        <Skeleton className="h-target-practice w-16 rounded-full [grid-area:s] @lg:h-9" />
         <Skeleton className="h-target-practice rounded-full [grid-area:fader]" />
       </div>
     </div>
   )
 }
 
-export { STEM_FILL, STEM_RULE, StemRow, StemRowSkeleton, StemToggle }
+export { STEM_FILL, STEM_RULE, StemRow, StemRowSkeleton }

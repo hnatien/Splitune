@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { useKeys } from './keys-store'
-import { loopBars, toggleLoop } from './loop-actions'
+import { cycleCountIn, loopBars, toggleLoop } from './loop-actions'
 import { type Action, ignoredTarget, keyOf, resolveKey } from './model/keymap'
 import { barRange } from './model/loops'
 import { toggleMutePart } from './model/mixer'
@@ -11,11 +11,10 @@ import type { ChosenView } from './model/screen'
 import { usePractice } from './practice-context'
 import {
   chooseView,
-  closePanel,
   fixCommand,
-  openTab,
   pressedWith,
   showHud,
+  toggleTool,
   usePracticeUi,
 } from './practice-store'
 
@@ -62,16 +61,12 @@ export function useInputMapper({
         return
       }
       if (ignoredTarget(event)) return
-      // Esc backs out of the nearest thing: a loop being chosen, then the panel. (Fix mode's own
-      // Esc is in fix-mode.tsx; popovers and dialogs take theirs before it reaches the page.)
+      // Esc backs out of a loop being chosen on the music. (Fix mode's own Esc is in
+      // fix-mode.tsx; the tool dialogs take theirs first, tool-dialog.tsx.)
       if (event.key === 'Escape' && !event.defaultPrevented) {
-        const ui = usePracticeUi.getState()
-        if (ui.selection.kind === 'armed') {
+        if (usePracticeUi.getState().selection.kind === 'armed') {
           event.preventDefault()
           usePracticeUi.setState({ selection: { kind: 'none' } })
-        } else if (ui.inspectorOpen && !ui.fixing) {
-          event.preventDefault()
-          closePanel()
         }
         return
       }
@@ -184,23 +179,9 @@ export function useInputMapper({
         case 'loopForward':
           shiftLoop(action === 'loopForward' ? 1 : -1)
           return
-        case 'countIn': {
-          if (!practice.layers.beats) {
-            showHud(m['practice.hud_no_beats']())
-            return
-          }
-          // Off, then 1 bar, then 2 bars.
-          const bars = !player.countIn ? 1 : player.countInBars === 1 ? 2 : 0
-          practice.send({ type: 'SET_COUNT_IN', on: bars > 0, ...(bars > 0 ? { bars } : {}) })
-          showHud(
-            bars === 0
-              ? m['practice.hud_count_in_off']()
-              : bars === 1
-                ? m['practice.hud_count_in_one']()
-                : m['practice.hud_count_in_two'](),
-          )
+        case 'countIn':
+          cycleCountIn(practice)
           return
-        }
         case 'click': {
           if (!practice.layers.beats) {
             showHud(m['practice.hud_no_beats']())
@@ -216,14 +197,9 @@ export function useInputMapper({
           showHud(m['shortcuts.speed']())
           return
         case 'tools': {
-          const ui = usePracticeUi.getState()
-          if (ui.inspectorOpen && ui.tab === 'mix') {
-            closePanel()
-            showHud(m['practice.hud_tools_closed']())
-          } else {
-            openTab('mix')
-            showHud(m['practice.tab_mix']())
-          }
+          const closing = usePracticeUi.getState().tool === 'mix'
+          toggleTool('mix')
+          showHud(closing ? m['practice.hud_tools_closed']() : m['practice.tab_mix']())
           return
         }
         case 'view': {

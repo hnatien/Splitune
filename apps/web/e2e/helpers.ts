@@ -67,6 +67,9 @@ export async function signIn(page: Page, label: string): Promise<string> {
   const username = e2eUsername(label)
   await page.goto('/library')
   await expect(page).toHaveURL(/\/auth\/sign-in/)
+  // The plans render only after hydration (27 §3.4) and push the page down: a click before them
+  // lands on whatever moved under the pointer.
+  await expect(page.getByRole('region', { name: 'Explore plans.' })).toBeVisible()
   await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click()
   await expect(page).toHaveURL(/\/auth\/sign-up/)
   // The URL changes before the sign-up form replaces the sign-in one: typing earlier fills the

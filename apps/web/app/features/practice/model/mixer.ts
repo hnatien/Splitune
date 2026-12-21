@@ -194,7 +194,7 @@ export function toggleMutePart(channels: readonly MixChannel[], mix: Mix): Mix {
 }
 
 /**
- * The band as one fader (the phone mini-mixer, 27 §3.7.2): every channel but your part. Its level
+ * The band as one level (a saved default's band, for two-channel songs): every channel but your part. Its level
  * is the loudest of them; it is muted when all of them are.
  */
 export function bandLevel(
@@ -207,37 +207,6 @@ export function bandLevel(
     gain_db: Math.max(...band.map((s) => (s as StemMix).gain_db)),
     muted: band.every((s) => (s as StemMix).muted),
   }
-}
-
-/** Moves the whole band to `gainDb` (its loudest stem there), keeping its balance in range. */
-export function withBandLevel(
-  channels: readonly MixChannel[],
-  mix: Mix,
-  gainDb: number,
-  range: { min: number; max: number },
-): Mix {
-  const current = bandLevel(channels, mix)
-  if (!current) return mix
-  const shift = gainDb - current.gain_db
-  const next = { ...mix }
-  for (const c of channels) {
-    const state = mix[c.stemId]
-    if (c.role === 'part' || !state) continue
-    next[c.stemId] = {
-      ...state,
-      gain_db: Math.min(range.max, Math.max(range.min, state.gain_db + shift)),
-    }
-  }
-  return next
-}
-
-export function withBandMuted(channels: readonly MixChannel[], mix: Mix, muted: boolean): Mix {
-  const next = { ...mix }
-  for (const c of channels) {
-    const state = mix[c.stemId]
-    if (c.role !== 'part' && state) next[c.stemId] = { ...state, muted }
-  }
-  return next
 }
 
 export type GuideLevel = 'on' | 'quiet' | 'off'

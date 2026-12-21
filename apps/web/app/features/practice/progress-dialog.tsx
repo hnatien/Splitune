@@ -5,8 +5,8 @@ import { closeProgress, openProgress, usePracticeUi } from './practice-store'
 import { ProgressTab } from './progress-tab'
 
 // Progress (12 §1.1, 27 §3.7.4): read between passes, not adjusted while playing, so it is a
-// dialog over the screen rather than a tool beside the music. Opened from the Loop drawer and ⌘K;
-// it takes the drawer's place and gives it back on close (practice-store.ts).
+// dialog over the screen rather than a tool beside the music. Opened from ⋯ and ⌘K; it closes a
+// Loop or Mix dialog that was open (practice-store.ts).
 export function ProgressDialog() {
   const open = usePracticeUi((s) => s.progressOpen)
   const popup = useRef<HTMLDivElement>(null)

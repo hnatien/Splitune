@@ -6,13 +6,11 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
   SlidersVerticalIcon,
-  Volume1Icon,
-  Volume2Icon,
-  VolumeXIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { CountInIcon } from '@/ui/icons'
 import type { LoopState } from '@/ui/loop-badge'
@@ -22,11 +20,12 @@ import { SpeedControl } from '@/ui/speed-control'
 import { TransportButton } from '@/ui/transport-button'
 import { pedalMoment } from './input-mapper'
 import { isPhone, type PracticeLayout, useTransportStacked } from './layout'
-import { barsLabel } from './loop-actions'
+import { barsLabel, cycleCountIn } from './loop-actions'
 import { presetName, presetShortName } from './mix-copy'
 import { presetOf } from './model/mixer'
 import { usePractice } from './practice-context'
-import { closePanel, openTab, usePracticeUi } from './practice-store'
+import { toggleTool, usePracticeUi } from './practice-store'
+import { VolumeControl } from './volume-control'
 import { useWaitAvailability } from './wait-availability'
 
 // Piano's wait mode loads only where it is offered (12 §10 route budget).
@@ -39,12 +38,13 @@ const FixListenChoice = lazy(() =>
 )
 
 // The transport (27 §3.7.1–§3.7.2, 26 §7–§8): one toolbar at the bottom of the practice screen,
-// four groups in one order at every width: the loop, the position with Play, the speed, the
-// helpers. Nothing arriving ever moves it. After a looped pass the pass question takes the loop
-// group's place, and on the Fix page "Listen to" does, so neither covers the music. Every control
-// keeps its own target (48 px; 44 on a phone's second row) and nothing wraps or overflows at
-// 375 px. The helpers say their name and their value in words at every width ("Count-in" over
-// "1 bar"); the master volume is in the Mix drawer.
+// three groups in one order at every width: the tools (Loop, Mix, Count-in, Click) on the left,
+// the position with Play in the centre, the speed and the volume on the right. Each tool says its
+// name over its value in words ("Count-in" over "1 bar"). Under 1280 px it is two rows, the tools
+// with speed and volume over the position; a phone puts the five value controls in equal cells
+// over the position and the speed, so no word is clipped at 375 px. After a looped pass the pass
+// question takes the tools' place, and on the Fix page "Listen to" does, so neither covers the
+// music. Every control keeps its own target (48 px; 44 on a phone).
 
 export const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
@@ -242,17 +242,14 @@ export function PlayMark({ playing }: { playing: boolean }) {
   )
 }
 
-export const volumeIcon = (volume: number) =>
-  volume === 0 ? VolumeXIcon : volume < 50 ? Volume1Icon : Volume2Icon
-
-/** Mix (27 §3.7.1): opens the Mix drawer, or closes it, as X does. Its name never changes; the
+/** Mix (27 §3.7.1): opens the Mix dialog, or closes it, as X does. Its name never changes; the
  * mix in play is its second line, the way a setting states its value. */
-function MixButton({ phone }: { phone: boolean }) {
+function MixButton({ phone, iconless }: { phone: boolean; iconless: boolean }) {
   const { channels, mix, layers } = usePractice()
-  const open = usePracticeUi((s) => s.inspectorOpen && s.tab === 'mix')
+  const open = usePracticeUi((s) => s.tool === 'mix')
   const preset = layers.stems ? presetOf(channels, mix) : null
-  // A mix the learner set by hand is still a value: "Your mix", never nothing (brief §3). With no
-  // stems there is no mix to name, and it says "Mix" alone.
+  // A mix the learner set by hand is still a value: "Your mix", never nothing. With no stems there
+  // is no mix to name, and it says "Mix" alone.
   const value = !layers.stems
     ? undefined
     : preset
@@ -264,15 +261,14 @@ function MixButton({ phone }: { phone: boolean }) {
     <TransportButton
       size="practice"
       icon={<SlidersVerticalIcon aria-hidden />}
-      iconless={phone}
+      iconless={iconless}
       label={m['practice.tab_mix']()}
       value={value}
       showLabel="always"
-      tooltip={m['practice.mix_toggle']()}
+      tooltip={m['practice.mix_open']()}
       shortcut="X"
-      pressed={open}
-      onPressedChange={(next) => (next ? openTab('mix') : closePanel())}
-      className={phone ? 'px-2' : undefined}
+      active={open}
+      onClick={() => toggleTool('mix')}
     />
   )
 }
@@ -355,23 +351,40 @@ function PedalLegend({ className }: { className?: string }) {
   )
 }
 
-/** Loop opens the Loop drawer, where the loop is turned on or off and its bars set; pressed again
- * it closes it. L still turns the loop on or off without opening anything. */
-function LoopButton({ ready, phone }: { ready: boolean; phone: boolean }) {
-  const practice = usePractice()
-  const { player } = practice
-  const open = usePracticeUi((s) => s.inspectorOpen && s.tab === 'loop')
-  const on = player.loop !== null && player.loopOn
+/** Loop opens the Loop dialog, where the bars are chosen and how they repeat; pressed again it
+ * closes it. Its value is the loop in words ("Bars 25–28"; a phone's "25–28"), "Off" while it
+ * isn't repeating. L still turns the loop on or off without opening anything. */
+function LoopButton({
+  ready,
+  phone,
+  iconless,
+}: {
+  ready: boolean
+  phone: boolean
+  iconless: boolean
+}) {
+  const { player } = usePractice()
+  const open = usePracticeUi((s) => s.tool === 'loop')
+  const loop = player.loop
+  const on = loop !== null && player.loopOn
+  const value = !on
+    ? m['practice.value_off']()
+    : phone
+      ? loop.startBar === loop.endBar
+        ? String(loop.startBar + 1)
+        : `${loop.startBar + 1}–${loop.endBar + 1}`
+      : barsLabel(loop.startBar, loop.endBar)
   return (
     <TransportButton
       size="practice"
       icon={<RepeatIcon aria-hidden />}
+      iconless={iconless}
       label={m['practice.loop']()}
-      value={on ? m['practice.value_on']() : m['practice.value_off']()}
-      showLabel={phone ? false : 'always'}
-      tooltip={m['practice.loop_settings']()}
-      active={on}
-      onClick={() => (open ? closePanel() : openTab('loop'))}
+      value={value}
+      showLabel="always"
+      tooltip={m['practice.loop_open']()}
+      active={on || open}
+      onClick={() => toggleTool('loop')}
       disabled={!ready}
     />
   )
@@ -418,24 +431,26 @@ function Hud({ className }: { className?: string }) {
   )
 }
 
-/** One short rule between two groups of the transport: space and a line, never a box (26 §7). */
-function Divider({ className }: { className?: string }) {
-  return <span aria-hidden className={cn('h-6 w-px shrink-0 bg-border', className)} />
-}
+/** The 44 px row of a phone, and of the tools' cells: the words fit and nothing overflows. */
+const PHONE_TARGETS =
+  '[&_[data-slot=transport-button]:not([data-tone=primary])]:min-w-target [&_[data-slot=transport-button]:not([data-tone=primary])]:min-h-target [&_[data-slot=volume-control]]:min-h-target [&_[data-slot=volume-control]]:min-w-target'
 
 export function Transport({ layout }: { layout: PracticeLayout }) {
   const practice = usePractice()
-  const { player, state, layers, grid, audioStatus, send, ladder, best } = practice
+  const { player, state, layers, grid, audioStatus, ladder, best } = practice
   const playing = PLAYING.has(state)
   const loopActive = player.loop !== null
   const ready = audioStatus === 'ready' && state !== 'loading'
   const phone = isPhone(layout)
-  const compact = useTransportStacked(layout)
+  const stacked = useTransportStacked(layout)
+  // Two rows under 1280 px: the glyphs come back from 1024, where the row has the room for them.
+  const roomy = useMediaQuery('(min-width: 1024px)', true)
+  const iconless = phone || (stacked && !roomy)
   const pass = usePass()
   const speedOpen = usePracticeUi((s) => s.speedOpen)
   const armed = usePracticeUi((s) => s.selection.kind === 'armed')
   // Fix mode (27 §3.7.4): the same transport on the selected bars. "Listen to" stands where the
-  // loop was, the helpers leave, and back and next step the selection.
+  // tools were, the tools leave, and back and next step the selection.
   const fixing = usePracticeUi((s) => s.fixing)
   const target = usePracticeUi((s) => s.editor)
   const waitAvailability = useWaitAvailability()
@@ -496,11 +511,12 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
     />
   )
   const countInOn = player.countIn && layers.beats
+  // One press steps Off → 1 bar → 2 bars, as I does; the clip keeps it (loop-actions.ts).
   const countIn = (
     <TransportButton
       size="practice"
       icon={<CountInIcon aria-hidden />}
-      iconless={phone}
+      iconless={iconless}
       label={m['practice.count_in']()}
       value={
         !countInOn
@@ -510,13 +526,12 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
             : m['practice.count_in_one']()
       }
       showLabel="always"
-      tooltip={countInOn ? m['practice.count_in_turn_off']() : m['practice.count_in_turn_on']()}
+      tooltip={m['practice.count_in_cycle']()}
       unavailableLabel={m['practice.needs_beat']()}
       shortcut="I"
-      pressed={countInOn}
+      active={countInOn}
       disabled={!layers.beats}
-      onPressedChange={(on) => send({ type: 'SET_COUNT_IN', on })}
-      className={phone ? 'px-2' : undefined}
+      onClick={() => cycleCountIn(practice)}
     />
   )
   const clickOn = player.metronome && layers.beats
@@ -524,6 +539,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
     <TransportButton
       size="practice"
       icon={<MetronomeIcon aria-hidden />}
+      iconless={iconless}
       label={m['practice.metronome']()}
       value={clickOn ? m['practice.value_on']() : m['practice.value_off']()}
       showLabel="always"
@@ -532,12 +548,13 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       shortcut="T"
       pressed={clickOn}
       disabled={!layers.beats}
-      onPressedChange={(on) => send({ type: 'SET_METRONOME', on })}
+      onPressedChange={(on) => practice.send({ type: 'SET_METRONOME', on })}
     />
   )
   const speed = (
     <SpeedControl
-      compact={phone}
+      compact={phone || (stacked && !roomy)}
+      steppers={!phone}
       value={player.speedPct}
       onValueChange={(value) => practice.setSpeed(value)}
       bpm={grid?.bpm}
@@ -571,6 +588,11 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       className="shrink-0"
     />
   )
+  const volume = phone ? (
+    <VolumeControl iconless className="w-full px-1" />
+  ) : (
+    <VolumeControl iconless={iconless} />
+  )
   const listen = (
     <Suspense fallback={null}>
       <FixListenChoice />
@@ -586,73 +608,115 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         : ''}
     </span>
   )
+  const position = (
+    <fieldset
+      aria-label={m['practice.group_position']()}
+      className={cn('m-0 flex shrink-0 items-center border-0 p-0', phone ? 'gap-0.5' : 'gap-1')}
+    >
+      {restart}
+      {previous}
+      {play}
+      {next}
+    </fieldset>
+  )
 
-  if (compact) {
+  if (phone) {
+    // Row one: the five value controls as equal cells, words only. Row two: the position with
+    // Play, and the speed. While a loop is chosen on the music its line takes the cells' place;
+    // after a looped pass the question does. On the Fix page only Volume stays in row one.
+    const cell = 'w-full min-w-0'
+    return (
+      <div
+        role="toolbar"
+        aria-label={m['practice.transport']()}
+        data-slot="transport"
+        data-layout="phone"
+        className={cn('flex shrink-0 flex-col gap-1 px-0.5 pt-1', PHONE_TARGETS)}
+      >
+        {pass.asking && !fixing ? (
+          <PassControl {...pass.props} compact className="w-full justify-between px-1" />
+        ) : armed && !fixing ? (
+          <div className="flex min-h-target items-center">
+            <LoopArmed className="flex-1" />
+          </div>
+        ) : fixing ? (
+          <div className="flex justify-end">{volume}</div>
+        ) : (
+          <fieldset
+            aria-label={m['practice.group_tools']()}
+            data-slot="transport-tools"
+            className="m-0 grid grid-cols-5 gap-0.5 border-0 p-0 [&_[data-slot=transport-button]]:w-full [&_[data-slot=transport-button]]:min-w-0 [&_[data-slot=transport-button]]:px-1"
+          >
+            <LoopButton ready={ready} phone iconless />
+            <MixButton phone iconless />
+            {countIn}
+            {click}
+            <div className={cell}>{volume}</div>
+          </fieldset>
+        )}
+        <div className="flex items-center justify-between gap-0.5">
+          {position}
+          {speed}
+        </div>
+        {wait && <div className="flex justify-center">{wait}</div>}
+        {announce}
+      </div>
+    )
+  }
+
+  const tools = (
+    <fieldset
+      aria-label={m['practice.group_tools']()}
+      data-slot="transport-tools"
+      className={cn(
+        'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
+        // Under 1536 px the pass question's two answers need this room while it is up (their
+        // keys, I and T, keep working).
+        pass.asking && 'hidden',
+      )}
+    >
+      <LoopButton ready={ready} phone={false} iconless={iconless} />
+      <MixButton phone={false} iconless={iconless} />
+      {countIn}
+      {click}
+      {wait}
+    </fieldset>
+  )
+  const left = fixing ? (
+    listen
+  ) : (
+    <>
+      {pass.asking && <PassControl {...pass.props} compact={stacked} />}
+      {tools}
+      {armed && !pass.asking && <LoopArmed className="min-w-0" />}
+    </>
+  )
+  const right = (
+    <fieldset
+      aria-label={m['practice.group_speed_volume']()}
+      className="m-0 flex shrink-0 items-center gap-1 border-0 p-0"
+    >
+      {speed}
+      {volume}
+    </fieldset>
+  )
+
+  if (stacked) {
     return (
       <div
         role="toolbar"
         aria-label={m['practice.transport']()}
         data-slot="transport"
         data-layout="compact"
-        className="flex shrink-0 flex-col"
+        className="mx-auto flex w-full max-w-5xl shrink-0 flex-col px-2"
       >
-        {/* Row one: the loop and the speed, the two things changed all session. */}
-        <div className="mx-auto flex min-h-target-practice w-full max-w-3xl items-center gap-1 px-2">
-          {pass.asking && !fixing ? (
-            <PassControl {...pass.props} compact className="w-full justify-between px-1" />
-          ) : (
-            <>
-              {fixing ? (
-                // A phone has no room for "Listen to" here: it heads the Fix sheet instead.
-                <div className="flex min-w-0 flex-1 items-center">
-                  <div className="max-sm:hidden">{listen}</div>
-                </div>
-              ) : (
-                <fieldset
-                  aria-label={m['practice.group_loop']()}
-                  data-slot="loop-control"
-                  className="m-0 flex min-w-0 flex-1 items-center gap-1 border-0 p-0"
-                >
-                  <LoopButton ready={ready} phone={phone} />
-                  {armed && <LoopArmed className="flex-1" />}
-                </fieldset>
-              )}
-              {speed}
-            </>
-          )}
+        {/* Row one: the tools on the left, the speed and the volume on the right. */}
+        <div className="flex min-h-target-practice items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1">{left}</div>
+          {right}
         </div>
-        {/* Row two: the position, with the helpers at its sides. A phone keeps the click and the
-            volume in the Mix drawer, and its row's controls at 44 px so the words fit. */}
-        <div
-          className={cn(
-            'mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center pt-1',
-            phone
-              ? 'gap-0.5 px-1 [&_[data-slot=transport-button]:not([data-tone=primary])]:min-w-target [&_[data-slot=transport-button]:not([data-tone=primary])]:min-h-target'
-              : 'gap-1 px-2',
-          )}
-        >
-          <div className="flex items-center gap-1">
-            {!fixing && <MixButton phone={phone} />}
-            {!fixing && !phone && countIn}
-          </div>
-          <fieldset
-            aria-label={m['practice.group_position']()}
-            className={cn(
-              'm-0 flex shrink-0 items-center border-0 p-0',
-              phone ? 'gap-0.5' : 'gap-1',
-            )}
-          >
-            {restart}
-            {previous}
-            {play}
-            {next}
-          </fieldset>
-          <div className="flex items-center justify-end gap-1">
-            {!fixing && phone && countIn}
-            {!fixing && !phone && click}
-            {wait}
-          </div>
-        </div>
+        {/* Row two: the position with Play, on the centre line. */}
+        <div className="flex justify-center pt-1">{position}</div>
         {announce}
       </div>
     )
@@ -664,28 +728,14 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.transport']()}
       data-slot="transport"
       data-layout="wide"
-      // Play stands on the screen's centre line when both sides have the room (27 §3.7.1); the
-      // helpers never shrink below their width, or speed slid under Play at 1280 px.
-      className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 px-4"
+      // Play stands on the screen's centre line (27 §3.7.1); neither side ever shrinks below its
+      // words, so nothing slides under Play.
+      className="grid h-18 shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 px-4"
     >
       <div className="flex min-w-0 items-center gap-3">
-        {fixing ? (
-          listen
-        ) : pass.asking ? (
-          <PassControl {...pass.props} />
-        ) : (
-          <fieldset
-            aria-label={m['practice.group_loop']()}
-            data-slot="loop-control"
-            data-state={loopActive ? (player.loopOn ? 'on' : 'off') : 'none'}
-            className="m-0 flex min-w-0 items-center gap-1 border-0 p-0"
-          >
-            <LoopButton ready={ready} phone={false} />
-            {armed && <LoopArmed />}
-          </fieldset>
-        )}
-        {/* The pass question needs the room: the pedal line steps aside while it is up. */}
-        {!pass.asking && <PedalLegend className="max-2xl:hidden" />}
+        {left}
+        {/* The pass question and a loop being chosen need the room: the pedal line steps aside. */}
+        {!pass.asking && !armed && <PedalLegend className="max-2xl:hidden" />}
       </div>
       <fieldset
         aria-label={m['practice.group_position']()}
@@ -695,31 +745,10 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         {previous}
         {play}
         {next}
-        {/* Balances From the top, so Play is the centre of its group and of the screen. */}
-        <span aria-hidden className="size-target-practice shrink-0 max-2xl:hidden" />
+        {/* Balances Restart, so Play is the centre of its group and of the screen. */}
+        <span aria-hidden className="size-target-practice shrink-0" />
       </fieldset>
-      <div className="flex min-w-0 items-center justify-end gap-3">
-        {speed}
-        {!fixing && (
-          <div data-recede className="flex shrink-0 items-center gap-1">
-            <Divider className="mr-2" />
-            <fieldset
-              aria-label={m['practice.group_helpers']()}
-              // Under 1536 px the pass question's two answers need this room while it is up (their
-              // keys, I and T, keep working); the controls after it don't move.
-              className={cn(
-                'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
-                pass.asking && 'max-2xl:hidden',
-              )}
-            >
-              {countIn}
-              {click}
-              {wait}
-            </fieldset>
-            <MixButton phone={false} />
-          </div>
-        )}
-      </div>
+      <div className="flex min-w-0 items-center justify-end">{right}</div>
       {announce}
     </div>
   )

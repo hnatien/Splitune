@@ -230,9 +230,7 @@ export const MixerFollows: Story = {
   play: async ({ canvasElement }) => {
     await playable(canvasElement)
     await userEvent.keyboard('x')
-    const panel = await page(canvasElement).findByRole('dialog', {
-      name: m['practice.tools_label'](),
-    })
+    const panel = await page(canvasElement).findByRole('dialog', { name: 'Mix' })
     const yours = () => within(panel).getByText(m['mixer.your_part']()).closest('[data-slot]')
     await waitFor(() => expect(yours()).toHaveTextContent('Guitar'))
     await userEvent.keyboard('b')

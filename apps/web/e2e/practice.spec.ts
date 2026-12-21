@@ -20,13 +20,13 @@ const loopArmed = () => page.locator('[data-slot=loop-range]')
 // Loop says only whether it is on.
 const loopRange = () => page.locator('[data-slot=loop-badge]').first()
 const speedReadout = () => page.getByRole('button', { name: /^Speed: / })
-// The transport's Mix button opens the Mix drawer, and closes it from there. Its name carries the
+// The transport's Mix button opens the Mix dialog (12 §1.1); Esc or Done closes it. Its name carries the
 // mix it holds ("Mix: Your part loud"), or "Mix" alone before the stems are in.
 const mixControl = () => transport().getByRole('button', { name: /^Mix(: |$)/ })
 
 async function openMix() {
   await mixControl().click()
-  await expect(page.getByRole('tab', { name: /^Mix/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('dialog', { name: 'Mix' })).toBeVisible()
 }
 // The Fix page's inspector on every layout: beside the music from 1024 px, a sheet below that.
 const editorScope = () => page.locator('[data-slot=inspector][data-mode=fix]')

@@ -20,7 +20,7 @@ export interface PracticeReturn {
   forceTab: boolean
   level: z.infer<typeof PracticeLevel>
   capo: number
-  /** The tool drawer as it was: Loop or Mix, and whether it was open. */
+  /** The tool dialog as it was: Loop or Mix, and whether it was open. */
   tool: 'loop' | 'mix'
   toolOpen: boolean
 }

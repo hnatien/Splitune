@@ -1,6 +1,6 @@
 ---
 name: Splitune
-description: A calm practice desk in black, white and twelve greys, where the learner's song and notation take the ink and the tools wait in the drawer; its public pages are wide bands of the same greys with the product standing on pastel plates.
+description: A calm practice desk in black, white and twelve greys, where the learner's song and notation take the ink and the tools wait until asked for; its public pages are wide bands of the same greys with the product standing on pastel plates.
 colors:
   dark-page: "oklch(0.168 0 0)"
   dark-panel: "oklch(0.195 0 0)"
@@ -437,7 +437,7 @@ One friendly geometric sans does everything. A text role is 400 with the looser 
 
 A 4 px grid (`--spacing: 0.25rem`). App gutters are 16 / 24 / 32 px. Content widths are named containers: library 1200, the Settings column 648, onboarding 1120, forms 400, reading 72ch, bare system pages 480; `--container-site` (90 rem) is the public pages' column. `--container-marketing`, `-pricing` and `-page` are still defined.
 
-**App shell** (library, settings): one column under a sticky top bar, no sidebar: 64 px from 1024 px, 48 px below that with a bottom navigation bar (hairline above, the current item in ink with a 2 px ink line). **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, the transport. The one panel is 340 px, closed by default, docked from 1180 px, a drawer below that. Nothing floats on the notation except the count-in and a URL import's video. Lists are hairline rows, not card grids; settings are rows, not cards; the library's shelf of covers is the one grid.
+**App shell** (library, settings): one column under a sticky top bar, no sidebar: 64 px from 1024 px, 48 px below that with a bottom navigation bar (hairline above, the current item in ink with a 2 px ink line). **Practice:** a 52 px top bar (48 on phones), the song map, the music edge to edge with a key row, the transport. Loop and Mix are large dialogs, closed by default, each with every control in view and Play in its foot. The one panel (the Fix page's inspector) is 340 px, docked from 1180 px, a drawer below that. Nothing floats on the notation except the count-in and a URL import's video. Lists are hairline rows, not card grids; settings are rows, not cards; the library's shelf of covers is the one grid.
 
 Density is a shell attribute (`data-density`): browse controls 44 px, practice 48 px (`--control-size`), Play 64, Stage 88. A target is the element's own border box; a smaller painted face pads out to it with a transparent border, and no face is smaller than 36 px.
 
@@ -500,7 +500,7 @@ Calm pills that grow to their target with a transparent border.
 
 ### Panels and Floating Layers
 - **Panel:** the one docked panel, 340 px, panel fill, a hairline toward the content, no shadow.
-- **Dialog, AlertDialog, Drawer, Popover, DropdownMenu, Tooltip, Toast:** the raised layer, one hairline, the popover or dialog shadow; popovers at the panel radius with 16 px padding, dialogs at the dialog radius with 24 px. AlertDialog only for irreversible actions.
+- **Dialog, AlertDialog, Drawer, Popover, DropdownMenu, Tooltip, Toast:** the raised layer, one hairline, the popover or dialog shadow; popovers at the panel radius with 16 px padding, dialogs at the dialog radius with 24 px, appearing and leaving at once. AlertDialog only for irreversible actions.
 
 ### Inputs / Fields
 Labels above; `--control-size` tall (48 px on the auth card, the height of its button, with a Show password toggle in the password field), 10 px corners, the page colour as a well, a 1 px control-edge border, 16 px horizontal padding, body text (16 px on coarse pointers), placeholders in dimmed text. Hover and focus turn the border to ink; errors take the destructive border with the message under the field; disabled drops the well and dims the text.
@@ -515,7 +515,7 @@ Labels above; `--control-size` tall (48 px on the auth card, the height of its b
 `Kbd`: JetBrains Mono 11 px, 20 px tall, a 1 px strong-hairline border, no fill, 6 px corners, secondary text. Home's keys that run a session use a larger flat cap: 32 px tall, panel fill, a strong-hairline inset ring, field radius, mono label small in ink. A key cap is never raised or bevelled.
 
 ### Transport and Practice Controls
-Quiet 48 px controls with no key printed on them; Play is the 64 px filled ink circle whose triangle opens into the pause bars. Icons are Lucide at a 1.8 stroke. The playhead, loop edges and beat-now dot are ink; the current bar and loop band are one grey step off the ground under an ink line. While it plays and nothing is touched, everything but the music and four controls recedes.
+Three groups: Loop, Mix, Count-in and Click on the left, the position with Play in the centre, Speed and Volume on the right; each value control is its name over its value in words. Quiet 48 px controls with no key printed on them; Play is the 64 px filled ink circle whose triangle opens into the pause bars. Icons are Lucide at a 1.8 stroke. The playhead, loop edges and beat-now dot are ink; the current bar and loop band are one grey step off the ground under an ink line. While it plays and nothing is touched, everything but the music and four controls recedes.
 
 ### Band and Head (public pages)
 **Band:** a full-width `section` on one ground, its content on the `SITE` column, labelled by its head. **Head:** the heading at Chapter size (at most 20ch, balanced), one Deck paragraph in secondary text (at most 50ch), at most one action, centred or on the leading edge, 20 px apart.

@@ -45,6 +45,9 @@ type SpeedControlProps = {
   onOpenChange?: (open: boolean) => void
   /** Phones: a narrower readout so the transport fits two rows. */
   compact?: boolean
+  /** − and + beside the readout. A phone leaves them in the popover (27 §3.7.2): its row of
+   * Restart, Previous, Play and Next has no room for three more 44 px targets at 320 px. */
+  steppers?: boolean
   /** The presets inline from `2xl` too (tablet transport); the desktop dock leaves them out. */
   inlinePresets?: boolean
   /** The learner's best clean speed on this loop: `text` says it ("Best clean pass: 70 %") and
@@ -101,6 +104,7 @@ function SpeedControl({
   open,
   onOpenChange,
   compact = false,
+  steppers = true,
   inlinePresets = true,
   best,
   className,
@@ -121,14 +125,16 @@ function SpeedControl({
 
   return (
     <div data-slot="speed-control" className={cn('inline-flex items-center', className)}>
-      <TransportButton
-        icon={<MinusIcon aria-hidden />}
-        label={labels.decrease}
-        showLabel={false}
-        shortcut={shortcuts?.decrease}
-        disabled={value <= min}
-        onClick={step(-1)}
-      />
+      {steppers && (
+        <TransportButton
+          icon={<MinusIcon aria-hidden />}
+          label={labels.decrease}
+          showLabel={false}
+          shortcut={shortcuts?.decrease}
+          disabled={value <= min}
+          onClick={step(-1)}
+        />
+      )}
       <Popover
         open={shownOpen}
         onOpenChange={setOpen}
@@ -192,14 +198,16 @@ function SpeedControl({
           />
         </Suspense>
       </Popover>
-      <TransportButton
-        icon={<PlusIcon aria-hidden />}
-        label={labels.increase}
-        showLabel={false}
-        shortcut={shortcuts?.increase}
-        disabled={value >= max}
-        onClick={step(1)}
-      />
+      {steppers && (
+        <TransportButton
+          icon={<PlusIcon aria-hidden />}
+          label={labels.increase}
+          showLabel={false}
+          shortcut={shortcuts?.increase}
+          disabled={value >= max}
+          onClick={step(1)}
+        />
+      )}
       {inlinePresets && (
         <div className="ml-2 hidden 2xl:block">
           <Suspense fallback={<div aria-hidden className="h-target-practice w-96" />}>

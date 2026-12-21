@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { contrastRatio, inkEdgeOf, insetRings, rgbOf, sameColour, tokenColour } from './fixtures.ts'
-import { Popover } from './popover.tsx'
-import { PopoverContent } from './popover-content.tsx'
 import { SpeedControl } from './speed-control.tsx'
-import { LadderChip, LadderIcon, SpeedLadder } from './speed-ladder.tsx'
+import { LadderIcon, SpeedLadder } from './speed-ladder.tsx'
 import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
@@ -143,46 +141,6 @@ export const LongValuesAtGoal: Story = {
 
 export const Daylight: Story = { globals: DAYLIGHT }
 export const IncreasedContrast: Story = { globals: BOTH_THEMES_MORE_CONTRAST }
-
-/** The parameter chips: a 32 px pill with a hairline edge in a 48 px box in practice density
- * (26 §8); while a chip's stepper is open its edge is the 1.5 px ink. */
-export const Chips: Story = {
-  globals: { ...BOTH_THEMES, density: 'practice' },
-  render: () => (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2.5">
-        <LadderIcon aria-hidden strokeWidth={1.8} className="size-5 text-foreground" />
-        <span className="text-label font-medium">Speed ladder</span>
-      </div>
-      <div className="flex flex-wrap gap-x-1.5">
-        {['Start 70 %', 'Goal 100 %', 'Step 5 %', '3 clean passes', 'More'].map((chip) => (
-          <Popover key={chip}>
-            <LadderChip>{chip}</LadderChip>
-            <PopoverContent side="top" aria-label={chip} className="w-auto">
-              {chip}
-            </PopoverContent>
-          </Popover>
-        ))}
-      </div>
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    for (const frame of themeFrames(canvasElement)) {
-      const chips = within(frame).getAllByRole('button')
-      await expect(chips).toHaveLength(5)
-      for (const chip of chips) {
-        await expect(Math.round(chip.getBoundingClientRect().height)).toBe(48)
-        const face = chip.firstElementChild as HTMLElement
-        await expect(Math.round(face.getBoundingClientRect().height)).toBe(32)
-      }
-    }
-    const [frame] = themeFrames(canvasElement)
-    const goal = within(frame as HTMLElement).getByRole('button', { name: 'Goal 100 %' })
-    await userEvent.click(goal)
-    await expect(goal).toHaveAttribute('aria-expanded', 'true')
-    await waitFor(() => expect(inkEdgeOf(goal.firstElementChild as HTMLElement).width).toBe(1.5))
-  },
-}
 
 /** The speed control shows the ladder's state (27 §3.7.1, §5.3): the ladder mark and "→ 100"
  * after the BPM, the goal in the readout's name; −/+ stay 48 px. */

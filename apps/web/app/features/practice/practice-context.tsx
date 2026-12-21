@@ -91,7 +91,7 @@ import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
 import { buildViewModel, type Confirmed, type ViewModel } from './model/view-model'
 import { waveformSummary } from './model/waveform-summary'
-import { INITIAL_UI, leaveFix, rememberedTab, showHud, usePracticeUi } from './practice-store'
+import { INITIAL_UI, leaveFix, showHud, usePracticeUi } from './practice-store'
 
 // PracticeProvider (12 §2): the player machine, the audio adapter, the effective music from the
 // Worker and everything that persists (resume state, clips, passes, corrections). Components read
@@ -327,19 +327,25 @@ export function PracticeSession({
       : startOptions(instrument),
   )
 
-  // One practice screen at a time: fresh UI state (the tool drawer on ?tab=, or as it was left for
+  // One practice screen at a time: fresh UI state (a tool dialog on ?tab=, or as it was left for
   // the Fix page), the stored edits, a session and the wake lock. The Fix page is no session.
   const opening = useRef({ tab: search.tab, fix: fix !== undefined, handBack })
   useEffect(() => {
     const { tab: asked, fix: fixPage, handBack: left } = opening.current
-    // `?tab=` opens the drawer on Loop or Mix, the Progress dialog or the Aa popover (27 §1);
-    // otherwise the drawer is as it was left for the Fix page, or closed until asked for.
-    const tool = asked === 'loop' || asked === 'mix' ? asked : (left?.tool ?? rememberedTab())
+    // `?tab=` opens the Loop or Mix dialog, the Progress dialog or the Aa popover (27 §1);
+    // otherwise a dialog left open for the Fix page is open again, or none until asked for.
+    const tool = fixPage
+      ? null
+      : asked === 'loop' || asked === 'mix'
+        ? asked
+        : !asked && left?.toolOpen
+          ? left.tool
+          : null
     usePracticeUi.setState({
       ...INITIAL_UI,
-      tab: tool,
+      tool,
       fixing: fixPage,
-      inspectorOpen: fixPage || asked === 'loop' || asked === 'mix' || (!asked && !!left?.toolOpen),
+      inspectorOpen: fixPage,
       progressOpen: !fixPage && asked === 'progress',
       displayOpen: !fixPage && asked === 'display',
       ...(left ? { view: left.view, forceTab: left.forceTab } : {}),
