@@ -50,7 +50,9 @@ apps/web/app/routeTree.gen.ts
 !.claude/hooks/
 .claude-audit/
 .playwright-mcp/
-.impeccable/
+.impeccable/*
+# DESIGN.md is a map that points into this file for detail, so it is shared with the map
+!.impeccable/design-full.md
 
 # Design references studied from other sites (reports and downloaded page sources) stay local
 design_reference/

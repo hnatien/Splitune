@@ -369,11 +369,12 @@ Don't:
 - Don't lift resting surfaces, bands, cards or cells with shadows; only floating layers and the sheets on a plate are lifted.
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.
 - Don't badge, highlight or lift one plan card over the others, pre-select the yearly period or show a discount badge.
-- (+4 more)
-Components (21): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Billing (Settings), Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
+- (+6 more)
+Components (25): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Practice Top Bar, Transport and Practice Controls, Practice Panel, Fix Mode, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Billing (Settings), Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
 Map: packages/ui-tokens/src/primitives.css
 Map: packages/ui-tokens/src/themes.css
 Map: packages/ui-tokens/src/theme.tailwind.css
 Map: apps/web/app/features/marketing/page-kit.tsx
 Map: apps/web/app/ui
+Map: apps/web/app/features/practice (practice-page.tsx, transport.tsx, inspector.tsx, fix-mode.tsx, fix-cards.tsx)
 Full: .impeccable/design-full.md (read a section when you need its detail)
