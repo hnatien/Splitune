@@ -67,7 +67,7 @@ Rule: a feature that needs a new visual pattern adds it to `app/ui` with stories
 | Flashing | Unit test of the beat-pulse schedule | More than 3 changes a second at any tempo or subdivision, or a pulse wider than the dot |
 | Feedback timing | E2E | A key, pedal or tap shows no pressed state or PedalHud within 100 ms |
 | Performance | Chromium perf spec | §3.1 |
-| Bundle | `pnpm --filter @splitune/web budget --enforce` | Practice route JS over **320 KB gzip** (alphaTab and WASM excluded). Lazy-load new panels (Fix, Progress, Tools sheet, command palette, Stand view, Notify). Raising it needs the owner |
+| Bundle | `pnpm --filter @splitune/web budget --enforce` | Practice route JS over **360 KB gzip** (alphaTab and WASM excluded). Lazy-load new panels (Fix, Progress, Tools sheet, command palette, Stand view, Notify). Raising it needs the owner |
 
 ### 3.1 Performance gate (practice screen)
 1. **Baseline first:** before any restyle, record, on the current practice screen in Chromium with CDP CPU throttling 4×: Long Animation Frames over 20 s of looped playback with count-in (`PerformanceObserver({type: 'long-animation-frame'})`), forced style/layout during steady playback, and p75 latency (Event Timing, N ≥ 10) for play/pause, loop nudge, speed step and a mixer fader key step. Store it with the run's reports.

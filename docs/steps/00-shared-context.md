@@ -20,7 +20,7 @@ Versions are in `package.json` and `services/ml/pyproject.toml`; check the lates
 
 ## Rules beyond `CLAUDE.md`
 - **UI:** the black-and-white system of `docs/specs/26-design-system.md` as rebuilt in s47 ("calm workspace"), in both themes, Dark and Light. Screens, states and copy per `docs/specs/27-screens-flows-and-content.md` (all user-facing strings from its message catalogue); every UI change passes the design QA checklist in `docs/specs/28-ui-quality-and-design-review.md` §5. Where a step prompt written before s46 says "Night Rehearsal", amber or Instrument Sans, docs 26–28 and the code win; the mockups are for structure only (git history, see "Redesign steps").
-- **Practice route JS budget:** 320 KB gzip (`pnpm --filter @splitune/web budget --enforce`; `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`), measured 311.3 KB after s51. New practice UI loads lazily outside it; report before/after bytes built the same way. Raising it needs the owner.
+- **Practice route JS budget:** 360 KB gzip since 2026-12-21 (`pnpm --filter @splitune/web budget --enforce`; `BUDGET_BYTES` in `apps/web/scripts/bundle-budget.mjs`), measured 316.1 KB after the Practice and Fix mode redesign. New practice UI loads lazily outside it; report before/after bytes built the same way. Raising it needs the owner.
 - **Timeline and corrections:** `docs/specs/05-analysis-schema.md`. **Browsers:** `docs/specs/24-browser-compatibility.md`.
 
 ## Progress

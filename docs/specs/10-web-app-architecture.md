@@ -61,7 +61,7 @@ English only; **Paraglide JS 2** (`@inlang/paraglide-js`, compiled and tree-shak
 | Metric | Budget |
 |---|---|
 | Landing LCP (4G, mid-range phone) | ≤ 2.5 s (Lighthouse uses `throttlingMethod: devtools`: Lantern's simulated LCP counts module scripts as LCP dependencies and overstates it) |
-| **Practice route JS** (alphaTab and WASM excluded) | **≤ 320 KB gzip**, enforced in CI (`pnpm --filter @splitune/web budget -- --enforce`); raising it needs the owner |
+| **Practice route JS** (alphaTab and WASM excluded) | **≤ 360 KB gzip**, enforced in CI (`pnpm --filter @splitune/web budget -- --enforce`); raising it needs the owner. The owner raised it from 320 KB to 360 KB on 2026-12-21, after the Practice and Fix mode redesign measured 316.1 KB |
 | alphaTab, fonts, `dsp.wasm` | lazy, cached by the SW after first load |
 | Practice route open to playable (cached song) | ≤ 1.5 s |
 | Main-thread long tasks during playback | none > 50 ms |

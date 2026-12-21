@@ -14,7 +14,7 @@ paths:
   On Windows WebKit runs in the Playwright Linux image, so Docker must be running. A run can fail when Vite optimises a dependency late (fresh worktree): rerun once.
 - Accessibility (WCAG 2.2 AA): never show confidence by colour alone; every practice action works from the keyboard and a pedal.
 - Browsers (doc 24): feature-detect, never read the user agent (only the in-app-browser banner may). No cross-origin isolation: it breaks the YouTube embed in Safari and Firefox.
-- Practice-route JS budget: 320 KB gzip. After `pnpm --filter @splitune/web build`, run `pnpm --filter @splitune/web budget --enforce`. Raising it needs the owner.
+- Practice-route JS budget: 360 KB gzip. After `pnpm --filter @splitune/web build`, run `pnpm --filter @splitune/web budget --enforce`. Raising it needs the owner.
 - `typecheck` and `test` run `generate` first (Paraglide messages and `routeTree.gen.ts`, both gitignored); in a fresh worktree run `pnpm --filter @splitune/web generate` once.
 - Ports are fixed (Vite and e2e 3000, Storybook 6006, visual 6106/3334, shots 6116): run one browser test run at a time across sessions.
 - A package script that needs an environment variable sets it through `node scripts/with-env.mjs NAME=value <command>` (see `e2e:smoke`): pnpm runs scripts in cmd.exe on Windows, where `NAME=value command` fails.

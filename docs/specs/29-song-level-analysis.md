@@ -112,7 +112,7 @@ Screens are in `27` §3.5, §3.6, §3.7.3 (waiting screen), §3.7.7 (parts) and 
 - **Older songs** (part-level latest analysis): the switcher shows the one part and an action "Find the other parts" (`analyses.rerun`). The song stays practisable on its old finished analysis while the new one runs and moves to the new one when it finishes: a song that already has a finished analysis never goes back to the waiting screen.
 - **Add song** no longer asks for an instrument (no Hand toggle; handedness is a profile setting). Onboarding still asks (`users.primary_instrument`), which becomes the first current part of every new song.
 - **Library:** a song still analysing shows "Getting ready" and progress on its tile; opening it shows the waiting screen. A practisable song being analysed again is listed under Ready to practise with "Finding the other parts. You can keep practising." or "Analysing again. You can keep practising." (covers a Lite song being upgraded to Full). A tile shows the current part and how many parts the song has.
-- **Budget:** the practice route stays under 320 KB gzip (D6); the switcher loads with the status bar.
+- **Budget:** the practice route stays under the budget of `10` §9 (360 KB gzip since 2026-12-21; D6); the switcher loads with the status bar.
 
 Worker hosts: a song analysed on one machine cannot be finished on the other (`25` §6: decoded audio and raw stems are machine-local); "Find the other parts" starts a whole analysis on the machine that is on.
 
