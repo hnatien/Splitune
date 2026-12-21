@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react'
 import { bravuraWoff2 } from './assets.ts'
-import { renumberBars } from './bar-numbers.ts'
+import { printedBarNumber, renumberBars } from './bar-numbers.ts'
 import { externalMediaHandler, externalOutput, type MediaTarget } from './external-media.ts'
 import {
   type BarBox,
@@ -67,6 +67,12 @@ export interface AlphaTabViewProps {
   /** Bars in a system on Page and Off (27 §3.7.1): four where there is the width, two on a
    * phone, so the digits never run into each other. */
   barsPerRow?: number
+  /**
+   * One line whatever the follow mode (26 §6.3): a bar too busy for any row of the pane, even at
+   * the smallest digits allowed, is drawn at its own width and the line scrolls sideways. Page
+   * then turns the line a screen at a time; Scrolling and Off behave as usual.
+   */
+  line?: boolean
   /** A 2 px line, a small block on the beat, or only the current bar's wash (12 §3). */
   playhead?: PlayheadStyle
   /** Reduced motion (26 §10): the playhead steps by beat. */
@@ -116,10 +122,16 @@ const NO_BARS: ReadonlySet<number> = new Set()
 const SYSTEM_TOP_PX = 44
 const SYSTEM_BOTTOM_PX = 10
 const PADDING_PX = SYSTEM_TOP_PX + SYSTEM_BOTTOM_PX
+/** The "!" of a note with no place on the neck sits in the band between chord names and staff. */
+const MARKER_TOP_PX = 20
 // The page's padding (alphaTab's default is 35 all round): the sides and the end keep it.
 const PAGE_SIDE_PX = 35
 const PAGE_TOP_PX = 4
 const PAGE_BOTTOM_PX = 35
+/** The one-line layout's overlay, lifted onto what alphaTab painted (createApi). */
+const OVERLAY_LIFT = { transform: `translateY(-${SYSTEM_TOP_PX}px)` }
+/** Page on one line: a turn leaves this much of the bar before the playhead in view. */
+const LINE_LEAD_PX = 32
 
 function createApi(host: HTMLElement, scroll: boolean, barsPerRow: number): alphaTab.AlphaTabApi {
   const settings = new alphaTab.Settings()
@@ -133,7 +145,11 @@ function createApi(host: HTMLElement, scroll: boolean, barsPerRow: number): alph
   // (27 §3.7.1).
   if (!scroll) settings.display.barsPerRow = barsPerRow
   // The page's own top padding would add a blank band above the first system's bracket room.
-  settings.display.padding = [PAGE_SIDE_PX, PAGE_TOP_PX, PAGE_SIDE_PX, PAGE_BOTTOM_PX]
+  // alphaTab 1.8.4's horizontal layout paints its one system without the system's top padding
+  // but reports bounds with it; the room goes into the page instead, and the overlay is lifted by
+  // as much (OVERLAY_LIFT).
+  const top = scroll ? PAGE_TOP_PX + SYSTEM_TOP_PX : PAGE_TOP_PX
+  settings.display.padding = [PAGE_SIDE_PX, top, PAGE_SIDE_PX, PAGE_BOTTOM_PX]
   settings.display.firstSystemPaddingTop = SYSTEM_TOP_PX
   settings.display.systemPaddingTop = SYSTEM_TOP_PX
   settings.display.systemPaddingBottom = SYSTEM_BOTTOM_PX
@@ -172,6 +188,7 @@ export function AlphaTabView({
   theme,
   layout,
   barsPerRow = 4,
+  line = false,
   playhead = 'line',
   stepped = false,
   clock,
@@ -199,6 +216,7 @@ export function AlphaTabView({
   const host = useRef<HTMLDivElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
   const wash = useRef<HTMLDivElement>(null)
+  const nextRow = useRef<HTMLDivElement>(null)
   const sounding = useRef<HTMLDivElement>(null)
   const buttons = useRef(new Map<number, HTMLButtonElement>())
   const apiRef = useRef<alphaTab.AlphaTabApi | null>(null)
@@ -218,6 +236,8 @@ export function AlphaTabView({
     smoothScroll,
     stepped,
     playhead,
+    numberPx: theme.chordPx ?? theme.tabPx * 0.75,
+    loopEnd: -1,
   })
   latest.current = {
     clock,
@@ -229,16 +249,21 @@ export function AlphaTabView({
     smoothScroll,
     stepped,
     playhead,
+    numberPx: theme.chordPx ?? theme.tabPx * 0.75,
+    loopEnd: loop ? loop.endBar - timeline.firstBar : -1,
   }
   const [overlay, setOverlay] = useState<Overlay>(EMPTY)
   const [currentBar, setCurrentBar] = useState(times.firstBar)
+  /** alphaTab's 1-based number of the bar marked as current, 0 before one is. */
+  const markedBar = useRef(0)
   const [lookupVersion, setLookupVersion] = useState(0)
   const renderStarted = useRef(0)
   // alphaTab is drawing a score, and the draw that waits for it (the latest asked for).
   const drawing = useRef(false)
   const waiting = useRef<(() => void) | null>(null)
-  // Page and Off share alphaTab's page layout; only Scrolling needs the horizontal one.
-  const scroll = layout === 'scroll'
+  // Page and Off share alphaTab's page layout; Scrolling and a line too busy for a row need the
+  // horizontal one.
+  const scroll = layout === 'scroll' || line
 
   // One API per mounted view, layout mode and system width (alphaTab lays its systems out at
   // creation).
@@ -326,6 +351,20 @@ export function AlphaTabView({
     return () => observer.disconnect()
   }, [timeline.firstBar])
 
+  // The current bar's number is marked when the bar changes, but its system may not be drawn yet
+  // (chunks land as they come into view): mark it again as each chunk lands (brief §5).
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    const observer = new MutationObserver(() => {
+      const printed = markedBar.current
+      if (printed > 0 && !element.querySelector('text[data-current-bar]'))
+        markBarNumber(element, printed, latest.current.numberPx)
+    })
+    observer.observe(element, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+
   // Marks and markers follow the latest render's bounds.
   useEffect(() => {
     const api = apiRef.current
@@ -351,11 +390,19 @@ export function AlphaTabView({
     if (!element) return
     // Cached scroller geometry: read on resize and scroll, never inside a frame.
     const view = { top: 0, left: 0, width: 0, height: 0 }
+    // Where the playhead last stood, for the resize below.
+    let lastAt: { y: number; h: number } | null = null
     const resize = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect
-      if (box) {
-        view.width = box.width
-        view.height = box.height
+      if (!box) return
+      const shrank = view.height > 0 && box.height < view.height
+      view.width = box.width
+      view.height = box.height
+      // A panel that takes room from below (the practice sheet) must not hide the bar that is
+      // playing: one scroll, on the learner's own action, brings its row back into view.
+      if (shrank && lastAt && !scroll) {
+        const hidden = lastAt.y < view.top || lastAt.y + lastAt.h > view.top + view.height
+        if (hidden) element.scrollTo({ top: Math.max(0, lastAt.y - SYSTEM_TOP_PX) })
       }
     })
     resize.observe(element)
@@ -376,7 +423,11 @@ export function AlphaTabView({
     let lastBar = -1
     let lastBeat: CursorPosition['beat'] | null = null
     let wasPlaying = false
+    // The bar last brought into view; kept across redraws, unlike `lastBar`.
+    let shownBar = -1
     let lastStyle = ''
+    let lastLookup: unknown = null
+    let lastDrawn = false
     const tick = () => {
       frame = requestAnimationFrame(tick)
       const api = apiRef.current
@@ -386,6 +437,14 @@ export function AlphaTabView({
       const seconds = c.position()
       const playing = c.playing()
       if (!api || !lookup || !score) return
+      // A score drawn anew (another width, other bars a row) moves everything under a clock that
+      // may be standing still: the playhead and the current bar are placed again.
+      if (lookup !== lastLookup || lookup.isFinished !== lastDrawn) {
+        lastLookup = lookup
+        lastDrawn = lookup.isFinished
+        lastTime = Number.NaN
+        lastBar = -1
+      }
       if (seconds === lastTime && playing === wasPlaying && style === lastStyle) return
       lastTime = seconds
       lastStyle = style
@@ -399,13 +458,15 @@ export function AlphaTabView({
         : `translate(${at.x}px, ${at.y}px)`
       if (!block) el.style.height = `${Math.max(0, at.h - PADDING_PX)}px`
       el.setAttribute('data-time', seconds.toFixed(4))
+      lastAt = at
       const turned = at.index !== lastBar || (playing && !wasPlaying)
       if (at.index !== lastBar) {
         lastBar = at.index
         const bar = t.firstBar + at.index
         setCurrentBar(bar)
         latest.current.onCurrentBarChange?.(bar)
-        const found = barBoxes(lookup).find((b) => b.index === at.index)
+        const boxes = barBoxes(lookup)
+        const found = boxes.find((b) => b.index === at.index)
         const box = found && barBody(found)
         const w = wash.current
         if (box && w) {
@@ -413,18 +474,60 @@ export function AlphaTabView({
           w.style.width = `${box.w}px`
           w.style.height = `${box.h}px`
         }
+        markedBar.current = at.index + 1
+        if (host.current) markBarNumber(host.current, at.index + 1, latest.current.numberPx)
+        // Where the eye goes next (12 §3): the row below, marked while its last bar plays. A loop
+        // that ends here sends the eye to its own first bar instead, so no mark then.
+        const cue = nextRow.current
+        if (cue) {
+          const loopEnd = latest.current.loopEnd
+          const after = boxes.find((b) => b.index === at.index + 1)
+          const below = found && after && after.system !== found.system && at.index !== loopEnd
+          if (below) {
+            const to = barBody(after)
+            cue.style.transform = `translate(${to.x}px, ${to.y}px)`
+            cue.style.height = `${to.h}px`
+          }
+          cue.style.opacity = below ? '1' : '0'
+        }
       }
       if (at.beat !== lastBeat || playing !== wasPlaying) {
         lastBeat = at.beat
         showSounding(sounding.current, playing ? at.beat : undefined)
       }
       wasPlaying = playing
-      // Pausing stops any scrolling (WCAG 2.2.2); Off never scrolls.
-      if (!playing || layout === 'off') return
+      if (layout === 'off') return
+      // Paused, the place moves only on the learner's own step (a bar key, a tap, a section, the
+      // place resumed): one jump brings that bar into view. Nothing moves on its own (WCAG 2.2.2),
+      // and a redraw (an edit, a resize) does not pull the view back to a bar already shown.
+      if (!playing) {
+        if (at.index === shownBar || !lookup.isFinished || view.height === 0) return
+        shownBar = at.index
+        if (scroll) {
+          // On one line a bar can be wider than the view: any part of it in view is enough, so
+          // the note Fix brought into view is not scrolled away again.
+          const found = barBoxes(lookup).find((b) => b.index === at.index)
+          const start = found?.x ?? at.x
+          const end = found ? found.x + found.w : at.x
+          if (end < view.left || start > view.left + view.width)
+            scrollAfterFrame({ left: Math.max(0, at.x - view.width / 3) })
+        } else if (at.y < view.top || at.y + at.h > view.top + view.height) {
+          scrollAfterFrame({ top: Math.max(0, at.y - SYSTEM_TOP_PX) })
+        }
+        return
+      }
+      shownBar = at.index
       if (layout === 'scroll') {
         const left = Math.max(0, at.x - view.width / 3)
         if (Math.abs(view.left - left) > 1) {
           scrollAfterFrame({ left, behavior: 'auto' })
+          view.left = left
+        }
+      } else if (scroll) {
+        // Page on one line: the line turns a screen at a time as the playhead nears its edge.
+        if (turned && (at.x < view.left || at.x > view.left + view.width * 0.85)) {
+          const left = Math.max(0, at.x - LINE_LEAD_PX)
+          scrollAfterFrame({ left, behavior: latest.current.smoothScroll ? 'smooth' : 'auto' })
           view.left = left
         }
       } else if (turned) {
@@ -441,7 +544,7 @@ export function AlphaTabView({
       resize.disconnect()
       element.removeEventListener('scroll', onScroll)
     }
-  }, [layout])
+  }, [layout, scroll])
 
   useImperativeHandle(
     ref,
@@ -483,17 +586,22 @@ export function AlphaTabView({
       tabIndex={overlay.bars.some((bar) => bar.index === focusIndex) ? undefined : 0}
       data-slot="alphatab-view"
       data-layout={layout}
+      data-line={line || undefined}
       data-playhead={playhead}
       className={[
         // Isolated: the overlay's layers stay below anything floating over the score (the video).
         'relative isolate min-h-0 overscroll-contain bg-paper text-ink',
-        layout === 'scroll' ? 'overflow-x-auto overflow-y-hidden' : 'overflow-y-auto',
+        scroll ? 'overflow-x-auto overflow-y-hidden' : 'overflow-y-auto',
         className ?? '',
       ].join(' ')}
     >
       <div className="relative w-full">
         {/* Washes beneath the score (26 §4.5, V17): the loop's bars, then the current bar. */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0"
+          style={scroll ? OVERLAY_LIFT : undefined}
+        >
           {overlay.bars.map((bar) => {
             const inLoop =
               loopIndexes !== null && bar.index >= loopIndexes.start && bar.index <= loopIndexes.end
@@ -517,9 +625,18 @@ export function AlphaTabView({
             data-slot="current-bar"
             className="absolute top-0 left-0 border-b-2 border-score-playhead bg-bar-current will-change-transform"
           />
+          <div
+            ref={nextRow}
+            data-slot="next-row"
+            className="absolute top-0 left-0 w-0.75 rounded-full bg-edge opacity-0"
+          />
         </div>
         <div ref={host} className="relative z-10" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-20">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-20"
+          style={scroll ? OVERLAY_LIFT : undefined}
+        >
           {loopIndexes !== null &&
             loopSpans(overlay.bars, loopIndexes.start, loopIndexes.end).map((span) => (
               <LoopBracket
@@ -572,7 +689,8 @@ export function AlphaTabView({
             <span
               key={`m-${marker.noteId}`}
               className="absolute -translate-x-1/2 text-body-sm leading-none font-medium"
-              style={{ left: marker.x, top: marker.y + 2 }}
+              // Under the chord names and over the top line, so it covers neither.
+              style={{ left: marker.x, top: marker.y + MARKER_TOP_PX }}
             >
               {marker.label}
             </span>
@@ -587,11 +705,11 @@ export function AlphaTabView({
                 ? 'absolute top-0 left-0 size-3 rounded-media bg-score-playhead will-change-transform'
                 : playhead === 'bar'
                   ? 'hidden'
-                  : 'absolute top-0 left-0 w-0.5 rounded-full bg-score-playhead will-change-transform'
+                  : 'absolute top-0 left-0 -ml-px w-0.75 rounded-full bg-score-playhead will-change-transform'
             }
           />
         </div>
-        <div className="absolute inset-0 z-30">
+        <div className="absolute inset-0 z-30" style={scroll ? OVERLAY_LIFT : undefined}>
           {overlay.bars.map((bar) => (
             <button
               key={`bar-${bar.index}-${bar.system}`}
@@ -756,4 +874,28 @@ function pageTop(
   if (at.y >= view.top && needed <= bottom) return null
   // The system's own top room (its loop bracket and badge) stays in view.
   return Math.max(0, at.y - SYSTEM_TOP_PX)
+}
+
+/**
+ * The playing bar's number at the reading size (brief §5, 12 §3): alphaTab prints every number
+ * small, so the current one is enlarged in place and set a little after the bar line, clear of
+ * the playhead standing on it. `printed` is alphaTab's own 1-based number for the bar.
+ */
+function markBarNumber(root: HTMLElement, printed: number, px: number): void {
+  for (const old of root.querySelectorAll<SVGTextElement>('text[data-current-bar]')) {
+    old.removeAttribute('data-current-bar')
+    old.removeAttribute('dx')
+    old.style.fontSize = ''
+    old.style.fontWeight = ''
+  }
+  for (const text of root.querySelectorAll<SVGTextElement>('text')) {
+    const kept = text.getAttribute('data-printed-bar')
+    const number = kept === null ? printedBarNumber(text.textContent ?? '') : Number(kept)
+    if (number !== printed) continue
+    text.setAttribute('data-current-bar', '')
+    text.setAttribute('dx', '6')
+    text.style.fontSize = `${px}px`
+    text.style.fontWeight = '500'
+    return
+  }
 }

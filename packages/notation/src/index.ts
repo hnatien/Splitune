@@ -8,6 +8,7 @@ export type {
   FollowMode,
   PlayheadStyle,
 } from './alphatab-view.tsx'
+export { barNumberText } from './bar-numbers.ts'
 export { ChordDiagram, type ChordDiagramProps } from './chord-diagram.tsx'
 export {
   DRUM_LANES,
