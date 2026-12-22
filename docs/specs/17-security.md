@@ -4,7 +4,7 @@ title: Security
 
 # Security
 
-Assets: users' uploaded recordings and derived stems/tabs (copyrighted works held privately per user), account and billing state, API and storage keys. Personal mode (`25-personal-mode.md`): the Railway project `splitune` (public HTTPS) plus workers on the owner's Mac that connect outbound to Railway Postgres (TCP proxy, TLS, restricted roles) and the R2 bucket (bucket-scoped token). Friends may have accounts, so per-user isolation stays. Vendors, the merchant of record, Inngest and an external pen test are dormant.
+Assets: users' uploaded recordings and derived stems/tabs (copyrighted works held privately per user), account and billing state, API and storage keys. What is exposed (`25-personal-mode.md`): the Railway project `splitune` (public HTTPS), plus workers on the owner's machines that connect outbound to Railway Postgres (TCP proxy, TLS, restricted roles) and the R2 bucket (bucket-scoped token). Friends may have accounts, so per-user isolation stays.
 
 ## 2. Authorization
 - Every user-scoped query goes through a repository helper that requires `userId` (`scripts/check-db-access.mjs`, in `pnpm lint`). Server derives `user_id` from the session only; entitlements are computed server-side.
@@ -29,9 +29,9 @@ Assets: users' uploaded recordings and derived stems/tabs (copyrighted works hel
 ## 5. Web security headers
 Set by the web server entry, `apps/web/app/server/headers.ts` (unit-tested; the file is the policy). Rules:
 - Per-document CSP nonce on `script-src` with `'wasm-unsafe-eval'` and no `unsafe-eval`; TanStack Start's inline scripts and Base UI's pre-hydration scripts get the nonce through `router.options.ssr.nonce` and Base UI's `CSPProvider`. Zod runs jitless (set from a head script) so `unsafe-eval` is not needed. The dev server relaxes `script-src` to `'unsafe-inline'` and allows `ws:`.
-- `connect-src` and `media-src` are `'self'` plus the origin of `S3_ENDPOINT` (`https://*.r2.cloudflarestorage.com` for R2, `http://localhost:8333` locally). `frame-src` is the YouTube embed hosts only; `frame-ancestors 'none'`; `form-action 'self'`; `style-src 'unsafe-inline'` stays (Base UI and Tailwind inline styles); `font-src 'self'` (self-hosted fonts). The YouTube IFrame API would need `script-src https://www.youtube.com` (not added).
-- `Permissions-Policy: microphone=(self)` goes on every document: the app is one document across client-side navigation, so the grant cannot be limited to `/import`.
-- **No COOP/COEP**: cross-origin isolation would break the YouTube embed in Safari and Firefox (`24`); a test asserts it.
+- `connect-src` and `media-src` are `'self'` plus the origin of `S3_ENDPOINT` (`https://*.r2.cloudflarestorage.com` for R2, `http://localhost:8333` locally). `frame-src` allows only the YouTube embed hosts, though no embed is built (`13` §6); `frame-ancestors 'none'`; `form-action 'self'`; `style-src 'unsafe-inline'` stays (Base UI and Tailwind inline styles); `font-src 'self'` (self-hosted fonts).
+- `Permissions-Policy: microphone=(self), midi=(self), camera=(), geolocation=()` goes on every document: the app is one document across client-side navigation, so a grant cannot be limited to one route.
+- **No COOP/COEP** (`24` §5); a test asserts it.
 - Static files are served by Nitro before `app/server.ts`; a Nitro route rule adds `x-content-type-options: nosniff` and the referrer policy (`BASE_HEADERS`). API responses carry nosniff, referrer policy, `no-store` and, in production, HSTS.
 - **CSP reporting:** `report-uri /internal/csp-report`; the API logs each violation as `csp violation` (directive, blocked origin + path or keyword, page path, never query strings), 60/min per IP, 64 KB body cap, always 204. `report-uri` only: Chromium ignores it next to `report-to`, and Reporting API uploads were never delivered in testing; all Tier 1 browsers deliver `report-uri` (`security.spec.ts`).
 - **Report-only first:** `CSP_REPORT_ONLY=true` sends the same policy as `Content-Security-Policy-Report-Only`. Trial a changed policy that way on Railway, read the logs, then set it back to `false` (production is enforced).
@@ -40,8 +40,7 @@ Set by the web server entry, `apps/web/app/server/headers.ts` (unit-tested; the 
 
 ## 7. Supply chain and build integrity
 - Lockfiles committed; `pnpm install --frozen-lockfile`, `uv sync --frozen`.
-- `pnpm audit:deps` (CI): `pnpm audit --audit-level critical` plus pip-audit over the locked ML workspace; fails on critical. Python advisories accepted after review are listed per exact package version in `scripts/audit/findings.mjs` (a new version needs a new review). Currently `transformers 4.45.1`: only the optional YourMT3 evaluation extra imports it; production uses Basic Pitch.
-- Banned packages (stream-ripping tools in the dependency set) enforced by the compliance check.
+- `pnpm audit:deps` (CI): `pnpm audit --audit-level critical` plus pip-audit over the locked ML workspace; fails on critical. Python advisories accepted after review are listed per exact package version, or per advisory, in `scripts/audit/findings.mjs` (a new version needs a new review). Currently `pillow 13.0.0`, one advisory (a crash in `ImageMath`, which nothing imports; no fixed version yet), and `transformers 4.45.1`: only YourMT3+ (piano on the mixture) imports it and needs its internals; the advisories concern untrusted checkpoints and tokenizers, and the worker loads only pinned, hash-checked weights.
 - GitHub Actions use pinned action SHAs.
 
 ## 9. Security testing

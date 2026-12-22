@@ -13,6 +13,11 @@ describe('pip-audit findings', () => {
     ])
   })
 
+  it('accepts only the listed advisory where one is named', () => {
+    const open = unaccepted(report('pillow', '13.0.0', ['CVE-2026-137940', 'CVE-2027-1']))
+    expect(open.map((o) => o.id)).toEqual(['CVE-2027-1'])
+  })
+
   it('reports every other vulnerability and nothing for clean packages', () => {
     expect(unaccepted(report('numpy', '2.3.0', []))).toEqual([])
     expect(unaccepted(report('jinja2', '3.1.0', ['GHSA-a', 'GHSA-b']))).toHaveLength(2)

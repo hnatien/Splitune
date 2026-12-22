@@ -21,7 +21,7 @@
     "@splitune/music-core": "workspace:*",
     "@types/react": "19.3.0",
     "react": "19.3.1",
-    "vite": "8.3.4"
+    "vite": "8.3.8"
   },
   "peerDependencies": {
     "react": "^19.3.0"
