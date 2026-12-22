@@ -29,10 +29,31 @@ async function until(check, timeoutMs) {
   }
 }
 
+// WebKit has Intl.ListFormat only when built against ICU 67 or later; this image's Ubuntu 20.04 has
+// ICU 66. Safari has had it since 14.1, so the gap is the image's and the app ships no polyfill.
+// Only what the app calls: format() with long English lists ("en" has the serial comma, "en-GB" not).
+function standInListFormat() {
+  if (typeof Intl.ListFormat === 'function') return
+  Intl.ListFormat = class ListFormat {
+    constructor(locale, { type = 'conjunction' } = {}) {
+      if (!['en', 'en-GB'].includes(locale) || !['conjunction', 'disjunction'].includes(type))
+        throw new RangeError(`floor stand-in: no Intl.ListFormat for ${locale} ${type}`)
+      this.word = type === 'disjunction' ? 'or' : 'and'
+      this.serial = locale === 'en' ? ',' : ''
+    }
+    format(list) {
+      const items = [...list]
+      if (items.length < 3) return items.join(` ${this.word} `)
+      return `${items.slice(0, -1).join(', ')}${this.serial} ${this.word} ${items.at(-1)}`
+    }
+  }
+}
+
 async function main() {
   const browser = await playwright[engine].launch()
   const result = { engine, version: browser.version(), appearances: {}, errors: [] }
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  if (engine === 'webkit') await page.addInitScript(standInListFormat)
   page.on('pageerror', (error) => result.errors.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {
     if (message.type() === 'error') result.errors.push(`console: ${message.text()}`)
@@ -92,10 +113,16 @@ async function main() {
     // Onboarding to a slowed loop of the example song: AudioWorklet, WASM SIMD, decode, alphaTab.
     await page.goto(`${APP}/start`)
     await page.getByRole('button', { name: 'Start practising' }).click()
-    const play = page.getByRole('button', { name: 'Play', exact: true })
+    // The press was the gesture, so the loop starts by itself (27 §3.3); a browser that still
+    // holds the sound back gets "Press Play" instead, as in onboarding.spec.ts.
+    const playing = page.getByRole('button', { name: 'Pause', exact: true })
+    const pressPlay = page.getByText(/Press Play or Space to start\.$/)
     const audioError = page.getByText("We couldn't load the audio for this song.")
     await until(
-      async () => (await play.isEnabled().catch(() => false)) || (await audioError.isVisible()),
+      async () =>
+        (await playing.isVisible()) ||
+        (await pressPlay.isVisible()) ||
+        (await audioError.isVisible()),
       90_000,
     )
     if (await audioError.isVisible()) {
@@ -103,7 +130,9 @@ async function main() {
       result.audioError = true
       throw new Error('audio could not load')
     }
-    await play.click()
+    result.startedBy = (await playing.isVisible()) ? 'itself' : 'Play'
+    if (result.startedBy === 'Play')
+      await page.getByRole('button', { name: 'Play', exact: true }).click()
     // After the first pass the transport asks how it went (27 §3.7.4), as helpers' passQuestion.
     const question = page.getByRole('group', { name: /^Pass 1 at \d+\s%/ })
     await until(() => question.isVisible().catch(() => false), 60_000)

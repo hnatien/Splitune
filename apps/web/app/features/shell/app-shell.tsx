@@ -68,7 +68,9 @@ export function AppShell({ me, children }: { me: MeData; children: React.ReactNo
   return (
     <div data-density="browse" className="flex min-h-dvh flex-col">
       <SkipLink />
-      <header className="sticky top-0 z-(--z-sticky) bg-background pt-[env(safe-area-inset-top)] [view-transition-name:app-header]">
+      {/* Named only where view-transition-class exists: Chromium 111 aborts the page's transition
+          over a named header without containment, or one replaced while it runs (26 §10). */}
+      <header className="sticky top-0 z-(--z-sticky) bg-background pt-[env(safe-area-inset-top)] supports-[view-transition-class:none]:[view-transition-name:app-header]">
         <div className="mx-auto flex min-h-12 w-full max-w-library items-center gap-1 pr-1 pl-2 sm:pr-3 sm:pl-4 lg:min-h-16 lg:gap-2 lg:px-8">
           <Link
             to="/library"

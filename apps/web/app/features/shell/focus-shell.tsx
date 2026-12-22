@@ -41,7 +41,9 @@ export function FocusShell({
       className={fill ? 'flex h-dvh flex-col overflow-hidden' : 'flex min-h-dvh flex-col'}
     >
       <SkipLink />
-      <header className="sticky top-0 z-(--z-sticky) bg-background pt-[env(safe-area-inset-top)] [view-transition-name:app-header]">
+      {/* Named only where view-transition-class exists: Chromium 111 aborts the page's transition
+          over a named header without containment, or one replaced while it runs (26 §10). */}
+      <header className="sticky top-0 z-(--z-sticky) bg-background pt-[env(safe-area-inset-top)] supports-[view-transition-class:none]:[view-transition-name:app-header]">
         <div
           data-recede={fill || undefined}
           className="flex min-h-13 items-center gap-2 px-2 max-sm:min-h-12 sm:px-3"

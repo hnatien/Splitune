@@ -70,10 +70,11 @@ export function MarketingShell({
       <SkipLink />
       <div ref={top} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2" />
       {/* The blur is the header's own: a named view transition is a backdrop root, so a blur on
-          anything inside it would see nothing of the page. */}
+          anything inside it would see nothing of the page. Named only where view-transition-class
+          exists: Chromium 111 aborts the transition over a named header (26 §10). */}
       <header
         data-moved={moved || undefined}
-        className="group/bar sticky top-0 z-(--z-sticky) text-foreground backdrop-blur-xl backdrop-saturate-180 [view-transition-name:app-header]"
+        className="group/bar sticky top-0 z-(--z-sticky) text-foreground backdrop-blur-xl backdrop-saturate-180 supports-[view-transition-class:none]:[view-transition-name:app-header]"
       >
         <div
           aria-hidden

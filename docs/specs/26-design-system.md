@@ -213,7 +213,7 @@ Tokens (values in `themes.css`): `--duration-fast` (press, hover, toggles), `-ba
 
 Only `transform` and `opacity` animate, except a song's waveform drawing itself in (a clip), a cover taking its colour (a filter), the Play mark's `clip-path`, the loop wash's `background-color` and the indicator's `width` (each one small element). Press scales to 0.97. The playhead follows the audio clock by `transform`. Under reduced motion every duration is 0, pages turn and the playhead steps by beat. Nothing flashes more than three times a second. Every key, tap and pedal press is confirmed within 100 ms.
 
-A running view transition ends as soon as an element it animates leaves the page, so a name goes only to elements that outlive it: Practice's loading screen is replaced within that time, so the waveform lands on an empty box in the focus layout (`song-wave-place`).
+A running view transition ends as soon as an element it animates leaves the page, so a name goes only to elements that outlive it: Practice's loading screen is replaced within that time, so the waveform lands on an empty box in the focus layout (`song-wave-place`). The shells' headers are named (`app-header`) only where `view-transition-class` exists (Chrome 125, Safari 18.2, Firefox 144): Chromium 111 aborts the transition with a console error over a named header that has no containment, or that is replaced while it runs. Without the name the header cross-fades with the page.
 
 The public pages (`27` §3.1–§3.2) move the way claude.com's pages do, on these tokens and with `transform` and `opacity` alone (`apps/web/app/styles.css`, "The public pages in bands"):
 

@@ -57,4 +57,4 @@ Work without a step prompt, all on `dev`; only what is open.
 | Example-song flow (`/start`) | The loop starting by itself was not seen locally: the example audio is missing from the local bucket |
 | Ultra plan | Production needs migration 0020 |
 | E2E suite (8 specs, `docs/research/e2e-audit.md`) | Forced colours has no automated check |
-| Practice controls, Loop and Mix dialogs, Fix page (2026-12-21/22) | Floor browsers (Chromium 111, WebKit 16.4) fail; long animation frames on the screen and a slower fader step have no budget yet |
+| Practice controls, Loop and Mix dialogs, Fix page (2026-12-21/22) | Floor browsers (Chromium 111, WebKit 16.4, Firefox 128) pass `e2e:floor`, but in Chromium 111 Tailwind's blur and tabular-figure utilities have no effect; long animation frames on the screen and a slower fader step have no budget yet |
