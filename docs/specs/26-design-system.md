@@ -202,7 +202,7 @@ The target is the element's own border box. A control whose face is smaller than
 
 ## 9. Shape, borders and elevation
 
-- **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track `rounded-field`, segment `rounded-media`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); the panel, popovers, menus and toasts (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
+- **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track and segment both `rounded-field`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); the panel, popovers, menus and toasts (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
 - **Lines:** `--border` is decorative. `--border-strong` rings a control that also has a label or an icon. `--edge` is a control's only boundary (fields, steppers, checkboxes, switch and slider tracks) and is at least 3:1. One hairline per edge.
 - **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. The panel is docked, so it has a hairline and no shadow. A shadow is never the only boundary.
 - **Focus:** a 2 px solid ink outline at a 2 px offset, 3 px under increased contrast, inside the edge on fields. `:focus-visible` only. Removing an outline without a replacement fails lint.
@@ -269,7 +269,7 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props a
 |---|---|
 | **Button** | A pill. `primary` is the one filled ink control, `outline` the everyday button, `quiet` recedes into the chrome, `selected` is an "on" state (the 1.5 px ink edge). `shortcut` sets `aria-keyshortcuts`; the key is not printed. Loading keeps the label and adds a spinner after 300 ms. |
 | **Kbd** | A key cap: 11 px, 20 px tall, a flat `--border-strong` edge, no fill. Hidden on coarse pointers. |
-| **ToggleGroup** | The segmented bar: one of a few on a filled 32 px track, the chosen one a filled 28 px segment inside it, with ink words. With `indicator` the segment slides to the new choice. The target is still the whole box (§8), taller than the track. `ui/segment.ts` holds the look for Tabs, the account menu and the public pages' switches. |
+| **ToggleGroup** | The segmented bar: one of a few on a filled 32 px track, the chosen one a filled segment as tall as the track and flush with its edges, with ink words. With `indicator` the segment slides to the new choice. The target is still the whole box (§8), taller than the track. `ui/segment.ts` holds the look for Tabs, the account menu and the public pages' switches. |
 | **Toggle** | A pill. On is the 1.5 px ink edge; `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
 | **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="segmented"`: the segmented bar, never spanning the width, for views of one thing. |
 | **ChoiceRow, ChoiceRowGroup** | One of several, as rows; the chosen row has the ink edge and a check. `size="sm"` is the list form. |

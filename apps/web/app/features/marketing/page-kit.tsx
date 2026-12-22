@@ -269,14 +269,14 @@ export function StageTabs<T extends string>({
         data-slot="stage-tabs"
         style={{ '--n': tabs.length, '--at': at } as React.CSSProperties}
         className={cn(
-          'grid w-full max-w-xl auto-cols-fr grid-flow-col px-0.5 [--box:var(--control-size)]',
+          'grid w-full max-w-xl auto-cols-fr grid-flow-col [--box:var(--control-size)]',
           SEGMENT_TRACK,
         )}
       >
         <span
           aria-hidden
           className={cn(
-            'absolute inset-y-[calc((var(--box)-1.75rem)/2)] left-0.5 -z-10 w-[calc((100%-0.25rem)/var(--n))] translate-x-[calc(100%*var(--at))] rounded-media transition-transform duration-(--duration-slow) ease-standard',
+            'absolute inset-y-[calc((var(--box)-2rem)/2)] left-0 -z-10 w-[calc(100%/var(--n))] translate-x-[calc(100%*var(--at))] rounded-field transition-transform duration-(--duration-slow) ease-standard',
             SEGMENT,
           )}
         />

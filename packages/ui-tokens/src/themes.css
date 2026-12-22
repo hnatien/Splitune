@@ -206,8 +206,8 @@
   --elevation-dialog: 0 2px 6px oklch(0 0 0 / 0.05), 0 24px 64px oklch(0 0 0 / 0.14);
   --read-scale: 1;
 
-  --segment-track: var(--pressed);
-  --segment: var(--raised);
+  --segment-track: var(--hover);
+  --segment: var(--gray-7);
   --segment-edge: var(--segment);
   --bar-current: var(--wash);
   --loop-fill: var(--wash);

@@ -276,10 +276,10 @@ export const GroupIndicator: Story = {
     const liesOn = (mark: HTMLElement, item: HTMLElement) => {
       const a = mark.getBoundingClientRect()
       const b = item.getBoundingClientRect()
-      expect(Math.abs(a.left - (b.left + 2))).toBeLessThan(1)
-      expect(Math.abs(a.width - (b.width - 4))).toBeLessThan(1)
+      expect(Math.abs(a.left - b.left)).toBeLessThan(1)
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1)
       expect(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2))).toBeLessThan(1)
-      expect(a.height).toBe(28)
+      expect(a.height).toBe(32)
     }
     for (const frame of themeFrames(canvasElement)) {
       const group = within(frame).getByRole('group')
@@ -316,7 +316,7 @@ export const GroupIndicatorHidden: Story = {
     const mark = () => host.querySelector('[data-slot=toggle-indicator]')
     await expect(mark()).toBeNull()
     host.classList.remove('hidden')
-    await waitFor(() => expect(mark()?.getBoundingClientRect().height).toBe(28))
+    await waitFor(() => expect(mark()?.getBoundingClientRect().height).toBe(32))
   },
 }
 

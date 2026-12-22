@@ -124,7 +124,7 @@ function ToggleGroup({
           aria-hidden
           data-slot="toggle-indicator"
           className={cn(
-            'pointer-events-none absolute top-0 left-0 -z-10 rounded-media transition-[translate,width,height] duration-(--duration-base) ease-enter',
+            'pointer-events-none absolute top-0 left-0 -z-10 rounded-field transition-[translate,width,height] duration-(--duration-base) ease-enter',
             SEGMENT,
           )}
           style={{

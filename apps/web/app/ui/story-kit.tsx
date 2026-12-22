@@ -160,7 +160,7 @@ export async function expectInkEdge(element: Element, width = 1.5) {
 export async function expectSegment(item: Element, edged = false) {
   const face = getComputedStyle(item, '::before')
   await expect(face.backgroundColor, 'segment').toBe(resolve(item, 'backgroundColor', '--segment'))
-  await expect(face.height, 'segment height').toBe('28px')
+  await expect(face.height, 'segment height').toBe('32px')
   const track = getComputedStyle(item.parentElement ?? item, '::before')
   await expect(track.backgroundColor, 'track').toBe(
     resolve(item, 'backgroundColor', '--segment-track'),
