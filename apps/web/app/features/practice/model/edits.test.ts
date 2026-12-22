@@ -13,7 +13,9 @@ import {
   deleteNote,
   markCorrect,
   placeNote,
+  reopening,
   replaceAll,
+  revertEdit,
   revertOp,
   setChord,
   setNoteEnd,
@@ -180,5 +182,37 @@ describe('Replace all in this song', () => {
     expect(
       replaceAll(song, { id: 'b', label: 'F:maj', bass: undefined }, { label: 'F:maj7' }),
     ).toEqual([])
+  })
+})
+
+describe('a decision taken back', () => {
+  const unsure = {
+    ...(chords as Chords),
+    segments: segments.map((s) => (s.id === 'c0002' ? { ...s, confidence: 0.3 } : s)),
+  }
+  const confidence = (ops: unknown[]) =>
+    applyChordCorrections(unsure, ops as never).value.segments.find((s) => s.id === 'c0002')
+      ?.confidence
+
+  it('makes the chord as unsure as it was transcribed', () => {
+    const edit = reopening(setChord(F, 'D:min'), 'c0002')
+    expect(confidence([edit.op])).toBe(1)
+    expect(confidence([edit.op, edit.inverse])).toBe(1)
+    expect(confidence([edit.op, edit.inverse, edit.inverseThen])).toBe(0.3)
+  })
+
+  it('does so from Revert too, but only when nothing changed the chord before', () => {
+    const first = setChord(F, 'D:min').op
+    const second = setChord({ ...F, label: 'D:min' }, 'E:min').op
+    const revert = revertEdit('chords', unsure, [first], 0)
+    expect(confidence([first, revert?.op, revert?.opThen])).toBe(0.3)
+    expect(revertEdit('chords', unsure, [first, second], 1)?.opThen).toBeUndefined()
+  })
+
+  it('brings a deleted note back unsure', () => {
+    const base = { ...(notes as Notes), notes: [{ ...note, confidence: 0.2 }] }
+    const edit = reopening(deleteNote(note), note.id)
+    const after = applyNoteCorrections(base, [edit.op, edit.inverse, edit.inverseThen] as never)
+    expect(after.value.notes).toEqual([expect.objectContaining({ id: note.id, confidence: 0.2 })])
   })
 })

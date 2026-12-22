@@ -182,7 +182,7 @@ Nothing is set below 11 px. Tracking tightens with size. Every number that chang
 
 - A 4 px grid; gutters of 16, 24 and 32 px.
 - **App shell** (library, settings): one column under a top bar at every width, no sidebar (27 §1 says why): 64 px from 1024 px, 48 px and a bottom navigation bar below that.
-- **Practice**: top bar 52 px (48 on phones), song map, the music edge to edge with a key row, the transport (80 px; on phones a status row over two rows). Loop and Mix are large dialogs (`12` §1.1), closed by default. The one panel (the Fix page's inspector) is 340 px, docked from 1180 px, a drawer below that and a sheet of at most 60 % of the height on phones. Nothing floats on the notation except the count-in and a URL import's video.
+- **Practice**: top bar 52 px (48 on phones), song map, the music edge to edge with a key row, the transport (80 px; on phones a status row over two rows). Loop and Mix are large dialogs (`12` §1.1), closed by default. The Fix page puts its question under the music at every width (beside it on a phone on its side; `27` §3.8). Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
 - Content widths: library 1200, the Settings column 648, forms 400, reading 72ch, bare pages 480.
 - **Public pages** (`27` §3.1, `features/marketing/page-kit.tsx`): one column of 90 rem (`max-w-site`) with margins of 20 px on a phone, 32 from 640 px, 48 from 1024 px and 64 from 1280 px, shared by the 64 px bar, every band and the footer. A page is full-width bands with 96 / 128 / 160 px of air above and below (phone / 640 / 1024), alternating the page's two greys (on the other ground, `.ground-alt`, a card is the page's own grey in Light and the stage's black in Dark, so it stays a step away from what it stands on) and closing on black. A band opens with one head: a heading, at most one paragraph and at most one action. Four containers: the cell (under a hairline), the card (the other grey, 28 px radius), the plate (§4.8) and the sheet (the app's UI on a plate). A questions column is 704 px.
@@ -238,7 +238,7 @@ The practice screen (`27` §3.7.1) moves only to say what changed, each move onc
 | Play ⇄ Pause | the transport's state | the mark morphs between the triangle and the two bars |
 | The view switch | which paper is shown | the one segment slides to the new choice (`ToggleGroup indicator`); the paper switched to fades in. The paper the screen opens on does not fade |
 | A loop is made | the loop exists | a wash of ink drains out of the loop capsule; the capsule itself is never faded, moved or resized, so it is a control from its first frame |
-| The Fix inspector | the panel docked | slides 24 px and fades in |
+| The Fix page's question | the next spot comes | rises 4 px and fades in |
 | Loop and Mix | nothing: a tool is opened again and again while playing | they appear and leave at once |
 | Quiet mode | the player is playing, not operating | the top bar, the deck's helpers and the paper's rare controls fade out slowly and return fast. They leave entirely, as a video's controls do: a dimmed label would fall under 4.5:1 |
 | The play deck | the screen arrived | rises 16 px and fades in once, on the loading screen; the real deck then stands in the same place without moving |
@@ -281,7 +281,8 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props a
 
 | Component | Rule |
 |---|---|
-| **Panel** | The one docked panel (the Fix page's inspector): `--panel`, a hairline towards the content, no shadow. In a Drawer it is the same content as a sheet. |
+| **Fix panel** (`features/practice/fix-panel.tsx`) | The question under the music (`27` §3.8): `--panel`, no shadow, its top edge the progress line. In reading order: the count and the last decision, the question, Hear it, the answers, the foot. One filled control: Hear it until the spot was heard, then the main button. |
+| **AnswerTile** (`features/practice/fix-answers.tsx`) | One answer of several, a native radio in a tile: its name, one line on where it comes from, a chord shape where there is one, and its digit as a key cap (the check takes its place once chosen). `--edge` at rest, the 1.5 px ink edge and a check when chosen (§4.5), never a fill. Names wrap, never truncate. In a row from 641 px, two across on phones. |
 | **Tool dialog** (`features/practice/tool-dialog.tsx`; Loop and Mix) | A large modal `Dialog`, `min(72rem, 100vw − 3rem)` × `min(46rem, 100dvh − 3rem)`, the whole screen on a phone. Head: the title over a summary in words of what is set; body: columns divided by one hairline, sections by hairlines, no cards and no tabs; foot: Play (the one filled control) with the place in the song, and Done (outline); no ×. Keys and the pedal keep working inside it (`data-practice-keys`). No layer opens from it. The Loop dialog's **bar map** is a grid of bar cells (number and chords) with the loop's wash and edge, the first bar tapped dashed and the bar playing underlined, as on the music. |
 | **ListGroup, ListRow** | A quiet group head over hairline rows. A row is media, a title, one meta line and an aside (a Status, one action, a ⋯ menu). The row's link stretches to the whole row. The current row has a 2 px ink edge on its leading side. |
 | **Status** | A glyph and words; each state has its own glyph shape. Hue only for ready and failed. |

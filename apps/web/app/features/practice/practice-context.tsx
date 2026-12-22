@@ -21,6 +21,7 @@ import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
 import { meQuery } from '@/lib/session'
 import { track, trackCorrection } from '@/lib/track'
+import { uuidv7 } from '@/lib/uuid'
 import { toast } from '@/ui/toast'
 import { localFile } from '../import/local-files'
 import { presetName } from './mix-copy'
@@ -47,7 +48,7 @@ import {
   useSongAnalysis,
 } from './model/data'
 import type { Edit } from './model/edits'
-import { listenMix } from './model/fix-listen'
+import { soundMix } from './model/fix-listen'
 import { clearReturn, readReturn } from './model/fix-return'
 import { type PracticeGrid, practiceGrid } from './model/grid'
 import {
@@ -91,7 +92,7 @@ import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
 import { buildViewModel, type Confirmed, type ViewModel } from './model/view-model'
 import { waveformSummary } from './model/waveform-summary'
-import { INITIAL_UI, leaveFix, showHud, usePracticeUi } from './practice-store'
+import { INITIAL_UI, showHud, usePracticeUi } from './practice-store'
 
 // PracticeProvider (12 §2): the player machine, the audio adapter, the effective music from the
 // Worker and everything that persists (resume state, clips, passes, corrections). Components read
@@ -120,6 +121,8 @@ export interface PracticeValue {
   send: ReturnType<typeof useActorRef<typeof playerMachine>>['send']
   music: MusicOutput | undefined
   musicState: MusicState
+  /** `music` has every edit made so far in it (the Worker has answered the latest request). */
+  musicCurrent: boolean
   grid: PracticeGrid | undefined
   view: ViewModel | undefined
   layers: Layers
@@ -171,14 +174,11 @@ export interface PracticeValue {
   stepBar: (direction: 1 | -1) => void
   setSpeed: (pct: number) => void
   markPass: (outcome: 'clean' | 'not_yet') => void
-  /** Applies an edit at once and says so with Undo; `detail` names what changed ("bar 31,
-   * string 3 → fret 2"). */
-  edit: (edit: Edit, detail?: string) => void
-  /** Several edits as one change (Replace all in this song): one toast, one Undo for all. */
-  editAll: (edits: Edit[], detail?: string) => void
+  /** Applies edits at once, as one step of Undo, and gives that step's group (null when none could
+   * be applied). The Fix page says what was done (fix-session.ts). */
+  edit: (edits: Edit[]) => string | null
   undo: () => void
   redo: () => void
-  hearBar: (bar: number) => void
   /** Vocals: to the next or previous phrase (a phrase loop moves with it). */
   stepPhrase: (direction: 1 | -1) => void
   /** Vocals: loop a phrase's bars, or stop looping it. */
@@ -196,7 +196,7 @@ export function usePractice(): PracticeValue {
   return value
 }
 
-const BUSY: PlayerState[] = ['countIn', 'playing', 'loopRest', 'assess', 'audition']
+const BUSY: PlayerState[] = ['countIn', 'playing', 'loopRest', 'assess']
 /** How long a switch of part waits for the next part's music before it shows the part anyway,
  * and then for the tab view to have drawn it. */
 const PART_WAIT_MS = 600
@@ -273,7 +273,7 @@ interface ProviderProps {
   guest?: boolean
   /** The API by default; stories pass generated audio. */
   fetchAudio?: FetchAudio
-  /** The Fix page (27 §3.8): the screen is the inspector's, nothing of it is a practice session
+  /** The Fix page (27 §3.8): it plays spots, not the song, so nothing of it is a practice session
    * (no session, no resume state written) and `part` is the part being fixed. */
   fix?: { part?: InstrumentName | undefined } | undefined
   children: React.ReactNode
@@ -344,8 +344,6 @@ export function PracticeSession({
     usePracticeUi.setState({
       ...INITIAL_UI,
       tool,
-      fixing: fixPage,
-      inspectorOpen: fixPage,
       progressOpen: !fixPage && asked === 'progress',
       displayOpen: !fixPage && asked === 'display',
       ...(left ? { view: left.view, forceTab: left.forceTab } : {}),
@@ -662,21 +660,16 @@ export function PracticeSession({
     // Not saved: the next visit sends it again.
     if (waveform) void client.songs.update({ id: songId, waveform }).catch(() => undefined)
   }, [mapLane, guest, songId])
-  // "Hear this bar" plays the original mix (27 §3.7.4) and Fix mode what its dock's "Listen to"
-  // says; then the learner's mix comes back.
-  const fixing = usePracticeUi((s) => s.fixing)
-  const fixListen = usePracticeUi((s) => s.fixListen)
+  // The Fix page plays the recording as its question needs it (model/fix-listen.ts), never the
+  // learner's mix.
+  const fixing = fix !== undefined
+  const fixSound = usePracticeUi((s) => s.fixSound)
   const heard = useMemo(
-    () =>
-      state === 'audition'
-        ? presetMix(channels, 'original')
-        : fixing
-          ? listenMix(channels, fixListen)
-          : mix,
-    [state, channels, fixing, fixListen, mix],
+    () => (fixing ? soundMix(channels, fixSound) : mix),
+    [channels, fixing, fixSound, mix],
   )
-  // Before the stems exist the one lane is the song: only "Tab synth" silences it.
-  const songMuted = fixing && state !== 'audition' && fixListen === 'synth'
+  // Before the stems exist the one lane is the song itself.
+  const songMuted = fixing && fixSound === 'silent'
   useEffect(() => {
     const states = channels.map((c) => heard[c.stemId] ?? { gain_db: 0, muted: false, solo: false })
     // The limiter rule (12 §7): the loudest audible stem plays at unity, the balance kept.
@@ -903,9 +896,8 @@ export function PracticeSession({
       options,
     }
     const next = remembered.current[to] ?? partSaved(data.song.data?.player_state ?? {}, to, false)
-    // Fix mode's spots and the pass question belong to the part being left.
-    if (ui.fixing || ui.editor) leaveFix()
     usePracticeUi.setState({
+      editor: null,
       view: next.view === 'chords_only' ? 'chords' : null,
       forceTab: next.view === 'tab',
       selection: INITIAL_UI.selection,
@@ -1054,7 +1046,7 @@ export function PracticeSession({
     )
     if (!handBack && plan.view === 'tab') usePracticeUi.setState({ forceTab: true })
     else if (!handBack && plan.view === 'chords') usePracticeUi.setState({ view: 'chords' })
-    // The Fix page's loop is the selected spot's (fix-mode.tsx); Practice comes back as left.
+    // The Fix page's loop is the spot's (fix-player.ts); Practice comes back as left.
     if (fix) return
     if (left) {
       const leftClip = left.clipId ? clips.find((c) => c.id === left.clipId) : undefined
@@ -1140,9 +1132,8 @@ export function PracticeSession({
             type: event.type === 'loopWrap' ? 'ENGINE.LOOP_WRAP' : 'ENGINE.STOP_REACHED',
           })
           const snapshot = actor.getSnapshot()
-          // Fix mode loops the selected bars to listen, not to be rated.
-          const fixingNow = usePracticeUi.getState().fixing
-          if (snapshot.value !== 'audition' && snapshot.context.loop && !fixingNow) {
+          // The Fix page loops the spot to listen, not to be rated.
+          if (snapshot.context.loop && !fixing) {
             usePracticeUi.setState({ promptPass: snapshot.context.pass })
           }
           return
@@ -1174,7 +1165,7 @@ export function PracticeSession({
           return
       }
     })
-  }, [audio, actor])
+  }, [audio, actor, fixing])
 
   const setMix = (next: Mix) => setSavedMix(next)
   const applyPreset = (preset: MixPreset) => {
@@ -1226,65 +1217,30 @@ export function PracticeSession({
   const artefactFor = (kind: Edit['kind']) =>
     kind === 'chords' ? data.entry.chords : kind === 'notes' ? data.entry.notes : data.entry.beats
 
-  const apply = (change: Edit): boolean => {
-    const target = artefactFor(change.kind)
+  const apply = ({ kind, ...change }: Edit, group: string): boolean => {
+    const target = artefactFor(kind)
     if (!target) return false
-    applyCorrection(target.id, change.op, change.inverse)
+    applyCorrection(target.id, change, group)
     const doc =
-      change.kind === 'chords'
-        ? data.chords.data
-        : change.kind === 'notes'
-          ? data.notes.data
-          : data.beats.data
+      kind === 'chords' ? data.chords.data : kind === 'notes' ? data.notes.data : data.beats.data
     const model = doc?.models[0]
-    trackCorrection(change.kind, change.op.op, model)
+    trackCorrection(kind, change.op.op, model)
     return true
   }
 
-  // Optimistic (26 §13): the edit shows at once, the toast names it and undoes it. With no
-  // connection it says the edit waits on this device (27 §4).
-  const saved = (detail: string | undefined, undo: number) => {
-    const waiting = useCorrections.getState().offline || navigator.onLine === false
-    toast.add({
-      title: waiting
-        ? detail
-          ? m['fix.saved_device_detail']({ detail })
-          : m['fix.saved_device']()
-        : detail
-          ? m['fix.saved_detail']({ detail })
-          : m['editor.saved'](),
-      actionProps: {
-        children: m['editor.undo'](),
-        onClick: () => {
-          for (let i = 0; i < undo; i++) undoCorrection()
-        },
-      },
-    })
+  // Optimistic (26 §13): the edit shows at once.
+  const edit = (changes: Edit[]) => {
+    const group = uuidv7()
+    return changes.filter((change) => apply(change, group)).length > 0 ? group : null
   }
 
-  const edit = (change: Edit, detail?: string) => {
-    if (!apply(change)) return
-    if (change.inverse === null) toast.add({ title: m['editor.reported']() })
-    else saved(detail, 1)
-  }
-
-  const editAll = (changes: Edit[], detail?: string) => {
-    const applied = changes.filter((change) => apply(change)).length
-    if (applied > 0) saved(detail, applied)
-  }
-
-  // Refused ops roll back with a notice (26 §13).
+  // Refused ops roll back with a notice (26 §13); on the Fix page it is in the page itself.
   const rejected = useCorrections((s) => s.rejected)
   useEffect(() => {
-    if (rejected === 0) return
+    if (rejected === 0 || fixing) return
     toast.add({ title: m['editor.rejected'](), type: 'error' })
     dismissRejected()
-  }, [rejected])
-
-  const hearBar = (bar: number) => {
-    if (!grid) return
-    actor.send({ type: 'AUDITION', start: grid.barStart(bar), end: grid.barEnd(bar) })
-  }
+  }, [rejected, fixing])
 
   const value: PracticeValue = {
     songId,
@@ -1300,6 +1256,7 @@ export function PracticeSession({
     send: actor.send,
     music,
     musicState,
+    musicCurrent: musicKey !== '' && musicState.key === musicKey,
     grid,
     view,
     layers,
@@ -1358,14 +1315,12 @@ export function PracticeSession({
     setSpeed,
     markPass,
     edit,
-    editAll,
     undo: () => {
       if (undoCorrection()) showHud(m['editor.undone']())
     },
     redo: () => {
       if (redoCorrection()) showHud(m['editor.redone']())
     },
-    hearBar,
     stepPhrase: transport.stepPhrase,
     loopPhrase: transport.loopPhrase,
     cueNote: transport.cueNote,

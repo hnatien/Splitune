@@ -366,7 +366,7 @@ export const FIX_NOTES_MANY = partNotes(
 
 // Bar 4 is a run of sixteenths high on the neck with double stops: 22 notes in 16 columns, too
 // many for any row of a 375 px phone at the smallest digits (26 §6.3). One of them is unsure, so
-// Fix mode opens on it. The other bars hold four quarter notes.
+// the Fix page opens on it. The other bars hold four quarter notes.
 export const CROWDED_BAR = partNotes(
   'guitar',
   Array.from({ length: 8 }, (_, bar) => bar).flatMap((bar): Part[] =>

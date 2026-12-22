@@ -42,8 +42,8 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], ...remote(firefoxEndpoint) } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], ...remote(webkitEndpoint) } },
-    // The practice screen's primary place, a tablet on a music stand in landscape (12 §1): touch
-    // turns the editor into a sheet. Phone layouts are the stories' and the visual baselines'.
+    // The practice screen's primary place, a tablet on a music stand in landscape (12 §1), so its
+    // spots are fixed by touch. Phone layouts are the stories' and the visual baselines'.
     {
       name: 'tablet-safari',
       testMatch: 'practice.spec.ts',

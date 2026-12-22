@@ -28,15 +28,10 @@ import {
 
 const PEDAL_KEYS = new Set(['PageUp', 'PageDown'])
 
-export type PedalMoment = 'pass' | 'fix' | 'play'
+export type PedalMoment = 'pass' | 'play'
 
-/** What the two pedal sides do now (27 §3.7.6). */
-export function pedalMoment(input: {
-  promptPass: number
-  loop: boolean
-  fixing: boolean
-}): PedalMoment {
-  if (input.fixing) return 'fix'
+/** What the two pedal sides do now (27 §3.7.6); the Fix page's are in fix-keys.ts. */
+export function pedalMoment(input: { promptPass: number; loop: boolean }): PedalMoment {
   return input.loop && input.promptPass > 0 ? 'pass' : 'play'
 }
 
@@ -61,8 +56,8 @@ export function useInputMapper({
         return
       }
       if (ignoredTarget(event)) return
-      // Esc backs out of a loop being chosen on the music. (Fix mode's own Esc is in
-      // fix-mode.tsx; the tool dialogs take theirs first, tool-dialog.tsx.)
+      // Esc backs out of a loop being chosen on the music. (The tool dialogs take theirs first,
+      // tool-dialog.tsx.)
       if (event.key === 'Escape' && !event.defaultPrevented) {
         if (usePracticeUi.getState().selection.kind === 'armed') {
           event.preventDefault()
@@ -98,7 +93,7 @@ export function useInputMapper({
             : m['practice.hud_pedal']()
       pressedWith(pedal ? side : m['practice.hud_key']({ key: keyLabel(keyOf(event)) }), () => {
         if (result.kind === 'loop-bars') {
-          if (!usePracticeUi.getState().fixing) loopBars(practice, result.bars)
+          loopBars(practice, result.bars)
         } else if (result.kind === 'speed') practice.setSpeed(result.pct)
         else run(result.action, result.fine)
       })
@@ -122,7 +117,7 @@ export function useInputMapper({
       showHud(m['nav.loop_bars']({ start: String(start + 1), end: String(end + 1) }))
     }
 
-    // J, K and E (12 §8) enter Fix mode on every layout: on the next or previous unsure spot, or
+    // J, K and E (12 §8) open the Fix page on every layout: on the next or previous unsure spot, or
     // on the bar that is playing.
     const stepUnsure = (action: 'nextUnsure' | 'previousUnsure' | 'fixBar') => {
       const { grid } = practice
@@ -137,22 +132,6 @@ export function useInputMapper({
 
     const run = (action: Action, fine: boolean) => {
       const { player, state } = practice
-      // Fix mode loops bars to listen to, not to practise: nothing is rated, the learner's mix
-      // isn't what is playing and the loop and the panel are the mode's own (27 §3.7.4).
-      const fixing = usePracticeUi.getState().fixing
-      if (
-        fixing &&
-        (action === 'clean' ||
-          action === 'notYet' ||
-          action === 'mutePart' ||
-          action === 'tools' ||
-          action === 'toggleLoop' ||
-          action === 'loopBack' ||
-          action === 'loopForward')
-      )
-        return
-      // Outside Fix (and the bar editor) there is no spot to accept.
-      if (action === 'acceptFix' && !fixing && usePracticeUi.getState().editor === null) return
       switch (action) {
         case 'pedalRight':
         case 'pedalLeft': {
@@ -160,10 +139,8 @@ export function useInputMapper({
           const moment = pedalMoment({
             promptPass: usePracticeUi.getState().promptPass,
             loop: player.loop !== null,
-            fixing,
           })
           if (moment === 'pass') practice.markPass(right ? 'clean' : 'not_yet')
-          else if (moment === 'fix') stepUnsure(right ? 'nextUnsure' : 'previousUnsure')
           else run(right ? 'playPause' : 'restart', false)
           return
         }
@@ -263,13 +240,9 @@ export function useInputMapper({
         case 'fixBar':
           stepUnsure(action)
           return
-        case 'acceptFix': {
-          // The spot's own primary control does it, so the key and the button are one path.
-          const primary = document.querySelector<HTMLElement>('[data-fix-primary]')
-          if (primary) primary.click()
-          else showHud(m['practice.hud_no_fix']())
+        // Practice has no spot to settle: Y is the Fix page's (fix-keys.ts).
+        case 'acceptFix':
           return
-        }
         case 'previousPhrase':
         case 'nextPhrase':
           practice.stepPhrase(action === 'nextPhrase' ? 1 : -1)

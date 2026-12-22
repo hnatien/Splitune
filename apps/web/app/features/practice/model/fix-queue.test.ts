@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildQueue, spotFor, stepSpot } from './fix-queue'
+import { buildQueue, spotAfter, spotFor, stepSpot } from './fix-queue'
 import type { ChordModel, NoteModel, ViewModel } from './view-model'
 
 // Four beats to a bar, two seconds a bar.
@@ -175,5 +175,25 @@ describe('fix queue', () => {
     expect(spotFor(queue, { bar: 4 })?.id).toBe('chord:c')
     expect(spotFor(queue, { bar: 0 })).toBeUndefined()
     expect(spotFor(queue, { bar: 2, noteId: 'sure-note' })).toBeUndefined()
+  })
+})
+
+describe('spotAfter', () => {
+  const queue = queueOf(
+    [chord('a', 0, 0.1), chord('b', 1, 0.2), chord('c', 2, 0.3)].map((c) => c),
+    [],
+  )
+  const [first, second, third] = queue
+
+  it('is the next one, and from the start again after the last', () => {
+    expect(spotAfter(queue, first?.id, new Set())).toBe(second)
+    expect(spotAfter(queue, third?.id, new Set())).toBe(first)
+    expect(spotAfter(queue, undefined, new Set())).toBe(first)
+  })
+
+  it('passes over the settled and the skipped, and ends when nothing is left', () => {
+    expect(spotAfter(queue, first?.id, new Set([second?.id ?? '']))).toBe(third)
+    expect(spotAfter(queue, first?.id, new Set(queue.map((s) => s.id)))).toBeUndefined()
+    expect(spotAfter(queue.slice(0, 1), first?.id, new Set())).toBeUndefined()
   })
 })

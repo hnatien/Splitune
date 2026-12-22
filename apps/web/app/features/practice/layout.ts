@@ -31,17 +31,7 @@ export function useTransportStacked(layout: PracticeLayout) {
   return isPhone(layout) || !wide
 }
 
-/** From 1024 px the Fix page's inspector stands beside the music, which narrows for it (27 §3.8);
- * below that it is a sheet above the transport. Practice's tool drawer never docks (12 §1.1). */
+/** From 1024 px a panel has room beside the music. */
 export function usePanelDocked() {
   return useMediaQuery('(min-width: 1024px)', true)
 }
-
-/** The panel as a sheet, and the room the stage gives up for it so the bar being played or fixed
- * stays in view above it; the sheet and the stage read the same value. 45 % rather than the brief's
- * half: on an 812 px phone half left 181 px of music for a 186 px bar (brief §7 keeps the bar in
- * view). Fix's inspector is its one user (inspector.tsx). */
-export const PANEL_SHEET = {
-  sheet: 'bottom-(--transport-height)! [--bleed:0px] [--drawer-height:min(45dvh,26rem)]',
-  stage: 'pb-[min(45dvh,26rem)]',
-} as const

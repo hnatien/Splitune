@@ -55,7 +55,7 @@ import {
 
 // The practice screen (27 §3.7) on the contracts' 8-bar Am–F–C–G fixture: the desktop regions at
 // 1200 px (the story runner's default) and at 1440 / 1180 / below 1180 / below 1024 (Main.dc.html),
-// the inspector's tabs, the progressive states as artefacts land (§3.7.3), failures, follow modes,
+// the tool dialogs, the progressive states as artefacts land (§3.7.3), failures, follow modes,
 // playhead styles, reduced motion, the keymap, the chords-only fallback, Light and Stage, the
 // tablet and phone arrangements and every instrument's views. Audio is a generated tone; nothing
 // reaches the network.
@@ -211,25 +211,24 @@ const isFilled = (control: HTMLElement, quiet: HTMLElement) =>
 const shownSpeed = (readout: HTMLElement) =>
   readout.querySelector('[aria-hidden] > span') as HTMLElement
 
-/** The Fix page's inspector: beside the music, or a sheet that never covers the transport
- * (27 §3.8, WCAG 2.4.11). */
-const fixFrame = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement)
-  const doc = canvasElement.ownerDocument
-  const frame = await waitFor(
+/** The Fix page's question, under the music and never over it (27 §3.8, WCAG 2.4.11). */
+const fixPage = async (canvasElement: HTMLElement) => {
+  const panel = await waitFor(
     () => {
-      const found = doc.querySelector<HTMLElement>('[data-slot=inspector]')
-      if (!found) throw new Error('no panel yet')
+      const found = canvasElement.querySelector<HTMLElement>('[data-slot=fix-panel]')
+      if (!found) throw new Error('no question yet')
       return found
     },
     { timeout: 10_000 },
   )
-  // The docked panel and the sheet arrive through a short slide and fade.
-  await waitFor(() => expect(frame).toBeVisible())
-  await waitFor(() => expect(frame).toHaveAttribute('data-mode', 'fix'))
-  const bottom = canvas.getByRole('toolbar', { name: 'Playback' }).getBoundingClientRect().top
-  await waitFor(() => expect(frame.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom + 1))
-  return frame
+  await waitFor(() => expect(panel).toBeVisible())
+  const music = panel.previousElementSibling as HTMLElement
+  await waitFor(() =>
+    expect(music.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().top + 1,
+    ),
+  )
+  return within(panel)
 }
 
 /** The Loop or Mix dialog (12 §1.1): a layer of its own, found in the document, once its body is
@@ -1260,7 +1259,7 @@ export const TabWithoutChordsPhone: Story = {
   },
 }
 
-/** On the Chords view, tap a chord in the strip: the Fix page opens on its bar (12 §4). */
+/** On the Chords view, tap a chord in the strip: the Fix page asks about it (12 §4). */
 export const Editor: Story = {
   render: screen(ALL),
   play: async ({ canvasElement }) => {
@@ -1269,7 +1268,8 @@ export const Editor: Story = {
     await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
     const chips = await canvas.findByRole('list', { name: 'Chords' }, { timeout: 10_000 })
     await userEvent.click(within(chips).getAllByRole('button')[0] as HTMLElement)
-    await fixFrame(canvasElement)
+    const panel = await fixPage(canvasElement)
+    await appears(await panel.findByRole('heading', { name: m['fix.q_change_chord']() }))
   },
 }
 
@@ -1283,7 +1283,8 @@ export const EditorTablet: Story = {
     await userEvent.click(within(view).getByRole('button', { name: 'Chords' }))
     const strip = await canvas.findByRole('list', { name: 'Chords' }, { timeout: 10_000 })
     await userEvent.click(await within(strip).findByRole('button', { name: /^G/ }))
-    await fixFrame(canvasElement)
+    const panel = await fixPage(canvasElement)
+    await appears(await panel.findByText(/We wrote G in/))
   },
 }
 
@@ -1389,7 +1390,7 @@ const pianoChart = async (canvasElement: HTMLElement) => {
  * D#), four bars to a line, each chord once where it changes; the strip's keyboard voicing. */
 export const Piano: Story = {
   render: screen(PIANO_KINDS, PIANO),
-  // The strip's keyboards show once it's wide enough (beside the docked inspector).
+  // The strip's keyboards show once it's wide enough.
   globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const { canvas, chart, element } = await pianoChart(canvasElement)
@@ -2067,13 +2068,13 @@ const shortcutsList: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const dialog = await body.findByRole('dialog', undefined, { timeout: 10_000 })
   await waitFor(() => expect(dialog).toBeVisible())
   const rows = dialog.querySelectorAll('[data-slot=shortcut-row]')
-  // Every action in the key map, the loop and speed digits, the 1 % steps, and the palette, list
-  // and undo.
-  await expect(rows.length).toBe(ACTIONS.length + 6)
+  // Practice's keys: Y and Delete are the Fix page's (its list is in fix.stories.tsx), and the
+  // three for a sung part show with one. The digits and the 1 % steps add 3 rows, the app 5.
+  await expect(rows.length).toBe(ACTIONS.length - 1 - 3 + 3 + 5)
   for (const row of rows) await expect(row.querySelector('kbd')).not.toBeNull()
   await expect(within(dialog).queryByRole('button', { name: /^Learn this pedal/ })).toBeNull()
   await expect(within(dialog).getByRole('link', { name: 'Set up a pedal' })).toBeVisible()
-  for (const key of ['1', '2', '4', '8', 'X', 'V', 'U', 'Y', 'I', 'R']) {
+  for (const key of ['1', '2', '4', '8', 'X', 'V', 'U', 'J', 'I', 'R']) {
     await expect(within(dialog).getAllByText(key, { selector: 'kbd' }).length).toBeGreaterThan(0)
   }
 }
@@ -2161,7 +2162,7 @@ export const DisplayPopoverPhone: Story = {
   },
 }
 
-/** The editor's old address (27 §3.8) opens practice in Fix mode: notation and the inspector. */
+/** The editor's old address (27 §3.8) is Practice's own route's to send on; the page itself just shows the tab. */
 export const Edit: Story = {
   render: () => (
     <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL)}>
@@ -2937,15 +2938,16 @@ export const InspectorProgress: Story = {
   },
 }
 
-/** E opens the Fix page on the bar playing; its queue counts the unsure spots (the Fix page's
- * stories are in fix.stories.tsx). */
-export const InspectorFix: Story = {
+/** E opens the Fix page on the bar playing, and it counts the unsure spots (its own stories are
+ * in fix.stories.tsx). */
+export const FixFromHere: Story = {
   render: screen(ALL),
   play: async ({ canvasElement }) => {
     await playable(canvasElement)
     ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
     await userEvent.keyboard('e')
-    const panel = within(await fixFrame(canvasElement))
+    const panel = await fixPage(canvasElement)
+    await appears(await panel.findByRole('heading', { name: "What's wrong in bar 1?" }))
     await waitFor(() =>
       expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '1'),
     )

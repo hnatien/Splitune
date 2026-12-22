@@ -166,8 +166,6 @@ function TabView({
   const motion = useNotationMotion()
   const loopLabel = useLoopLabel()
   const selection = usePracticeUi((s) => s.selection)
-  // Fix mode washes the selected bars without the loop's badge.
-  const fixing = usePracticeUi((s) => s.fixing)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const read = useScoreTheme(host)
   const pane = useSize(host)
@@ -204,56 +202,17 @@ function TabView({
   }, [grid, view])
 
   // The bar being fixed stays in view: when it is chosen, and again when the score is drawn anew
-  // or its pane changes size (the touch editor sheet takes its room from the stage). "Drawn anew"
+  // or its pane changes size. "Drawn anew"
   // is when the bar buttons are over the new score, not when alphaTab finishes: the buttons are
   // what is measured, and a reveal that came before them found none and was never asked again.
   const editingBar = usePracticeUi((s) => s.editor?.bar)
   const [placed, setPlaced] = useState(0)
-  // Entering Fix narrows the stage, so alphaTab lays the score out anew and the old scroll offset
-  // points at other bars until it has. The score is held back meanwhile and fades in once the bar
-  // is revealed, rather than showing the wrong bars and cutting (motion review, Fix entry).
-  // Derived in render, so the commit that enters Fix already holds the score back.
-  const [settledFor, setSettledFor] = useState(interaction)
-  const [shownFor, setShownFor] = useState(interaction)
-  if (shownFor !== interaction) {
-    setShownFor(interaction)
-    if (interaction !== 'notes') setSettledFor(interaction)
-  }
-  const settling = settledFor !== interaction
-  // Never held back for long: a score that does not redraw is shown within a second.
-  useEffect(() => {
-    if (!settling) return
-    const done = window.setTimeout(() => setSettledFor(interaction), 1000)
-    return () => window.clearTimeout(done)
-  }, [settling, interaction])
   // Before paint, and only once the score is drawn for the pane it is in.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `placed`, the pane's size and the selected note say when what to show may have moved
   useLayoutEffect(() => {
     if (!host || !idle || editingBar === undefined) return
-    if (!settling) {
-      revealBar(host, editingBar, motion.smoothScroll)
-      return
-    }
-    // A redraw the new pane starts is only known an effect later: wait two frames, and show the
-    // score only if none began (one that did re-runs this when it is drawn).
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        revealBar(host, editingBar, false)
-        setSettledFor(interaction)
-      })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [
-    host,
-    idle,
-    editingBar,
-    selectedNoteId,
-    placed,
-    pane.width,
-    pane.height,
-    motion.smoothScroll,
-    settling,
-  ])
+    revealBar(host, editingBar, motion.smoothScroll)
+  }, [host, idle, editingBar, selectedNoteId, placed, pane.width, pane.height, motion.smoothScroll])
 
   // Re-render timing after an edit or a capo/level change (12 §10: ≤150 / ≤300 ms).
   const onRendered = (renderMs: number) => {
@@ -305,12 +264,7 @@ function TabView({
       data-slot="notation"
       data-columns={columns}
       data-bars-per-row={bars}
-      data-settling={settling || undefined}
-      className={cn(
-        // Hidden at once, faded in only: the old layout never shows on the way out.
-        'relative flex min-h-0 flex-1 flex-col not-data-settling:*:motion-safe:transition-opacity not-data-settling:*:motion-safe:duration-(--duration-fast) data-settling:*:opacity-0 data-settling:*:transition-none',
-        className,
-      )}
+      className={cn('relative flex min-h-0 flex-1 flex-col', className)}
     >
       <Suspense fallback={<div className="min-h-0 flex-1 bg-paper" aria-busy="true" />}>
         <AlphaTabView
@@ -328,7 +282,7 @@ function TabView({
           playhead={motion.playhead}
           stepped={motion.stepped}
           shakyBars={view.unsureBars}
-          loopLabel={fixing ? undefined : loopLabel}
+          loopLabel={interaction === 'notes' ? undefined : loopLabel}
           clock={{ position: () => audio.position(), playing: () => audio.playing() }}
           media={{ duration: () => audio.duration }}
           showUncertainty={showUncertainty}
@@ -382,8 +336,8 @@ function useSize(element: HTMLElement | null): { width: number; height: number }
   return size
 }
 
-/** Scrolls the score, and only the score, by the least that brings `bar` whole into its view (or,
- * when the bar is wider than the view, its selected note). */
+/** Scrolls the score, and only the score, so that `bar` stands in the middle of its height and whole
+ * in its width (or, when the bar is wider than the view, its selected note). */
 function revealBar(host: HTMLElement, bar: number, smooth: boolean) {
   const scroller = host.querySelector<HTMLElement>('[data-slot=alphatab-view]')
   const target = scroller?.querySelector<HTMLElement>(`[data-slot=bar-target][data-bar="${bar}"]`)
@@ -398,7 +352,8 @@ function revealBar(host: HTMLElement, bar: number, smooth: boolean) {
   const box = note?.getBoundingClientRect() ?? span
   const least = (start: number, end: number, from: number, to: number) =>
     start < from ? start - from : end > to ? Math.min(end - to, start - from) : 0
-  const top = least(box.top, box.bottom, view.top, view.bottom)
+  // The middle row is the one asked about, with the music around it on both sides (27 §3.8).
+  const top = (box.top + box.bottom - view.top - view.bottom) / 2
   // A note out of sight is set a third of the way in, as the playhead is, so the notes that lead
   // to it show too; one already in sight stays where it is.
   const inSight = note && box.left >= view.left && box.right <= view.right
@@ -407,8 +362,14 @@ function revealBar(host: HTMLElement, bar: number, smooth: boolean) {
       ? 0
       : box.left - view.left - view.width / 3
     : least(box.left, box.right, view.left, view.right)
-  if (top !== 0 || left !== 0)
+  // As a place, not a distance: asked for again while a slide is under way, it ends where it would.
+  const to = scroller.scrollTop + top
+  if (Math.round(to) !== Math.round(scroller.scrollTop) || left !== 0)
     // A note is brought into view at once: a slide would still be under way when the view checks
     // that the playing bar is in sight, and it would turn back to the bar's start.
-    scroller.scrollBy({ top, left, behavior: smooth && !note ? 'smooth' : 'auto' })
+    scroller.scrollTo({
+      top: to,
+      left: scroller.scrollLeft + left,
+      behavior: smooth && !note ? 'smooth' : 'auto',
+    })
 }

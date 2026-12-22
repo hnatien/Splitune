@@ -17,12 +17,6 @@ export interface SynthClock {
   read(): Omit<ClockReading, 'time'>
 }
 
-/** A context to play a one-off on ("Hear the tab"), at the master volume as a linear gain. */
-export interface OnceClock {
-  context(): BaseAudioContext | null
-  volume(): number
-}
-
 const TICK_MS = (LOOKAHEAD * 1000) / 5
 const LEVEL = { pluck: 0.22, pad: 0.1 }
 const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
@@ -104,37 +98,4 @@ export class FixSynth {
     this.#bus?.tone.disconnect()
     this.#bus = null
   }
-}
-
-const MAX_SECONDS = 12
-
-/**
- * "Hear the tab" (27 §3.7.4): a bar's notes once, at `rate`, on their own. Uses the engine's
- * context when there is one, else a short-lived one made in this gesture.
- */
-export async function playOnce(
-  events: readonly SynthEvent[],
-  from: number,
-  rate: number,
-  clock: OnceClock,
-): Promise<void> {
-  if (events.length === 0 || typeof AudioContext === 'undefined') return
-  const shared = clock.context()
-  const context = shared ?? new AudioContext({ latencyHint: 'interactive' })
-  if (context instanceof AudioContext) await context.resume().catch(() => undefined)
-  const gain = context.createGain()
-  gain.gain.value = clock.volume()
-  gain.connect(context.destination)
-  const start = context.currentTime + 0.05
-  let end = start
-  for (const event of events) {
-    const when = start + (event.t - from) / rate
-    if (when - start > MAX_SECONDS || when < start) continue
-    const duration = event.duration / rate
-    sound(context, gain, { event, when, duration })
-    end = Math.max(end, when + Math.min(4, duration) + 0.05)
-  }
-  await new Promise((resolve) => setTimeout(resolve, (end - context.currentTime) * 1000 + 50))
-  gain.disconnect()
-  if (!shared && context instanceof AudioContext) await context.close()
 }

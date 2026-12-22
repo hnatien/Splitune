@@ -369,11 +369,11 @@ Don't:
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.
 - Don't badge, highlight or lift one plan card over the others, pre-select the yearly period or show a discount badge.
 - (+6 more)
-Components (25): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Practice Top Bar, Transport and Practice Controls, Practice Panel, Fix Mode, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Billing (Settings), Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
+Components (24): Buttons, Toggles and Tabs, Status and Chips, Navigation, Key Caps, Practice Top Bar, Transport and Practice Controls, Fix Page, Questions (public pages), Close (public pages), Plan Cards (Pricing), Auth Page, First Song, Billing (Settings), Primary Button, Outline Button, Quiet Button, Text Field, Stage Tabs, Marketing Bar, Card, Stage with Sheet, Question, Key Cap
 Map: packages/ui-tokens/src/primitives.css
 Map: packages/ui-tokens/src/themes.css
 Map: packages/ui-tokens/src/theme.tailwind.css
 Map: apps/web/app/features/marketing/page-kit.tsx
 Map: apps/web/app/ui
-Map: apps/web/app/features/practice (practice-page.tsx, transport.tsx, inspector.tsx, fix-mode.tsx, fix-cards.tsx)
+Map: apps/web/app/features/practice (practice-page.tsx, transport.tsx, tool-dialog.tsx, fix-page.tsx, fix-panel.tsx, fix-answers.tsx)
 Full: docs/design/design-full.md (read a section when you need its detail)

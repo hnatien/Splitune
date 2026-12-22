@@ -3,7 +3,7 @@ import { collectErrors, expectAccessible, passQuestion, signIn, wav } from './he
 
 // Step 12 acceptance (prompt 12): the practice screen with the mock-mode artefacts (the contracts'
 // 8-bar Am–F–C–G fixture at 100 BPM) and the real audio engine, on the desktop engines and the
-// iPad (touch: the panel is a sheet). A window at a phone's width gets the phone layout (layout.ts),
+// iPad (touch). A window at a phone's width gets the phone layout (layout.ts),
 // so the glance view is checked there. Timings are `perf`'s (docs/research/e2e-audit.md).
 
 test.describe.configure({ mode: 'serial' })
@@ -28,16 +28,18 @@ async function openMix() {
   await mixControl().click()
   await expect(page.getByRole('dialog', { name: 'Mix' })).toBeVisible()
 }
-// The Fix page's inspector on every layout: beside the music from 1024 px, a sheet below that.
-const editorScope = () => page.locator('[data-slot=inspector][data-mode=fix]')
+// The Fix page's question, under the music on every layout (27 §3.8).
+const question = () => page.locator('[data-slot=fix-panel]')
+// The one button that gives the answer chosen and goes on.
+const decide = () => question().locator('[data-fix-primary]')
 // From the keyboard on every layout (restart, then E opens the Fix page on the playing bar, 12 §8):
 // the tab carries its chord names over the staff, so there is no strip of chords to tap.
-async function editChord() {
+async function fixThisBar() {
   await page.locator('#main').focus()
   await page.keyboard.press('PageUp')
   await page.keyboard.press('e')
   await expect(page).toHaveURL(/\/edit\?/)
-  await expect(editorScope()).toBeVisible({ timeout: 60_000 })
+  await expect(question()).toBeVisible({ timeout: 60_000 })
 }
 // Esc on the Fix page goes back to the Practice entry that opened it (12 §4).
 async function leaveFix() {
@@ -45,10 +47,33 @@ async function leaveFix() {
   await expect(page).toHaveURL((url) => url.pathname === songUrl)
   await ready()
 }
-// Editor note buttons: "A2 · string 5, fret 0" (a low-confidence one adds a hidden "?").
-const NOTE = /· string \d, fret \d+$/
-const noteName = async (locator: import('@playwright/test').Locator) =>
-  (await locator.innerText()).replace(/\s*\?$/, '').trim()
+// The first note on the tab, asked about: "We wrote string 5, fret 0 in bar 1."
+const firstNote = async () => {
+  const target = page.locator('[data-slot=note-target]').first()
+  await target.click()
+  await expect(target).toHaveAttribute('aria-pressed', 'true')
+  const text = await question()
+    .getByText(/^We wrote string \d, fret \d+ in /)
+    .innerText()
+  return Number(/fret (\d+)/.exec(text)?.[1])
+}
+// One fret up, by hand: "Something else", then the fret.
+async function moveUpAFret() {
+  await question()
+    .getByRole('radio', { name: /^Something else/ })
+    .click()
+  await question().getByRole('button', { name: 'Fret up' }).click()
+  await decide().click()
+}
+async function typeChord(name: string) {
+  await question()
+    .getByRole('button', { name: /^The chord/ })
+    .first()
+    .click()
+  await question().getByRole('radio', { name: 'Another chord' }).click()
+  await question().getByRole('textbox', { name: 'Chord name' }).fill(name)
+  await question().getByRole('textbox', { name: 'Chord name' }).press('Enter')
+}
 
 test.beforeAll(async ({ browser }, info) => {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = info.project.use
@@ -151,27 +176,20 @@ test(
     )
     await page.keyboard.press('Escape')
 
-    // Edit a chord (typed) and a note (fret +1) on the Fix page, and report one as wrong.
+    // On the Fix page: a chord typed in, the unsure note it goes on to kept, a note moved a fret.
     const corrections = page.waitForResponse(
       (r) => /\/v1\/artefacts\/.+\/corrections/.test(r.url()) && r.request().method() === 'POST',
     )
-    await editChord()
-    const editor = editorScope()
-    await expect(editor.getByLabel('Type a chord')).toBeVisible()
-    await editor.getByLabel('Type a chord').fill('Dm')
-    await editor.getByLabel('Type a chord').press('Enter')
-    await expect(page.getByText('Edit saved').first()).toBeVisible()
+    await fixThisBar()
+    await typeChord('Dm')
+    await expect(question().getByText(/^Changed .+ to Dm in /)).toBeVisible()
     expect((await corrections).ok()).toBe(true)
-    // The bar's notes are a list closed by default (brief §7): the music is the picker.
-    await editor.getByText(/^All \d+ notes? in this bar$/).click()
-    await editor.getByRole('button', { name: NOTE }).first().click()
-    const selected = editor.getByRole('button', { name: NOTE, pressed: true })
-    const before = await noteName(selected)
-    await editor.getByRole('button', { name: 'Fret up' }).click()
-    await expect(selected).not.toHaveText(before)
-    await editor.getByRole('button', { name: 'Report wrong' }).first().click()
-    await expect(page.getByText('Thanks — this helps').first()).toBeVisible()
-    const edited = await noteName(selected)
+    await expect(question().getByRole('heading', { name: 'Is this note right?' })).toBeVisible()
+    await decide().click()
+    await expect(page.getByRole('heading', { name: "That's every spot checked" })).toBeVisible()
+    const fret = await firstNote()
+    await moveUpAFret()
+    await expect(page.getByRole('button', { name: 'Undo', exact: true }).first()).toBeEnabled()
     await leaveFix()
     // Back on Practice as it was left: the loop and the speed.
     await expect(loopRange()).toHaveText(/^Loop · bars 3–4/)
@@ -209,14 +227,11 @@ test(
       'true',
     )
     await page.keyboard.press('Escape')
-    await editChord()
-    await editorScope()
-      .getByText(/^All \d+ notes? in this bar$/)
-      .click()
-    await expect(editorScope().getByRole('button', { name: edited })).toBeVisible()
+    await fixThisBar()
+    expect(await firstNote()).toBe(fret + 1)
     await leaveFix()
 
-    // report_wrong is stored with the chord artefact's overlay.
+    // Every decision is stored with its artefact's overlay, "It's right" among them.
     const detail = (await (await page.request.get(`/v1/songs/${songId}`)).json()) as {
       artefacts: { id: string; kind: string }[]
     }
@@ -232,7 +247,7 @@ test(
           return body.ops.map((o) => o.op.op)
         }),
     )
-    expect(ops.flat()).toEqual(expect.arrayContaining(['set_chord', 'set_note', 'report_wrong']))
+    expect(ops.flat()).toEqual(expect.arrayContaining(['set_chord', 'set_note', 'mark_correct']))
     info.annotations.push({
       type: `stored ops (${browserName})`,
       description: ops.flat().join(', '),
@@ -268,7 +283,7 @@ test('the old ?tab=fix lands on the Fix page, where a chord and a note edit pers
   await page.goto(`${songUrl}?tab=fix`)
   await expect(page).toHaveURL((url) => url.pathname === songUrl.replace(/\/practice$/, '/edit'))
   if (test.info().project.use.hasTouch) {
-    // Editing in the sheet is covered above. The tab loads before the next test navigates
+    // Editing by touch is covered above. The tab loads before the next test navigates
     // (WebKit reports cancelled worker and font loads as errors).
     await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
       timeout: 60_000,
@@ -278,31 +293,25 @@ test('the old ?tab=fix lands on the Fix page, where a chord and a note edit pers
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
     timeout: 60_000,
   })
-  const firstNote = page.locator('[data-slot=note-target]').first()
-  await firstNote.click()
-  const inspector = page.getByRole('complementary', { name: 'Bar and note details' })
-  await inspector.getByText(/^All \d+ notes? in this bar$/).click()
-  const note = inspector.getByRole('button', { name: NOTE, pressed: true })
-  const before = await noteName(note)
-  await inspector.getByRole('button', { name: 'Fret up' }).click()
-  await expect(note).not.toHaveText(before)
-  const after = await noteName(note)
-  await inspector.getByLabel('Type a chord').fill('Am7')
+  const before = await firstNote()
+  await moveUpAFret()
+  await expect.poll(firstNote).toBe(before + 1)
+  await page.locator('[data-slot=bar-target][data-bar="0"]').first().click()
   const saved = page.waitForResponse(
     (r) => /\/corrections$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
   )
-  await inspector.getByLabel('Type a chord').press('Enter')
+  await typeChord('Am7')
   await saved
-  await expect(inspector.getByRole('heading', { name: 'Your edits' })).toBeVisible()
+  await page.getByRole('button', { name: 'Your edits', exact: true }).click()
+  const edits = page.getByRole('dialog', { name: 'Your edits' })
+  await expect(edits.getByText(/Am7/).first()).toBeVisible()
   await expectAccessible(page)
+  await page.keyboard.press('Escape')
   await page.reload()
   await expect(page.getByRole('region', { name: 'Tab', exact: true })).toBeVisible({
     timeout: 60_000,
   })
-  await page.locator('[data-slot=note-target]').first().click()
-  const reloaded = page.getByRole('complementary', { name: 'Bar and note details' })
-  await reloaded.getByText(/^All \d+ notes? in this bar$/).click()
-  await expect(reloaded.getByRole('button', { name: after })).toBeVisible()
+  await expect.poll(firstNote).toBe(before + 1)
   await expect(page.getByText('Am7').first()).toBeVisible()
 })
 

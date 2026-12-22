@@ -23,6 +23,7 @@ import { isPhone, type PracticeLayout, useTransportStacked } from './layout'
 import { barsLabel, cycleCountIn } from './loop-actions'
 import { presetName, presetShortName } from './mix-copy'
 import { presetOf } from './model/mixer'
+import { PLAYING, PlayMark } from './play-mark'
 import { usePractice } from './practice-context'
 import { toggleTool, usePracticeUi } from './practice-store'
 import { VolumeControl } from './volume-control'
@@ -31,10 +32,6 @@ import { useWaitAvailability } from './wait-availability'
 // Piano's wait mode loads only where it is offered (12 §10 route budget).
 const WaitForMe = lazy(() =>
   import('./wait-for-me').then((module) => ({ default: module.WaitForMe })),
-)
-// The Fix page's "Listen to" loads with the page (27 §3.8).
-const FixListenChoice = lazy(() =>
-  import('./fix-mode').then((module) => ({ default: module.FixListenChoice })),
 )
 
 // The transport (27 §3.7.1–§3.7.2, 26 §7–§8): one toolbar at the bottom of the practice screen,
@@ -45,8 +42,6 @@ const FixListenChoice = lazy(() =>
 // over the position and the speed, so no word is clipped at 375 px. After a looped pass the pass
 // question takes the tools' place, and on the Fix page "Listen to" does, so neither covers the
 // music. Every control keeps its own target (48 px; 44 on a phone).
-
-export const PLAYING = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
 
 const time = (seconds: number) => {
   const s = Math.max(0, Math.floor(seconds))
@@ -227,21 +222,6 @@ export function Position({
   )
 }
 
-/** Play and Pause as one mark: the triangle's two halves open into the two bars (styles.css). */
-export function PlayMark({ playing }: { playing: boolean }) {
-  return (
-    <span
-      aria-hidden
-      data-slot="play-mark"
-      data-playing={playing || undefined}
-      className="play-mark relative block size-8"
-    >
-      <span />
-      <span />
-    </span>
-  )
-}
-
 /** Mix (27 §3.7.1): opens the Mix dialog, or closes it, as X does. Its name never changes; the
  * mix in play is its second line, the way a setting states its value. */
 function MixButton({ phone, iconless }: { phone: boolean; iconless: boolean }) {
@@ -312,20 +292,17 @@ function PedalLegend({ className }: { className?: string }) {
   const { player, state } = usePractice()
   const seen = usePracticeUi((s) => s.pedalSeen)
   const promptPass = usePracticeUi((s) => s.promptPass)
-  const fixing = usePracticeUi((s) => s.fixing)
   if (!seen) return null
-  const moment = pedalMoment({ promptPass, loop: player.loop !== null, fixing })
+  const moment = pedalMoment({ promptPass, loop: player.loop !== null })
   const [left, right] =
     moment === 'pass'
       ? [m['practice.not_yet'](), m['practice.felt_clean']()]
-      : moment === 'fix'
-        ? [m['shortcuts.previous_unsure'](), m['shortcuts.next_unsure']()]
-        : [
-            player.loop && player.loopOn
-              ? m['practice.restart_loop']()
-              : m['practice.previous_bar'](),
-            PLAYING.has(state) ? m['practice.pause']() : m['practice.play'](),
-          ]
+      : [
+          player.loop && player.loopOn
+            ? m['practice.restart_loop']()
+            : m['practice.previous_bar'](),
+          PLAYING.has(state) ? m['practice.pause']() : m['practice.play'](),
+        ]
   return (
     <p
       data-slot="pedal-legend"
@@ -448,22 +425,13 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const iconless = phone || (stacked && !roomy)
   const pass = usePass()
   const armed = usePracticeUi((s) => s.selection.kind === 'armed')
-  // Fix mode (27 §3.7.4): the same transport on the selected bars. "Listen to" stands where the
-  // tools were, the tools leave, and back and next step the selection.
-  const fixing = usePracticeUi((s) => s.fixing)
-  const target = usePracticeUi((s) => s.editor)
   const waitAvailability = useWaitAvailability()
   // "Wait for me" (21 V5): piano with a MIDI keyboard's browser only; absent everywhere else.
-  const wait = waitAvailability !== 'none' && !fixing && (
+  const wait = waitAvailability !== 'none' && (
     <Suspense fallback={null}>
       <WaitForMe availability={waitAvailability} />
     </Suspense>
   )
-  const stepSelection = (direction: 1 | -1) => {
-    if (!grid || !target) return
-    const bar = Math.min(grid.lastBar, Math.max(grid.firstBar, target.bar + direction))
-    usePracticeUi.setState({ editor: { kind: 'bar', bar } })
-  }
 
   const restart = (
     <TransportButton
@@ -484,7 +452,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       showLabel={false}
       shortcut="←"
       disabled={!ready}
-      onClick={() => (fixing ? stepSelection(-1) : practice.stepBar(-1))}
+      onClick={() => practice.stepBar(-1)}
     />
   )
   const play = (
@@ -506,7 +474,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       showLabel={false}
       shortcut="→"
       disabled={!ready}
-      onClick={() => (fixing ? stepSelection(1) : practice.stepBar(1))}
+      onClick={() => practice.stepBar(1)}
     />
   )
   const countInOn = player.countIn && layers.beats
@@ -578,11 +546,6 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   ) : (
     <VolumeControl iconless={iconless} />
   )
-  const listen = (
-    <Suspense fallback={null}>
-      <FixListenChoice />
-    </Suspense>
-  )
   const announce = (
     <span className="sr-only" aria-live="polite">
       {pass.promptPass > 0
@@ -619,16 +582,11 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         data-layout="phone"
         className={cn('flex shrink-0 flex-col gap-1 px-0.5 pt-1', PHONE_TARGETS)}
       >
-        {pass.asking && !fixing ? (
+        {pass.asking ? (
           <PassControl {...pass.props} compact className="w-full justify-between px-1" />
-        ) : armed && !fixing ? (
+        ) : armed ? (
           <div className="flex min-h-target items-center">
             <LoopArmed className="flex-1" />
-          </div>
-        ) : fixing ? (
-          <div className="flex items-center justify-between">
-            {speed}
-            {volume}
           </div>
         ) : (
           <fieldset
@@ -645,7 +603,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
         )}
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {position}
-          {!fixing && speed}
+          {speed}
         </div>
         {wait && <div className="flex justify-center">{wait}</div>}
         {announce}
@@ -671,9 +629,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       {wait}
     </fieldset>
   )
-  const left = fixing ? (
-    listen
-  ) : (
+  const left = (
     <>
       {pass.asking && <PassControl {...pass.props} compact={stacked} />}
       {tools}

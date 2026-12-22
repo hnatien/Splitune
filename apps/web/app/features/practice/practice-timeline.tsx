@@ -3,10 +3,9 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { TimelineLane } from '@/ui/waveform-timeline'
 import { barAt } from './model/grid'
-import { barRange, type LoopRange, nudge } from './model/loops'
+import { barRange, nudge } from './model/loops'
 import { useNotationMotion } from './notation-motion'
 import { usePractice } from './practice-context'
-import { usePracticeUi } from './practice-store'
 
 // The canvas loads with the first waveform (after the audio is decoded), at the same height.
 const WaveformTimeline = lazy(() =>
@@ -57,15 +56,6 @@ export function PracticeTimeline({
     [grid, view],
   )
   const loop = player.loop
-  // Fix mode (27 §3.7.4): the band is the selected bars, and its edges move the selection.
-  const fixing = usePracticeUi((s) => s.fixing)
-  const moveLoop = (range: LoopRange) => {
-    if (fixing) {
-      usePracticeUi.setState({
-        editor: { kind: 'bar', bar: range.startBar, endBar: range.endBar },
-      })
-    } else practice.setLoop(range)
-  }
   const scrubbed = useRef<number | null>(null)
   // Reduced motion (26 §10): the now-line steps by beat, like the playhead and the piano chart.
   const { stepped } = useNotationMotion()
@@ -99,12 +89,12 @@ export function PracticeTimeline({
             practice.send({ type: 'SEEK', seconds: target })
           }}
           onNudgeLoop={(edge, direction) => {
-            if (grid && loop) moveLoop(nudge(grid, loop, edge, direction))
+            if (grid && loop) practice.setLoop(nudge(grid, loop, edge, direction))
           }}
           onDragLoop={(edge, seconds) => {
             if (!grid || !loop) return
             const bar = barAt(grid, seconds)
-            moveLoop(
+            practice.setLoop(
               edge === 'start'
                 ? barRange(grid, bar, loop.endBar)
                 : barRange(grid, loop.startBar, bar),

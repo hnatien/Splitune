@@ -1,23 +1,36 @@
 import { type Mix, type MixChannel, presetMix } from './mixer'
 
-// "Listen to" in the Fix dock (27 §3.7.4): what plays over the selected bars while fixing. The
-// learner's own mix comes back when Fix mode ends.
+// What the Fix page plays over a spot (12 §4): the recording, the answer chosen (the synth), or
+// both at once. The recording is the whole song or the part on its own.
 
-export const FIX_LISTEN = ['original', 'part', 'synth', 'both'] as const
-/** Original: the song as recorded. Your part: the isolated stem alone. Tab synth: only the synth
- * playing what we transcribed. Both: your part with the synth over it. */
-export type FixListen = (typeof FIX_LISTEN)[number]
+export const HEAR = ['recording', 'both', 'answer'] as const
+export type Hear = (typeof HEAR)[number]
 
-/** Whether the synth plays the transcribed part. */
-export const listensToSynth = (listen: FixListen) => listen === 'synth' || listen === 'both'
+/** What of the recording sounds: the song, the part's own stem, or nothing. */
+export type FixSound = 'song' | 'part' | 'silent'
 
-/** The stems' mix for a choice; before the stems exist the one lane is the song itself. */
-export function listenMix(channels: readonly MixChannel[], listen: FixListen): Mix {
-  if (listen === 'original') return presetMix(channels, 'original')
+/** Whether the synth plays the answer. */
+export const hearsAnswer = (hear: Hear) => hear !== 'recording'
+
+/**
+ * A note is told apart in the part alone; a chord is what every instrument makes together, so it
+ * is heard in the whole song. `alone` is the learner's own choice, which wins once made.
+ */
+export function soundOf(
+  hear: Hear,
+  about: { chord: boolean; stems: boolean; alone: boolean | null },
+): FixSound {
+  if (hear === 'answer') return 'silent'
+  return about.stems && (about.alone ?? !about.chord) ? 'part' : 'song'
+}
+
+/** The stems' mix for it; before the stems exist the one lane is the song itself. */
+export function soundMix(channels: readonly MixChannel[], sound: FixSound): Mix {
+  if (sound === 'song') return presetMix(channels, 'original')
   return Object.fromEntries(
     channels.map((channel) => [
       channel.stemId,
-      { gain_db: 0, muted: listen === 'synth' || channel.role !== 'part', solo: false },
+      { gain_db: 0, muted: sound === 'silent' || channel.role !== 'part', solo: false },
     ]),
   )
 }

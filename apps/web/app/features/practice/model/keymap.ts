@@ -66,7 +66,7 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   // The song's next part (29 §6): B, beside V.
   nextPart: ['b'],
   marks: ['u'],
-  // The Fix tab (12 §4): through the unsure spots, and the bar that's playing.
+  // The Fix page (12 §4): through the unsure spots, and the bar that's playing.
   nextUnsure: ['j'],
   previousUnsure: ['k'],
   fixBar: ['e'],

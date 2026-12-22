@@ -16,6 +16,9 @@ export interface Edit {
   kind: 'chords' | 'notes' | 'beats'
   op: Op
   inverse: Op | null
+  /** Sent right after `op`, and right after `inverse`, as part of the same edit. */
+  opThen?: Op
+  inverseThen?: Op
 }
 
 type Segment = Chords['segments'][number]
@@ -95,15 +98,23 @@ export function deleteNote(note: Note): Edit {
 
 export { confirmedEntities, UNCONFIRM }
 
-export function reportWrong(kind: Edit['kind'], entityId: string): Edit {
-  return { kind, op: { op: 'report_wrong', entity_id: entityId }, inverse: null }
-}
+const takeBack = (entityId: string): Op => ({
+  op: 'report_wrong',
+  entity_id: entityId,
+  comment: UNCONFIRM,
+})
+
+/** An edit of an unsure chord or note: undone, it is unsure again (a correction counts as sure). */
+export const reopening = (edit: Edit, entityId: string): Edit => ({
+  ...edit,
+  inverseThen: takeBack(entityId),
+})
 
 export function markCorrect(kind: Edit['kind'], entityId: string): Edit {
   return {
     kind,
     op: { op: 'mark_correct', entity_id: entityId },
-    inverse: { op: 'report_wrong', entity_id: entityId, comment: UNCONFIRM },
+    inverse: takeBack(entityId),
   }
 }
 
@@ -138,6 +149,31 @@ export function beatFix(fix: 'half' | 'double' | 'shift'): Edit {
     kind: 'beats',
     op: { op: 'tempo_octave', factor: fix },
     inverse: { op: 'tempo_octave', factor: fix === 'half' ? 'double' : 'half' },
+  }
+}
+
+/**
+ * "Revert" in Your edits: `ops[index]` taken back as an edit of its own. A chord or note that was
+ * never changed before it goes back to what was transcribed, so it is as unsure as it was then.
+ */
+export function revertEdit(
+  kind: Edit['kind'],
+  base: Chords | Notes | Beats,
+  ops: readonly Op[],
+  index: number,
+): Edit | null {
+  const op = ops[index]
+  const inverse = revertOp(kind, base, ops, index)
+  if (!op || !inverse) return null
+  const id = op.op === 'set_chord' ? op.segment_id : 'note_id' in op ? op.note_id : undefined
+  const changed = (other: Op) =>
+    ('segment_id' in other && other.segment_id === id) ||
+    ('note_id' in other && other.note_id === id)
+  return {
+    kind,
+    op: inverse,
+    inverse: op,
+    ...(id !== undefined && !ops.slice(0, index).some(changed) ? { opThen: takeBack(id) } : {}),
   }
 }
 

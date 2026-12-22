@@ -20,11 +20,20 @@ export interface PendingOp {
   at: number
 }
 
-interface HistoryEntry {
-  artefactId: string
+/** An edit as the history takes it (edits.ts `Edit`): `opThen` and `inverseThen` go with their op. */
+export interface Change {
   op: Op
   inverse: Op | null
-  clientOpId: string
+  opThen?: Op
+  inverseThen?: Op
+}
+
+interface HistoryEntry extends Change {
+  artefactId: string
+  /** The client_op_ids of what was last sent for it: `op` (or `inverse`) first. */
+  ids: string[]
+  /** Edits made as one decision share it: one Undo takes them all back. */
+  group: string
 }
 
 type FlushError = 'rejected' | 'offline'
@@ -53,6 +62,8 @@ let outbox: OutboxDb = createOutboxDb()
 let queryClient: QueryClient | undefined
 let flushing: Promise<void> | undefined
 let again = false
+/** Ops of the request under way: the server may already have them, so undo can't just drop them. */
+let sending: ReadonlySet<string> = new Set()
 let retry: ReturnType<typeof setTimeout> | undefined
 
 /** For tests: another database (fake-indexeddb) and Query client. */
@@ -81,43 +92,76 @@ function enqueue(artefactId: string, op: Op): string {
   return pending.id
 }
 
-/** Applies an edit. `inverse` undoes it (null: not undoable, e.g. "Report wrong"). */
-export function applyCorrection(artefactId: string, op: Op, inverse: Op | null): void {
-  const clientOpId = enqueue(artefactId, op)
-  if (inverse === null) return
+/** Drops the ops that are still only on this device; true when the first one was among them. */
+function dropQueued(ids: readonly string[]): boolean {
+  const { pending } = useCorrections.getState()
+  const queued = ids.filter((id) => !sending.has(id) && pending.some((p) => p.id === id))
+  if (queued.length > 0) {
+    useCorrections.setState({ pending: pending.filter((p) => !queued.includes(p.id)) })
+    void safely(() => outbox.delete('corrections', queued), undefined)
+  }
+  return ids[0] !== undefined && queued.includes(ids[0])
+}
+
+const send = (artefactId: string, op: Op, opThen?: Op): string[] => [
+  enqueue(artefactId, op),
+  ...(opThen ? [enqueue(artefactId, opThen)] : []),
+]
+
+/**
+ * Applies an edit. A null `inverse` can't be undone. Edits given the same `group` are one step of
+ * the history (a chord changed with every other one like it).
+ */
+export function applyCorrection(
+  artefactId: string,
+  change: Change,
+  group: string = uuidv7(),
+): void {
+  const ids = send(artefactId, change.op, change.opThen)
+  if (change.inverse === null) return
   useCorrections.setState((state) => ({
-    undo: [...state.undo, { artefactId, op, inverse, clientOpId }],
+    undo: [...state.undo, { ...change, artefactId, ids, group }],
     redo: [],
   }))
 }
 
+/** The entries of the last step of a stack, in the order they were made. */
+function lastStep(stack: readonly HistoryEntry[]): HistoryEntry[] {
+  const group = stack.at(-1)?.group
+  let from = stack.length
+  while (from > 0 && stack[from - 1]?.group === group) from--
+  return stack.slice(from)
+}
+
 export function undoCorrection(): boolean {
-  const entry = useCorrections.getState().undo.at(-1)
-  if (!entry?.inverse) return false
-  const queued = useCorrections.getState().pending.some((p) => p.id === entry.clientOpId)
-  let clientOpId = entry.clientOpId
-  if (queued) {
-    useCorrections.setState((state) => ({
-      pending: state.pending.filter((p) => p.id !== entry.clientOpId),
-    }))
-    void safely(() => outbox.delete('corrections', [entry.clientOpId]), undefined)
-  } else {
-    clientOpId = enqueue(entry.artefactId, entry.inverse)
-  }
+  const step = lastStep(useCorrections.getState().undo)
+  if (step.length === 0) return false
+  // Last made, first taken back; the redo stack keeps them in the order they were made.
+  const undone = step
+    .toReversed()
+    .map((entry) => {
+      const dropped = dropQueued(entry.ids)
+      if (dropped || !entry.inverse) return entry
+      return { ...entry, ids: send(entry.artefactId, entry.inverse, entry.inverseThen) }
+    })
+    .toReversed()
   useCorrections.setState((state) => ({
-    undo: state.undo.slice(0, -1),
-    redo: [...state.redo, { ...entry, clientOpId }],
+    undo: state.undo.slice(0, -step.length),
+    redo: [...state.redo, ...undone],
   }))
   return true
 }
 
 export function redoCorrection(): boolean {
-  const entry = useCorrections.getState().redo.at(-1)
-  if (!entry) return false
-  const clientOpId = enqueue(entry.artefactId, entry.op)
+  const step = lastStep(useCorrections.getState().redo)
+  if (step.length === 0) return false
+  const redone = step.map((entry) => ({
+    ...entry,
+    ids: send(entry.artefactId, entry.op, entry.opThen),
+  }))
   useCorrections.setState((state) => ({
-    redo: state.redo.slice(0, -1),
-    undo: [...state.undo, { ...entry, clientOpId }],
+    redo: state.redo.slice(0, -step.length),
+    undo: [...state.undo, ...redone],
   }))
   return true
 }
@@ -159,6 +203,7 @@ export function flushCorrections(): Promise<void> {
 
 async function sendBatch(artefactId: string, batch: PendingOp[]): Promise<FlushError | undefined> {
   if (batch.length === 0) return undefined
+  sending = new Set(batch.map((p) => p.id))
   try {
     await client.artefacts.applyCorrections({
       id: artefactId,
@@ -177,10 +222,19 @@ async function sendBatch(artefactId: string, batch: PendingOp[]): Promise<FlushE
         artefactId,
         batch.map((p) => p.id),
       )
-      useCorrections.setState((state) => ({ rejected: state.rejected + batch.length }))
+      // What never took can't be undone or redone either.
+      const refused = new Set(batch.map((p) => p.id))
+      const kept = (entry: HistoryEntry) => !entry.ids.some((id) => refused.has(id))
+      useCorrections.setState((state) => ({
+        rejected: state.rejected + batch.length,
+        undo: state.undo.filter(kept),
+        redo: state.redo.filter(kept),
+      }))
       return 'rejected'
     }
     return 'offline'
+  } finally {
+    sending = new Set()
   }
 }
 

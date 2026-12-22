@@ -78,7 +78,6 @@ export type PlayerEvent =
   /** Felt clean / Not yet for the last pass: the ladder counts it, a waiting loop goes on. */
   | { type: 'PASS_RATED'; outcome: 'clean' | 'not_yet' }
   /** "Hear this bar": play a range once from paused, then come back (editor sheet, 27 §3.7.4). */
-  | { type: 'AUDITION'; start: number; end: number }
   | { type: 'ENGINE.STARTED' }
   | { type: 'ENGINE.LOOP_WRAP' }
   | { type: 'ENGINE.STOP_REACHED' }
@@ -209,14 +208,6 @@ export const playerMachine = setup({
     }),
     clearLadderMove: assign({ pendingSpeed: null, finishing: false }),
     pause: ({ context }) => context.engine.pause(),
-    audition: ({ context, event }) => {
-      if (event.type !== 'AUDITION') return
-      context.engine.pause()
-      context.engine.setLoop(null)
-      context.engine.setStopAt(event.end)
-      context.engine.seek(event.start)
-      context.engine.play(0)
-    },
     applyLoop: ({ context }) => applyLoop(context),
     countPass: assign({ pass: ({ context }) => context.pass + 1 }),
     clearInterrupted: assign({ interrupted: false }),
@@ -315,7 +306,6 @@ export const playerMachine = setup({
     },
     SEEK: { actions: ({ context, event }) => context.engine.seek(event.seconds) },
     UNLOADED: { target: '.loading', actions: 'pause' },
-    AUDITION: { target: '.audition', actions: 'audition' },
   },
   states: {
     loading: {
@@ -420,17 +410,6 @@ export const playerMachine = setup({
         STOP: 'ready',
       },
     },
-    audition: {
-      exit: 'applyLoop',
-      on: {
-        'ENGINE.STOP_REACHED': 'paused',
-        'ENGINE.ENDED': 'paused',
-        PAUSE: { target: 'paused', actions: 'pause' },
-        TOGGLE: { target: 'paused', actions: 'pause' },
-        STOP: { target: 'ready', actions: 'pause' },
-        'ENGINE.INTERRUPTED': { target: 'paused', actions: assign({ interrupted: true }) },
-      },
-    },
     assess: {
       on: {
         PASS_RATED: [
@@ -465,4 +444,3 @@ export type PlayerState =
   | 'paused'
   | 'loopRest'
   | 'assess'
-  | 'audition'

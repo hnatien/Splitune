@@ -302,31 +302,15 @@ describe('input mapper: the two pedal sides', () => {
     expect(practice.restart).not.toHaveBeenCalled()
   })
 
-  it('steps through the unsure spots in Fix and rates nothing there', () => {
-    usePracticeUi.setState({ fixing: true, promptPass: 2 })
-    practice.player.loop = { startBar: 4, endBar: 7 }
-    // Each side asks Fix mode for the next or the previous spot.
-    usePracticeUi.setState({ editor: { kind: 'bar', bar: 2 } })
-    press('PageDown')
-    expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'next' })
-    press('PageUp')
-    expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'previous' })
-    expect(practice.markPass).not.toHaveBeenCalled()
-  })
-
   it('J on Practice asks for the Fix page on a touch layout too, with the step for it to take', () => {
     press('j')
     // The screen opens the Fix page on the request (27 §3.8); Practice itself never fixes.
-    expect(usePracticeUi.getState()).toMatchObject({ fixing: false })
     expect(usePracticeUi.getState().fixRequest).toMatchObject({ command: { kind: 'next' } })
-    expect(usePracticeUi.getState().fixCommand).toBeNull()
   })
 
-  it('E on the Fix page selects the bar playing there', () => {
-    usePracticeUi.setState({ fixing: true })
+  it('E on Practice asks for the Fix page on the bar playing', () => {
     press('e')
-    expect(usePracticeUi.getState().fixRequest).toBeNull()
-    expect(usePracticeUi.getState().fixCommand).toMatchObject({ kind: 'bar' })
+    expect(usePracticeUi.getState().fixRequest).toMatchObject({ command: { kind: 'bar', bar: 6 } })
   })
 
   it('works with single keys off, because a pedal sends no character', () => {
@@ -337,11 +321,10 @@ describe('input mapper: the two pedal sides', () => {
 })
 
 describe('pedalMoment', () => {
-  it('follows the pass prompt only while a loop is on, and Fix before either', () => {
-    expect(pedalMoment({ promptPass: 3, loop: true, fixing: false })).toBe('pass')
-    expect(pedalMoment({ promptPass: 0, loop: true, fixing: false })).toBe('play')
-    expect(pedalMoment({ promptPass: 2, loop: false, fixing: false })).toBe('play')
-    expect(pedalMoment({ promptPass: 4, loop: true, fixing: true })).toBe('fix')
+  it('follows the pass prompt only while a loop is on', () => {
+    expect(pedalMoment({ promptPass: 3, loop: true })).toBe('pass')
+    expect(pedalMoment({ promptPass: 0, loop: true })).toBe('play')
+    expect(pedalMoment({ promptPass: 2, loop: false })).toBe('play')
   })
 })
 
@@ -389,44 +372,5 @@ describe('input mapper: count-in, marks and the keys named in the HUD', () => {
   it('names Shift keys in the HUD', () => {
     expect(keyLabel('Shift+7')).toBe('⇧7')
     expect(keyLabel('Shift+ArrowLeft')).toBe('⇧←')
-  })
-})
-
-// 27 §3.7.6: Y accepts the suggested fix on the selected spot, by pressing the spot's own control.
-describe('input mapper: accept a fix', () => {
-  const primary = { click: vi.fn() }
-  beforeEach(() => {
-    usePracticeUi.setState(INITIAL_UI)
-    primary.click.mockClear()
-    keys.learned = {}
-    keys.singleKeys = true
-    vi.stubGlobal('document', {
-      querySelector: (selector: string) => (selector === '[data-fix-primary]' ? primary : null),
-    })
-    useInputMapper({ desktop: true })
-  })
-
-  it("presses the spot's primary control in Fix mode", () => {
-    usePracticeUi.setState({ fixing: true })
-    press('y')
-    expect(primary.click).toHaveBeenCalledTimes(1)
-  })
-
-  it('works from the bar editor on touch layouts too', () => {
-    usePracticeUi.setState({ editor: { kind: 'bar', bar: 4 } })
-    press('y')
-    expect(primary.click).toHaveBeenCalledTimes(1)
-  })
-
-  it('does nothing while practising, where there is no spot', () => {
-    press('y')
-    expect(primary.click).not.toHaveBeenCalled()
-  })
-
-  it('says so when the selected spot has nothing to accept', () => {
-    usePracticeUi.setState({ fixing: true })
-    vi.stubGlobal('document', { querySelector: () => null })
-    press('y')
-    expect(usePracticeUi.getState().hud.message).toBe('Nothing to accept on this spot')
   })
 })

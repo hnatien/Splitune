@@ -39,7 +39,7 @@ export interface PracticeSearch {
   mix?: 'your-part' | 'minus-one' | 'original' | undefined
   /** The level toggle's start (07 §6); ignored if the song's instrument has no such level. */
   level?: Level | undefined
-  /** The panel's tab to open (27 §1), or `fix` for Fix mode; the device's last tab otherwise. */
+  /** The panel's tab to open (27 §1), or `fix` for the Fix page; the device's last tab otherwise. */
   tab?: 'loop' | 'mix' | 'progress' | 'display' | 'fix' | undefined
   /** Where in the song to start, in seconds (the library's waveform); the saved place otherwise. */
   at?: number | undefined

@@ -257,7 +257,7 @@ A song shows only its progress until its analysis has finished, then opens compl
 - **Loop** (the Loop dialog; columns divided by one hairline, sections by hairlines, no cards). The head: **Loop** over "Bars 25–28 · 4 bars · Best clean pass 70 %" ("No loop yet" with none; "Loop off" while off), and the switch **Repeat bars 25–28** (`L`). **Bars**, the widest column: "Tap the first bar, then the last." ("From bar 17: tap the last bar." once one is tapped; `Esc` lets go of it), the **bar map** (a cell per bar: its number and up to two chords; the loop washed with the loop edge, the first bar tapped dashed, the bar playing underlined; named "Bar 25: Am F, in the loop"), **From bar** / **To bar** steppers, **Length** **1 bar · 2 bars · 4 bars · 8 bars** (the one it has with the ink edge; keys `1` `2` `4` `8`; with no loop the group is **Loop from the bar playing**), **Move the loop** **Previous 4 bars · Next 4 bars** (`⇧←` / `⇧→`), and **Clear loop** (quiet). **Each repeat**: **Pause between repeats** None · 1 beat · 1 bar, and the switch **Ask how each pass went** ("Answer Felt clean or Not yet, or press the pedal, before the next pass"). **Saved clips** are rows, the one playing marked by the ink edge, with ⋯ for Rename and Delete (Undo toasts, no confirm dialog); "Save this loop"; none: "No saved clips yet. Save a loop to come back to it with its speed and mix." **Speed ladder** (a column of its own from 1024 px): the switch, the rungs (done ink-filled, current a 2 px ink edge), a summary sentence, then every setting in place: **Start**, **Goal**, **Step**, **Clean passes per step**, **Back down after misses** steppers, **Count-in before each pass**, **At the goal** Keep looping · Stop. Before the beat is found: "Bar loops are ready once the beat is found." with the saved clips.
 - **Mix** (the Mix dialog): the head **Mix** over the preset in play or "Your mix". **Start from** (left column): the presets as rows, each its name over its gloss with an edge at rest and a check when chosen, one radio group (**Your part loud** · **Minus-one** · **Original** · **Rhythm only**, the last only when both stems exist); on a song that doesn't have the part only **Original** and **Rhythm only** (`29` §6). **Helpers** under them, each one row: **Click volume** "Compared with the song" with its − 0 dB + stepper (needs the beat), **Hear the chords** "A soft synth plays what we transcribed". **Stems** (right column, the widest): rows in mixer order, "Your part" (the part on screen) first as a plain label; "Rough" as a `Status`; each row a 4 px stem-colour rule and, where the row is 32 rem or wider, one line: the name, the fader with a tick at 0 dB, its readout in words right after it ("+6 dB", "muted", "−6 dB · solo"), then **Mute** and **Solo** in words in 48 px targets; narrower, the fader and readout take a line of their own. **Solo dims the other stems and their readout says "Not heard"**. Under the stems **Reset mix** (outline) and "Use as default for {part}" (quiet). Waiting for stems and stems removed each show a `Status`, and the helpers stay.
 - **Progress** (a dialog, lazy; from ⋯ **Progress**, ⌘K and `?tab=progress`): the clip's name and bars; **today as three `Stat`s** (cold start today · clean passes · minutes); **Last 30 days** as a section with the chart (solid ink: best clean pass of the session; dashed with square markers: the first clean pass, cold) and its text alternative; **Sessions** as rows; **Warm up with yesterday's hard bars** on the first session after a day away; the **Weekly goal** switch row (optional, no streaks, no reminders unless asked). With no clip selected: the song's clips with their best clean tempo, each looping it. With passes but no clean one: "Mark a pass as Felt clean to see your progress here."
-- **The Fix page** (§3.8; `12` §4): working through the unsure spots, on a page of its own with the way back in the top bar. The top bar: "‹ Back to practice" (its glyph alone on phones) where ‹ Library is on Practice; the centre reads "Fixing guitar · Saved as you go" with **Undo** and **Redo** (their tooltips say what they take back: "Undo: Changed a chord · bar 7 · G → Em"; after either, the selection moves to the bar it changed) and **Done** (outline, `Esc`). Done, Esc and Back all return to Practice as it was left: the part, position, loop, speed, mix and an open Loop or Mix dialog. **The transport stays the transport:** the same Play in the same place, repeating the selected bars; Previous and Next step the selection; the speed group is unchanged; the tools give their place to **Listen to: Original · Your part · Tab synth · Both** (labelled at every width; on a phone it ends the sheet, after the spot and its decision, and only Volume stays in the first row). Selecting happens in the music: a note, a chord or a bar; `←` / `→` step through the notes; Delete or Backspace deletes the selected note; ⌘Z / ⇧⌘Z undo and redo. **The inspector is for what is selected** ("Bar and note details"; docked beside the music from 1024 px, 320 px, 384 from 1280; under 1024 px a sheet above the transport whose first focus is the spot heading), top to bottom: **Spot 2 of 6 · bar 27–28** with previous / next (`K` / `J`) over a thin progress line, sticky so focus further down never scrolls it away (a new spot opens the inspector at its top); **why it matters**, one line from the spot's consequence: "If this is wrong, you'd play a different note here." (pitch), "…the note is right but an octave out." (octave), "…you'd play a different chord here." (chord root), "…the chord is close but not the same: major for minor, or a seventh left out." (chord quality); the **note** section: the note in words ("G♭4 · string 2, fret 7 · Unsure"), how sure in words ("Our guess for this note. Wrong about 1 time in 4."), **It's right** (`Y`), Report wrong, Delete note (outline: Practice's one hue is unsure's blue), "or play it as" alternatives, then **All {n} notes in this bar** (a disclosure, closed: the music is the picker), String and Fret steppers, Length; the **chord** section (the guess, "Other likely chords" rows with "Hear … over the loop" and **Use**, the chord field with a visible label and hint, "Split at beat 3"); **All {n} unsure spots** (a disclosure, closed: each row "Bar 7–8 · Chord · wrong about 1 in 3", the current one with the ink edge, a row goes to its spot); **Beat is off?** (Half tempo · Double tempo · Move downbeat); **Your edits** with Revert on each, the "Show original" switch and **Revert all edits**, the page's one confirmation ("Revert 12 edits?" with **Revert 12 edits** and Cancel, Cancel focused; the edits stay listed so Undo brings them back); with none: "No edits yet. Select a note or a chord in the music to change it." The pickup is named "Pickup · chord" / "Pickup · note n". With no unsure spots: "Nothing is marked unsure. Select any note or chord to change it." Toast "Edit saved · bar 31, string 3 → fret 2" + Undo, always above the transport. The copy says "Your fixes are saved for this song" and never implies the model learns from them.
+- **The Fix page** is a page of its own, designed for one task: §3.8 (behaviour: `12` §4). Leaving it returns to Practice as it was left: the part, position, loop, speed, mix and an open Loop or Mix dialog.
 - **Legend popover** (`26` §5, from the unsure chip) and the **view options** menu (level and capo, piano options, melody options).
 - **Key and pedal confirmation (PedalHud):** one quiet line on `--raised` with a hairline, ≤ 100 ms after the press: "{source} · {action}" ("Key 4 · Loop bars 5–8", "Right pedal · Play"); 1.2 s; announced politely. Beside the music, never over it: just above the transport, at the end of its first row when stacked. It ignores the pointer, except "Pedal detected? Set it up", which links to pedal setup and stays 5 s.
 - **Pass question:** after a pass while a loop is active and "Ask how each pass went" is on, the loop's place in the transport asks "Pass {n} at {speed} — how was it?" with **Not yet** `N` and **Felt clean** `C`, in the pedal's order (left again, right go), both outline at 48 px. Nothing floats over the music; it leaves with the next pass.
@@ -297,11 +297,12 @@ Every practice action has a key, listed in the shortcuts overlay (transport tool
 | `U` | Show or hide the uncertainty marks | the Display popover |
 | `J` / `K` | Next / previous unsure spot (on Practice: opens the Fix page on it) | ⋯ → Fix |
 | `E` | Fix the bar playing (on Practice: opens the Fix page on it) | ⋯ → Fix |
-| `Y` | Accept the suggested fix, or "It's right" | the Fix page |
-| `←` / `→` (Fix page) | Previous / next note of the selection | the inspector |
-| `Delete`, `Backspace` (Fix page) | Delete the selected note | Delete note |
+| `Y` (Fix page) | What the main button says, then the next spot | the main button |
+| `1` … `5` (Fix page) | Choose an answer, in the order shown | the answers |
+| `←` / `→` (Fix page) | Previous / next spot, as `K` / `J` | Previous, Skip |
+| `Delete`, `Backspace` (Fix page) | Choose "No note here" (`Y` takes it out) | the answer |
 | `⌘Z` / `⇧⌘Z` (`Ctrl`) | Undo / redo an edit (Fix page) | Undo, Redo |
-| `Esc` | Cancel a loop being chosen (in the music or the bar map), else close the dialog or popover in front, else leave the Fix page for Practice | Done |
+| `Esc` | Cancel a loop being chosen (in the music or the bar map), else close the dialog or popover in front, else leave the Fix page for Practice | Back to practice |
 | `[` / `]`, `P` | Previous / next phrase, the phrase's first note (vocals) | the phrase strip |
 | `?` | The shortcuts overlay (desktop) | ⋯ |
 | `⌘K` / `Ctrl K` | Command palette | search |
@@ -312,10 +313,10 @@ Every practice action has a key, listed in the shortcuts overlay (transport tool
 |---|---|---|
 | Playing or paused | Restart the loop / back a bar | Play / pause |
 | The pass question is up | Not yet | Felt clean |
-| The Fix page | Previous unsure spot | Next unsure spot |
+| The Fix page | Hear it again | Hear it; once heard, the main button |
 
 - `↑` / `↓` never change speed: until a pedal is set up they show "Pedal detected? Set it up".
-- Keys act while a popup that belongs to practice is open (the Loop and Mix dialogs, the Fix inspector's sheet); any other popup, and any text field, owns its keys.
+- Keys act while a popup that belongs to practice is open (the Loop and Mix dialogs); any other popup, and any text field, owns its keys.
 - With single-key shortcuts off (WCAG 2.1.4), letters, digits and `Shift` + digit are inert; `Space`, `Enter`, `Home`, the arrows, `PageUp` / `PageDown` and learned keys keep working.
 
 #### 3.7.7 Parts (`29` §6)
@@ -342,11 +343,54 @@ The first time a song opens after its analysis, the learner sees what is in it a
 - **Starting** saves the part with the song (`songs.update`: `instrument` and a first `player_state`), then Practice takes the picker's place in the same document (a cross-fade where the browser has view transitions), opened on that part from the top. The polite live region says "Analysis finished. Choose your part." when the picker appears.
 - **Phones:** each row stacks the name and its lines over the lane; Listen is its glyph alone (44 px); the pill is full width.
 
-### 3.8 Fix `/songs/$songId/edit` (focus shell; owner's decision 3, 2026-12-21)
-The Fix page: Practice's regions around the Fix inspector (§3.7.4), on its own address with a clear way back. It replaces Fix mode inside Practice; the touch editor sheet and "Open full editor" stay gone.
+### 3.8 Fix `/songs/$songId/edit` (focus shell)
+A page that asks **one question at a time** about what we weren't sure of: see the spot, hear it, decide, and the next one comes (redesigned 2026-12-22; why, and what was dropped: `12` §4). Someone who can't read notation should know on first sight what is asked, how to hear it, what the choices are and how many spots are left.
+
+**Regions,** in the same order at every width:
+
+| Region | What it holds |
+|---|---|
+| Top bar | "‹ Back to practice" (its glyph alone on phones) · **Fix the guitar** over the song's name · **Undo** and **Redo**, only once something was edited (tooltips name what they take back) · **Your edits** and **Beat is off?** (in ⋯ under 1024 px) |
+| Music | The part's notation, taking all the room that is left. The spot's bars are washed and brought to the middle. A tap on a note, a chord or a bar asks about that instead |
+| Progress | A 2 px line that fills with the share of spots checked; "**3 spots left**" opens the list of them (where, what, "wrong about 1 in 3", "skipped"; the current one with the ink edge). At the other end the last decision, "✓ Changed G to Em in bar 7", with **Undo** |
+| Question | The question, and one sentence with what we wrote, where, and how often a guess like it is wrong |
+| Hear | **Hear it** (64 px) repeats the spot's bars. **What plays:** Recording · Both · Answer. **Speed and sound** opens the speed and "Only the guitar" |
+| Answers | One tile each, a radio group; the first is always "Written now". Choosing one plays it |
+| Foot | ‹ **Previous** · **Skip** · the main button, which says what it will do |
+
+**Questions and answers**
+
+| Spot | Question | Answers | Main button |
+|---|---|---|---|
+| Chord | "Is this chord right?" "We wrote G in bars 7–8. A guess like this is wrong about 1 time in 2." | What is written, up to three others ("about 1 in 3", with their shapes on guitar), **Another chord** "Type its name" | "Keep G", "Change to Em" |
+| Note | "Is this note right?" "We wrote string 2, fret 3 in bar 4. …" ("Is this note too high or too low?" when the octave is the doubt) | What is written, "A little lower", "A little higher" (or an octave), **No note here**, **Something else** "Another place or length" | "Keep this note", "Change to fret 4", "Take it out" |
+| Mostly-unsure bar | "Are these notes right?" "Listen to the whole bar. If it sounds right, keep all of it. If something is off, check the notes one by one." | — | "Keep all 5", beside **Check one by one** |
+| A bar the learner tapped | "What's wrong in bar 5?" "Pick the chord or the note to change, or tap it in the music." | The bar's chords and notes | — |
+| Something we were sure of | "Change this chord?", "Change this note?" | As above | "Leave it as it is" until another answer is chosen |
+
+- **One filled control.** The fill is on Hear it until the spot has been heard, then on the main button; it is never a gate: deciding without listening works.
+- **"Also change the 3 other G chords in this song"** is a checkbox under the answers while a different chord is chosen.
+- **After a decision** the next open spot comes by itself, still playing if it was. **Skip** leaves the spot unsure and goes on.
+- **The end of the queue:** a check, "**That's every spot checked**", "You kept 3 and changed 2.", "Practice now uses the music as you left it.", with **Back to practice** (filled) and **See your edits**. With spots skipped: "2 spots are still unsure", "Skipped spots stay marked in the music, so you can come back to them any time.", **Go through the 2 left** and Back to practice.
+- **Nothing to check:** "**Nothing to check**", "We're sure of everything we wrote here. If something sounds wrong, tap it in the music to change it.", Back to practice.
+- **Your edits** (a dialog): every edit with **Revert**, the switch **Show original** ("The music as it was before your edits."; while on, a line over the music offers **Back to your version**) and **Revert all edits**, the page's one confirmation ("Revert 12 edits?", Cancel focused).
+- **Beat is off?** (a dialog), in what is heard: "The count is too fast" / "Count half as many beats.", "The count is too slow" / "Count twice as many beats.", "Bars start in the wrong place" / "Start every bar one beat later.", each with **Try it**.
+- **Offline:** "Saved on this device" beside the last decision. **An edit the server refuses** is put back, and an alert says "That change couldn't be saved, so it was put back. Try it again." **The recording doesn't load:** Hear it gives its place to "The recording didn't load, so this can't be played. You can still answer."
+- **Announcements:** the question and the last decision are polite live regions, a refused edit an alert.
+
+**Layout**
+
+| Width | Arrangement |
+|---|---|
+| ≥ 1024 px | Music above; under it the question and Hear on the left, the answers on the right, the foot under both, on the music's own margins (at most 90 rem) |
+| 641–1023 px | One column; the answers in one row |
+| Phone, upright | One column; answers two across without shapes; What plays is inside Speed and sound; the main button takes the foot's width |
+| Phone, on its side | The music on the left half, the question on the right; Hear it is 48 px so the answers show without scrolling |
+
+- **Keys and pedal:** §3.7.6. On a keyboard, a row of hints under the answers says "Space hear · 1–5 choose · Y done, next · J skip ahead".
 - **Search:** `part` (the part Practice had), `bar` (1-based, as `?loop=`), `end`, `note`, `chord` (what was tapped), or `step=next|previous` (`J` / `K`). Without them it opens on the first spot of the queue. `/songs/$songId/practice?tab=fix` redirects here.
 - **Title:** "Fix · {song} · Splitune". The loading and error states are Practice's. A song whose analysis has not finished goes to Practice's waiting screen (§3.7.3).
-- **Way back:** "‹ Back to practice", Done, `Esc`: history back to the Practice entry that opened the page, restored as it was left (`12` §4); with no such entry (the page opened from a link), Practice of the song.
+- **Way back:** "‹ Back to practice", the main button at the end, `Esc`: history back to the Practice entry that opened the page, restored as it was left (`12` §4); with no such entry (the page opened from a link), Practice of the song.
 - **Code:** the route (`$songId.edit.tsx`) and `fix-page.tsx` load only here; the practice route's budget (`28` §3.1) never carries them.
 
 ### 3.9 Settings `/settings/*` (app shell)
@@ -389,7 +433,7 @@ A system page (unsupported, 404, error, account deleted) is a plain message at t
 | Confirm dialog | h3 `delete.song_confirm` + `delete.song_confirm_body` | Cancel · **Delete song** (destructive solid) |
 | Rename dialog | "Rename song", Title field | Cancel · Save |
 | Delete account | `delete.account_confirm`, then "Confirm it's you" | Cancel · Delete account |
-| Toasts | "Edit saved" + Undo · "Renamed." · "Song deleted." · "Analysis started." · "Thanks — this helps" · error "An edit couldn't be saved, so it was undone." (`role="alert"`) | — |
+| Toasts | "Renamed." · "Song deleted." · "Analysis started." · error "An edit couldn't be saved, so it was undone." (`role="alert"`); the Fix page says what was saved in place, not in a toast (§3.8) | — |
 | Empty library | §4 | — |
 
 ### 3.12 Command palette (app and focus shells)
@@ -402,7 +446,7 @@ The active row is a 1.5 px ink edge and hover is the only fill; song rows lead w
 | Library filters | "No songs match. Try another search or filter." · Clear filters | — | — | — | — |
 | Add song | Drop zone | "Reading the file…" on the file card | Upload continues after closing (library card + the waiting screen) | Per §5.6 | `import.offline` (queues) |
 | Practice | — | Skeleton of the regions (top bar, the paper with staff lines, the flat transport standing where the real one will, rising in once); "Loading your song…" after 1 s | The waiting screen until the analysis has finished (§3.7.3); a partial analysis opens with its banners | Per-layer inline reasons; failure card | Cached stems play; uncached "This song isn't saved for offline yet." |
-| Practice inspector | Loop: "No loop yet — tap two bars, or a section"; Progress: "Mark a pass as Felt clean to see your progress here."; Fix: "Nothing marked unsure in this song." | Skeleton rows | Mix before stems: "The mixer opens once your part is isolated." | Inline | Read-only notes where a tab needs the network |
+| Practice inspector | Loop: "No loop yet — tap two bars, or a section"; Progress: "Mark a pass as Felt clean to see your progress here."; Fix: "Nothing to check" (§3.8) | Skeleton rows | Mix before stems: "The mixer opens once your part is isolated." | Inline | Read-only notes where a tab needs the network |
 | Settings | — | Field skeletons | — | Inline per field | Read-only with notice ("You're offline. These settings need a connection." on Privacy) |
 | Command palette | "No matches. Try a song title or "loop 17-20"." | — | — | — | Songs only from the cache |
 | Edit | "Select a bar to edit it." | Skeleton | — | Inline | Edits queue ("Saved on this device") |
@@ -417,7 +461,7 @@ The active row is a 1.5 px ink edge and hover is the only fill; song rows lead w
 | "Pass 2 at 75 % — how was it?" | "🔥 You're on fire! Don't break your streak!" |
 | "You've used this month's 5 Lite analyses. They reset on 1 Dec." | "Oops! Limit reached. Upgrade now!" |
 | "Pick up where you left off" · "A cold first pass shows what stuck." | "You haven't practised in 3 days." |
-| "Your fixes are saved for this song." | "Your fixes train our AI." |
+| "Saved on this device", "Changed G to Em in bar 7" | "Your fixes train our AI." |
 
 ### 5.2 Terminology (use exactly these words in UI)
 | Term | Meaning | Avoid |
@@ -489,7 +533,7 @@ The per-step change lists are in git history; `en.json` is current. What still b
 - **Honesty gates:** a page never promises what isn't built. The public pages state no site-wide accuracy figure: How it works says each song shows how many notes it is unsure of; Benchmarks states one score per test set. Numbers (scale, plan allowances, fair-use limits, the Welcome count) are passed into strings from their source (`benchmarks-data.ts`, `GET /v1/billing/plans`), never typed. Offline: the app, library and example songs open without a connection; a learner's own stems are not kept on the device (`10` §6).
 - **Onboarding (§3.3) says what is happening now, never what to do next time:** `/start` says what the answers set ("Tell us what you play and we'll pick the song, the part and a speed to start at. Change any of it later."), the guide's lines name the loop and speed from the player (`start.guide_*`), Save says what is kept ("your loop and passes"), and nothing promises progress or praise. Example copy: "Bars {bars} go round at {speed}. Play along until you stop."; "Pass done. Save your loop and passes to an account?".
 - **Billing says what is true:** headings are nouns (Change plan, History, Cancellation); the no-charge line is said once per page as a fact ("No card is charged: payments in Splitune aren't real."), never as "simulated" on a control; no payment method, invoice, receipt or amount the system doesn't hold; a date says what will happen on it.
-- **Practice says what a control will do and what is in play:** "Fix" is the mode and the act, "edit" one saved change ("Your edits", "Edit saved"); the Mix button names the mix in play ("Mix · Minus-one", "Mix · Custom"); with no loop the range says how to make one ("Tap a bar, or pick a length"); an empty tab offers its next step ("No loop yet… **Loop this bar**", "No edits yet. Select a note or a chord in the music to change it."); unsure is said as a frequency in words ("Wrong about 1 time in 4"), never a percentage.
+- **Practice says what a control will do and what is in play:** "Fix" is the page and the act, "spot" one thing to check, "answer" what it could be, "edit" one saved change ("Your edits"); the Mix button names the mix in play ("Mix · Minus-one", "Mix · Custom"); with no loop the range says how to make one ("Tap a bar, or pick a length"); an empty tab offers its next step ("No loop yet… **Loop this bar**"); unsure is said as a frequency in words ("Wrong about 1 time in 4"), never a percentage.
 - **Sample data in stories and mockups** (song titles, artists, numbers) is not copy.
 
 ## Carried over (behaviour that stays)
@@ -499,7 +543,7 @@ The per-step change lists are in git history; `en.json` is current. What still b
 
 ## Open questions
 - Default theme for Practice and Stand view after the music-stand test.
-- Placement, on devices (owner), of "Works best with", "Replace all in this song", "Show original" and "Warm up with yesterday's hard bars".
+- Placement, on devices (owner), of "Works best with", "Also change the other G chords in this song", "Show original" and "Warm up with yesterday's hard bars".
 - Add song's primary button says **Start practising** though the song opens on its waiting screen first; "Add and analyse" would be truer but changes a dozen e2e specs.
 - A Lite song has no parts; whether its switcher should offer "Find the parts" (an upgrade to Full, `23`) is open.
 - On a phone the parts are in the ⋯ panel; the alternative is to move Display (Aa) into ⋯ and give the part its place in the bar.

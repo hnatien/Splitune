@@ -8,7 +8,7 @@ import { Input } from '@/ui/input'
 import { Kbd, KbdGroup } from '@/ui/kbd'
 import { actionLabel, keyLabel } from './input-mapper'
 import { useKeys } from './keys-store'
-import { type Action, keysFor, LOOP_BARS, SPEED_KEYS } from './model/keymap'
+import { type Action, keysFor, type LearnedKeys, LOOP_BARS, SPEED_KEYS } from './model/keymap'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
@@ -19,6 +19,7 @@ import { usePracticeUi } from './practice-store'
 
 type Row = { label: string; keys: string[] }
 
+/** Practice's keys, or the Fix page's, which mean what that page can do (12 §8). */
 const GROUPS: { title: () => string; actions: Action[] }[] = [
   {
     title: () => m['shortcuts.group_play'](),
@@ -36,7 +37,7 @@ const GROUPS: { title: () => string; actions: Action[] }[] = [
   },
   {
     title: () => m['shortcuts.group_fix'](),
-    actions: ['nextUnsure', 'previousUnsure', 'fixBar', 'acceptFix'],
+    actions: ['nextUnsure', 'previousUnsure', 'fixBar'],
   },
   {
     title: () => m['shortcuts.group_vocals'](),
@@ -44,7 +45,28 @@ const GROUPS: { title: () => string; actions: Action[] }[] = [
   },
 ]
 
-export function ShortcutsOverlay() {
+const fixRows = (learned: LearnedKeys): Row[] => [
+  { label: m['shortcuts.fix_hear'](), keys: keysFor('playPause', learned).map(keyLabel) },
+  {
+    label: m['shortcuts.fix_again'](),
+    keys: [...keysFor('fromTop', learned), ...keysFor('pedalLeft', learned)].map(keyLabel),
+  },
+  { label: m['shortcuts.fix_choose'](), keys: ['1', '2', '3', '4', '5'] },
+  { label: m['shortcuts.fix_decide'](), keys: keysFor('acceptFix', learned).map(keyLabel) },
+  { label: m['shortcuts.fix_go'](), keys: keysFor('pedalRight', learned).map(keyLabel) },
+  {
+    label: m['shortcuts.next_unsure'](),
+    keys: [...keysFor('nextUnsure', learned), 'ArrowRight'].map(keyLabel),
+  },
+  {
+    label: m['shortcuts.previous_unsure'](),
+    keys: [...keysFor('previousUnsure', learned), 'ArrowLeft'].map(keyLabel),
+  },
+  { label: m['fix.no_note'](), keys: [m['fix.key_delete']()] },
+  { label: m['shortcuts.marks'](), keys: keysFor('marks', learned).map(keyLabel) },
+]
+
+export function ShortcutsOverlay({ page = 'practice' }: { page?: 'practice' | 'fix' }) {
   const open = usePracticeUi((s) => s.shortcutsOpen)
   const learned = useKeys((s) => s.learned)
   const sung = usePractice().layers.melody
@@ -73,9 +95,11 @@ export function ShortcutsOverlay() {
     label: m['shortcuts.speed_keys'](),
     keys: Object.keys(SPEED_KEYS).map(keyLabel),
   })
-  // Fix's own: Delete acts on the note selected in the music (27 §3.7.4).
-  const fix = sections.find((section) => section.title === m['shortcuts.group_fix']())
-  fix?.rows.push({ label: m['editor.delete_note'](), keys: [m['fix.key_delete']()] })
+  const speed = sections[2]
+  if (page === 'fix' && speed) {
+    sections.length = 0
+    sections.push({ title: m['shortcuts.group_fix'](), rows: fixRows(learned) }, speed)
+  }
   sections.push({
     title: m['shortcuts.group_app'](),
     rows: [

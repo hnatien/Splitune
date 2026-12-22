@@ -13,7 +13,6 @@ import { unsureSpots } from './model/view-model'
 import { useScreen } from './notation-pane'
 import { usePractice } from './practice-context'
 import { setDisplayOpen, usePracticeUi } from './practice-store'
-import { preloadable } from './preloadable'
 
 // Popover contents and the centre controls load on demand (12 §10 route budget).
 const StatusControls = lazy(() =>
@@ -31,11 +30,6 @@ const DisplayPanel = lazy(() =>
 const PartViewSheet = lazy(() =>
   import('./part-view-sheet').then((module) => ({ default: module.PartViewSheet })),
 )
-// The Fix page's own bar; Practice never draws it.
-const FixPill = preloadable(
-  () => import('./fix-mode'),
-  (module) => module.FixPill,
-)
 
 // The practice top bar's content (27 §3.7.1; the focus shell draws the 52 px bar, "‹ Library" and,
 // on touch screens, Search): where you are and what you are looking at. Leading, the title over one
@@ -45,7 +39,7 @@ const FixPill = preloadable(
 // a popover) and More (⋯: Keyboard shortcuts, Video, Fix; nothing else). Everything here is quiet:
 // no fill at rest, so the music below takes the ink. A phone's bar has one control for the part and
 // the view ("Guitar · Tab ▾", a sheet), Aa and ⋯, so nothing overlaps at 320 px; the title is read
-// out there, as in Stage. On the Fix page the bar is the page's: its name, Undo, Redo and Done.
+// out there, as in Stage.
 
 export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
   const { data, grid, music, view, parts } = usePractice()
@@ -78,7 +72,6 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
   const phone = isPhone(layout)
   const displayOpen = usePracticeUi((s) => s.displayOpen)
   const [moreOpen, setMoreOpen] = useState(false)
-  const fixing = usePracticeUi((s) => s.fixing)
   return (
     <>
       {/* Phones keep the controls whole: the title is for screen readers there, as in Stage. */}
@@ -95,56 +88,48 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
       </div>
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2 max-sm:justify-start">
         <Suspense fallback={null}>
-          {fixing ? (
-            <FixPill />
-          ) : phone ? (
-            <PartViewButton layout={layout} />
-          ) : (
-            <StatusControls layout={layout} />
-          )}
+          {phone ? <PartViewButton layout={layout} /> : <StatusControls layout={layout} />}
         </Suspense>
       </div>
-      {!fixing && (
-        <div className="flex shrink-0 items-center">
-          {!phone && (
+      <div className="flex shrink-0 items-center">
+        {!phone && (
+          <Suspense fallback={null}>
+            <StatusLegend />
+          </Suspense>
+        )}
+        <Popover open={displayOpen} onOpenChange={setDisplayOpen}>
+          <WithTooltip label={m['nav.display_reading']()}>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  data-slot="display-trigger"
+                  aria-label={m['nav.display_reading']()}
+                />
+              }
+            >
+              <ALargeSmallIcon aria-hidden />
+            </PopoverTrigger>
+          </WithTooltip>
+          {displayOpen && (
             <Suspense fallback={null}>
-              <StatusLegend />
+              <DisplayPanel />
             </Suspense>
           )}
-          <Popover open={displayOpen} onOpenChange={setDisplayOpen}>
-            <WithTooltip label={m['nav.display_reading']()}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    variant="quiet"
-                    size="icon"
-                    data-slot="display-trigger"
-                    aria-label={m['nav.display_reading']()}
-                  />
-                }
-              >
-                <ALargeSmallIcon aria-hidden />
-              </PopoverTrigger>
-            </WithTooltip>
-            {displayOpen && (
-              <Suspense fallback={null}>
-                <DisplayPanel />
-              </Suspense>
-            )}
-          </Popover>
-          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-            <PopoverTrigger
-              render={<Button variant="quiet" size="icon" aria-label={m['practice.more']()} />}
-            >
-              <EllipsisIcon aria-hidden />
-            </PopoverTrigger>
-            <Suspense fallback={null}>
-              <MorePanel fix={Boolean(music)} onChosen={() => setMoreOpen(false)} />
-            </Suspense>
-          </Popover>
-        </div>
-      )}
-      {phone && !fixing && (
+        </Popover>
+        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger
+            render={<Button variant="quiet" size="icon" aria-label={m['practice.more']()} />}
+          >
+            <EllipsisIcon aria-hidden />
+          </PopoverTrigger>
+          <Suspense fallback={null}>
+            <MorePanel fix={Boolean(music)} onChosen={() => setMoreOpen(false)} />
+          </Suspense>
+        </Popover>
+      </div>
+      {phone && (
         <Suspense fallback={null}>
           <PartViewSheet />
         </Suspense>

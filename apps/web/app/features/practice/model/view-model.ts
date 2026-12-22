@@ -194,7 +194,7 @@ export function staffMarks(
 }
 
 /**
- * Unsure spots (26 §5, the Fix tab's badge and the legend chip): each unsure chord, each unsure
+ * Unsure spots (26 §5, the Fix page's count and the legend chip): each unsure chord, each unsure
  * note outside a shaky bar, and each shaky bar once. `noteShare` is the share of notes marked
  * unsure, for the legend's frequency line.
  */

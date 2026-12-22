@@ -49,6 +49,19 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       appearances: ['light'],
       viewports: ['tablet'],
     },
+    // The Fix page (27 §3.8): one unsure chord asked about, and the end of the queue.
+    {
+      name: 'fix',
+      story: 'screens-practice-fix--chord-spot',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    {
+      name: 'fix-done',
+      story: 'screens-practice-fix--end',
+      appearances: ['light'],
+      viewports: ['phone', 'desktop'],
+    },
     // A song arrives (27 §3.7.3): a song-level analysis still running, nothing to play. The
     // lanes in each of their states: ready, being transcribed, waiting, and not in the song.
     {

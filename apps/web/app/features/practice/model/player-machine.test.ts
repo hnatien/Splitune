@@ -125,19 +125,6 @@ describe('player machine', () => {
     expect(calls.filter((c) => c === 'pause')).toHaveLength(1)
   })
 
-  it('auditions a bar once and restores the loop', () => {
-    const { actor, calls, state } = start('none', 1)
-    actor.send({ type: 'SET_LOOP', loop: LOOP })
-    calls.length = 0
-    actor.send({ type: 'AUDITION', start: 7.7, end: 10.1 })
-    expect(state()).toBe('audition')
-    expect(calls).toEqual(['pause', 'loop off', 'stopAt 10.1', 'seek 7.7', 'play 0'])
-    calls.length = 0
-    actor.send({ type: 'ENGINE.STOP_REACHED' })
-    expect(state()).toBe('paused')
-    expect(calls).toEqual(['stopAt off', 'loop 5.3-10.1'])
-  })
-
   it('sets speed and metronome on the engine', () => {
     const { actor, calls } = start()
     actor.send({ type: 'SET_SPEED', pct: 70 })

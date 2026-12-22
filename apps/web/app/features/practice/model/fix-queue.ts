@@ -5,7 +5,7 @@ import type { ViewModel } from './view-model'
 // The Fix queue (12 §4, 26 §5): every unsure spot of the effective music — each unsure chord, each
 // unsure note outside a shaky bar, and a mostly-unsure bar once, as one "shaky bar" — ranked by
 // what a wrong guess costs the learner and then by how likely the guess is wrong. The same spots
-// the Fix tab's badge and the legend chip count (view-model `unsureSpots`).
+// the Fix page's count and the legend chip count (view-model `unsureSpots`).
 
 /** What is likely wrong, most costly first: a wrong pitch or string/fret, a note an octave out,
  * a chord's root, a chord's quality. */
@@ -119,6 +119,19 @@ export function stepSpot(
   const index = queue.findIndex((spot) => spot.id === currentId)
   if (index < 0) return direction === 1 ? queue[0] : queue.at(-1)
   return queue[(index + direction + queue.length) % queue.length]
+}
+
+/** Where the page goes by itself (12 §4): the next spot after the current one that is not in `past`
+ * (settled or skipped), from the start again after the last; none when all of them are. */
+export function spotAfter(
+  queue: readonly Spot[],
+  currentId: string | undefined,
+  past: ReadonlySet<string>,
+): Spot | undefined {
+  const from = queue.findIndex((spot) => spot.id === currentId) + 1
+  return [...queue.slice(from), ...queue.slice(0, from)].find(
+    (spot) => spot.id !== currentId && !past.has(spot.id),
+  )
 }
 
 /** The spot a selection sits on: its note's (or that note's shaky bar's), its chord's, or the

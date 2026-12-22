@@ -28,7 +28,7 @@ import { type Answers, useStepViewed } from './song-parts'
 type InstrumentName = z.infer<typeof Instrument>
 type LevelName = z.infer<typeof Level>
 
-const BUSY = new Set(['countIn', 'playing', 'loopRest', 'assess', 'audition'])
+const BUSY = new Set(['countIn', 'playing', 'loopRest', 'assess'])
 /** How long the strip waits for the first loop to start by itself before it asks for Play. */
 const STALL_MS = 3000
 

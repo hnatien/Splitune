@@ -5,7 +5,7 @@ import { usePractice } from './practice-context'
 
 // "Hear the chords" (12 §7, 27 §3.7.4): the audition synth (s38) is scheduled from the engine's
 // clock into its helpers input, so it follows loops and speed, the master volume and the limiter.
-// Loaded when switched on; Fix mode's own synth takes over while fixing.
+// Loaded when switched on.
 
 export function HearChords() {
   const practice = usePractice()

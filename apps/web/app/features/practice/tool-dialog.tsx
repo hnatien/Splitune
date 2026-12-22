@@ -5,9 +5,10 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/ui/dialog'
+import { PLAYING } from './play-mark'
 import { usePractice } from './practice-context'
 import { closeTool, openTool, type Tool, usePracticeUi } from './practice-store'
-import { PLAYING, Position } from './transport'
+import { Position } from './transport'
 
 // Loop and Mix are each one large dialog (12 §1.1, owner's decision of 2026-12-22; design in
 // docs/research/loop-mix-dialogs.md). It appears and leaves at once (26 §10). The head says what is

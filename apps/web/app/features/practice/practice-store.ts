@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { FixListen } from './model/fix-listen'
+import type { FixSound } from './model/fix-listen'
 import type { LoopSelection } from './model/loops'
 
 // Practice screen UI state that isn't the player's (12 §2): loop selection in progress, which
@@ -18,9 +18,11 @@ export type EditorTarget = {
   endBar?: number | undefined
   chordId?: string | undefined
   noteId?: string | undefined
+  /** The bar itself, to choose one of its chords or notes, whatever is unsure in it. */
+  choose?: boolean | undefined
 } | null
 
-/** J / K (the next or previous unsure spot) or E (a bar), for Fix mode to act on. */
+/** J / K (the next or previous unsure spot) or E (a bar), for the Fix page to open on. */
 export type FixCommand = { kind: 'next' | 'previous' } | { kind: 'bar'; bar: number }
 
 /** A way into Fix pressed on Practice (12 §4): the screen writes down where the learner is and
@@ -33,20 +35,13 @@ export type FixRequest = {
 
 export interface PracticeUi {
   selection: LoopSelection
-  /** What is selected in Fix: a bar with, when chosen, one of its chords or notes. */
+  /** On the Fix page, what it asks about: a bar with, when chosen, one of its chords or notes. On
+   * Practice, a chord or a "?" just tapped, which opens the page on it. */
   editor: EditorTarget
-  /** This screen is the Fix page (27 §3.8): the panel is the inspector for what is selected and
-   * the transport loops the selected bars. Never true on Practice, whose ways into Fix open the
-   * page (`fixRequest`). */
-  fixing: boolean
   /** The last way into Fix pressed on Practice, for the screen to act on. */
   fixRequest: FixRequest | null
-  /** Done or Esc on the Fix page, counted, for the page to go back to Practice. */
-  leaveRequest: number
-  /** What the transport plays over the selected bars in Fix mode. */
-  fixListen: FixListen
-  /** The last J / K / E, kept until Fix mode (loaded on demand) has taken it. */
-  fixCommand: (FixCommand & { sequence: number }) | null
+  /** What of the recording sounds on the Fix page. */
+  fixSound: FixSound
   /** "Show original": the transcription without the learner's edits (12 §4). */
   showOriginal: boolean
   /** "Hear the chords" (12 §7): a soft synth plays the transcribed chords with the song. */
@@ -54,8 +49,6 @@ export interface PracticeUi {
   shortcutsOpen: boolean
   /** The Loop or Mix dialog that is open, if one is (27 §3.7.4). */
   tool: Tool | null
-  /** The Fix page's inspector is open (beside the music from 1024 px, a sheet below that). */
-  inspectorOpen: boolean
   /** The Aa popover (Display) and the Progress dialog. */
   displayOpen: boolean
   progressOpen: boolean
@@ -93,16 +86,12 @@ export interface Hud {
 export const INITIAL_UI: PracticeUi = {
   selection: { kind: 'none' },
   editor: null,
-  fixing: false,
   fixRequest: null,
-  leaveRequest: 0,
-  fixListen: 'original',
-  fixCommand: null,
+  fixSound: 'song',
   showOriginal: false,
   hearChords: false,
   shortcutsOpen: false,
   tool: null,
-  inspectorOpen: false,
   displayOpen: false,
   progressOpen: false,
   partSheetOpen: false,
@@ -143,10 +132,8 @@ export function pressedWith(source: string, run: () => void) {
   }
 }
 
-/** Opens the Loop or Mix dialog; the other one closes, so a dialog never opens over another. The
- * Fix page has no tools. */
+/** Opens the Loop or Mix dialog; the other one closes, so a dialog never opens over another. */
 export function openTool(tool: Tool) {
-  if (usePracticeUi.getState().fixing) return
   usePracticeUi.setState({ tool, displayOpen: false, progressOpen: false })
 }
 
@@ -193,33 +180,8 @@ const requestFix = (request: Omit<FixRequest, 'sequence'>) =>
     editor: null,
   }))
 
-/** Fix (⋯, the legend, a "?" or a chord tapped): on Practice, opens the Fix page on `editor` when
- * one is given; on the Fix page, selects it. */
-export function enterFix(editor?: NonNullable<EditorTarget>) {
-  if (!usePracticeUi.getState().fixing) {
-    requestFix({ editor })
-    return
-  }
-  // A phone's closed sheet opens again on what was asked for.
-  usePracticeUi.setState(editor ? { editor, inspectorOpen: true } : { inspectorOpen: true })
-}
+/** Fix (⋯, the legend, a "?" or a chord tapped): opens the Fix page, on `editor` when one is given. */
+export const enterFix = (editor?: NonNullable<EditorTarget>) => requestFix({ editor })
 
-/** J / K / E: on Practice, opens the Fix page with it; on the Fix page, does it there. */
-export function fixCommand(command: FixCommand) {
-  if (!usePracticeUi.getState().fixing) {
-    requestFix({ command })
-    return
-  }
-  usePracticeUi.setState((state) => ({
-    fixCommand: { ...command, sequence: (state.fixCommand?.sequence ?? 0) + 1 },
-    inspectorOpen: true,
-  }))
-}
-
-/** Done or Esc on the Fix page: back to Practice as it was left (12 §4). On Practice (a part
- * switch) it only drops the selection. */
-export function leaveFix() {
-  usePracticeUi.setState((state) =>
-    state.fixing ? { leaveRequest: state.leaveRequest + 1 } : { editor: null, showOriginal: false },
-  )
-}
+/** J / K / E: opens the Fix page on the next or previous unsure spot, or on a bar. */
+export const fixCommand = (command: FixCommand) => requestFix({ command })
