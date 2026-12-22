@@ -1,10 +1,16 @@
-import type { BeatMarker, Engine, EngineEvents, StemStream } from '@splitune/audio-engine'
+import type {
+  BeatMarker,
+  Engine,
+  EngineEvents,
+  StemLevels,
+  StemStream,
+} from '@splitune/audio-engine'
 import { takePrimedAudio } from '@/lib/audio-unlock'
 import type { PlayerEngine } from './player-machine'
 
 // The practice screen's side of the audio engine (11, 12 §6). Audio is opened as soon as it's
 // known (stems, or the song's own audio before stems exist): each file goes to a decode Worker,
-// which reads its waveform once and then decodes it a chunk at a time while it plays, so the
+// which decodes it a chunk at a time while it plays (and for its waveform, when asked), so the
 // screen holds a window of every stem instead of all of them whole (11 §4). The AudioContext
 // only exists from the first gesture (iOS unlocks audio there): play() creates the engine inside
 // that gesture and every command sent before is mirrored and applied once it's up. When the press
@@ -30,9 +36,9 @@ export type LaneRole = 'part' | 'stem' | 'backing' | 'mix'
 export interface Lane {
   id: string
   role: LaneRole
-  /** Min/max pairs of the mono mix per block. */
+  /** Min/max pairs of the mono mix per block; empty until `levels` has read them. */
   peaks: Float32Array
-  /** RMS per block. */
+  /** RMS per block; empty until then. */
   rms: Float32Array
   /** Seconds per block. */
   blockSeconds: number
@@ -68,6 +74,7 @@ export class PracticeAudio implements PlayerEngine {
   // Opened stems waiting for the engine, and the ones it plays.
   #pending: StemStream[] = []
   #loaded: StemStream[] = []
+  #byLane = new Map<string, StemStream>()
   #rate = 1
   #loop: { start: number; end: number } | null = null
   #stopAt: number | null = null
@@ -145,17 +152,25 @@ export class PracticeAudio implements PlayerEngine {
       throw failed.reason
     }
     this.#duration = (streams[0]?.frames ?? 0) / CONTEXT_SAMPLE_RATE
-    this.lanes = streams.map((stem, i) => ({
+    this.lanes = streams.map((_, i) => ({
       id: inputs[i]?.id ?? String(i),
       role: inputs[i]?.role ?? 'mix',
-      peaks: stem.peaks,
-      rms: stem.rms,
+      peaks: new Float32Array(0),
+      rms: new Float32Array(0),
       blockSeconds: PEAK_BLOCK / CONTEXT_SAMPLE_RATE,
     }))
+    this.#byLane = new Map(this.lanes.map((lane, i) => [lane.id, streams[i] as StemStream]))
     for (const stream of this.#pending) stream.close()
     this.#pending = streams
     if (this.#engine) await this.#load(this.#engine)
     return this.lanes
+  }
+
+  /** A lane's waveform. Reading it decodes the whole stem (seconds), so the song is playable first
+   * and only the lane on the song map is read (11 §4). */
+  levels(laneId: string): Promise<StemLevels> {
+    const stream = this.#byLane.get(laneId)
+    return stream ? stream.levels() : Promise.reject(new Error(`no lane ${laneId}`))
   }
 
   async #load(engine: Engine) {

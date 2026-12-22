@@ -641,6 +641,22 @@ export function PracticeSession({
   // The library's miniature of the song (27 §3.5): your part once its stem is decoded, the song
   // before that. A visitor's example song stays on the device and has no library.
   const mapLane = lanes.find((lane) => lane.role === 'part') ?? lanes[0]
+  // Its waveform is read once the song is playable; the map fills in when it arrives.
+  const unread = mapLane?.rms.length === 0 ? mapLane : undefined
+  const unreadId = unread?.id
+  const unreadPeaks = unread?.peaks
+  useEffect(() => {
+    if (unreadId === undefined) return
+    audio
+      .levels(unreadId)
+      .then((levels) =>
+        // The same lane of the same audio: another source's lane can have the same id.
+        setLanes((lanes) =>
+          lanes.map((lane) => (lane.peaks === unreadPeaks ? { ...lane, ...levels } : lane)),
+        ),
+      )
+      .catch(() => undefined)
+  }, [audio, unreadId, unreadPeaks])
   useEffect(() => {
     const waveform = mapLane && !guest ? waveformSummary(mapLane.rms) : null
     // Not saved: the next visit sends it again.

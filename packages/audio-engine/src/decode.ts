@@ -24,9 +24,12 @@ export interface DecodedStem extends StemPcm {
   path: DecodePath
 }
 
-// A stem opened for streaming: its length and waveform levels, and its PCM a chunk at a time.
-export interface StemStream extends StemSource, StemLevels {
+// A stem opened for streaming: its length, and its PCM a chunk at a time.
+export interface StemStream extends StemSource {
   readonly path: DecodePath
+  // The waveform. It takes a decode of the whole stem, so it is read only when asked for, between
+  // the chunks playback needs.
+  levels(): Promise<StemLevels>
   // Releases the file (and the Worker once it holds no other stem).
   close(): void
 }
@@ -72,8 +75,7 @@ export async function openStem(bytes: ArrayBuffer, options: DecodeOptions): Prom
     path: 'decodeAudioData',
     frames: stem.frames,
     chunkFrames: size,
-    peaks: stem.peaks,
-    rms: stem.rms,
+    levels: () => Promise.resolve({ peaks: stem.peaks, rms: stem.rms }),
     chunk: (index) => {
       const from = index * size * 2
       if (index < 0 || from >= stem.pcm.length) {
@@ -86,14 +88,13 @@ export async function openStem(bytes: ArrayBuffer, options: DecodeOptions): Prom
 }
 
 // Stream Workers, each holding some of the open stems; a Worker ends with its last stem. One per
-// spare core, at most four: opening six 4-minute stems takes about as long as decoding them whole
-// did, and each Worker beyond that adds its heap for little speed.
+// spare core, at most four: each Worker beyond that adds its heap for little speed.
 const POOL_SIZE = Math.min(4, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))
 
 interface PoolWorker {
   worker: Worker
   stems: number
-  // Answers awaited, by stem id (`open`) or stem id and request number (`chunk`).
+  // Answers awaited, by stem id (`open`) or stem id and request number (`chunk`, `levels`).
   waiting: Map<string, (response: StreamResponse) => void>
 }
 
@@ -125,25 +126,31 @@ class StreamPool {
       }
     }
     let requests = 0
+    const ask = (message: { type: 'chunk'; index: number } | { type: 'levels' }) => {
+      if (closed) return Promise.reject(new DecodeError('stem closed'))
+      const number = ++requests
+      return request({ ...message, id, request: number }, `${id}:${number}`)
+    }
+    const refused = (response: StreamResponse) =>
+      new DecodeError(response.type === 'failed' ? response.reason : 'stream worker')
     return request({ type: 'open', id, bytes, sampleRate, durationSeconds }, `${id}`, [bytes]).then(
       (opened) => {
         if (opened.type !== 'opened') {
           close()
-          throw new DecodeError(opened.type === 'failed' ? opened.reason : 'stream worker')
+          throw refused(opened)
         }
         return {
           path: 'webcodecs',
           frames: opened.frames,
           chunkFrames: opened.chunkFrames,
-          peaks: opened.peaks,
-          rms: opened.rms,
+          levels: async () => {
+            const response = await ask({ type: 'levels' })
+            if (response.type !== 'levels') throw refused(response)
+            return { peaks: response.peaks, rms: response.rms }
+          },
           chunk: async (index) => {
-            if (closed) throw new DecodeError('stem closed')
-            const key = `${id}:${++requests}`
-            const response = await request({ type: 'chunk', id, request: requests, index }, key)
-            if (response.type !== 'chunk') {
-              throw new DecodeError(response.type === 'failed' ? response.reason : 'stream worker')
-            }
+            const response = await ask({ type: 'chunk', index })
+            if (response.type !== 'chunk') throw refused(response)
             return response.pcm
           },
           close,

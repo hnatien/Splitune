@@ -1,6 +1,7 @@
 // Stream Worker: holds stem files (compressed, a few MB each) and decodes them a chunk at a time
 // (docs/specs/11-audio-engine.md §4). A codec that can't be decoded from the middle (track.ts
-// `seekable`) is decoded whole at once and its PCM kept here. Requests run one at a time.
+// `seekable`) is decoded whole at once and its PCM kept here. Requests run one at a time; reading a
+// stem's levels takes the whole file, so it goes on only while nothing else is asked.
 import { chunkFrames, LevelMeter } from './pcm.ts'
 import { decodeFrames, openTrack, type StemTrack } from './track.ts'
 
@@ -8,6 +9,14 @@ interface Stem {
   track: StemTrack
   // The whole PCM of a stem that isn't seekable.
   pcm: Int16Array | null
+}
+
+// A levels request and how far its pass over the stem has come.
+interface LevelsJob {
+  id: number
+  request: number
+  meter: LevelMeter | null
+  next: number
 }
 
 export type StreamRequest =
@@ -19,22 +28,19 @@ export type StreamRequest =
       durationSeconds: number | undefined
     }
   | { type: 'chunk'; id: number; request: number; index: number }
+  | { type: 'levels'; id: number; request: number }
   | { type: 'close'; id: number }
 
 export type StreamResponse =
-  | {
-      type: 'opened'
-      id: number
-      frames: number
-      chunkFrames: number
-      peaks: Float32Array
-      rms: Float32Array
-    }
+  | { type: 'opened'; id: number; frames: number; chunkFrames: number }
+  | { type: 'levels'; id: number; request: number; peaks: Float32Array; rms: Float32Array }
   | { type: 'chunk'; id: number; request: number; pcm: Int16Array }
   | { type: 'failed'; id: number; request?: number; reason: string }
 
 const stems = new Map<number, Stem>()
-let queue: Promise<void> = Promise.resolve()
+const urgent: Exclude<StreamRequest, { type: 'levels' }>[] = []
+const reading: LevelsJob[] = []
+let running = false
 
 async function chunkOf({ track, pcm }: Stem, index: number): Promise<Int16Array> {
   const size = chunkFrames(track.sampleRate)
@@ -44,7 +50,7 @@ async function chunkOf({ track, pcm }: Stem, index: number): Promise<Int16Array>
   return pcm ? pcm.slice(from * 2, (from + frames) * 2) : decodeFrames(track, from, frames)
 }
 
-async function handle(request: StreamRequest): Promise<void> {
+async function handle(request: (typeof urgent)[number]): Promise<void> {
   switch (request.type) {
     case 'open': {
       const track = await openTrack(request.bytes, request.sampleRate, request.durationSeconds)
@@ -52,26 +58,16 @@ async function handle(request: StreamRequest): Promise<void> {
         track,
         pcm: track.seekable ? null : await decodeFrames(track, 0, track.frames),
       }
-      const meter = new LevelMeter(track.frames)
-      if (stem.pcm) {
-        meter.add(0, stem.pcm)
-      } else {
-        const size = chunkFrames(track.sampleRate)
-        for (let index = 0; index * size < track.frames; index++) {
-          meter.add(index * size, await chunkOf(stem, index))
-        }
-      }
+      // A file that opens but won't decode fails here, where openStem still has its fallback.
+      if (track.frames > 0) await chunkOf(stem, 0)
       stems.set(request.id, stem)
-      const { peaks, rms } = meter.levels()
       const response: StreamResponse = {
         type: 'opened',
         id: request.id,
         frames: track.frames,
         chunkFrames: chunkFrames(track.sampleRate),
-        peaks,
-        rms,
       }
-      self.postMessage(response, { transfer: [peaks.buffer, rms.buffer] })
+      self.postMessage(response)
       return
     }
     case 'chunk': {
@@ -94,17 +90,68 @@ async function handle(request: StreamRequest): Promise<void> {
   }
 }
 
+// One chunk of the pass; true once the levels are sent.
+async function readOn(job: LevelsJob): Promise<boolean> {
+  const stem = stems.get(job.id)
+  if (!stem) throw new Error(`stem ${job.id} is not open`)
+  const { frames, sampleRate } = stem.track
+  const size = chunkFrames(sampleRate)
+  job.meter ??= new LevelMeter(frames)
+  if (job.next * size < frames) {
+    job.meter.add(job.next * size, await chunkOf(stem, job.next))
+    job.next++
+    return false
+  }
+  const { peaks, rms } = job.meter.levels()
+  const response: StreamResponse = {
+    type: 'levels',
+    id: job.id,
+    request: job.request,
+    peaks,
+    rms,
+  }
+  self.postMessage(response, { transfer: [peaks.buffer, rms.buffer] })
+  return true
+}
+
+function fail(id: number, request: number | undefined, error: unknown): void {
+  const response: StreamResponse = {
+    type: 'failed',
+    id,
+    ...(request === undefined ? {} : { request }),
+    reason: String(error),
+  }
+  self.postMessage(response)
+}
+
+async function run(): Promise<void> {
+  if (running) return
+  running = true
+  for (;;) {
+    const request = urgent.shift()
+    if (request) {
+      await handle(request).catch((error: unknown) =>
+        fail(request.id, request.type === 'chunk' ? request.request : undefined, error),
+      )
+      continue
+    }
+    const job = reading[0]
+    if (!job) break
+    const done = await readOn(job).catch((error: unknown) => {
+      fail(job.id, job.request, error)
+      return true
+    })
+    if (done) reading.shift()
+  }
+  running = false
+}
+
 self.onmessage = (event: MessageEvent<StreamRequest>) => {
   const request = event.data
-  queue = queue.then(() =>
-    handle(request).catch((error: unknown) => {
-      const response: StreamResponse = {
-        type: 'failed',
-        id: request.id,
-        ...(request.type === 'chunk' ? { request: request.request } : {}),
-        reason: String(error),
-      }
-      self.postMessage(response)
-    }),
-  )
+  if (request.type === 'levels') {
+    reading.push({ id: request.id, request: request.request, meter: null, next: 0 })
+  } else {
+    urgent.push(request)
+  }
+  void run()
 }

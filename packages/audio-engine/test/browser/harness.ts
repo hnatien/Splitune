@@ -104,6 +104,17 @@ async function streamDecode(check: Omit<DecodeCheck, 'reference'>) {
   const whole = await decodeStem(bytes, options)
   const stream = await openStem(bytes, options)
   try {
+    // The whole pass for the waveform is asked for first and must not hold up a chunk.
+    const answered: string[] = []
+    const reading = stream.levels().then((levels) => {
+      answered.push('levels')
+      return levels
+    })
+    await stream.chunk(0).then(() => answered.push('chunk'))
+    const { peaks, rms } = await reading
+    const close = (a: Float32Array, b: Float32Array) =>
+      a.length === b.length && a.every((value, i) => Math.abs(value - (b[i] ?? 0)) < 0.01)
+    const levels = close(peaks, whole.peaks) && close(rms, whole.rms)
     const joined = new Int16Array(stream.frames * 2)
     let chunks = 0
     for (let index = 0; index * stream.chunkFrames < stream.frames; index++) {
@@ -122,7 +133,15 @@ async function streamDecode(check: Omit<DecodeCheck, 'reference'>) {
         atBoundaries++
       }
     }
-    return { frames: stream.frames, path: stream.path, chunks, differing, atBoundaries }
+    return {
+      frames: stream.frames,
+      path: stream.path,
+      chunks,
+      differing,
+      atBoundaries,
+      levels,
+      answered,
+    }
   } finally {
     stream.close()
   }
