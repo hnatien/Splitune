@@ -28,7 +28,7 @@ The app is always served over **HTTPS**: AudioWorklet, `getUserMedia` and servic
 | WebAssembly fixed-width SIMD | 91+ | **16.4+** | 89+ | Signalsmith Stretch's CPU budget |
 | ES2022 modules, top-level await, private fields | 89+ | 15+ | 89+ | Build target |
 
-Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade layers, `@property`, `color-mix()`) documents Safari 16.4+, Chrome 111+, Firefox 128+, which sets the other floors. Build targets (`browserslist`, and Vite's `build.target` derived from it): `chrome >= 111, edge >= 111, safari >= 16.4, ios_saf >= 16.4, firefox >= 128, samsung >= 23, opera >= 97`. The built CSS is checked by `css-floor` (CI): no `light-dark()`, relative colour syntax, `@scope` or native nesting outside `@supports` conditions.
+Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade layers, `@property`, `color-mix()`) documents Safari 16.4+, Chrome 111+, Firefox 128+, which sets the other floors. Build targets (`browserslist`, and Vite's `build.target` derived from it): `chrome >= 111, edge >= 111, safari >= 16.4, ios_saf >= 16.4, firefox >= 128, samsung >= 23, opera >= 97`. The built CSS is checked by `css-floor` (CI): no `light-dark()`, relative colour syntax, `@scope` or native nesting outside `@supports` conditions. Chromium 111 drops a declaration whose registered variable has an empty fallback (`var(--tw-blur,)`), as Tailwind writes its filters, rings, `touch-pan-*` and `tabular-nums`: `vite.base.ts` puts a space in each, and `css-floor` fails on one without.
 
 ## 3. Capability fallbacks
 | Capability | Support | Primary path | Fallback |

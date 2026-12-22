@@ -5,7 +5,7 @@ import { alphaTab } from '@coderline/alphatab-vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 // Shared by the app, Storybook and Vitest; vite.config.ts adds TanStack Start, Nitro and the
 // React Compiler.
@@ -33,8 +33,25 @@ export const alias = {
 // @splitune/notation, and the SoundFont is unused (the synth is off in external-media mode).
 const notation = () => alphaTab({ assetOutputDir: false, audioWorklets: false })
 
+// Chromium 111 drops a declaration with an empty fallback, var(--tw-blur,), when the variable is
+// registered (24 §2). Tailwind writes its filters, rings and tabular-nums so; a space means the same.
+const emptyFallbacks = (): Plugin => ({
+  name: 'splitune:empty-var-fallbacks',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/\.css(?:$|\?)/.test(id)) return
+    return { code: code.replace(/(var\(--tw-[\w-]+,)\)/g, '$1 )'), map: null }
+  },
+})
+
 // After the plugins that must see JSX first (TanStack Router's code splitter).
-export const sharedPlugins = () => [react(), tailwindcss(), paraglide(), notation()]
+export const sharedPlugins = () => [
+  react(),
+  tailwindcss(),
+  emptyFallbacks(),
+  paraglide(),
+  notation(),
+]
 
 // Settings → About (27 §3.9): read from the provenance register at build time (eval-only
 // candidates left out). Only the About chunk references it.
