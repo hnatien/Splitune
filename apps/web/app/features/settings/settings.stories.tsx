@@ -21,7 +21,7 @@ import { SettingsLayout } from './settings-layout'
 
 // Settings (s47 direction §6, 27 §3.9): Account (Profile, Privacy, Sign out), Display & practice,
 // Keyboard & pedal and About (Usage and Billing are in billing-settings.stories.tsx), as plain rows at the
-// settings width, in Dark (the default), Light and on a phone. The Privacy stories render Account
+// settings width: each state in Dark, each page on a phone, and Display in Light. The Privacy stories render Account
 // (Privacy is one of its sections) and keep their ids for the visual matrix.
 const meta = { title: 'Screens/Settings', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
@@ -120,7 +120,6 @@ export const DisplayPhone: Story = {
     await headingNearTop(context)
   },
 }
-export const DisplayPhoneDaylight: Story = { ...DisplayPhone, globals: { ...PHONE, ...DAYLIGHT } }
 /** A stored `stage` (26 §2, D2) has no choice: it shows Dark and the distance it raised. */
 export const DisplayStage: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
@@ -231,7 +230,6 @@ export const Account: Story = {
     await expect(current.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   },
 }
-export const AccountDaylight: Story = { render: privacy(NO_EXPORT), globals: DAYLIGHT }
 const playAccountNarrow: Story['play'] = async (context) => {
   await noSidewaysScroll(context)
   await headingNearTop(context)
@@ -256,7 +254,6 @@ export const AccountPhone: Story = {
     await expect(look.maskImage || look.webkitMaskImage).toMatch(/gradient/)
   },
 }
-export const AccountPhoneDaylight: Story = { ...AccountPhone, globals: { ...PHONE, ...DAYLIGHT } }
 export const AccountTablet: Story = {
   render: privacy(NO_EXPORT),
   globals: TABLET,
@@ -274,7 +271,6 @@ export const Privacy: Story = {
     await expect(canvas.getByRole('button', { name: 'Delete account' })).toBeEnabled()
   },
 }
-export const PrivacyDaylight: Story = { render: privacy(NO_EXPORT), globals: DAYLIGHT }
 export const PrivacyOffline: Story = {
   render: privacy(NO_EXPORT),
   beforeEach: () => {
@@ -369,10 +365,6 @@ export const PrivacyDeleteConfirm: Story = {
     )
   },
 }
-export const PrivacyDeleteConfirmDaylight: Story = {
-  ...PrivacyDeleteConfirm,
-  globals: DAYLIGHT,
-}
 /** On a phone the buttons stack with Cancel on top, the destructive action under it. */
 const deleteStacked: Story['play'] = async (context) => {
   await PrivacyDeleteConfirm.play?.(context)
@@ -387,10 +379,6 @@ export const PrivacyDeleteConfirmPhone: Story = {
   render: privacy(NO_EXPORT),
   globals: PHONE,
   play: deleteStacked,
-}
-export const PrivacyDeleteConfirmPhoneDaylight: Story = {
-  ...PrivacyDeleteConfirmPhone,
-  globals: { ...PHONE, ...DAYLIGHT },
 }
 export const PrivacyDeleteReauth: Story = {
   render: privacy(NO_EXPORT, { dialog: 'reauth' }),
@@ -474,12 +462,6 @@ export const Keyboard: Story = {
   },
 }
 
-export const KeyboardDaylight: Story = {
-  render: () => shell('keyboard', <KeyboardSettings />),
-  globals: DAYLIGHT,
-  play: moreKeys,
-}
-
 /** Reached from practice's "Set it up" (`/settings/keyboard#pedal`): the left pedal's Learn button
  * has focus, so one press starts learning it. */
 const fromPedalLink: Story['play'] = async ({ canvasElement }) => {
@@ -505,10 +487,6 @@ export const KeyboardFromPedalLink: Story = {
   play: fromPedalLink,
 }
 
-export const KeyboardFromPedalLinkDaylight: Story = {
-  ...KeyboardFromPedalLink,
-  globals: DAYLIGHT,
-}
 export const KeyboardPhone: Story = {
   render: () => shell('keyboard', <KeyboardSettings />),
   globals: PHONE,
@@ -522,10 +500,6 @@ export const KeyboardPhone: Story = {
     }
     await playKeyboard(context)
   },
-}
-export const KeyboardPhoneDaylight: Story = {
-  ...KeyboardPhone,
-  globals: { ...PHONE, ...DAYLIGHT },
 }
 
 /** About (27 §3.9): version, models from the register, font licences, the register. */
@@ -545,10 +519,6 @@ export const About: Story = {
     await expect(canvas.getByText('Hide the models')).toBeVisible()
     await expect(canvas.getByText(/^Show all \d+ models$/)).not.toBeVisible()
   },
-}
-export const AboutDaylight: Story = {
-  render: () => shell('about', <AboutSettings />),
-  globals: DAYLIGHT,
 }
 export const AboutPhone: Story = {
   render: () => shell('about', <AboutSettings />),

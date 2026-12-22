@@ -1,8 +1,6 @@
 import chordsArtefact from '@splitune/contracts/fixtures/chords.json'
-import stemsArtefact from '@splitune/contracts/fixtures/stems.json'
-import summaryArtefact from '@splitune/contracts/fixtures/summary.json'
 import { confidenceBand, parseChord } from '@splitune/music-core'
-import type { ConfidenceLevel, StemKind } from '@splitune/ui-tokens'
+import type { ConfidenceLevel } from '@splitune/ui-tokens'
 
 // Story data (docs/specs/28-ui-quality-and-design-review.md §2), copy from the message
 // catalogue (27 §5.6). Step 10 replaces the copy with Paraglide messages; components take
@@ -25,19 +23,6 @@ export const FIXTURE_CHORDS: { id: string; label: string; confidence: Confidence
       label: chordName(segment.label),
       confidence: confidenceBand(segment.confidence),
     }))
-
-const STEM_NAMES: Record<string, { stem: StemKind; name: string }> = {
-  guitar: { stem: 'guitar', name: 'Guitar' },
-  bass: { stem: 'bass', name: 'Bass' },
-  drums: { stem: 'drums', name: 'Drums' },
-  mix_minus_guitar: { stem: 'mix', name: 'Backing' },
-}
-
-export const FIXTURE_STEMS = stemsArtefact.stems.map((stem) => ({
-  id: stem.stem_id,
-  ...(STEM_NAMES[stem.stem_id] ?? { stem: 'other' as const, name: stem.stem_id }),
-  rough: summaryArtefact.rough_stems.includes(stem.stem_id),
-}))
 
 export const COPY = {
   legend: 'Auto-transcribed — may contain errors (v0.1.0)',
@@ -66,7 +51,6 @@ export const COPY = {
   unsupported: "Your browser can't run Splitune's audio engine (AudioWorklet).",
   supportedBrowsers: 'See supported browsers',
   dismiss: 'Dismiss',
-  allowance: '4 of 5 Lite analyses left · resets 1 Dec',
   deleteConfirm:
     'Delete "Wish You Were Here"? Its stems, loops and edits will be removed. This can\'t be undone.',
   deleteSong: 'Delete song',

@@ -38,8 +38,7 @@ import { WithTooltip } from './tooltip.tsx'
 // Doc 26 §12.1, s47 direction §4: popovers, menus, the select list and tooltips are one kind of
 // floating layer: the raised surface, one hairline, 14 px corners and the popover shadow. Nothing
 // else casts a shadow. A chosen option carries a check, never a fill; every action shows its key.
-// Popups portal to <body>, so each open state has a Light story of its own (the side-by-side
-// frames theme only their subtree).
+// Popups portal to <body>, so side by side can't theme them: the menu's Light story stands for all.
 const meta = { title: 'Base/Overlays' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
@@ -90,15 +89,6 @@ export const PopoverOpen: Story = {
     await expect(trigger).toHaveFocus()
   },
 }
-export const PopoverOpenDaylight: Story = {
-  render: DisplayPopover,
-  globals: DAYLIGHT,
-  play: async ({ canvasElement }) => {
-    const popup = await openPopover(canvasElement)
-    await expectFloatingLayer(popup, '--elevation-popover', '--radius-panel')
-  },
-}
-
 const PlayWithTooltip = () => (
   <WithTooltip label="Play" shortcut="Space">
     <Button variant="primary" size="icon-play" aria-label="Play">
@@ -123,8 +113,6 @@ export const TooltipWithShortcut: Story = {
     await expect(play).toHaveAccessibleName('Play')
   },
 }
-export const TooltipDaylight: Story = { ...TooltipWithShortcut, globals: DAYLIGHT }
-
 const SongMenu = () => (
   <DropdownMenu>
     <DropdownMenuTrigger render={<Button variant="outline" />}>
@@ -277,12 +265,20 @@ const openSelect = async (canvasElement: HTMLElement) => {
   const list = await screen.findByRole('listbox')
   await waitFor(() => expect(list).toBeVisible())
   const popup = list.closest('[data-slot=select-content]') as HTMLElement
-  // Measured once it has risen in: mid-animation it is still scaled down.
-  await Promise.all(popup.getAnimations().map((animation) => animation.finished))
+  // Measured once it has risen in: mid-animation it is still scaled down. A browser that stopped
+  // drawing never finishes an animation, so the wait is capped and what is stuck fails here.
+  const entering = popup.getAnimations()
+  await Promise.race([
+    Promise.all(entering.map((animation) => animation.finished)),
+    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  ])
+  const stuck = entering.filter(
+    ({ playState }) => playState === 'running' || playState === 'paused',
+  )
+  await expect(stuck.length, 'entrances not finished after 3 s').toBe(0)
   return popup
 }
 
-export const SelectClosed: Story = { render: () => <InstrumentSelect /> }
 export const SelectOpen: Story = {
   render: () => <InstrumentSelect />,
   play: async ({ canvasElement }) => {
@@ -319,9 +315,6 @@ export const SelectOpen: Story = {
     )
   },
 }
-export const SelectOpenDaylight: Story = { ...SelectOpen, globals: DAYLIGHT }
-export const SelectOpenStage: Story = { ...SelectOpen, globals: { appearance: 'stage' } }
-
 /**
  * The trigger is a field: a 1 px --edge (≥ 3:1, its only boundary) that turns to the ink on hover,
  * on keyboard focus (under the 2 px outline) and while its list is open.

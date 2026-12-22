@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   artefactKey,
   createStorage,
@@ -63,13 +63,23 @@ describe('presigned PUT and GET', () => {
     const put = await storage.presignPut(key, { contentType: 'application/json' })
     await fetch(put, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })
 
-    const signed = new URL(await storage.presignGet(key, { expiresIn: 1 }))
+    const signed = new URL(await storage.presignGet(key))
     // SeaweedFS answers 403; Cloudflare R2 answers 400 InvalidArgument (no Authorization).
     const unsigned = await fetch(`${signed.origin}${signed.pathname}`)
     expect([400, 403]).toContain(unsigned.status)
     expect(await unsigned.text()).not.toBe('{}')
-    await new Promise((resolve) => setTimeout(resolve, 2100))
-    expect((await fetch(signed)).status).toBe(403)
+
+    // Signed an hour ago, so the storage server's clock may differ from this one's.
+    const signedAnHourAgo = async (expiresIn: number) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 3_600_000 })
+      try {
+        return await storage.presignGet(key, { expiresIn })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+    expect((await fetch(await signedAnHourAgo(2 * 3600))).status).toBe(200)
+    expect((await fetch(await signedAnHourAgo(1800))).status).toBe(403)
   })
 
   it('refuses unsafe keys and out-of-range TTLs', async () => {

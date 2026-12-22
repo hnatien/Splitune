@@ -76,8 +76,11 @@ describe('SynthScheduler', () => {
     expect(due?.when).toBeCloseTo(50.1)
     expect(due?.duration).toBeCloseTo(0.5)
     // The window covers LOOKAHEAD of context time, so less of the timeline when slowed.
-    scheduler.setEvents([pluck(10 + LOOKAHEAD * 0.5 + 0.01)])
-    expect(new SynthScheduler().tick(reading(10, 50, { rate: 0.5 }))).toEqual([])
+    const slowed = new SynthScheduler()
+    const edge = 10 + LOOKAHEAD * 0.5
+    slowed.setEvents([pluck(edge - 0.01), pluck(edge + 0.01)])
+    const inside = slowed.tick(reading(10, 50, { rate: 0.5 }))
+    expect(inside.map((d) => d.event.t)).toEqual([edge - 0.01])
   })
 
   it('carries on through the loop wrap without repeating or dropping the first note', () => {

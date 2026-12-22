@@ -1,26 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import {
-  MetronomeIcon,
-  PauseIcon,
-  PlayIcon,
-  RepeatIcon,
-  RotateCcwIcon,
-  SkipBackIcon,
-  SkipForwardIcon,
-  SlidersVerticalIcon,
-} from 'lucide-react'
+import { MetronomeIcon, SkipBackIcon, SlidersVerticalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
-import {
-  COPY,
-  contrastRatio,
-  inkEdgeOf,
-  insetRings,
-  rgbOf,
-  sameColour,
-  surfaceOf,
-  tokenColour,
-} from './fixtures.ts'
+import { COPY, inkEdgeOf, insetRings, rgbOf, sameColour, tokenColour } from './fixtures.ts'
 import { CountInIcon } from './icons/index.tsx'
 import { LoopBadge } from './loop-badge.tsx'
 import { PassControl } from './pass-control.tsx'
@@ -29,7 +11,8 @@ import { SpeedControl } from './speed-control.tsx'
 import { expectTargets, StateGrid } from './story-kit.tsx'
 import { TransportButton } from './transport-button.tsx'
 
-// The practice transport as the s47 direction sets it (§6). No key is printed on any control.
+// The transport's own parts as the s47 direction sets them (§6): the speed, the loop line, the pass
+// question and the pedal line. The whole transport is Screens/Practice Transport.
 const meta = { title: 'Kit/Transport' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
@@ -52,123 +35,50 @@ const SPEED_LABELS = {
   increase: 'Faster',
 }
 
-type TransportProps = {
-  /** A looped pass just ended: the pass prompt takes the loop line's place. */
-  prompting?: boolean
-  stems?: boolean
-  onClean?: () => void
-}
-
-function Transport({ prompting = false, stems = true, onClean = fn() }: TransportProps) {
-  const [playing, setPlaying] = useState(false)
-  const [loopOn, setLoopOn] = useState(true)
-  const [countIn, setCountIn] = useState(true)
-  const [mix, setMix] = useState(false)
+/** The speed on its own, from 70 % of 100 BPM. */
+function Speed() {
   const [speed, setSpeed] = useState(70)
   return (
-    <div
-      data-slot="transport"
-      data-density="practice"
-      className="flex w-full max-w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-background py-2"
-    >
-      <fieldset aria-label="Position" className="m-0 flex items-center gap-1 border-0 p-0">
-        <TransportButton
-          icon={<RotateCcwIcon aria-hidden />}
-          label="From the top"
-          showLabel={false}
-          shortcut="R"
-        />
-        <TransportButton
-          icon={<SkipBackIcon aria-hidden />}
-          label="Previous bar"
-          showLabel={false}
-          shortcut="←"
-        />
-        <TransportButton
-          tone="primary"
-          icon={playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
-          label={playing ? 'Pause' : 'Play'}
-          shortcut="Space"
-          onClick={() => setPlaying(!playing)}
-        />
-        <TransportButton
-          icon={<SkipForwardIcon aria-hidden />}
-          label="Next bar"
-          showLabel={false}
-          shortcut="→"
-        />
-        <p data-slot="bar-readout" className="m-0 ml-2 w-24 text-title tabular-nums max-md:hidden">
-          Bar 6.3 <span className="text-muted-foreground">/ 24</span>
-          <span className="block text-caption text-muted-foreground">0:13 / 0:58</span>
-        </p>
-      </fieldset>
-      <div
-        data-slot="loop-line"
-        className="flex min-w-0 flex-[1_1_18rem] items-center justify-center gap-1"
-      >
-        {prompting ? (
-          <PassControl
-            prompting
-            className="w-full justify-center"
-            question="How was pass 3?"
-            labels={{ prompt: COPY.passPrompt, clean: COPY.feltClean, notYet: COPY.notYet }}
-            shortcuts={{ clean: 'C', notYet: 'N' }}
-            onClean={onClean}
-            onNotYet={fn()}
-          />
-        ) : (
-          <>
-            <TransportButton
-              icon={<RepeatIcon aria-hidden />}
-              label="Loop"
-              showLabel={false}
-              shortcut="L"
-              pressed={loopOn}
-              onPressedChange={setLoopOn}
-            />
-            <LoopBadge
-              state={loopOn ? 'active' : 'off'}
-              detail="pass 3 · rest 1 beat"
-              className="min-w-0 shrink"
-            >
-              {loopOn ? 'Bars 5–8 · 70 %' : 'No loop · tap two bars'}
-            </LoopBadge>
-          </>
-        )}
-      </div>
-      <fieldset aria-label="Practice helpers" className="m-0 flex items-center gap-1 border-0 p-0">
-        <TransportButton
-          icon={<CountInIcon aria-hidden />}
-          label="Count-in"
-          detail="1 bar"
-          showLabel="wide"
-          shortcut="I"
-          pressed={countIn}
-          onPressedChange={setCountIn}
-        />
-        <SpeedControl
-          value={speed}
-          onValueChange={setSpeed}
-          bpm={100}
-          compact
-          labels={SPEED_LABELS}
-          shortcuts={{ decrease: ',', increase: '.' }}
-        />
-        <TransportButton
-          icon={<SlidersVerticalIcon aria-hidden />}
-          label="Mix"
-          detail="Your part loud"
-          showLabel="wide"
-          shortcut="X"
-          pressed={mix && stems}
-          disabled={!stems}
-          unavailableLabel="Unavailable · after your part is isolated"
-          onPressedChange={setMix}
-        />
-      </fieldset>
-    </div>
+    <SpeedControl
+      value={speed}
+      onValueChange={setSpeed}
+      bpm={100}
+      compact
+      labels={SPEED_LABELS}
+      shortcuts={{ decrease: ',', increase: '.' }}
+    />
   )
 }
+
+/** A helper, which prints its name where there is room, beside a transport key, which never does. */
+const Labels = () => (
+  <div data-density="practice" className="flex items-center gap-1">
+    <TransportButton
+      icon={<SkipBackIcon aria-hidden />}
+      label="Previous bar"
+      showLabel={false}
+      shortcut="←"
+    />
+    <TransportButton
+      icon={<CountInIcon aria-hidden />}
+      label="Count-in"
+      detail="1 bar"
+      showLabel="wide"
+      shortcut="I"
+      pressed
+      onPressedChange={fn()}
+    />
+    <TransportButton
+      icon={<SlidersVerticalIcon aria-hidden />}
+      label="Mix"
+      detail="Your part loud"
+      showLabel="wide"
+      shortcut="X"
+      pressed={false}
+      onPressedChange={fn()}
+    />
+  </div>
+)
 
 /** The readout's printed number ("70 %"), without its spoken name. */
 const shownSpeed = (canvasElement: HTMLElement) =>
@@ -180,121 +90,9 @@ const shownSpeed = (canvasElement: HTMLElement) =>
 const printedLabel = (control: HTMLElement) =>
   control.querySelector<HTMLElement>('[data-slot=transport-label]')
 
-const controls = (root: HTMLElement) =>
-  [...root.querySelectorAll<HTMLElement>('button')].filter(
-    (button) => button.getAttribute('aria-hidden') !== 'true',
-  )
-
-/** Doc 26 §8: Play is the 64 px circle; every other control is at least 48 × 48. */
-export const Targets: Story = {
-  render: () => <Transport />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const play = canvas.getByRole('button', { name: 'Play' })
-    const box = play.getBoundingClientRect()
-    await expect([Math.round(box.width), Math.round(box.height)]).toEqual([64, 64])
-    await expect(getComputedStyle(play).borderTopLeftRadius).not.toBe('0px')
-    await expectTargets(
-      controls(canvasElement).filter((button) => button !== play),
-      48,
-    )
-  },
-}
-
-/** One filled control: Play is the ink; every other control has no fill at rest. */
-export const OneFilledControl: Story = {
-  render: () => <Transport />,
-  globals: { appearance: 'light' },
-  play: async ({ canvasElement }) => {
-    const filled = controls(canvasElement).filter(
-      (button) => (rgbOf(getComputedStyle(button).backgroundColor)[3] ?? 0) > 0,
-    )
-    const play = within(canvasElement).getByRole('button', { name: 'Play' })
-    await expect(filled).toEqual([play])
-    await expect(
-      sameColour(getComputedStyle(play).backgroundColor, tokenColour('--primary', play)),
-    ).toBe(true)
-  },
-}
-
-/** Every control with a key names it to assistive tech and prints none. */
-export const KeysNamedNotPrinted: Story = {
-  render: () => <Transport />,
-  play: async ({ canvasElement }) => {
-    const keyed = [...canvasElement.querySelectorAll<HTMLElement>('[aria-keyshortcuts]')]
-    await expect(keyed.map((control) => control.getAttribute('aria-keyshortcuts'))).toEqual([
-      'R',
-      '←',
-      'Space',
-      '→',
-      'L',
-      'I',
-      ',',
-      '.',
-      'X',
-    ])
-    await expect(canvasElement.querySelector('kbd')).toBeNull()
-  },
-}
-
-/** "On" is the 1.5 px ink edge (≥ 3:1 against the bar) with aria-pressed, never a grey fill. */
-export const OnIsAnInkEdge: Story = {
-  render: () => <Transport />,
-  globals: { appearance: 'light' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    for (const name of ['Loop', 'Count-in']) {
-      const toggle = canvas.getByRole('button', { name })
-      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      await waitFor(async () => {
-        const edge = inkEdgeOf(toggle)
-        await expect(edge.width).toBe(1.5)
-        await expect(edge.contrast).toBeGreaterThanOrEqual(3)
-        await expect(edge.fill).toBe(0)
-      })
-    }
-    const loop = canvas.getByRole('button', { name: 'Loop' })
-    await userEvent.click(loop)
-    await userEvent.unhover(loop)
-    await expect(loop).toHaveAttribute('aria-pressed', 'false')
-    await waitFor(() => expect(inkEdgeOf(loop).width).toBe(0))
-    // The loop line says it too: off is a hairline and muted words, active the ink edge.
-    await expect(canvas.getByRole('button', { name: /^No loop/ })).toHaveAttribute(
-      'data-state',
-      'off',
-    )
-  },
-}
-export const OnIsAnInkEdgeDark: Story = { ...OnIsAnInkEdge, globals: { appearance: 'dark' } }
-
-/** Disabled: faint text inside a ≥ 3:1 edge, no fill, never faded, and the reason in its name. */
-export const Unavailable: Story = {
-  render: () => <Transport stems={false} />,
-  globals: { appearance: 'light' },
-  play: async ({ canvasElement }) => {
-    const mix = within(canvasElement).getByRole('button', {
-      name: 'Mix, Unavailable · after your part is isolated',
-    })
-    await expect(mix).toBeDisabled()
-    const style = getComputedStyle(mix)
-    await expect(style.opacity).toBe('1')
-    await expect(rgbOf(style.backgroundColor)[3]).toBe(0)
-    await expect(sameColour(style.color, tokenColour('--faint-foreground', mix))).toBe(true)
-    // A dashed edge, never the solid ring that marks "on".
-    await expect(style.outlineStyle).toBe('dashed')
-    await expect(sameColour(style.outlineColor, tokenColour('--edge', mix))).toBe(true)
-    const ring = insetRings(mix).find((r) => sameColour(r.colour, tokenColour('--edge', mix)))
-    await expect(ring).toBeUndefined()
-    await expect(contrastRatio(tokenColour('--edge', mix), surfaceOf(mix))).toBeGreaterThanOrEqual(
-      3,
-    )
-  },
-}
-export const UnavailableDark: Story = { ...Unavailable, globals: { appearance: 'dark' } }
-
 /** The speed readout keeps its width from 50 to 100 %, so nothing beside it moves. */
 export const NumbersHoldTheirWidth: Story = {
-  render: () => <Transport />,
+  render: () => <Speed />,
   globals: { motion: 'reduce' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -319,8 +117,9 @@ export const NumbersHoldTheirWidth: Story = {
   },
 }
 
+/** A press is 5 %, with Shift 1 %. The name states the new speed at once; the number counts to it. */
 export const KeyboardSpeed: Story = {
-  render: () => <Transport />,
+  render: () => <Speed />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
@@ -333,74 +132,42 @@ export const KeyboardSpeed: Story = {
   },
 }
 
-/** The speed number counts to the new value; the name states it at once. */
-export const SpeedTween: Story = {
-  render: () => <Transport />,
-  globals: { motion: 'full' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
-    await expect(canvas.getByRole('img', { name: /^Speed: 75/ })).toBeInTheDocument()
-    await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^75/))
-  },
-}
+/** Reduced motion: the number is the new speed at once, and never one in between. */
 export const SpeedJumpsUnderReducedMotion: Story = {
-  render: () => <Transport />,
+  render: () => <Speed />,
   globals: { motion: 'reduce' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    const seen = new Set<string>()
+    const watch = new MutationObserver(() => seen.add(shownSpeed(canvasElement)))
+    watch.observe(canvas.getByRole('img', { name: /^Speed: / }), {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    })
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
     await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^75/))
-  },
-}
-
-/** Labelled groups: position, the loop line and the helpers. */
-export const Groups: Story = {
-  render: () => <Transport />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const position = canvas.getByRole('group', { name: 'Position' })
-    const names = ['From the top', 'Previous bar', 'Play', 'Next bar']
-    const buttons = within(position).getAllByRole('button')
-    await expect(buttons).toHaveLength(names.length)
-    for (const [index, name] of names.entries()) {
-      await expect(buttons[index]).toHaveAccessibleName(name)
-    }
-    await expect(canvas.getByRole('button', { name: /^Bars 5–8 · 70\s%/ })).toBeVisible()
-    const helpers = canvas.getByRole('group', { name: 'Practice helpers' })
-    await expect(within(helpers).getAllByRole('button')).toHaveLength(4)
-  },
-}
-
-/** The icon swaps between Play and Pause; the name stays exactly one of the two. */
-export const PlayPause: Story = {
-  render: () => <Transport />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Play' }))
-    await expect(canvas.getByRole('button', { name: 'Pause' })).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Play' })).toBeNull()
-    await userEvent.click(canvas.getByRole('button', { name: 'Pause' }))
-    await expect(canvas.getByRole('button', { name: 'Play' })).toBeVisible()
+    watch.disconnect()
+    await expect([...seen]).toEqual([expect.stringMatching(/^75/)])
   },
 }
 
 /** At the stand the helpers show their labels beside the icon; the transport keys stay icons. */
 export const LabelsAtTheStand: Story = {
-  render: () => <Transport />,
+  render: Labels,
   globals: { distance: 'stand' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const countIn = printedLabel(canvas.getByRole('button', { name: 'Count-in' }))
     await expect(countIn).toBeVisible()
     await expect(countIn).toHaveTextContent('Count-in1 bar')
-    await expect(printedLabel(canvas.getByRole('button', { name: 'Next bar' }))).toBeNull()
+    await expect(printedLabel(canvas.getByRole('button', { name: 'Previous bar' }))).toBeNull()
   },
 }
 
 /** Wide screens label the helpers at desk distance too; the transport keys stay icons (26 §11). */
 export const LabelsWhenWide: Story = {
-  render: () => <Transport />,
+  render: Labels,
   parameters: VIEWPORTS,
   globals: WIDE,
   play: async ({ canvasElement }) => {
@@ -412,91 +179,42 @@ export const LabelsWhenWide: Story = {
   },
 }
 
-/** After a looped pass the pass prompt takes the loop line's place, its answers 48 px. */
-const onClean = fn()
-export const PassPromptReplacesLoopLine: Story = {
-  render: () => <Transport prompting onClean={onClean} />,
-  play: async ({ canvasElement }) => {
-    onClean.mockClear()
-    const canvas = within(canvasElement)
-    await expect(canvas.queryByRole('button', { name: /^Bars 5–8/ })).toBeNull()
-    const prompt = canvas.getByRole('group', { name: 'How was pass 3?' })
-    const answers = within(prompt).getAllByRole('button')
-    // Left means again, right means go: Not yet before Felt clean, as the pedal reads them.
-    await expect(answers[0]).toHaveAccessibleName(/^Not yet/)
-    await expect(answers[1]).toHaveAccessibleName(/^Felt clean/)
-    await expect(answers.map((answer) => answer.getAttribute('aria-keyshortcuts'))).toEqual([
-      'N',
-      'C',
-    ])
-    await expectTargets(answers, 48)
-    for (const answer of answers) {
-      await expect(rgbOf(getComputedStyle(answer).backgroundColor)[3]).toBe(0)
-    }
-    await userEvent.click(within(prompt).getByRole('button', { name: /Felt clean/ }))
-    await expect(onClean).toHaveBeenCalledTimes(1)
-  },
-}
-export const PassPromptReplacesLoopLineDark: Story = {
-  render: () => <Transport prompting />,
-  globals: { appearance: 'dark' },
-}
-
-/** 375 px with a touch pointer: the groups wrap into rows, nothing overflows or is clipped, the
- * and the targets hold. */
-const fitsOnAPhone: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const transport = canvasElement.querySelector<HTMLElement>('[data-slot=transport]')
-  if (!transport) throw new Error('no transport')
-  await expect(transport.getBoundingClientRect().width).toBeLessThanOrEqual(375)
-  await expect(transport.scrollWidth).toBeLessThanOrEqual(transport.clientWidth)
-  const edge = transport.getBoundingClientRect()
-  const outside: string[] = []
-  for (const control of controls(transport)) {
-    const box = control.getBoundingClientRect()
-    if (box.left < edge.left - 0.5 || box.right > edge.right + 0.5) {
-      outside.push(control.textContent ?? '')
-    }
-    // Nothing inside a control is cut off either.
-    await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1)
-  }
-  await expect(outside).toEqual([])
-  const play = within(transport).getByRole('button', { name: 'Play' })
-  const box = play.getBoundingClientRect()
-  await expect([Math.round(box.width), Math.round(box.height)]).toEqual([64, 64])
-  await expectTargets(
-    controls(transport).filter((control) => control !== play),
-    48,
-  )
-}
-export const Phone: Story = {
-  render: () => <Transport />,
-  parameters: { ...VIEWPORTS, layout: 'fullscreen' },
-  globals: { ...PHONE, appearance: 'light' },
-  play: fitsOnAPhone,
-}
-export const PhoneDark: Story = { ...Phone, globals: { ...PHONE, appearance: 'dark' } }
-
-/** On a phone the question takes its own row above the two answers. */
+/** On a phone the question takes its own row above the two answers; nothing overflows. */
 export const PhonePassPrompt: Story = {
-  render: () => <Transport prompting />,
+  render: () => (
+    <div data-slot="loop-line" data-density="practice" className="flex w-full min-w-0 py-2">
+      <PassControl
+        prompting
+        className="w-full justify-center"
+        question="How was pass 3?"
+        labels={{ prompt: COPY.passPrompt, clean: COPY.feltClean, notYet: COPY.notYet }}
+        shortcuts={{ clean: 'C', notYet: 'N' }}
+        onClean={fn()}
+        onNotYet={fn()}
+      />
+    </div>
+  ),
   parameters: { ...VIEWPORTS, layout: 'fullscreen' },
-  globals: { ...PHONE, appearance: 'light' },
-  play: async (context) => {
-    await fitsOnAPhone(context)
-    const prompt = within(context.canvasElement).getByRole('group', { name: 'How was pass 3?' })
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector<HTMLElement>('[data-slot=loop-line]') as HTMLElement
+    await expect(line.getBoundingClientRect().width).toBeLessThanOrEqual(375)
+    await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+    const prompt = within(line).getByRole('group', { name: 'How was pass 3?' })
+    const answers = within(prompt).getAllByRole('button')
+    await expectTargets(answers, 48)
+    // Nothing inside an answer is cut off either.
+    for (const answer of answers) {
+      await expect(answer.scrollWidth).toBeLessThanOrEqual(answer.clientWidth + 1)
+    }
     const question = prompt.querySelector('[data-slot=pass-question]') as HTMLElement
     // The prompt fades in (26 §10).
     await waitFor(() => expect(question).toBeVisible())
     await expect(question.scrollWidth).toBeLessThanOrEqual(question.clientWidth)
-    const answer = within(prompt).getByRole('button', { name: /Not yet/ })
     await expect(question.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      answer.getBoundingClientRect().top + 1,
+      (answers[0] as HTMLElement).getBoundingClientRect().top + 1,
     )
   },
-}
-export const PhonePassPromptDark: Story = {
-  ...PhonePassPrompt,
-  globals: { ...PHONE, appearance: 'dark' },
 }
 
 /** The readout is the same height before the tempo is known as after, so the transport never
@@ -558,7 +276,6 @@ const LoopBadges = () => (
 )
 export const LoopBadgeStates: Story = {
   render: LoopBadges,
-  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     const badge = (state: string) =>
       canvasElement.querySelector<HTMLElement>(
@@ -581,8 +298,6 @@ export const LoopBadgeStates: Story = {
     await expect(badge('active').querySelector('kbd')).toBeNull()
   },
 }
-export const LoopBadgeStatesDark: Story = { ...LoopBadgeStates, globals: { appearance: 'dark' } }
-
 function NewBest() {
   const [best, setBest] = useState(70)
   return (
@@ -608,7 +323,10 @@ export const PassNewBest: Story = {
   },
 }
 
-/** Inline, a pass waiting for its answer shows the question before the pair and names the group. */
+const onClean = fn()
+
+/** Inline, a pass waiting for its answer shows the question before the pair and names the group.
+ * Neither answer is filled: Play stays the one filled control. */
 export const PassPrompting: Story = {
   render: () => (
     <PassControl
@@ -617,16 +335,31 @@ export const PassPrompting: Story = {
       labels={{ prompt: COPY.passPrompt, clean: COPY.feltClean, notYet: COPY.notYet }}
       best={COPY.bestTempo}
       shortcuts={{ clean: 'C', notYet: 'N' }}
-      onClean={fn()}
+      onClean={onClean}
       onNotYet={fn()}
     />
   ),
   play: async ({ canvasElement }) => {
+    onClean.mockClear()
     const group = within(canvasElement).getByRole('group', { name: 'How was pass 2?' })
     await expect(group).toHaveAttribute('data-prompting')
     // The question fades in (26 §10), in place of the best tempo.
     await waitFor(() => expect(group.querySelector('[data-slot=pass-question]')).toBeVisible())
     await expect(within(group).queryByText(COPY.bestTempo)).toBeNull()
+    const answers = within(group).getAllByRole('button')
+    // Left means again, right means go: Not yet before Felt clean, as the pedal reads them.
+    await expect(answers[0]).toHaveAccessibleName(/^Not yet/)
+    await expect(answers[1]).toHaveAccessibleName(/^Felt clean/)
+    await expect(answers.map((answer) => answer.getAttribute('aria-keyshortcuts'))).toEqual([
+      'N',
+      'C',
+    ])
+    await expectTargets(answers, 48)
+    for (const answer of answers) {
+      await expect(rgbOf(getComputedStyle(answer).backgroundColor)[3]).toBe(0)
+    }
+    await userEvent.click(within(group).getByRole('button', { name: /Felt clean/ }))
+    await expect(onClean).toHaveBeenCalledTimes(1)
   },
 }
 
@@ -723,9 +456,6 @@ export const PedalHudLine: Story = {
     await expect(hud()).toHaveTextContent('Loop bars 5–8')
   },
 }
-export const PedalHudLineDark: Story = { ...PedalHudLine, globals: { appearance: 'dark' } }
-export const PedalHudStage: Story = { render: () => <HudDemo />, globals: { appearance: 'stage' } }
-
 /** The pedal's two meanings after a looped pass, as the HUD names them. */
 export const PedalHudPedal: Story = {
   render: () => (
@@ -742,19 +472,4 @@ export const PedalHudPedal: Story = {
     )
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Right pedal · Play')
   },
-}
-
-export const Light: Story = { render: () => <Transport />, globals: { appearance: 'light' } }
-export const Dark: Story = { render: () => <Transport />, globals: { appearance: 'dark' } }
-export const Stage: Story = {
-  render: () => <Transport />,
-  globals: { appearance: 'stage', distance: 'stand' },
-}
-export const IncreasedContrast: Story = {
-  render: () => <Transport />,
-  globals: { contrast: 'more', appearance: 'light' },
-}
-export const Floor: Story = {
-  render: () => <Transport />,
-  globals: { distance: 'floor', appearance: 'dark' },
 }

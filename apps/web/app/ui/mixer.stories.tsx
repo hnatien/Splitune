@@ -2,15 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { OptionSegments } from '../features/common/option-segments.tsx'
-import {
-  COPY,
-  contrastRatio,
-  FIXTURE_STEMS,
-  inkEdgeOf,
-  sameColour,
-  surfaceOf,
-  tokenColour,
-} from './fixtures.ts'
+import { COPY, contrastRatio, inkEdgeOf, sameColour, surfaceOf, tokenColour } from './fixtures.ts'
 import { Meter, MeterLabel, MeterValue } from './meter.tsx'
 import { type MixPreset, MixPresetGroup } from './mix-preset-group.tsx'
 import { PanelSection } from './panel.tsx'
@@ -129,8 +121,6 @@ const row = (root: HTMLElement, name: string) =>
 const readout = (root: HTMLElement, name: string) =>
   row(root, name).querySelector('[data-slot=stem-readout]') as HTMLElement
 
-export const Default: Story = { render: () => <Mixer />, globals: BOTH_THEMES }
-
 /** The presets are rows: the chosen one has the 1.5 px ink edge and a check, ≥ 3:1. */
 export const Presets: Story = {
   render: () => <Mixer />,
@@ -242,24 +232,6 @@ export const SoloDimsTheRest: Story = {
     await expect(readout(canvasElement, 'Bass')).toHaveTextContent('−6 dB · solo')
   },
 }
-export const SoloDimsTheRestDark: Story = { ...SoloDimsTheRest, globals: { appearance: 'dark' } }
-
-/** The readouts hold their width as the level changes; the level is tabular. */
-export const GainByKeyboard: Story = {
-  render: () => <Mixer />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const before = readout(canvasElement, 'Drums').getBoundingClientRect().width
-    canvas.getByRole('slider', { name: 'Volume Drums' }).focus()
-    await userEvent.keyboard('{ArrowLeft}')
-    // The readout says it right after the fader, at the same width.
-    const level = readout(canvasElement, 'Drums')
-    await expect(level).toHaveTextContent('−3 dB')
-    await expect(level.getBoundingClientRect().width).toBe(before)
-    await expect(getComputedStyle(level).fontVariantNumeric).toContain('tabular-nums')
-  },
-}
-
 /** Every level is reachable without a drag (WCAG 2.5.7): one press on the track sets the fader
  * where it lands, and the arrow keys move it a decibel at a time. Taken over from e2e's mixer spec
  * (docs/research/e2e-audit.md). */
@@ -267,6 +239,7 @@ export const GainWithoutDrag: Story = {
   render: () => <Mixer />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    const width = readout(canvasElement, 'Drums').getBoundingClientRect().width
     const slider = canvas.getByRole('slider', { name: 'Volume Drums' })
     const track = row(canvasElement, 'Drums').querySelector(
       '[data-slot=slider-track]',
@@ -289,7 +262,11 @@ export const GainWithoutDrag: Story = {
     slider.focus()
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     await expect(slider).toHaveAttribute('aria-valuenow', '4')
-    await expect(readout(canvasElement, 'Drums')).toHaveTextContent('+4 dB')
+    // The readout says it right after the fader, in tabular figures at the same width.
+    const level = readout(canvasElement, 'Drums')
+    await expect(level).toHaveTextContent('+4 dB')
+    await expect(level.getBoundingClientRect().width).toBe(width)
+    await expect(getComputedStyle(level).fontVariantNumeric).toContain('tabular-nums')
   },
 }
 
@@ -334,8 +311,6 @@ export const Phone: Story = {
     }
   },
 }
-export const PhoneDark: Story = { ...Phone, globals: { ...PHONE, appearance: 'dark' } }
-
 export const Loading: Story = { render: () => <Mixer loading />, globals: BOTH_THEMES }
 
 function PanelTiles() {
@@ -397,34 +372,6 @@ export const PanelSections: Story = {
   },
 }
 
-/** The contracts' fixture stems (guitar, bass, drums and the mix-minus), as the app loads them. */
-export const FixtureStems: Story = {
-  render: () => (
-    <div className="flex w-85 flex-col bg-panel p-2">
-      {FIXTURE_STEMS.map((stem) => (
-        <StemRow
-          key={stem.id}
-          stem={stem.stem}
-          name={stem.name}
-          rough={stem.rough ? { label: COPY.rough, reason: COPY.roughStem } : undefined}
-          muted={false}
-          soloed={false}
-          gainDb={0}
-          onMutedChange={() => undefined}
-          onSoloedChange={() => undefined}
-          onGainChange={() => undefined}
-          labels={LABELS}
-        />
-      ))}
-    </div>
-  ),
-  globals: BOTH_THEMES,
-}
-
-export const Stage: Story = {
-  render: () => <Mixer initial={{ bass: { soloed: true }, vocals: { muted: true } }} />,
-  globals: { appearance: 'stage', density: 'practice' },
-}
 export const IncreasedContrast: Story = {
   render: () => <Mixer initial={{ bass: { soloed: true } }} />,
   globals: { ...BOTH_THEMES, contrast: 'more' },

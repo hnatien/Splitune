@@ -64,6 +64,7 @@ def test_a_down_tuned_recording_is_read_where_guitab_heard_it() -> None:
 @pytest.mark.models
 def test_both_models_on_plucked_tones() -> None:
     from splitune_ml_core import register
+    from splitune_ml_core.errors import StageError
     from stage_notes import transcribers
 
     try:
@@ -71,7 +72,9 @@ def test_both_models_on_plucked_tones() -> None:
             register.verify(
                 register.model(record), transcribers.models_dir() / register.WEIGHTS_DIRS[record]
             )
-    except (FileNotFoundError, ValueError):
+    except StageError as error:
+        if error.code != "weights_missing":
+            raise
         pytest.skip("guitar weights not installed (scripts/fetch_models.py kong-guitar guitab)")
     rate = transcribers.RATE
     pitches = [52, 55, 57, 59]  # E3 G3 A3 B3

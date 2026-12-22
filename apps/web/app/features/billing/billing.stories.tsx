@@ -10,7 +10,6 @@ import {
   filledControls,
   noSidewaysScroll,
   PHONE,
-  TABLET,
   VIEWPORTS,
 } from '../marketing/story-checks'
 import { AppShell } from '../shell/app-shell'
@@ -20,8 +19,8 @@ import { MockCheckout } from './mock-checkout'
 import { billingOrpc, plansQuery } from './plans'
 import { UpgradeSheet } from './upgrade-sheet'
 
-// Billing (27 §3.10; 23 §5): the upgrade sheet and the mock checkout, in Dark and Light at 1440,
-// 768 and 375. Pricing is in pricing.stories.tsx and Settings → Billing (which is also the mock's
+// Billing (27 §3.10; 23 §5): the upgrade sheet (a drawer on a phone) and the mock checkout, each
+// state in Dark and the checkout also in Light on a phone. Pricing is in pricing.stories.tsx and Settings → Billing (which is also the mock's
 // portal) in settings/billing-settings.stories.tsx. No card fields anywhere (25 §2): every story
 // checks there is no text input at all.
 const meta = {
@@ -103,11 +102,6 @@ export const Upgrade: Story = {
   globals: DESKTOP,
   play: playUpgrade('dialog-content'),
 }
-export const UpgradeDaylight: Story = {
-  render: sheet(seed(ME_CAPPED)),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playUpgrade('dialog-content'),
-}
 export const UpgradePhone: Story = {
   render: sheet(seed(ME_CAPPED)),
   globals: PHONE,
@@ -134,11 +128,6 @@ export const UpgradeUltra: Story = {
   globals: DESKTOP,
   play: playUpgradeUltra,
 }
-export const UpgradeUltraPhoneDaylight: Story = {
-  render: sheet(seed(ME_PLUS), 'ultra'),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playUpgradeUltra,
-}
 export const UpgradePricesFailed: Story = {
   // Plans left unseeded: the request fails against Storybook's own server.
   render: sheet((client) => client.setQueryData(meQuery.queryKey, ME_CAPPED)),
@@ -160,10 +149,6 @@ export const UpgradePricesFailed: Story = {
       }),
     ).toBeDisabled()
   },
-}
-export const UpgradePricesFailedDaylight: Story = {
-  ...UpgradePricesFailed,
-  globals: { ...DESKTOP, ...DAYLIGHT },
 }
 
 const bare = (children: React.ReactNode, seedWith: (client: QueryClient) => void) => () => (
@@ -200,14 +185,9 @@ export const Checkout: Story = {
   globals: DESKTOP,
   play: playCheckout,
 }
-export const CheckoutDaylight: Story = {
+export const CheckoutPhoneDaylight: Story = {
   render: bare(<MockCheckout session={SESSION} />, seed(ME)),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playCheckout,
-}
-export const CheckoutPhone: Story = {
-  render: bare(<MockCheckout session={SESSION} />, seed(ME)),
-  globals: PHONE,
+  globals: { ...PHONE, ...DAYLIGHT },
   play: playCheckout,
 }
 /** Ultra bought from Plus: its own name and price, and that it replaces Plus today. */
@@ -227,11 +207,6 @@ const playCheckoutUltra: Play = async ({ canvasElement }) => {
 export const CheckoutUltra: Story = {
   render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'ultra_monthly')),
   globals: DESKTOP,
-  play: playCheckoutUltra,
-}
-export const CheckoutUltraPhoneDaylight: Story = {
-  render: bare(<MockCheckout session={SESSION} />, seed(ME_PLUS, 'ultra_monthly')),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playCheckoutUltra,
 }
 
@@ -263,7 +238,7 @@ export const CheckoutExpired: Story = {
 }
 export const CheckoutExpiredSignedOut: Story = {
   render: bare(<MockCheckout session="expired" />, seed(null)),
-  globals: { ...PHONE, ...DAYLIGHT },
+  globals: DESKTOP,
   play: playExpired(false),
 }
 
@@ -277,7 +252,7 @@ export const CheckoutPricesFailed: Story = {
       return_url: '/settings/billing?checkout=success',
     })
   }),
-  globals: { ...PHONE, ...DAYLIGHT },
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await appears(
@@ -290,7 +265,7 @@ export const CheckoutPricesFailed: Story = {
 /** Start pressed and the request fails (Storybook's server answers): said, and both stay usable. */
 export const CheckoutFailed: Story = {
   render: bare(<MockCheckout session={SESSION} />, seed(ME)),
-  globals: TABLET,
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await appears(await canvas.findByRole('button', { name: 'Start Plus' }))

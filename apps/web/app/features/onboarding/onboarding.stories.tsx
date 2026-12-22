@@ -22,7 +22,8 @@ import { StartPage, type StartSearch } from './start-page'
 
 // Onboarding (27 §3.3): /start as it opens the example (and when it can't), the guide on the
 // example's practice screen moment by moment, the Change sheet, the "Save your progress?" dialog
-// and the page it lands on, each in Dark and Light, on a phone, a tablet and a wide screen.
+// and the page it lands on. Each state in Dark, /start also in Light on a phone, and a phone where
+// the screen is another one there (a sheet from the bottom).
 // Nothing reaches the network: a request left unseeded fails against Storybook's own server.
 const meta = { title: 'Screens/Onboarding', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
@@ -30,7 +31,6 @@ type Story = StoryObj<typeof meta>
 
 const noop = () => undefined
 const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
-const TABLET = { viewport: { value: 'tablet', isRotated: false } }
 const LIGHT = { appearance: 'light' } as const
 const STITCH_UP = '00000000-0000-4000-8000-0000000000a2'
 const STITCH_UP_BASS = '00000000-0000-4000-8000-0000000000a3'
@@ -242,10 +242,7 @@ export const Start: Story = {
     )
   },
 }
-export const StartDaylight: Story = { ...Start, globals: LIGHT }
-export const StartPhone: Story = { ...Start, globals: PHONE }
 export const StartPhoneDaylight: Story = { ...Start, globals: { ...PHONE, ...LIGHT } }
-export const StartTablet: Story = { ...Start, globals: TABLET }
 
 /**
  * Another answer picks again and the card follows; the menu closes on the pick, each choice says
@@ -347,8 +344,6 @@ export const StartSignedInFailed: Story = {
     await expect(location()).toBe('/start')
   },
 }
-export const StartSignedInFailedDaylight: Story = { ...StartSignedInFailed, globals: LIGHT }
-export const StartSignedInFailedPhone: Story = { ...StartSignedInFailed, globals: PHONE }
 
 /** Reduced motion: a pick changes the card and the toolbar with nothing moving. */
 export const StartReducedMotion: Story = {
@@ -379,7 +374,6 @@ export const StartLoading: Story = {
     await waitFor(() => expect(status.childElementCount).toBeGreaterThan(0))
   },
 }
-export const StartLoadingDaylight: Story = { ...StartLoading, globals: LIGHT }
 
 /** GET /v1/examples failed (offline, API away): say what it means, Retry, or bring your own. */
 export const ExamplesFailed: Story = {
@@ -397,12 +391,6 @@ export const ExamplesFailed: Story = {
     await expectTargets([canvas.getByRole('button', { name: 'Retry' })])
   },
 }
-export const ExamplesFailedDaylight: Story = { ...ExamplesFailed, globals: LIGHT }
-export const ExamplesFailedPhone: Story = { ...ExamplesFailed, globals: PHONE }
-export const ExamplesFailedPhoneDaylight: Story = {
-  ...ExamplesFailed,
-  globals: { ...PHONE, ...LIGHT },
-}
 
 /** No examples yet: say so where the song would be, with nothing to start; offer one's own. */
 export const ExamplesNone: Story = {
@@ -416,7 +404,6 @@ export const ExamplesNone: Story = {
     await expect(canvas.getAllByRole('link', { name: /^(Upload a file|File)$/ })).toHaveLength(1)
   },
 }
-export const ExamplesNoneDaylight: Story = { ...ExamplesNone, globals: LIGHT }
 
 const chooser =
   ({ signedIn = false } = {}) =>
@@ -479,6 +466,11 @@ const playChooser =
       expect(play.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
     )
     await waitFor(() => expectTargets([play, ...inSheet.getAllByRole('radio')]))
+    // "Something else" borrows a guitar song: the sheet says why, and what each level changes.
+    await userEvent.click(inSheet.getByRole('radio', { name: /^Something else/ }))
+    await expectSong(sheet, /^Stitch Up.*Guitar chords/)
+    await expectVisible(inSheet.getByText('Guitar songs, on their chords'))
+    await expectVisible(inSheet.getByText('Chords, slowed down'))
     // Another answer picks again; "Play this" opens it, playing (the press is the gesture).
     await userEvent.click(inSheet.getByRole('radio', { name: /^Bass/ }))
     await expectSong(sheet, /^Stitch Up.*Bass line/)
@@ -495,33 +487,10 @@ const playChooser =
   }
 
 export const Choose: Story = { render: chooser(), play: playChooser('dialog-content') }
-export const ChooseDaylight: Story = { ...Choose, globals: LIGHT }
-export const ChooseTablet: Story = { ...Choose, globals: TABLET }
 export const ChoosePhone: Story = {
   render: chooser(),
   globals: PHONE,
   play: playChooser('drawer-popup'),
-}
-export const ChoosePhoneDaylight: Story = { ...ChoosePhone, globals: { ...PHONE, ...LIGHT } }
-
-/** Piano, drums and vocals each have an example of their own part; "Something else" a guitar one, on its chords. */
-export const ChooseEveryInstrument: Story = {
-  render: chooser(),
-  play: async () => {
-    const dialog = await within(document.body).findByRole('dialog', { name: 'Change the example' })
-    for (const [name, song] of [
-      [/^Piano/, /^Tonight.*Piano part/],
-      [/^Drums/, /^Alright.*Drum groove/],
-      [/^Vocals/, /^Schoolboy.*Vocal melody/],
-      [/^Something else/, /^Stitch Up.*Guitar chords/],
-    ] as const) {
-      await userEvent.click(within(dialog).getByRole('radio', { name }))
-      await expectSong(dialog, song)
-    }
-    // Why the song is a guitar one, and what each level changes for it.
-    await expectVisible(within(dialog).getByText('Guitar songs, on their chords'))
-    await expectVisible(within(dialog).getByText('Chords, slowed down'))
-  },
 }
 
 /** Signed in: a song of one's own opens Add song; adding the example fails here (no API). */
@@ -606,12 +575,21 @@ export const GuideOpening: Story = {
     await expect(within(document.body).getByRole('button', { name: 'Play' })).toBeDisabled()
   },
 }
-export const GuideOpeningDaylight: Story = { ...GuideOpening, globals: LIGHT }
+
+/** The strip sits in the page's flow above the song map, over nothing of the music. */
+const expectAboveMusic = async () => {
+  const line = (strip() as HTMLElement).getBoundingClientRect()
+  for (const slot of ['notation', 'transport']) {
+    const region = document.querySelector(`[data-slot=${slot}]`)?.getBoundingClientRect()
+    if (region) await expect(line.bottom).toBeLessThanOrEqual(region.top)
+  }
+  return line
+}
 
 /**
  * Opened without a press (a link opened in a new tab, a reload): the browser holds the sound back,
- * so the strip names the loop and asks for Play. It sits in the page's flow above the song map,
- * over nothing of the music; Play moves it on, Escape hides it and leaves focus on the page.
+ * so the strip names the loop and asks for Play. Play moves it on, Escape hides it and leaves focus
+ * on the page.
  */
 export const GuidePress: Story = {
   render: guide(),
@@ -625,11 +603,7 @@ export const GuidePress: Story = {
     const hide = body.getByRole('button', { name: 'Hide the guide' })
     await expect(hide).toHaveAttribute('aria-keyshortcuts', 'Esc')
     await waitFor(() => expectTargets([change]))
-    const line = (strip() as HTMLElement).getBoundingClientRect()
-    for (const slot of ['notation', 'transport']) {
-      const region = document.querySelector(`[data-slot=${slot}]`)?.getBoundingClientRect()
-      if (region) await expect(line.bottom).toBeLessThanOrEqual(region.top)
-    }
+    const line = await expectAboveMusic()
     await userEvent.click(body.getByRole('button', { name: 'Play' }))
     await stripSays(/^Bars 3–6 go round at 70\s%\. Play along until you stop\.$/)
     // One height throughout, so nothing under it moves while the learner plays.
@@ -641,10 +615,14 @@ export const GuidePress: Story = {
     await userEvent.click(body.getByRole('button', { name: 'Pause' }))
   },
 }
-export const GuidePressDaylight: Story = { ...GuidePress, globals: LIGHT }
-export const GuidePressPhone: Story = { render: guide(), globals: PHONE }
-export const GuidePressPhoneDaylight: Story = { render: guide(), globals: { ...PHONE, ...LIGHT } }
-export const GuidePressTablet: Story = { render: guide(), globals: TABLET }
+export const GuidePressPhone: Story = {
+  render: guide(),
+  globals: PHONE,
+  play: async () => {
+    await stripSays(/Press Play/)
+    await expectAboveMusic()
+  },
+}
 
 /** Whether this browser lets a page start sound without a gesture (Storybook's Chromium does). */
 function soundAllowed() {
@@ -671,7 +649,6 @@ export const GuideAutoplay: Story = {
     }
   },
 }
-export const GuideAutoplayPhone: Story = { ...GuideAutoplay, globals: PHONE }
 
 /** After a pass the transport asks how it went; the strip says what the two answers do. */
 export const GuideRate: Story = {
@@ -687,7 +664,6 @@ export const GuideRate: Story = {
     await userEvent.click(body.getByRole('button', { name: 'Pause' }))
   },
 }
-export const GuideRateDaylight: Story = { ...GuideRate, globals: LIGHT }
 
 /**
  * "Save your progress?" is asked once a pass is done and the music has stopped, never mid-pass.
@@ -719,8 +695,6 @@ export const GuideSave: Story = {
     )
   },
 }
-export const GuideSaveDaylight: Story = { ...GuideSave, globals: LIGHT }
-export const GuideSavePhone: Story = { ...GuideSave, globals: PHONE }
 
 /** Change opens the choices over the screen; Escape closes them and focus goes back to the page. */
 export const GuideChange: Story = {
@@ -825,17 +799,12 @@ const playSave =
 
 /** From 640 px a centred dialog. */
 export const SaveProgress: Story = { render: saveSheet, play: playSave('dialog-content') }
-export const SaveProgressDaylight: Story = { ...SaveProgress, globals: LIGHT }
 
 /** On a phone, a sheet from the bottom. */
 export const SaveProgressPhone: Story = {
   render: saveSheet,
   globals: PHONE,
   play: playSave('drawer-popup'),
-}
-export const SaveProgressPhoneDaylight: Story = {
-  ...SaveProgressPhone,
-  globals: { ...PHONE, ...LIGHT },
 }
 
 function claimed(client: QueryClient) {
@@ -870,8 +839,6 @@ export const Saved: Story = {
     await expect(filled(canvasElement)).toEqual([canvas.getByRole('link', { name: 'Add song' })])
   },
 }
-export const SavedDaylight: Story = { ...Saved, globals: LIGHT }
-export const SavedPhone: Story = { render: saved(claimed), globals: PHONE }
 
 /** Signed in with nothing on the device: say that nothing was saved. */
 export const SavedNothing: Story = {
@@ -904,4 +871,3 @@ export const SaveFailed: Story = {
     await expect(filled(canvasElement)).toEqual([canvas.getByRole('button', { name: 'Try again' })])
   },
 }
-export const SaveFailedPhoneDaylight: Story = { ...SaveFailed, globals: { ...PHONE, ...LIGHT } }

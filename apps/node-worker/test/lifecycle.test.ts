@@ -558,12 +558,24 @@ describe('pg-dump', () => {
 
   it('fails with a code, not pg_dump output, and leaves no partial file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'splitune-dump-'))
+    const failure = async (databaseUrl: string, bin: string) => {
+      const now = new Date('2026-10-20T03:30:00Z')
+      const error: unknown = await backupDatabase({ dir, keep: 2, databaseUrl, bin }, now).catch(
+        (e: unknown) => e,
+      )
+      expect(error).toBeInstanceOf(LifecycleError)
+      return (error as LifecycleError).message
+    }
     try {
+      // The database refuses the login, before pg_dump runs.
       const bad = new URL(maintenanceUrl)
       bad.password = 'wrong'
-      await expect(
-        backupDatabase({ dir, keep: 2, databaseUrl: bad.toString(), bin: 'pg_dump' }),
-      ).rejects.toThrow(LifecycleError)
+      expect(await failure(bad.toString(), 'pg_dump')).toBe('pg_dump_failed')
+      expect(await readdir(dir)).toEqual([])
+      // The dump itself fails part way. Node stands in for pg_dump: it refuses pg_dump's options
+      // with a message on stderr. The file is what an interrupted pg_dump had written.
+      await writeFile(join(dir, 'splitune-20261020T033000Z.dump.partial'), 'half a dump')
+      expect(await failure(maintenanceUrl, process.execPath)).toBe('pg_dump_failed')
       expect(await readdir(dir)).toEqual([])
     } finally {
       await rm(dir, { recursive: true, force: true })

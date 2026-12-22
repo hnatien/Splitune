@@ -98,7 +98,3 @@ export const ChoicesChosen: Story = {
     }
   },
 }
-export const ChoicesStage: Story = {
-  render: () => <Instruments />,
-  globals: { appearance: 'stage' },
-}

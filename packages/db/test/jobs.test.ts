@@ -230,18 +230,27 @@ describe('fail', () => {
   it('retries with exponential backoff until max_attempts, then fails', async () => {
     const { id } = await enqueue(db, 'beats', 'python', {}, { maxAttempts: 2 })
     await claim(db, 'python', 'w')
-    const before = Date.now()
-    expect(await fail(db, id, 'w', 'model_oom')).toBe('queued')
-    const retried = await statusOf(id)
-    expect(retried).toMatchObject({
+    // One transaction: Postgres's now() is the same for the backoff and for reading it back.
+    const [retried] = await db.transaction(async (tx) => {
+      expect(await fail(tx, id, 'w', 'model_oom')).toBe('queued')
+      return tx
+        .select({
+          status: jobs.status,
+          attempts: jobs.attempts,
+          errorCode: jobs.errorCode,
+          lockedBy: jobs.lockedBy,
+          delayS: sql<number>`extract(epoch from ${jobs.runAfter} - now())::float8`,
+        })
+        .from(jobs)
+        .where(eq(jobs.id, id))
+    })
+    expect(retried).toEqual({
       status: 'queued',
       attempts: 1,
       errorCode: 'model_oom',
       lockedBy: null,
+      delayS: queue.BACKOFF_BASE_S,
     })
-    const delayS = ((retried?.runAfter.getTime() ?? 0) - before) / 1000
-    expect(delayS).toBeGreaterThan(queue.BACKOFF_BASE_S - 2)
-    expect(delayS).toBeLessThan(queue.BACKOFF_BASE_S + 2)
     expect(await claim(db, 'python', 'w')).toBeUndefined()
 
     await db.update(jobs).set({ runAfter: sql`now()` }).where(eq(jobs.id, id))

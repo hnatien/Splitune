@@ -81,8 +81,6 @@ function Timeline(props: Partial<React.ComponentProps<typeof WaveformTimeline>>)
   )
 }
 
-export const Default: Story = { render: () => <Timeline /> }
-
 /** The song map as the practice screen sets it: section chips, the loop on the chorus. */
 export const SongMap: Story = {
   render: () => <Timeline sections={SECTIONS} loop={{ start: 5.3, end: 10.1 }} />,
@@ -144,11 +142,6 @@ export const SectionChipsNarrowTouch: Story = {
     await expectTargets(within(map).getAllByRole('button', { name: /^Loop / }), 44)
   },
 }
-export const SectionChipsNarrowTouchDark: Story = {
-  ...SectionChipsNarrowTouch,
-  globals: { ...PHONE, appearance: 'dark' },
-}
-
 /** Sections the caller can't loop are plain labels, not controls. */
 export const SectionLabels: Story = {
   render: () => (
@@ -255,11 +248,6 @@ export const Compact: Story = {
   render: () => <Timeline compact loop={{ start: 5.3, end: 10.1 }} />,
 }
 
-export const Daylight: Story = {
-  render: () => <Timeline loop={{ start: 5.3, end: 10.1 }} />,
-  globals: { appearance: 'light' },
-}
-
 /** The loop band's edges are the ink, ≥ 3:1 on the page and on the band's own wash. */
 export const LoopEdges: Story = {
   render: () => <Timeline loop={{ start: 5.3, end: 10.1 }} />,
@@ -287,11 +275,6 @@ export const LoopEdges: Story = {
       })
     }
   },
-}
-
-export const Stage: Story = {
-  render: () => <Timeline loop={{ start: 5.3, end: 10.1 }} />,
-  globals: { appearance: 'stage' },
 }
 
 const LOOP = { start: 5.3, end: 10.1 }

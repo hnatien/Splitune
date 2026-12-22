@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import { contrastRatio, inkEdgeOf, insetRings, rgbOf, sameColour, tokenColour } from './fixtures.ts'
 import { SpeedControl } from './speed-control.tsx'
-import { LadderIcon, SpeedLadder } from './speed-ladder.tsx'
+import { SpeedLadder } from './speed-ladder.tsx'
 import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
-  DAYLIGHT,
   expectTargets,
   StateGrid,
   themeFrames,
@@ -95,16 +94,6 @@ export const EachRung: Story = {
   ),
 }
 
-export const AtStart: Story = {
-  args: { current: 0, label: '70 percent now, 75 percent next' },
-  globals: BOTH_THEMES,
-}
-
-export const AtGoal: Story = {
-  args: { current: 6, label: '70 to 95 percent done, at the goal of 100 percent' },
-  globals: BOTH_THEMES,
-}
-
 /** Start 50 %, Goal 110 %, Step 1 %: 61 rungs show as the nine around the current one, with one
  * done rung kept in view; labels stay inside their rungs. */
 export const LongValues: Story = {
@@ -139,7 +128,6 @@ export const LongValuesAtGoal: Story = {
   globals: BOTH_THEMES,
 }
 
-export const Daylight: Story = { globals: DAYLIGHT }
 export const IncreasedContrast: Story = { globals: BOTH_THEMES_MORE_CONTRAST }
 
 /** The speed control shows the ladder's state (27 §3.7.1, §5.3): the ladder mark and "→ 100"

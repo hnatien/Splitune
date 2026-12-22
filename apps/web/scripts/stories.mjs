@@ -1,4 +1,4 @@
-// Story tests (28 §2) in Chromium. `--webkit` adds WebKit (CI and finishing a step);
+// Story tests (28 §2) in Chromium. `--webkit` adds WebKit (CI, nightly);
 // `--project=storybook-webkit` runs WebKit alone. Chromium alone keeps the check after a UI change
 // to seconds: WebKit is the slow half and, below, the one that needs Docker and retries.
 //

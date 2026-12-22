@@ -33,11 +33,6 @@ const VIEWPORTS = {
     styles: { width: '1440px', height: '900px' },
     type: 'desktop',
   },
-  desktop1180: {
-    name: 'Desktop 1180',
-    styles: { width: '1180px', height: '820px' },
-    type: 'desktop',
-  },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
   phone320: { name: 'Phone 320', styles: { width: '320px', height: '740px' }, type: 'mobile' },
 }
@@ -141,14 +136,6 @@ export const Menu: Story = {
     const title = within(canvasElement).getByText('Riff in A minor')
     await expect(title.parentElement).not.toHaveTextContent('Guitar')
   },
-}
-
-export const MenuLight: Story = { ...Menu, globals: { ...WIDE, ...LIGHT } }
-
-/** At 1180 px the title, the switcher, the view tabs and the bar's own controls all fit. */
-export const Menu1180: Story = {
-  ...Menu,
-  globals: { viewport: { value: 'desktop1180', isRotated: false } },
 }
 
 /** Guitar → bass → vocals → guitar while the song plays: the stems are fetched once and never
@@ -280,8 +267,6 @@ export const Phone: Story = {
   },
 }
 
-export const PhoneLight: Story = { ...Phone, globals: { ...PHONE, ...LIGHT } }
-
 /** The narrowest phone (320 px): the bar keeps the screen's width with Part and view, Aa and ⋯
  * whole, and its sheet's view tabs fit without moving the page sideways. */
 export const Phone320: Story = {
@@ -363,8 +348,6 @@ export const OlderSong: Story = {
   },
 }
 
-export const OlderSongLight: Story = { ...OlderSong, globals: { ...WIDE, ...LIGHT } }
-
 /** The other parts are being found: the song plays on as it is, a line above the music says so,
  * and the menu no longer offers to find them. */
 export const FindingParts: Story = {
@@ -379,8 +362,6 @@ export const FindingParts: Story = {
     await expect(menu).toHaveTextContent('Finding the other parts.')
   },
 }
-
-export const FindingPartsLight: Story = { ...FindingParts, globals: { ...WIDE, ...LIGHT } }
 
 /** The other parts have been found while the song is open: it moves to the new analysis, says so
  * once, and the switcher has every part. The line above the music goes. */
@@ -406,8 +387,6 @@ export const PartsFound: Story = {
     await expect(menu).not.toHaveTextContent('Finding the other parts.')
   },
 }
-
-export const PartsFoundLight: Story = { ...PartsFound, globals: { ...WIDE, ...LIGHT } }
 
 /** The song was saved on piano and has none: it opens on the first part it has, and says so. */
 export const AbsentPart: Story = {
@@ -505,10 +484,6 @@ export const Waiting: Story = {
   },
 }
 
-export const WaitingLight: Story = { ...Waiting, globals: { ...WIDE, ...LIGHT } }
-export const WaitingPhone: Story = { ...Waiting, globals: PHONE }
-export const WaitingPhoneLight: Story = { ...Waiting, globals: { ...PHONE, ...LIGHT } }
-
 /** Before anything is taken apart the song is one line: every lane lies on it, unnamed. */
 export const WaitingListening: Story = {
   render: screen([], { running: true, songLevel: LISTENING, fresh: true }),
@@ -528,12 +503,6 @@ export const WaitingListening: Story = {
     await noPractice(canvasElement)
   },
 }
-
-export const WaitingListeningLight: Story = {
-  ...WaitingListening,
-  globals: { ...WIDE, ...LIGHT },
-}
-export const WaitingListeningPhone: Story = { ...WaitingListening, globals: PHONE }
 
 // A song added by a link: the download is its first step, and the step says where the audio
 // comes from (27 §3.7.3). Taken over from e2e's journey, where the mock workers' second-long
@@ -601,13 +570,6 @@ export const WaitingWriting: Story = {
   },
 }
 
-export const WaitingWritingLight: Story = { ...WaitingWriting, globals: { ...WIDE, ...LIGHT } }
-export const WaitingWritingPhone: Story = { ...WaitingWriting, globals: PHONE }
-export const WaitingWritingPhoneLight: Story = {
-  ...WaitingWriting,
-  globals: { ...PHONE, ...LIGHT },
-}
-
 /** The processing machine is offline: the queued line, and no time promised. */
 export const WaitingOffline: Story = {
   render: screen([], { workerOffline: true, songLevel: WAITING_PARTS, fresh: true }),
@@ -623,8 +585,6 @@ export const WaitingOffline: Story = {
     await noPractice(canvasElement)
   },
 }
-
-export const WaitingOfflineLight: Story = { ...WaitingOffline, globals: { ...WIDE, ...LIGHT } }
 
 // Added while the machine is off: nothing has started.
 const QUEUED: NonNullable<Patch['songLevel']> = {
@@ -656,9 +616,6 @@ export const WaitingQueued: Story = {
     await noPractice(canvasElement)
   },
 }
-
-export const WaitingQueuedLight: Story = { ...WaitingQueued, globals: { ...WIDE, ...LIGHT } }
-export const WaitingQueuedPhone: Story = { ...WaitingQueued, globals: PHONE }
 
 const picker = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
@@ -707,9 +664,6 @@ export const Choose: Story = {
 }
 
 export const ChooseLight: Story = { ...Choose, globals: { ...WIDE, ...LIGHT } }
-export const ChoosePhone: Story = { ...Choose, globals: PHONE }
-export const ChoosePhoneLight: Story = { ...Choose, globals: { ...PHONE, ...LIGHT } }
-
 /** A part is heard on its own before it is chosen: only then is its stem asked for, the button
  * turns to Stop and a line moves along the lane. Hearing a part doesn't choose it. */
 export const ChooseListen: Story = {

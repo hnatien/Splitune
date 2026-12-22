@@ -568,19 +568,31 @@ describe('GET /v1/analyses/{id}/events', () => {
     expect(rest.map((m) => m.id)).toEqual([all[1]?.id, all[2]?.id])
   })
 
-  it('pushes a new event on NOTIFY, well before the 5 s poll', async () => {
+  // Connections of the API's event hub that have finished their LISTEN.
+  async function listeners() {
+    const { rows } = await sql(
+      `select 1 from pg_stat_activity
+       where datname = current_database() and application_name = 'api-events-listener'
+         and state = 'idle' and query ilike 'listen %'`,
+    )
+    return rows.length
+  }
+
+  it('pushes a new event on NOTIFY, before the 5 s poll', async () => {
     const { songId } = await uploadedSong()
     const { analysis_id: id } = await analyse(songId, 'lite')
+    // The stream before this one closes its listener in the background.
+    await expect.poll(listeners, { timeout: 5_000 }).toBe(0)
+    const opened = Date.now()
     const stream = await open(id)
     try {
       const pending = take(stream.messages, 1)
-      // Give the stream time to subscribe and settle into its wait.
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      const sent = Date.now()
+      await expect.poll(listeners, { timeout: 5_000 }).toBe(1)
       await insertEvent(id, { type: 'progress', value: 0.25 })
       const [message] = await pending
       expect(message?.data).toEqual({ type: 'progress', value: 0.25 })
-      expect(Date.now() - sent).toBeLessThan(2_000)
+      // The stream's first poll comes 5 s after it opened at the earliest.
+      expect(Date.now() - opened).toBeLessThan(5_000)
     } finally {
       stream.close()
     }

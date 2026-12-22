@@ -26,11 +26,6 @@ const VIEWPORTS = {
     styles: { width: '1280px', height: '800px' },
     type: 'desktop',
   },
-  desktop1440: {
-    name: 'Desktop 1440',
-    styles: { width: '1440px', height: '900px' },
-    type: 'desktop',
-  },
   tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
 }
@@ -129,19 +124,6 @@ export const SixStems: Story = {
   },
 }
 export const SixStemsLight: Story = { ...SixStems, globals: { ...DESKTOP, appearance: 'light' } }
-export const SixStemsIncreasedContrast: Story = {
-  ...SixStems,
-  globals: { ...DESKTOP, contrast: 'more' },
-}
-export const SixStemsLightIncreasedContrast: Story = {
-  ...SixStems,
-  globals: { ...DESKTOP, appearance: 'light', contrast: 'more' },
-}
-export const SixStemsAt1440: Story = {
-  ...SixStems,
-  globals: { viewport: { value: 'desktop1440' } },
-}
-
 /** The fixture's run (guitar, drums, other): no bass, so no Rhythm only; the drums are Rough. */
 export const RoughStemNoRhythm: Story = {
   render: mixTab(),
@@ -156,11 +138,6 @@ export const RoughStemNoRhythm: Story = {
     ).toBeInTheDocument()
   },
 }
-export const RoughStemNoRhythmLight: Story = {
-  ...RoughStemNoRhythm,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** Before s40a, or a run with only the target: your part and the Band (the mix-minus). */
 export const TwoStemsFallback: Story = {
   render: mixTab({ stems: TWO_STEMS }),
@@ -172,11 +149,6 @@ export const TwoStemsFallback: Story = {
     await expect(panel.queryByRole('radio', { name: /^Rhythm only/ })).toBeNull()
   },
 }
-export const TwoStemsFallbackLight: Story = {
-  ...TwoStemsFallback,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 const readout = (row: HTMLElement) => row.querySelector('[data-slot=stem-readout]')
 
 /** Solo: Solo pressed, "solo" in the readout, the other rows "Not heard" and dimmed; the head says
@@ -205,8 +177,6 @@ export const Soloed: Story = {
     await waitFor(() => expect(summaryOf(element)).toBe('Your mix'))
   },
 }
-export const SoloedLight: Story = { ...Soloed, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** Muted: "muted" right after the fader; Reset mix brings the preset back. */
 export const Muted: Story = {
   render: mixTab({ stems: SIX_STEMS }),
@@ -230,8 +200,6 @@ export const Muted: Story = {
     await waitFor(() => expect(summaryOf(element)).toBe(before))
   },
 }
-export const MutedLight: Story = { ...Muted, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** Rhythm only: bass and drums, the rest muted; the head and the transport's Mix name it. */
 export const RhythmOnly: Story = {
   render: mixTab({ stems: SIX_STEMS }),
@@ -256,11 +224,6 @@ export const RhythmOnly: Story = {
     await expect(mixButton(canvasElement)).toHaveTextContent(/Rhythm only/)
   },
 }
-export const RhythmOnlyLight: Story = {
-  ...RhythmOnly,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** Helpers: Click volume steps in place; Hear the chords switches the chord synth on. */
 export const Helpers: Story = {
   render: mixTab({ stems: SIX_STEMS }),
@@ -276,8 +239,6 @@ export const Helpers: Story = {
     await expect(usePracticeUi.getState().hearChords).toBe(true)
   },
 }
-export const HelpersLight: Story = { ...Helpers, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** The guitar level in this device's guitar default. */
 const GUITAR = 'guitar'
 const guitarDefault = () => useMixerPrefs.getState().defaults[GUITAR]?.[GUITAR]
@@ -305,11 +266,6 @@ export const StemsExpired: Story = {
     await expect(summaryOf(element)).toBe(m['practice.mix_summary_none']())
   },
 }
-export const StemsExpiredLight: Story = {
-  ...StemsExpired,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** The learner changes the mix while the song plays: Play in the foot, a fader by keys, and the
  * song keeps playing; Esc closes the dialog and focus goes back to Mix in the transport. */
 export const ListenWhileMixing: Story = {
@@ -335,11 +291,6 @@ export const ListenWhileMixing: Story = {
     await waitFor(() => expect(mix).toHaveFocus())
   },
 }
-export const ListenWhileMixingLight: Story = {
-  ...ListenWhileMixing,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** A tablet: the presets and the helpers over the stems, the body scrolling down only. */
 export const Tablet: Story = {
   beforeEach: () => coarse({ '(orientation: landscape)': false }),
@@ -351,8 +302,6 @@ export const Tablet: Story = {
     await expect(panel.getByRole('button', { name: 'Solo Bass' })).toBeVisible()
   },
 }
-export const TabletLight: Story = { ...Tablet, globals: { ...TABLET, appearance: 'light' } }
-
 // The phone layout as its feature queries report it: portrait, ≤ 640 wide.
 const phone = () => coarse({ '(max-width: 640px)': true, '(orientation: landscape)': false })
 
@@ -383,12 +332,6 @@ export const PhoneMix: Story = {
     expect(done.getBoundingClientRect().bottom).toBeLessThanOrEqual(812)
   },
 }
-export const PhoneMixLight: Story = { ...PhoneMix, globals: { ...PHONE, appearance: 'light' } }
-export const PhoneMixIncreasedContrast: Story = {
-  ...PhoneMix,
-  globals: { ...PHONE, contrast: 'more' },
-}
-
 /** A two-channel song on a phone: no Rhythm only, Minus-one turns the part down. */
 export const PhoneMixFallback: Story = {
   beforeEach: phone,

@@ -92,6 +92,7 @@ def test_segments_are_stitched_from_their_middle_halves() -> None:
 @pytest.mark.models
 def test_the_bass_model_on_a_plucked_line() -> None:
     from splitune_ml_core import register
+    from splitune_ml_core.errors import StageError
     from stage_notes import transcribers
 
     try:
@@ -99,7 +100,9 @@ def test_the_bass_model_on_a_plucked_line() -> None:
             register.model(kong.RECORD),
             transcribers.models_dir() / register.WEIGHTS_DIRS[kong.RECORD],
         )
-    except (FileNotFoundError, ValueError):
+    except StageError as error:
+        if error.code != "weights_missing":
+            raise
         pytest.skip("bass weights not installed (scripts/fetch_models.py kong-bass)")
     rate = transcribers.RATE
     pitches = [40, 43, 45, 47]  # E2 G2 A2 B2

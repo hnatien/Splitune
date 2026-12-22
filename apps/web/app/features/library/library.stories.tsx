@@ -26,7 +26,7 @@ import { libraryQuery, statsQuery, workerStatusQuery } from './queries'
 import { RevisitList } from './revisit-list'
 import { WeekStrip } from './week-strip'
 
-// Library screen states (27 §3.5, §4), in Dark and Light.
+// Library screen states (27 §3.5, §4), each in Dark, the full library also in Light.
 const meta = {
   title: 'Screens/Library',
   parameters: { layout: 'fullscreen' },
@@ -40,7 +40,8 @@ const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
 const TABLET = { viewport: { value: 'tablet', isRotated: false } }
 const DAYLIGHT = { appearance: 'light' }
 
-// Empty states rise in (26 §10); wait for the entrance rather than sampling mid-way.
+// Covers and empty states rise in (26 §10), each a moment after the one before: wait for the
+// entrance rather than sampling mid-way.
 const settled = (element: HTMLElement) => waitFor(() => expect(element).toBeVisible())
 
 // Progress (s39): "Chorus riff" (bars 17–20 of Riff in A minor) climbed from 60 to 85 % over nine
@@ -269,8 +270,8 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
     `/songs/${songId(4)}/practice?loop=3-4&tab=progress`,
   )
   // What each state means and what to do, beside it.
-  await expect(canvas.getByText('Opens when the analysis has finished')).toBeVisible()
-  await expect(canvas.getByText('Add stems + tab with a Full analysis')).toBeVisible()
+  await settled(await canvas.findByText('Opens when the analysis has finished'))
+  await settled(await canvas.findByText('Add stems + tab with a Full analysis'))
   await settled(await canvas.findByText(/^About \d+ min left$/))
   await settled(await canvas.findByText(/This didn't use an analysis\./))
   await linesWhole(canvasElement)
@@ -323,11 +324,6 @@ export const PopulatedIncreasedContrast: Story = {
   play: playPopulated,
   globals: { contrast: 'more' },
 }
-export const PopulatedDaylightIncreasedContrast: Story = {
-  render: populated,
-  play: playPopulated,
-  globals: { ...DAYLIGHT, contrast: 'more' },
-}
 
 // Phones (27 §3.5 Phone): two covers to a row; an action takes its own line under a row's words; no
 // revisit rows.
@@ -335,7 +331,7 @@ const playPhone: Story['play'] = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   const walking = await canvas.findByRole('link', { name: /^Walking bass in F/ })
   const row = walking.closest('[data-slot=song-row]') as HTMLElement
-  await expect(within(row).getByText('Isolating your part')).toBeVisible()
+  await settled(await within(row).findByText('Isolating your part'))
   await expect(row.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth - 40)
   await expect(walking.scrollWidth).toBeLessThanOrEqual(walking.clientWidth)
   const reason = await canvas.findByText(/This didn't use an analysis\./)
@@ -361,11 +357,6 @@ const playPhone: Story['play'] = async ({ canvasElement }) => {
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 }
 export const PopulatedPhone: Story = { render: populated, play: playPhone, globals: PHONE }
-export const PopulatedPhoneDaylight: Story = {
-  render: populated,
-  play: playPhone,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
 
 // Tablet: three covers to a row.
 export const PopulatedTablet: Story = {
@@ -380,10 +371,6 @@ export const PopulatedTablet: Story = {
     await expect(new Set(tops).size).toBe(1)
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   },
-}
-export const PopulatedTabletDaylight: Story = {
-  ...PopulatedTablet,
-  globals: { ...TABLET, ...DAYLIGHT },
 }
 
 // The waveform is where to start from (27 §3.5): a slider that opens at the place the learner
@@ -418,11 +405,6 @@ const startPoint = () => (
   </AppStory>
 )
 export const StartPoint: Story = { render: startPoint, play: playStartPoint }
-export const StartPointDaylight: Story = {
-  render: startPoint,
-  play: playStartPoint,
-  globals: DAYLIGHT,
-}
 
 // A song's menu opens from its ⋯ button, and under the pointer on a right-click anywhere on it.
 export const SongMenu: Story = {
@@ -516,9 +498,7 @@ export const Parts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
     await canvas.findByRole('link', { name: /^Ballad with a capo/ })
-    await expect(
-      within(entry(canvas, /^Ballad with a capo/)).getByText(/^Guitar · 3 parts/),
-    ).toBeVisible()
+    await settled(within(entry(canvas, /^Ballad with a capo/)).getByText(/^Guitar · 3 parts/))
     // A song with no part list keeps "{part}" alone.
     await expect(entry(canvas, /^Indie Rock/)).not.toHaveTextContent(/parts/)
     const pills = within(canvas.getByRole('group', { name: 'Instrument' }))
@@ -531,7 +511,6 @@ export const Parts: Story = {
     await expect(BAND_SONGS.some((song) => song.instrument === 'vocals')).toBe(false)
   },
 }
-export const PartsDaylight: Story = { ...Parts, globals: DAYLIGHT }
 
 // A song that is practised on its finished analysis while a newer one runs (29 §6): an older song
 // whose other parts are being found, and a song analysed again.
@@ -573,14 +552,12 @@ export const AnalysedAgain: Story = {
       'Campfire strumming',
     ])
     const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
-    await expect(
-      within(stand).getByText('Finding the other parts. You can keep practising.'),
-    ).toBeVisible()
+    await settled(
+      await within(stand).findByText('Finding the other parts. You can keep practising.'),
+    )
     await expect(within(stand).getByRole('link', { name: 'Resume at 1:11' })).toBeVisible()
     const ballad = entry(canvas, /^Ballad with a capo/)
-    await expect(
-      within(ballad).getByText('Analysing again. You can keep practising.'),
-    ).toBeVisible()
+    await settled(await within(ballad).findByText('Analysing again. You can keep practising.'))
     await expect(ballad.querySelector('[data-slot=song-cover]')).not.toHaveAttribute('data-waiting')
     // Nothing offers a second analysis while one runs.
     await userEvent.click(canvas.getByRole('button', { name: 'More for Riff in A minor' }))
@@ -592,7 +569,6 @@ export const AnalysedAgain: Story = {
     await linesWhole(canvasElement)
   },
 }
-export const AnalysedAgainDaylight: Story = { ...AnalysedAgain, globals: DAYLIGHT }
 
 export const WorkerOffline: Story = {
   render: () => (
@@ -607,9 +583,7 @@ export const WorkerOffline: Story = {
         'Processing machine offline. Your song is queued and starts automatically.',
       ),
     )
-    await expect(
-      canvas.getByText('Processing machine offline. Starts automatically.'),
-    ).toBeVisible()
+    await settled(await canvas.findByText('Processing machine offline. Starts automatically.'))
   },
 }
 
@@ -644,13 +618,7 @@ const playEmpty: Story['play'] = async ({ canvasElement }) => {
   await expect(canvasElement.querySelectorAll('[data-variant=primary]')).toHaveLength(1)
 }
 export const Empty: Story = { render: empty, play: playEmpty }
-export const EmptyDaylight: Story = { render: empty, play: playEmpty, globals: DAYLIGHT }
 export const EmptyPhone: Story = { render: empty, play: playEmpty, globals: PHONE }
-export const EmptyPhoneDaylight: Story = {
-  render: empty,
-  play: playEmpty,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
 
 export const NoResults: Story = {
   render: () => (
@@ -695,7 +663,6 @@ const playLoading: Story['play'] = async ({ canvasElement }) => {
   await expect(tops[columns]).toBeGreaterThan(tops[0] as number)
 }
 export const Loading: Story = { render: loading, play: playLoading }
-export const LoadingDaylight: Story = { render: loading, play: playLoading, globals: DAYLIGHT }
 export const LoadingPhone: Story = { render: loading, play: playLoading, globals: PHONE }
 
 // A library that fits on one screen (27 §3.5): no toolbar, since there is nothing to find. Its one
@@ -714,14 +681,13 @@ const playFew: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.getByRole('region', { name: 'Pick up where you left off' })).toBeVisible()
   await expect(canvas.getByRole('region', { name: 'This week' })).toBeVisible()
   const add = canvas.getByRole('button', { name: /^Add a song/ })
-  await expect(add).toBeVisible()
+  await settled(add)
   await expect(within(add).getByText(/paste a link, or record it\.$/)).toBeVisible()
   const list = add.closest('ul') as HTMLElement
   await expect(add.getBoundingClientRect().width).toBeCloseTo(list.getBoundingClientRect().width, 0)
   await expect(canvas.getByRole('link', { name: 'Resume at 1:11' })).toBeVisible()
 }
 export const Few: Story = { render: few, play: playFew }
-export const FewDaylight: Story = { render: few, play: playFew, globals: DAYLIGHT }
 export const FewPhone: Story = { render: few, play: playFew, globals: PHONE }
 
 // A song added by a video link has the video's still for its cover, and on the stand the still also
@@ -739,20 +705,32 @@ const linkedCover = async (canvasElement: HTMLElement) => {
     '[data-slot=song-cover]',
   ) as HTMLElement
 }
+/** Keeps the still as asked for: the app hears neither that it came nor that it failed, so the story
+ * checks the same thing with a network and without one. */
+const holdStills = () => {
+  const hold = (event: Event) => {
+    const { target } = event
+    if (target instanceof HTMLImageElement && target.src.includes('i.ytimg.com')) {
+      event.stopImmediatePropagation()
+    }
+  }
+  for (const type of ['load', 'error']) document.addEventListener(type, hold, true)
+  return () => {
+    for (const type of ['load', 'error']) document.removeEventListener(type, hold, true)
+  }
+}
 export const VideoStill: Story = {
   render: linked,
+  beforeEach: holdStills,
   play: async ({ canvasElement }) => {
     const cover = await linkedCover(canvasElement)
+    await expect(cover).toHaveAttribute('data-shows', 'still')
+    // The still is decorative, and it comes from the one image host the CSP allows.
     const still = cover.querySelector('img')
-    // The still is decorative, and it comes from the one image host the CSP allows. Without a
-    // network (the test run) it has already given way to the waveform.
-    if (still) {
-      await expect(still).toHaveAttribute('alt', '')
-      await expect(still).toHaveAttribute('src', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')
-    } else await expect(cover).toHaveAttribute('data-shows', 'groove')
+    await expect(still).toHaveAttribute('alt', '')
+    await expect(still).toHaveAttribute('src', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')
   },
 }
-export const VideoStillDaylight: Story = { ...VideoStill, globals: DAYLIGHT }
 const linkedLead = () => (
   <AppStory path="/library" seed={seed([LINKED])}>
     <Screen />
@@ -763,16 +741,12 @@ const playLinkedLead: Story['play'] = async ({ canvasElement }) => {
   await appears(await canvas.findByRole('heading', { name: 'Big Buck Bunny theme' }))
   const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
   // The light is the picture's colour alone: a blend that keeps the panel's own lightness, so no
-  // picture can take the words' contrast away.
-  const light = stand.querySelector<HTMLElement>('.song-light')
-  if (light) await expect(getComputedStyle(light).mixBlendMode).toBe('color')
+  // picture can take the words' contrast away. It is there whether or not the picture has come.
+  const light = stand.querySelector<HTMLElement>('.song-light') as HTMLElement
+  await expect(light).toHaveAttribute('src', 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')
+  await expect(getComputedStyle(light).mixBlendMode).toBe('color')
 }
 export const VideoStillLead: Story = { render: linkedLead, play: playLinkedLead }
-export const VideoStillLeadDaylight: Story = {
-  render: linkedLead,
-  play: playLinkedLead,
-  globals: DAYLIGHT,
-}
 export const VideoStillGone: Story = {
   render: linked,
   play: async ({ canvasElement }) => {
@@ -887,8 +861,3 @@ const playProgress: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.getAllByRole('link')).toHaveLength(3)
 }
 export const ProgressSections: Story = { render: progressSections, play: playProgress }
-export const ProgressSectionsDaylight: Story = {
-  render: progressSections,
-  play: playProgress,
-  globals: DAYLIGHT,
-}

@@ -7,9 +7,11 @@ import {
   arrive,
   DAYLIGHT,
   DESKTOP,
+  entrancesDone,
   expectOneAction,
   expectReadablePictures,
   filledControls,
+  fits,
   noSidewaysScroll,
   PHONE,
   STILL,
@@ -21,8 +23,8 @@ import {
 // player on a stage that takes the chosen part's hue; the three practice tools as tabs over one
 // stage; a session; where it struggles; the questions; and the close, a black band over the
 // piano that plays the example riff.
-// Signed out and signed in, in Dark and Light, at 1440, 768 and 375; the player and the tools
-// driven by click and keys; the piano's sound switch and pause; and reduced motion.
+// Signed out in Dark at 1440 and Light at 375, and that it fits at 768; signed in; the player and
+// the tools driven by click and keys; the piano's sound switch and pause; and reduced motion.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -66,12 +68,7 @@ const entered = async (canvasElement: HTMLElement) => {
     name: 'Bring any song. Practise just your part.',
   })
   const hero = headline.closest('section') as HTMLElement
-  await Promise.all(
-    hero.getAnimations({ subtree: true }).map((animation) => {
-      const { iterations } = animation.effect?.getTiming() ?? {}
-      return iterations === Number.POSITIVE_INFINITY ? null : animation.finished
-    }),
-  )
+  await entrancesDone(hero.getAnimations({ subtree: true }))
   await expect(headline).toBeVisible()
   return headline
 }
@@ -143,13 +140,18 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   // Demo material is labelled as such, and says it is silent.
   await expect(within(player).getByText('Example song')).toBeVisible()
   await expect(within(main).getByText(/^A silent preview of the example song/)).toBeVisible()
-  // The parts: guitar, bass and piano to choose from, guitar first; no vocals or drums lane and
-  // no lane marked as unfinished.
+  // The parts: guitar, bass and piano to choose from, guitar first; no vocals or drums lane, no
+  // lane marked as unfinished and no transport under the picture.
   const parts = within(within(player).getByRole('group', { name: 'Choose a part' }))
-  await expect(parts.getAllByRole('radio')).toHaveLength(3)
+  await expect(parts.getAllByRole<HTMLInputElement>('radio').map((part) => part.value)).toEqual([
+    'guitar',
+    'bass',
+    'piano',
+  ])
   await expect(parts.getByRole('radio', { name: /^Guitar/ })).toBeChecked()
-  await expect(within(player).queryByText(/^(Vocals|Drums)$/)).toBeNull()
   await expect(parts.getByRole('radio', { name: /^Piano/ })).toBeInTheDocument()
+  await expect(within(player).queryByText(/^(Vocals|Drums)$/)).toBeNull()
+  await expect(within(player).queryByRole('button', { name: /^Slower by 5/ })).toBeNull()
   await expect(within(player).queryByText('Early access')).toBeNull()
   // Whatever moves can be paused (WCAG 2.2.2), from the player and from the piano, and pausing
   // one pauses them all: they share a clock.
@@ -219,18 +221,7 @@ const playSignedOut: Play = async ({ canvasElement }) => {
 }
 
 export const SignedOut: Story = { render: home(false), globals: DESKTOP, play: playSignedOut }
-export const SignedOutDaylight: Story = {
-  render: home(false),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playSignedOut,
-}
-export const Tablet: Story = { render: home(false), globals: TABLET, play: playSignedOut }
-export const TabletDaylight: Story = {
-  render: home(false),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playSignedOut,
-}
-export const Phone: Story = { render: home(false), globals: PHONE, play: playSignedOut }
+export const Tablet: Story = { render: home(false), globals: TABLET, play: fits }
 export const PhoneDaylight: Story = {
   render: home(false),
   globals: { ...PHONE, ...DAYLIGHT },
@@ -257,11 +248,6 @@ const playStill: Play = async ({ canvasElement }) => {
 export const ReducedMotion: Story = {
   render: home(false),
   globals: { ...DESKTOP, ...STILL },
-  play: playStill,
-}
-export const ReducedMotionPhoneDaylight: Story = {
-  render: home(false),
-  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
   play: playStill,
 }
 
@@ -329,17 +315,8 @@ const playTools: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 export const Tools: Story = { render: home(false), globals: DESKTOP, play: playTools }
-export const ToolsDaylight: Story = {
-  render: home(false),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playTools,
-}
-export const ToolsTablet: Story = { render: home(false), globals: TABLET, play: playTools }
-export const ToolsPhoneDaylight: Story = {
-  render: home(false),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playTools,
-}
+// The pictures are drawn narrower on a phone, so their words are measured there too (26 §6.2).
+export const ToolsPhone: Story = { render: home(false), globals: PHONE, play: playTools }
 
 /** A member gets the way back to their library, not the guest pitch. */
 const playSignedIn: Play = async ({ canvasElement }) => {
@@ -359,12 +336,6 @@ const playSignedIn: Play = async ({ canvasElement }) => {
 }
 
 export const SignedIn: Story = { render: home(true), globals: DESKTOP, play: playSignedIn }
-export const SignedInDaylight: Story = {
-  render: home(true),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playSignedIn,
-}
-export const SignedInPhone: Story = { render: home(true), globals: PHONE, play: playSignedIn }
 
 /** Choosing a part marks it as yours and plays it in its own Notes view, by click or by keys. */
 const playPickPart: Play = async ({ canvasElement }) => {
@@ -410,11 +381,6 @@ const playPickPart: Play = async ({ canvasElement }) => {
 }
 
 export const PickYourPart: Story = { render: home(false), globals: DESKTOP, play: playPickPart }
-export const PickYourPartPhoneDaylight: Story = {
-  render: home(false),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playPickPart,
-}
 
 /** The piano's two controls: the sound goes on and off, and the pause stops the riff. */
 const playPianoControls: Play = async ({ canvasElement }) => {
@@ -441,10 +407,5 @@ const playPianoControls: Play = async ({ canvasElement }) => {
 export const PianoControls: Story = {
   render: home(false),
   globals: DESKTOP,
-  play: playPianoControls,
-}
-export const PianoControlsPhoneDaylight: Story = {
-  render: home(false),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playPianoControls,
 }

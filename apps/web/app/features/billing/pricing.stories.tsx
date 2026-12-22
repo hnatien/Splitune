@@ -9,8 +9,10 @@ import {
   arrive,
   DAYLIGHT,
   DESKTOP,
+  entrancesDone,
   expectReadablePictures,
   filledControls,
+  fits,
   noSidewaysScroll,
   PHONE,
   TABLET,
@@ -26,8 +28,8 @@ import { PricingPage, PricingUnavailable } from './pricing-page'
 // side (each paid plan listing only what it adds, every "unlimited" with its footnote), the two
 // kinds of analysis as pictures on plates, the comparison in its two groups and the questions
 // before paying.
-// Signed out (Dark, Light, tablet, phone), on Free, Plus and Ultra, and prices that failed to load. No
-// card fields anywhere (25 §2).
+// Signed out (Dark at 1440, Light at 375, and that it fits at 768), on Free, Plus and Ultra, and
+// prices that failed to load. No card fields anywhere (25 §2).
 const meta = {
   title: 'Screens/Pricing',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -44,7 +46,7 @@ const seed = (me: typeof ME | null) => (client: QueryClient) => {
 /** The period choice, the cards and the footnotes rise in on arrival: wait until they are there. */
 async function entered(canvasElement: HTMLElement) {
   const arriving = [...canvasElement.querySelectorAll('.arrive')]
-  await Promise.all(arriving.flatMap((part) => part.getAnimations().map((a) => a.finished)))
+  await entrancesDone(arriving.flatMap((part) => part.getAnimations()))
 }
 
 /** The filled pills in the page's body are exactly the cards' actions, in the cards' order. */
@@ -270,18 +272,7 @@ const playSignedOut: Play = async ({ canvasElement }) => {
 }
 
 export const SignedOut: Story = { render: pricing(null), globals: DESKTOP, play: playSignedOut }
-export const Daylight: Story = {
-  render: pricing(null),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playSignedOut,
-}
-export const Tablet: Story = { render: pricing(null), globals: TABLET, play: playSignedOut }
-export const TabletDaylight: Story = {
-  render: pricing(null),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playSignedOut,
-}
-export const Phone: Story = { render: pricing(null), globals: PHONE, play: playSignedOut }
+export const Tablet: Story = { render: pricing(null), globals: TABLET, play: fits }
 export const PhoneDaylight: Story = {
   render: pricing(null),
   globals: { ...PHONE, ...DAYLIGHT },
@@ -302,11 +293,6 @@ const playOnFree: Play = async ({ canvasElement }) => {
   )
 }
 export const OnFree: Story = { render: pricing(ME), globals: DESKTOP, play: playOnFree }
-export const OnFreeDaylight: Story = {
-  render: pricing(ME),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playOnFree,
-}
 /** On Plus: Plus is managed, and Ultra is the way up. */
 const playOnPlus: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
@@ -331,11 +317,6 @@ const playOnPlus: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 export const OnPlus: Story = { render: pricing(ME_PLUS), globals: DESKTOP, play: playOnPlus }
-export const OnPlusDaylight: Story = {
-  render: pricing(ME_PLUS),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playOnPlus,
-}
 
 /** On Ultra: Ultra is managed, Free and Plus say they are part of it, and nothing is left to buy. */
 const playOnUltra: Play = async ({ canvasElement }) => {
@@ -362,11 +343,6 @@ const playOnUltra: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 export const OnUltra: Story = { render: pricing(ME_ULTRA), globals: DESKTOP, play: playOnUltra }
-export const OnUltraDaylight: Story = {
-  render: pricing(ME_ULTRA),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playOnUltra,
-}
 
 const retry = fn()
 const unavailable = (signedIn: boolean) => () => (
@@ -391,15 +367,5 @@ const playUnavailable: Play = async ({ canvasElement }) => {
 export const PricesFailed: Story = {
   render: unavailable(false),
   globals: DESKTOP,
-  play: playUnavailable,
-}
-export const PricesFailedPhone: Story = {
-  render: unavailable(false),
-  globals: { ...PHONE, appearance: 'dark' },
-  play: playUnavailable,
-}
-export const PricesFailedPhoneDaylight: Story = {
-  render: unavailable(false),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playUnavailable,
 }

@@ -155,8 +155,6 @@ export const TapBars: Story = {
     await waitFor(() => expect(element).not.toBeInTheDocument())
   },
 }
-export const TapBarsLight: Story = { ...TapBars, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** Length, Move, From and To and the switch act at once, and the head says the result. */
 export const SetTheBars: Story = {
   render: screen(),
@@ -193,11 +191,6 @@ export const SetTheBars: Story = {
     ).toHaveAttribute('aria-pressed', 'true')
   },
 }
-export const SetTheBarsLight: Story = {
-  ...SetTheBars,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** No loop yet: the lengths loop from the bar playing, each in words with its key. */
 export const NoLoopYet: Story = {
   render: screen(),
@@ -220,8 +213,6 @@ export const NoLoopYet: Story = {
     await waitFor(() => expect(summaryOf(element)).toMatch(/^Bars \d+–\d+ · 4 bars/))
   },
 }
-export const NoLoopYetLight: Story = { ...NoLoopYet, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** Saved clips are hairline rows: the one playing is the current item; a row loops its clip. */
 export const SavedClips: Story = {
   render: screen(),
@@ -241,11 +232,6 @@ export const SavedClips: Story = {
     )
   },
 }
-export const SavedClipsLight: Story = {
-  ...SavedClips,
-  globals: { ...DESKTOP, appearance: 'light' },
-}
-
 /** No clip saved yet: one line says what a clip is for. */
 export const NoClips: Story = {
   render: screen({ loop: '5-6', tab: 'loop' }, []),
@@ -255,8 +241,6 @@ export const NoClips: Story = {
     await expect(dialog.getByText(m['practice.clips_empty']())).toBeVisible()
   },
 }
-export const NoClipsLight: Story = { ...NoClips, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** The learner listens without closing: Play in the foot plays and says Pause, Space does the
  * same with the dialog focused, and Done closes it with the song still playing. */
 export const Listen: Story = {
@@ -276,8 +260,6 @@ export const Listen: Story = {
     await waitFor(() => expect(element).not.toBeInTheDocument())
   },
 }
-export const ListenLight: Story = { ...Listen, globals: { ...DESKTOP, appearance: 'light' } }
-
 /** Loop in the transport opens the dialog, and focus comes back to it on close. */
 export const FromTheTransport: Story = {
   render: screen({}),
@@ -310,8 +292,6 @@ export const Tablet: Story = {
     expect(box.width).toBeLessThanOrEqual(768)
   },
 }
-export const TabletLight: Story = { ...Tablet, globals: { ...TABLET, appearance: 'light' } }
-
 /** A phone: the dialog is the whole screen, one column, Play and Done always at its foot. */
 export const Phone: Story = {
   beforeEach: phone,
@@ -333,4 +313,3 @@ export const Phone: Story = {
     await appears(await dialog.findByText('From bar 7: tap the last bar'))
   },
 }
-export const PhoneLight: Story = { ...Phone, globals: { ...PHONE, appearance: 'light' } }

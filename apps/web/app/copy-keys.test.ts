@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -88,7 +88,7 @@ const CATALOGUE: Record<string, string> = {
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
+    const path = join(dir, name).split(sep).join('/')
     if (statSync(path).isDirectory()) return name === 'paraglide' ? [] : sources(path)
     return /\.(ts|tsx)$/.test(name) && !/\.(test|stories)\.tsx?$/.test(name) ? [path] : []
   })
@@ -99,6 +99,10 @@ const screens = files.filter((f) => /\/(routes|features)\//.test(f) && f.endsWit
 
 // JSX text with a letter in it, and string literals in props that reach people.
 const JSX_TEXT = /(?<![=-])>\s*([A-Za-z][\w ,.'’!?:–—…-]*?)\s*<(?=[/A-Za-z])/g
+// A key's name on a <Kbd> is a legend, the same in every language.
+const KEY_LEGEND = /<Kbd\b[^>]*>\s*[A-Z]\s*<\/Kbd>/g
+// `/>` then `return x ? <Y`: code between two tags, not text in one.
+const CODE = /^return [\w.]+ \?$/
 const USER_PROP =
   /\b(?:aria-label|title|placeholder|alt|label|description|text|caption|chooseLabel|dropLabel|hint|prompt)=(["'])([^"']*[A-Za-z][^"']*)\1/g
 
@@ -118,11 +122,14 @@ describe('copy keys', () => {
   })
 
   it('keeps user-facing strings out of screens', () => {
+    // Path separators once made this list empty on Windows, and the check passed on nothing.
+    expect(screens.length).toBeGreaterThan(100)
     const found = screens.flatMap((file) => {
-      const text = readFileSync(file, 'utf8')
-      return [...text.matchAll(JSX_TEXT), ...text.matchAll(USER_PROP)].map(
-        (match) => `${relative(APP, file)}: ${(match[2] ?? match[1] ?? '').trim()}`,
-      )
+      const text = readFileSync(file, 'utf8').replace(KEY_LEGEND, '')
+      return [...text.matchAll(JSX_TEXT), ...text.matchAll(USER_PROP)]
+        .map((match) => (match[2] ?? match[1] ?? '').trim())
+        .filter((copy) => !CODE.test(copy))
+        .map((copy) => `${relative(APP, file)}: ${copy}`)
     })
     expect(found).toEqual([])
   })

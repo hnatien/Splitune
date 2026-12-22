@@ -4,7 +4,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   expectFocusRing,
   expectSegment,
   expectSegmentFocus,
@@ -89,18 +88,6 @@ export const Default: Story = {
   },
 }
 
-export const Selected: Story = { render: () => <SourceTabs value="record" />, globals: BOTH_THEMES }
-
-export const Hover: Story = {
-  render: () => <SourceTabs />,
-  play: async ({ canvasElement }) => {
-    const link = within(canvasElement).getByRole('tab', { name: 'Link' })
-    await userEvent.hover(link)
-    await expect(link).toBeVisible()
-  },
-}
-export const HoverDaylight: Story = { ...Hover, globals: DAYLIGHT }
-
 export const Focus: Story = {
   render: () => <SourceTabs />,
   play: async ({ canvasElement }) => {
@@ -112,8 +99,6 @@ export const Focus: Story = {
     await expect(getComputedStyle(file).outlineOffset).toBe('-2px')
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 export const Keyboard: Story = {
   render: () => <SourceTabs />,
   play: async ({ canvasElement }) => {

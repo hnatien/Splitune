@@ -242,7 +242,7 @@ describe('job_events ids', () => {
       expect(Number(elsewhere.rows[0]?.id)).toBeGreaterThan(Number(early.rows[0]?.id))
       const state = await Promise.race([
         late.then(() => 'inserted'),
-        new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+        waitForLockWaiters(1).then(() => 'waiting'),
       ])
       expect(state).toBe('waiting')
       await first.query('commit')

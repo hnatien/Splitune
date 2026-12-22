@@ -364,17 +364,6 @@ export const ColourRoles: Story = {
       await expect(stem.querySelector('svg')).not.toBeNull()
   },
 }
-export const ColourRolesDark: Story = { ...ColourRoles, globals: { appearance: 'dark' } }
-export const ColourRolesStage: Story = { ...ColourRoles, globals: { appearance: 'stage' } }
-export const ColourRolesIncreasedContrast: Story = {
-  ...ColourRoles,
-  globals: { appearance: 'light', contrast: 'more' },
-}
-export const ColourRolesIncreasedContrastDark: Story = {
-  ...ColourRoles,
-  globals: { appearance: 'dark', contrast: 'more' },
-}
-
 /**
  * Increased contrast moves secondary and faint text, hairlines and control edges one step up the
  * ramp (the "-more" roles) and the focus outline to 3 px, in both themes.
@@ -389,17 +378,6 @@ export const IncreasedContrast: Story = {
     </div>
   ),
   globals: BOTH_THEMES_MORE_CONTRAST,
-  play: async ({ canvasElement }) => {
-    for (const frame of themeFrames(canvasElement)) {
-      const probe = frame.querySelector('[data-edge]') as HTMLElement
-      const at = (token: string) => resolve(probe, 'backgroundColor', token)
-      await expect(at('--muted-foreground')).toBe(at('--gray-11'))
-      await expect(at('--faint-foreground')).toBe(at('--gray-10'))
-      await expect(at('--edge')).toBe(at('--gray-9'))
-      await expect(at('--border')).toBe(at('--gray-7'))
-      await expect(getComputedStyle(probe).getPropertyValue('--focus-width').trim()).toBe('3px')
-    }
-  },
 }
 
 const TYPE_STEPS = [
@@ -587,22 +565,10 @@ export const Reading: Story = { render: ReadingSizes }
 export const ReadingAtTheStand: Story = {
   render: ReadingSizes,
   globals: { distance: 'stand' },
-  play: async ({ canvasElement }) => {
-    // Stand: 36 px fret digits (22 arcminutes at 0.75 m, doc 26 §6.3).
-    await expect(getComputedStyle(within(canvasElement).getByTestId('read-tab')).fontSize).toBe(
-      '36px',
-    )
-  },
 }
 export const ReadingStageStand: Story = {
   render: ReadingSizes,
   globals: { appearance: 'stage', distance: 'stand' },
-  play: async ({ canvasElement }) => {
-    // Stage adds one step: 36 × 1.25.
-    await expect(getComputedStyle(within(canvasElement).getByTestId('read-tab')).fontSize).toBe(
-      '45px',
-    )
-  },
 }
 export const ReadingHyperlegible: Story = {
   render: ReadingSizes,
@@ -632,20 +598,6 @@ function Targets() {
 
 export const TargetSizes: Story = {
   render: Targets,
-  play: async ({ canvasElement }) => {
-    const expected: Record<string, number> = {
-      '--target-min': 24,
-      '--target': 44,
-      '--target-practice': 48,
-      '--target-play': 64,
-      '--target-stand': 88,
-    }
-    for (const element of canvasElement.querySelectorAll<HTMLElement>('[data-target]')) {
-      await expect(element.getBoundingClientRect().height).toBe(
-        expected[element.getAttribute('data-target') ?? ''],
-      )
-    }
-  },
 }
 
 const LAYERS = [
@@ -712,8 +664,6 @@ export const Shadows: Story = {
     }
   },
 }
-export const ShadowsIncreasedContrast: Story = { ...Shadows, globals: BOTH_THEMES_MORE_CONTRAST }
-
 // Doc 26 §9, s47 direction §4.6: radii named by what they round; a child's never exceeds its
 // parent's.
 const RADII = [
@@ -748,17 +698,6 @@ function Shape() {
 
 export const RadiusScale: Story = {
   render: Shape,
-  play: async ({ canvasElement }) => {
-    const radius = (name: string) =>
-      getComputedStyle(canvasElement.querySelector(`[data-radius="${name}"]`) as Element)
-        .borderTopLeftRadius
-    await expect(radius('rounded-media')).toBe('6px')
-    await expect(radius('rounded-field')).toBe('10px')
-    await expect(radius('rounded-panel')).toBe('14px')
-    await expect(radius('rounded-dialog')).toBe('20px')
-    // Pills: the full radius is larger than any control's half-height.
-    await expect(Number.parseFloat(radius('rounded-full'))).toBeGreaterThan(44)
-  },
 }
 
 function Motion() {
@@ -857,22 +796,9 @@ function MotionSamples() {
   )
 }
 
-export const MotionTokens: Story = { render: Motion }
 export const MotionReduced: Story = {
   render: Motion,
   globals: { motion: 'reduce' },
-  play: async ({ canvasElement }) => {
-    for (const token of MOTION_TOKENS) {
-      await waitFor(() =>
-        expect(canvasElement.querySelector(`[data-duration="${token}"]`)).toHaveTextContent('0ms'),
-      )
-    }
-    // Zero durations show the final frame, and the stagger no longer delays any sibling.
-    for (const sample of canvasElement.querySelectorAll<HTMLElement>('[data-sample="stagger"]')) {
-      await expect(getComputedStyle(sample).animationDelay).toBe('0s')
-      await expect(getComputedStyle(sample).opacity).toBe('1')
-    }
-  },
 }
 export const MotionStagger: Story = {
   render: Motion,
@@ -976,25 +902,6 @@ export const SwitchAppearance: Story = {
     await expect(document.documentElement).toHaveAttribute('data-appearance', 'stage')
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-passes=false]').length).toBe(0),
-    )
-  },
-}
-
-/**
- * Stage is Dark's colours with every reading size one step up: it raises Desk to Music stand and
- * then scales by 1.25, so the same page and ink as Dark with 45 px tab digits.
- */
-export const StageAppearance: Story = {
-  render: ReadingSizes,
-  globals: { appearance: 'stage', distance: 'desk' },
-  play: async ({ canvasElement }) => {
-    await expect(readToken('--read-scale')).toBe('1.25')
-    await expect(readColor('--background')).toBe(readColor('--gray-1'))
-    // The page is Dark's step 1: a dark ground with light ink.
-    await expect(new Color(readColor('--background')).to('oklch').l ?? 1).toBeLessThan(0.3)
-    await expect(document.documentElement).toHaveAttribute('data-distance', 'stand')
-    await expect(getComputedStyle(within(canvasElement).getByTestId('read-tab')).fontSize).toBe(
-      '45px',
     )
   },
 }

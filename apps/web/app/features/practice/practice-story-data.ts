@@ -352,17 +352,6 @@ export const FIX_NOTES_SHAKY = {
     i >= 24 && i <= 26 ? { ...note, confidence: 0.2 + (i - 24) * 0.05 } : note,
   ),
 }
-// 128 spots: every sixteenth note unsure over sure chords on the beats, so no bar is shaky.
-export const FIX_NOTES_MANY = partNotes(
-  'guitar',
-  Array.from({ length: 8 }, (_, bar) => bar).flatMap((bar): Part[] => [
-    ...Array.from({ length: 4 }, (_, beat): Part => [bar, beat, 1, [45, 52, 57, 60]]),
-    ...Array.from(
-      { length: 16 },
-      (_, step): Part => [bar, step / 4, 0.25, [64 + (step % 5)], 0.1 + ((bar + step) % 6) * 0.05],
-    ),
-  ]),
-)
 
 // Bar 4 is a run of sixteenths high on the neck with double stops: 22 notes in 16 columns, too
 // many for any row of a 375 px phone at the smallest digits (26 §6.3). One of them is unsure, so
@@ -727,21 +716,19 @@ export const band = (bass: 'tab' | 'chords_only' = 'tab'): Patch => ({
   },
 })
 
-const drumSummary = (view: 'drum_grid' | 'chords_only') => ({
+/** A drum song whose hits passed the quality gate: the grid by default. */
+export const DRUM_SUMMARY = {
   ...summary,
   per_instrument: [
     {
       instrument: 'drums',
       note_confidence_mean: 0.88,
       fraction_low_conf: 0.02,
-      recommended_view: view,
-      reasons: view === 'drum_grid' ? [] : ['quality_gate_failed'],
+      recommended_view: 'drum_grid',
+      reasons: [],
     },
   ],
-})
-/** A drum song whose hits passed the quality gate (the grid by default), or not. */
-export const DRUM_SUMMARY = drumSummary('drum_grid')
-export const DRUM_SUMMARY_BELOW_GATE = drumSummary('chords_only')
+}
 
 const pianoSummary = (view: 'roll' | 'chords_only') => ({
   ...summary,

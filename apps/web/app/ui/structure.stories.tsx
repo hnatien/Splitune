@@ -218,4 +218,3 @@ export const DockedPanel: Story = {
     await expectTargets([within(panel).getByRole('button', { name: 'Close tools' })])
   },
 }
-export const DockedPanelLight: Story = { ...DockedPanel, globals: { appearance: 'light' } }

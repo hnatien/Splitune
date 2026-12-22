@@ -139,7 +139,6 @@ export const UncertaintyHidden: Story = {
 /** A loop is drawn in ink: its bars are pressed, and its bracket and badge carry the ink edge. */
 export const Loop: Story = {
   render: () => <Score loop={{ startBar: 2, endBar: 3 }} />,
-  globals: { appearance: 'light' },
   play: async ({ canvasElement }) => {
     const canvas = await rendered(canvasElement)
     await expect(canvas.getByRole('button', { name: 'Bar 3' })).toHaveAttribute(
@@ -159,34 +158,10 @@ export const Loop: Story = {
     )
   },
 }
-export const LoopDark: Story = { ...Loop, globals: { appearance: 'dark' } }
-
-/** A bent note: the fixture's last note bends a half step (notes bend_cents → tab bend mark). */
-export const Bend: Story = {
-  render: () => <Score />,
-  play: async ({ canvasElement }) => {
-    await rendered(canvasElement)
-    await expect(built.tab.events.filter((e) => e.bend_cents !== undefined)).toHaveLength(1)
-    await expect(built.alphaTex).toContain('{b (0 2)}')
-  },
-}
-
 /** Bar A tapped, waiting for bar B (dashed shading). */
 export const Armed: Story = { render: () => <Score armedBar={4} /> }
 
 export const Scrolling: Story = { render: () => <Score layout="scroll" /> }
-
-/** Dark keeps the score on paper by default (26 §2). */
-export const Dark: Story = {
-  render: () => <Score loop={{ startBar: 2, endBar: 3 }} />,
-  globals: { appearance: 'dark' },
-}
-
-/** Dark with Score: Match appearance — Stage's score colours at the normal size. */
-export const MatchDark: Story = {
-  render: () => <Score loop={{ startBar: 2, endBar: 3 }} />,
-  globals: { appearance: 'dark', score: 'match' },
-}
 
 export const StageScore: Story = {
   render: () => <Score loop={{ startBar: 2, endBar: 3 }} />,

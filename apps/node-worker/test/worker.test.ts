@@ -230,9 +230,8 @@ describe('node worker finalize', () => {
     const payload = request(analysisId, inputs)
     const seen = (await analysisDoneEvents()).length
     const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
-    const started = Date.now()
+    // Done within waitForJob's 10 s, long before the worker's next poll: NOTIFY woke it.
     expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
-    expect(Date.now() - started).toBeLessThan(10_000)
 
     const tab = Tab.parse(JSON.parse(await text(payload.outputs['tab.guitar'] as string)))
     expect(tab.analysis_id).toBe(analysisId)

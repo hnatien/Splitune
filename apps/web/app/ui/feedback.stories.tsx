@@ -7,9 +7,7 @@ import { EmptyState } from './empty-state.tsx'
 import { COPY } from './fixtures.ts'
 import { PEDAL_HUD_MS, PedalHud } from './pedal-hud.tsx'
 import { Progress, ProgressLabel, ProgressValue } from './progress.tsx'
-import { Skeleton } from './skeleton.tsx'
 import { type Stage, StageList } from './stage-list.tsx'
-import { Status, type StatusKind } from './status.tsx'
 import { Banner, InlineError } from './status-message.tsx'
 import {
   BOTH_THEMES,
@@ -60,14 +58,6 @@ export const Hud: Story = {
     })
   },
 }
-export const HudVisibleStage: Story = {
-  render: HudDemo,
-  globals: { appearance: 'stage', distance: 'stand' },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Press +' }))
-  },
-}
-
 const STAGES: Stage[] = [
   {
     id: 'decode',
@@ -144,8 +134,6 @@ export const Stages: Story = {
     }
   },
 }
-export const StagesStage: Story = { render: StagesDemo, globals: { appearance: 'stage' } }
-
 function HandoffDemo() {
   const [step, setStep] = useState(0)
   const stages = STAGES.map((stage, index): Stage => {
@@ -439,8 +427,6 @@ export const StatusTonesLight: Story = {
     await expect(getComputedStyle(banner).animationName).toBe('rise-in')
   },
 }
-export const StatusTonesDark: Story = { render: StatusTones, globals: { appearance: 'dark' } }
-export const StatusTonesStage: Story = { render: StatusTones, globals: { appearance: 'stage' } }
 export const StatusTonesIncreasedContrast: Story = {
   render: StatusTones,
   globals: { contrast: 'more' },
@@ -459,41 +445,6 @@ export const StatusTonesIncreasedContrast: Story = {
   },
 }
 
-const STATUS_LINES: [StatusKind, string][] = [
-  ['ready', 'Ready'],
-  ['attention', 'Rough tab'],
-  ['working', 'Analysing'],
-  ['failed', 'Failed'],
-  ['offline', 'Processing machine offline'],
-]
-
-const StatusLines = () => (
-  <div className="flex flex-wrap gap-x-6 gap-y-3">
-    {STATUS_LINES.map(([kind, words]) => (
-      <Status key={kind} kind={kind}>
-        {words}
-      </Status>
-    ))}
-  </div>
-)
-
-/** What replaced the status badge: a glyph and words, with no surface behind either. */
-export const StatusLineStates: Story = {
-  render: StatusLines,
-  globals: BOTH_THEMES_MORE_CONTRAST,
-  play: async ({ canvasElement }) => {
-    for (const frame of themeFrames(canvasElement)) {
-      for (const [, words] of STATUS_LINES) {
-        const status = within(frame).getByText(words).closest('[data-slot=status]') as HTMLElement
-        await expect(isClear(getComputedStyle(status).backgroundColor)).toBe(true)
-        await expect(getComputedStyle(status).borderTopWidth).toBe('0px')
-        await expect(status.querySelector('svg')).not.toBeNull()
-      }
-    }
-  },
-}
-export const StatusLinesStage: Story = { render: StatusLines, globals: { appearance: 'stage' } }
-
 const IndeterminateProgress = () => (
   <Progress value={null} className="max-w-md">
     <ProgressLabel>Waiting for your Mac</ProgressLabel>
@@ -506,6 +457,8 @@ export const ProgressIndeterminate: Story = {
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement).getByRole('progressbar')
     await expect(bar).toHaveAttribute('data-indeterminate')
+    // Waiting with no estimate still says so in words beside the bar.
+    await expect(within(canvasElement).getByText('No estimate yet')).toBeVisible()
     const indicator = canvasElement.querySelector<HTMLElement>('[data-slot=progress-indicator]')
     const track = canvasElement.querySelector<HTMLElement>('[data-slot=progress-track]')
     await expect(indicator).toHaveAttribute('data-indeterminate')
@@ -525,29 +478,6 @@ export const ProgressIndeterminateReducedMotion: Story = {
     await expect(getComputedStyle(indicator as Element).animationDuration).toBe('0s')
   },
 }
-export const ProgressIndeterminateStage: Story = {
-  render: IndeterminateProgress,
-  globals: { appearance: 'stage' },
-  play: async ({ canvasElement }) => {
-    // Waiting with no estimate still says so in words beside the bar.
-    await expect(within(canvasElement).getByText('No estimate yet')).toBeVisible()
-  },
-}
-
-export const SkeletonShimmer: Story = {
-  render: () => (
-    <div className="flex max-w-md flex-col gap-3" aria-busy="true">
-      <Skeleton className="h-6 w-2/3" />
-      <Skeleton className="h-4 w-full" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const skeleton = canvasElement.querySelector('[data-slot=skeleton]') as Element
-    await expect(getComputedStyle(skeleton).animationName).not.toBe('none')
-    await expect(getComputedStyle(skeleton).backgroundImage).toContain('linear-gradient')
-  },
-}
-
 const Gallery = () => (
   <div className="flex flex-col gap-8">
     <StageList
@@ -564,6 +494,4 @@ const Gallery = () => (
     <Banners />
   </div>
 )
-export const AllStates: Story = { render: Gallery, globals: BOTH_THEMES }
-export const StageAppearance: Story = { render: Gallery, globals: { appearance: 'stage' } }
 export const IncreasedContrast: Story = { render: Gallery, globals: BOTH_THEMES_MORE_CONTRAST }

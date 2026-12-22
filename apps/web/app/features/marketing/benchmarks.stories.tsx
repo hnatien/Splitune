@@ -10,15 +10,15 @@ import {
   DAYLIGHT,
   DESKTOP,
   expectOneAction,
-  LAPTOP,
+  fits,
   noSidewaysScroll,
   PHONE,
   TABLET,
   VIEWPORTS,
 } from './story-checks'
 
-// Benchmarks (27 §3.2) in the bands of the public pages, in the marketing shell, in Dark and
-// Light, at 1440, 1024, 768 and 375.
+// Benchmarks (27 §3.2) in the bands of the public pages, in the marketing shell: Dark at 1440,
+// Light at 375, that it fits at 768, and signed in.
 const meta = {
   title: 'Screens/Marketing/Benchmarks',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -212,30 +212,10 @@ export const Page: Story = {
   globals: DESKTOP,
   play: playBenchmarks,
 }
-export const Daylight: Story = {
-  render: benchmarks(),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playBenchmarks,
-}
-export const Laptop: Story = {
-  render: benchmarks(),
-  globals: LAPTOP,
-  play: playBenchmarks,
-}
 export const Tablet: Story = {
   render: benchmarks(),
   globals: TABLET,
-  play: playBenchmarks,
-}
-export const TabletDaylight: Story = {
-  render: benchmarks(),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playBenchmarks,
-}
-export const Phone: Story = {
-  render: benchmarks(),
-  globals: PHONE,
-  play: playBenchmarks,
+  play: fits,
 }
 export const PhoneDaylight: Story = {
   render: benchmarks(),

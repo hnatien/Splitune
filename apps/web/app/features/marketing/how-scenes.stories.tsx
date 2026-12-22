@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type * as React from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { DemoClockProvider } from './demo-clock'
 import { BringFigure, PractiseFigure, SplitFigure, Tape, WriteFigure } from './how/figures'
-import type { LivePartName } from './live-part'
-import { LivePlayer } from './live-player'
 import { barStart } from './riff'
 import {
   DAYLIGHT,
@@ -19,9 +17,9 @@ import {
   wordsIn,
 } from './story-checks'
 
-// The public pages' pictures of the app (27 §3.1–§3.2): How it works' figures and Home's live
-// player, in both themes and on a phone. A figure's story holds its loop on the page's clock and
-// poses it second by second; the page's own stories let the loops run.
+// The public pages' pictures of the app (27 §3.2): How it works' figures, each held on the page's
+// clock and posed second by second (the page's own stories let the loops run). A figure that draws
+// something else on a phone has a story there; Home's stories cover its live player.
 const meta = {
   title: 'Screens/Marketing/Pictures',
   parameters: { viewport: { options: VIEWPORTS } },
@@ -87,12 +85,6 @@ const playTape: Play = async (context) => {
   await expectReadableTab(loop)
 }
 export const SongTape: Story = { render: held(Tape), globals: STILL, play: playTape }
-export const SongTapeDaylight: Story = { render: held(Tape), globals: { ...DAYLIGHT, ...STILL } }
-export const SongTapePhone: Story = {
-  render: held(Tape),
-  globals: { ...PHONE, ...STILL },
-  play: playTape,
-}
 
 // The three ways in are always named; the story opens on the empty drop zone, and the song's
 // title comes back once the file has opened out.
@@ -106,10 +98,6 @@ const playBring = playLoop([
   { at: 4.6, shows: ['Riff in A minor', '3:12'], not: ['Drop a song here'] },
 ])
 export const Bring: Story = { render: held(BringFigure), globals: STILL, play: playBring }
-export const BringDaylight: Story = {
-  render: held(BringFigure),
-  globals: { ...DAYLIGHT, ...STILL },
-}
 export const BringPhone: Story = {
   render: held(BringFigure),
   globals: { ...PHONE, ...STILL },
@@ -128,10 +116,6 @@ const playSplit = playLoop([
   { at: 5.6, shows: [...TRACKS, 'Your guitar, alone'], not: ['The band, without your guitar'] },
 ])
 export const Split: Story = { render: held(SplitFigure), globals: STILL, play: playSplit }
-export const SplitDaylight: Story = {
-  render: held(SplitFigure),
-  globals: { ...DAYLIGHT, ...STILL },
-}
 export const SplitPhone: Story = {
   render: held(SplitFigure),
   globals: { ...PHONE, ...DAYLIGHT, ...STILL },
@@ -148,10 +132,6 @@ const playWrite: Play = async (context) => {
   await expectReadableTab(context.canvasElement)
 }
 export const Write: Story = { render: held(WriteFigure), globals: STILL, play: playWrite }
-export const WriteDaylight: Story = {
-  render: held(WriteFigure),
-  globals: { ...DAYLIGHT, ...STILL },
-}
 export const WritePhone: Story = {
   render: held(WriteFigure),
   globals: { ...PHONE, ...STILL },
@@ -175,97 +155,8 @@ export const Practise: Story = {
   globals: STILL,
   play: playPractise,
 }
-export const PractiseDaylight: Story = {
-  render: held(PractiseFigure),
-  globals: { ...DAYLIGHT, ...STILL },
-}
 export const PractisePhone: Story = {
   render: held(PractiseFigure),
   globals: { ...PHONE, ...STILL },
   play: playPractise,
-}
-
-const player =
-  (initial: LivePartName, autoplay = true) =>
-  () => (
-    <DemoClockProvider at={IN_BAR_7} autoplay={autoplay}>
-      <LivePlayer initial={initial} />
-    </DemoClockProvider>
-  )
-
-/** The part's Notes view has loaded and drawn: its canvas has a size. */
-const drawn = async (canvasElement: HTMLElement, part: LivePartName) => {
-  await waitFor(
-    async () => {
-      const view = canvasElement.querySelector(`[data-slot=live-part][data-part=${part}]`)
-      const canvas = view?.querySelector('canvas')
-      await expect(canvas?.getBoundingClientRect().height ?? 0).toBeGreaterThan(40)
-    },
-    { timeout: 10_000 },
-  )
-}
-
-export const Player: Story = {
-  render: player('guitar'),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const region = canvas.getByRole('region', { name: 'The example song, playing' })
-    await drawn(canvasElement, 'guitar')
-    // The band is one radio group: Guitar, Bass and Piano are the choices, Guitar chosen.
-    const parts = within(region).getAllByRole('radio')
-    await expect(parts.map((part) => (part as HTMLInputElement).value)).toEqual([
-      'guitar',
-      'bass',
-      'piano',
-    ])
-    await expect(within(region).getByRole('radio', { name: /Guitar/ })).toBeChecked()
-    // The part is one picture with a text alternative; the clock runs and can be paused. Pause is
-    // never the filled control.
-    await waitFor(() =>
-      expect(
-        within(region).getByRole('img', { name: /^The guitar part of bars 5 to 8/ }),
-      ).toBeVisible(),
-    )
-    const pause = within(region).getByRole('button', { name: 'Pause the preview' })
-    await expect(pause).not.toHaveClass('bg-primary')
-    await userEvent.click(pause)
-    await expect(within(region).getByRole('button', { name: 'Play the preview' })).toBeVisible()
-    // The player is the parts and the picture: no vocals or drums lane, and no transport under it.
-    await expect(within(region).queryByText(/^(Vocals|Drums)$/)).toBeNull()
-    await expect(within(region).queryByRole('button', { name: /^Slower by 5/ })).toBeNull()
-    // The arrow keys move through the band; the instrument follows.
-    within(region)
-      .getByRole<HTMLInputElement>('radio', { name: /Guitar/ })
-      .focus()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(within(region).getByRole('radio', { name: /Bass/ })).toBeChecked()
-    await drawn(canvasElement, 'bass')
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(within(region).getByRole('radio', { name: /Piano/ })).toBeChecked()
-    await drawn(canvasElement, 'piano')
-  },
-}
-export const PlayerBass: Story = { render: player('bass', false), globals: DAYLIGHT }
-export const PlayerPiano: Story = {
-  render: player('piano', false),
-  play: async ({ canvasElement }) => {
-    await drawn(canvasElement, 'piano')
-    await waitFor(() =>
-      expect(
-        within(canvasElement).getByRole('img', { name: /^The piano part of bars 5 to 8/ }),
-      ).toBeVisible(),
-    )
-  },
-}
-export const PlayerPianoDaylight: Story = { render: player('piano', false), globals: DAYLIGHT }
-export const PlayerPhone: Story = {
-  render: player('guitar', false),
-  globals: PHONE,
-  play: async ({ canvasElement }) => {
-    await drawn(canvasElement, 'guitar')
-    // On a phone the band is a row of three choices over the instrument.
-    await expect(within(canvasElement).getAllByRole('radio')).toHaveLength(3)
-    const root = canvasElement.ownerDocument.documentElement
-    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
-  },
 }

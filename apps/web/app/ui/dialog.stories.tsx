@@ -109,8 +109,6 @@ const filled = (layer: HTMLElement) =>
     ['primary', 'destructiveSolid'].includes(button.getAttribute('data-variant') ?? ''),
   )
 
-export const Closed: Story = { render: () => <RenameDialog /> }
-
 export const Open: Story = {
   render: () => <RenameDialog />,
   play: async ({ canvasElement }) => {
@@ -141,27 +139,34 @@ export const OpenFocus: Story = {
     await expectFocusRing(focused)
   },
 }
-export const OpenFocusDaylight: Story = { ...OpenFocus, globals: DAYLIGHT }
-
-/** Left open: the visual row in each appearance. */
-const leaveOpen: Story['play'] = async ({ canvasElement }) => {
-  const dialog = await openRename(canvasElement)
-  await expectFloatingLayer(dialog, '--elevation-dialog', '--radius-dialog')
-}
+/** Left open: the visual row in each appearance. The scrim behind is the theme's own (70 % black
+ * on Dark, 50 % on Light). */
+const leaveOpen =
+  (scrimAlpha: RegExp) =>
+  async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const dialog = await openRename(canvasElement)
+    await expectFloatingLayer(dialog, '--elevation-dialog', '--radius-dialog')
+    const scrim = document.querySelector<HTMLElement>('[data-slot=dialog-overlay]') as HTMLElement
+    await waitFor(() => expect(getComputedStyle(scrim).opacity).toBe('1'))
+    await expect(getComputedStyle(scrim).backgroundColor).toBe(
+      resolve(scrim, 'backgroundColor', '--scrim'),
+    )
+    await expect(getComputedStyle(scrim).backgroundColor).toMatch(scrimAlpha)
+  }
 export const OpenNight: Story = {
   name: 'Open dark',
   render: () => <RenameDialog />,
-  play: leaveOpen,
+  play: leaveOpen(/0\.7\)$/),
 }
 export const OpenDaylight: Story = {
   render: () => <RenameDialog />,
   globals: DAYLIGHT,
-  play: leaveOpen,
+  play: leaveOpen(/0\.5\)$/),
 }
 export const OpenIncreasedContrast: Story = {
   render: () => <RenameDialog />,
   globals: { appearance: 'light', contrast: 'more' },
-  play: leaveOpen,
+  play: leaveOpen(/0\.5\)$/),
 }
 
 /** Long content scrolls inside the dialog, which never runs past the viewport. */
@@ -204,33 +209,5 @@ export const Alert: Story = {
       resolve(media, 'backgroundColor', '--destructive'),
     )
     await expectTargets(within(dialog).getAllByRole('button'))
-  },
-}
-export const AlertDaylight: Story = { ...Alert, globals: DAYLIGHT }
-export const AlertStage: Story = { ...Alert, globals: { appearance: 'stage' } }
-
-/** The scrim is the theme's own (70 % black on Dark and Stage, 50 % on Light). */
-export const OpenScrim: Story = {
-  render: () => <RenameDialog />,
-  globals: { appearance: 'stage' },
-  play: async ({ canvasElement }) => {
-    await openRename(canvasElement)
-    const overlay = document.querySelector<HTMLElement>('[data-slot=dialog-overlay]')
-    await expect(overlay).not.toBeNull()
-    const scrim = overlay as HTMLElement
-    await waitFor(() => expect(getComputedStyle(scrim).opacity).toBe('1'))
-    await expect(getComputedStyle(scrim).backgroundColor).toBe(
-      resolve(scrim, 'backgroundColor', '--scrim'),
-    )
-    await expect(getComputedStyle(scrim).backgroundColor).toMatch(/0\.7\)$/)
-  },
-}
-export const OpenScrimDaylight: Story = {
-  render: () => <RenameDialog />,
-  globals: DAYLIGHT,
-  play: async ({ canvasElement }) => {
-    await openRename(canvasElement)
-    const scrim = document.querySelector<HTMLElement>('[data-slot=dialog-overlay]') as HTMLElement
-    await expect(getComputedStyle(scrim).backgroundColor).toMatch(/0\.5\)$/)
   },
 }

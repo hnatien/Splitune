@@ -227,6 +227,7 @@ export const Loading: Story = {
       await expect(skeleton).toHaveAttribute('aria-hidden', 'true')
       await expect(getComputedStyle(skeleton).borderTopLeftRadius).toBe('10px')
       await expect(getComputedStyle(skeleton).backgroundImage).toContain('gradient')
+      await expect(getComputedStyle(skeleton).animationName).not.toBe('none')
       // The spinner is decorative beside its words, which carry the state.
       const spinner = frame.querySelector('[data-slot=spinner]') as SVGElement
       await expect(spinner).toHaveAttribute('aria-hidden', 'true')
@@ -380,4 +381,3 @@ export const AllStatesIncreasedContrast: Story = {
   render: Gallery,
   globals: BOTH_THEMES_MORE_CONTRAST,
 }
-export const Stage: Story = { render: Gallery, globals: { appearance: 'stage' } }

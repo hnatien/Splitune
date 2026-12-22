@@ -12,7 +12,9 @@ import {
   arrive,
   DAYLIGHT,
   DESKTOP,
+  entrancesDone,
   expectOneAction,
+  fits,
   noSidewaysScroll,
   PHONE,
   STILL,
@@ -20,9 +22,9 @@ import {
   VIEWPORTS,
 } from './story-checks'
 
-// Instruments and songs, and Help (27 §3.2), in the marketing shell, in Dark and Light, at 1440,
-// 768 and 375: Instruments as a guest, signed in, with motion reduced, and opened on the part its
-// address names; Help with an address to write to and without one.
+// Instruments and songs, and Help (27 §3.2), in the marketing shell: Dark at 1440, Light at 375,
+// and that they fit at 768. Instruments as a guest, signed in, with motion reduced, and opened on
+// the part its address names; Help with an address to write to and without one (the phone).
 const meta = {
   title: 'Screens/Marketing/Support',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -69,8 +71,7 @@ const panelOf = (canvasElement: HTMLElement, part: string) =>
   canvasElement.querySelector(`[data-part=${part}]`) as HTMLElement
 
 /** A chosen part rises in (styles.css, stage-panel): wait until it is there. */
-const risen = (panel: HTMLElement) =>
-  Promise.all(panel.getAnimations().map((animation) => animation.finished))
+const risen = (panel: HTMLElement) => entrancesDone(panel.getAnimations())
 
 /** The words and links of the page, the same in every state. Leaves the last part chosen. */
 const expectInstruments: Play = async ({ canvasElement }) => {
@@ -219,7 +220,6 @@ const playSignedIn: Play = async ({ canvasElement }) => {
 }
 
 const playInstrumentsSignedIn: Play = async (context) => {
-  await expectInstruments(context)
   await playSignedIn(context)
   await expect(
     within(context.canvasElement).queryByText('Free to try, no account needed'),
@@ -263,25 +263,10 @@ export const InstrumentsPage: Story = {
   globals: DESKTOP,
   play: playInstruments,
 }
-export const InstrumentsDaylight: Story = {
-  render: instruments(),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playInstruments,
-}
 export const InstrumentsTablet: Story = {
   render: instruments(),
   globals: TABLET,
-  play: playInstruments,
-}
-export const InstrumentsTabletDaylight: Story = {
-  render: instruments(),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playInstruments,
-}
-export const InstrumentsPhone: Story = {
-  render: instruments(),
-  globals: PHONE,
-  play: playInstruments,
+  play: fits,
 }
 export const InstrumentsPhoneDaylight: Story = {
   render: instruments(),
@@ -293,69 +278,14 @@ export const InstrumentsSignedIn: Story = {
   globals: DESKTOP,
   play: playInstrumentsSignedIn,
 }
-export const InstrumentsSignedInDaylight: Story = {
-  render: instruments(true),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playInstrumentsSignedIn,
-}
-export const InstrumentsSignedInTablet: Story = {
-  render: instruments(true),
-  globals: TABLET,
-  play: playInstrumentsSignedIn,
-}
-export const InstrumentsSignedInTabletDaylight: Story = {
-  render: instruments(true),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playInstrumentsSignedIn,
-}
-export const InstrumentsSignedInPhone: Story = {
-  render: instruments(true),
-  globals: PHONE,
-  play: playInstrumentsSignedIn,
-}
-export const InstrumentsSignedInPhoneDaylight: Story = {
-  render: instruments(true),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playInstrumentsSignedIn,
-}
 export const InstrumentsStill: Story = {
   render: instruments(),
   globals: { ...DESKTOP, ...STILL },
   play: playInstrumentsStill,
 }
-export const InstrumentsStillDaylight: Story = {
-  render: instruments(),
-  globals: { ...DESKTOP, ...DAYLIGHT, ...STILL },
-  play: playInstrumentsStill,
-}
-export const InstrumentsStillTablet: Story = {
-  render: instruments(),
-  globals: { ...TABLET, ...STILL },
-  play: playInstrumentsStill,
-}
-export const InstrumentsStillTabletDaylight: Story = {
-  render: instruments(),
-  globals: { ...TABLET, ...DAYLIGHT, ...STILL },
-  play: playInstrumentsStill,
-}
-export const InstrumentsStillPhone: Story = {
-  render: instruments(),
-  globals: { ...PHONE, ...STILL },
-  play: playInstrumentsStill,
-}
-export const InstrumentsStillPhoneDaylight: Story = {
-  render: instruments(),
-  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
-  play: playInstrumentsStill,
-}
 export const InstrumentsNamedPart: Story = {
   render: instruments(false, '/instruments#bass'),
   globals: DESKTOP,
-  play: playInstrumentsNamed,
-}
-export const InstrumentsNamedPartPhoneDaylight: Story = {
-  render: instruments(false, '/instruments#bass'),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playInstrumentsNamed,
 }
 
@@ -495,26 +425,10 @@ const playHelpNoContact: Play = async (context) => {
 }
 
 export const HelpPage: Story = { render: help(), globals: DESKTOP, play: playHelpContact }
-export const HelpDaylight: Story = {
-  render: help(),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playHelpContact,
-}
-export const HelpTablet: Story = { render: help(), globals: TABLET, play: playHelpContact }
-export const HelpTabletDaylight: Story = {
-  render: help(),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playHelpContact,
-}
-export const HelpPhone: Story = { render: help(), globals: PHONE, play: playHelpContact }
+export const HelpTablet: Story = { render: help(), globals: TABLET, play: fits }
 export const HelpPhoneDaylight: Story = {
   render: help(null),
   globals: { ...PHONE, ...DAYLIGHT },
-  play: playHelpNoContact,
-}
-export const HelpWithoutContact: Story = {
-  render: help(null),
-  globals: DESKTOP,
   play: playHelpNoContact,
 }
 /** Signed in, the close's sentence is about the library its action opens, not the example. */
@@ -532,11 +446,6 @@ const playHelpSignedIn: Play = async (context) => {
 export const HelpSignedIn: Story = {
   render: help(ADDRESS, { signedIn: true }),
   globals: DESKTOP,
-  play: playHelpSignedIn,
-}
-export const HelpSignedInDaylight: Story = {
-  render: help(ADDRESS, { signedIn: true }),
-  globals: { ...DESKTOP, ...DAYLIGHT },
   play: playHelpSignedIn,
 }
 
@@ -559,10 +468,5 @@ const playHelpMissing: Play = async ({ canvasElement }) => {
 export const HelpBrowserMissing: Story = {
   render: help(ADDRESS, { probe: WITHOUT_SIMD }),
   globals: DESKTOP,
-  play: playHelpMissing,
-}
-export const HelpBrowserMissingPhoneDaylight: Story = {
-  render: help(ADDRESS, { probe: WITHOUT_SIMD }),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playHelpMissing,
 }

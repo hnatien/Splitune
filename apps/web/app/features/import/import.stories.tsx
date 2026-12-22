@@ -13,13 +13,12 @@ import { LIBRARY, ME, ME_CAPPED, ME_PLUS_CAPPED, STATS, WORKER_ONLINE } from '..
 import { FileRow } from './file-row'
 import type { PickedFile } from './use-picked-file'
 
-// Add song states (27 §3.6, §4; AddSong and Phone-Add), in Dark and Light.
+// Add song states (27 §3.6, §4; AddSong and Phone-Add), each in Dark, the drop zone also in Light.
 const meta = { title: 'Screens/Import', parameters: { layout: 'fullscreen' } } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
 const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
-const TABLET = { viewport: { value: 'tablet', isRotated: false } }
 const DAYLIGHT = { appearance: 'light' }
 
 const seed = (me: MeData) => (client: QueryClient) => {
@@ -126,11 +125,6 @@ const playSheet: Story['play'] = async () => {
   await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth)
 }
 export const Sheet: Story = { render: page(ME, 'record'), play: playSheet, globals: PHONE }
-export const SheetDaylight: Story = {
-  render: page(ME, 'record'),
-  play: playSheet,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
 
 // Cap reached (23 §5): each used-up row says "Unavailable", the reason and the way to Plus sit
 // right under the rows, and a submit moves focus there.
@@ -149,7 +143,6 @@ export const CapReached: Story = {
     await waitFor(() => expect(add.getAllByRole('button', { name: 'See Plus' })[0]).toHaveFocus())
   },
 }
-export const CapReachedDaylight: Story = { ...CapReached, globals: DAYLIGHT }
 
 export const PlusCapReached: Story = {
   render: page(ME_PLUS_CAPPED),
@@ -184,12 +177,6 @@ const playLink: Story['play'] = async () => {
   await expect(add.getByRole('button', { name: 'Add and analyse' })).toBeEnabled()
 }
 export const LinkTab: Story = { render: page(ME, 'link'), play: playLink }
-export const LinkTabDaylight: Story = {
-  render: page(ME, 'link'),
-  play: playLink,
-  globals: DAYLIGHT,
-}
-export const LinkTabPhone: Story = { render: page(ME, 'link'), play: playLink, globals: PHONE }
 
 /** A file picked: hashed, decoded locally, the file, Title from the name, "Start practising". */
 const playFileSelected: Story['play'] = async () => {
@@ -211,16 +198,6 @@ const playFileSelected: Story['play'] = async () => {
   await expect(add.getByRole('button', { name: 'Remove file' })).toBeVisible()
 }
 export const FileSelected: Story = { render: page(), play: playFileSelected }
-export const FileSelectedDaylight: Story = {
-  render: page(),
-  play: playFileSelected,
-  globals: DAYLIGHT,
-}
-export const FileSelectedTablet: Story = {
-  render: page(),
-  play: playFileSelected,
-  globals: TABLET,
-}
 
 // Browsers without MediaRecorder (Playwright's WebKit) get the unsupported note instead.
 const canRecord = () =>
@@ -245,11 +222,6 @@ const playRecord: Story['play'] = async () => {
   await appears(await add.findByText('Record a take first, then use it.'))
 }
 export const RecordTab: Story = { render: page(ME, 'record'), play: playRecord }
-export const RecordTabDaylight: Story = {
-  render: page(ME, 'record'),
-  play: playRecord,
-  globals: DAYLIGHT,
-}
 
 // No recording in this browser: the note points to the other two ways in.
 export const RecordUnsupported: Story = {
@@ -320,11 +292,6 @@ export const FileWarnings: Story = {
   render: row(decoded({ issues: [{ kind: 'quiet' }, { kind: 'clipping' }] })),
   play: playWarnings,
 }
-export const FileWarningsDaylight: Story = {
-  render: row(decoded({ issues: [{ kind: 'quiet' }, { kind: 'clipping' }] })),
-  play: playWarnings,
-  globals: DAYLIGHT,
-}
 export const FilePreviewAfterUpload: Story = {
   render: row(decoded({ audio: { kind: 'needs_upload', durationS: 95 } })),
 }
@@ -357,4 +324,3 @@ export const FileUnreadable: Story = {
   }),
   play: playBlocked,
 }
-export const FileUnreadableDaylight: Story = { ...FileUnreadable, globals: DAYLIGHT }

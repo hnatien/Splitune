@@ -10,10 +10,12 @@ import {
   arrive,
   DAYLIGHT,
   DESKTOP,
+  entrancesDone,
   expectOneAction,
   expectReadableTab,
   expectSeamless,
   filledControls,
+  fits,
   loopsIn,
   NARROW,
   noSidewaysScroll,
@@ -24,8 +26,9 @@ import {
   wordsIn,
 } from './story-checks'
 
-// How it works and the legal pages (27 §3.2) in the marketing shell, in Dark and Light, at 1440,
-// 768 and 375, moving and still; and a page that doesn't exist, which keeps the shell.
+// How it works and the legal pages (27 §3.2) in the marketing shell: Dark at 1440, Light at 375, and
+// that they fit at 768; How it works still and signed in, the Terms at 320; and a page that doesn't
+// exist, which keeps the shell.
 const meta = {
   title: 'Screens/Marketing',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -287,22 +290,11 @@ const playStill: Play = async ({ canvasElement }) => {
 }
 
 export const HowItWorksPage: Story = { render: howItWorks, globals: DESKTOP, play: playHowItWorks }
-export const HowItWorksDaylight: Story = {
-  render: howItWorks,
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playHowItWorks,
-}
 export const HowItWorksTablet: Story = {
   render: howItWorks,
   globals: TABLET,
-  play: playHowItWorks,
+  play: fits,
 }
-export const HowItWorksTabletDaylight: Story = {
-  render: howItWorks,
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playHowItWorks,
-}
-export const HowItWorksPhone: Story = { render: howItWorks, globals: PHONE, play: playHowItWorks }
 export const HowItWorksPhoneDaylight: Story = {
   render: howItWorks,
   globals: { ...PHONE, ...DAYLIGHT },
@@ -311,11 +303,6 @@ export const HowItWorksPhoneDaylight: Story = {
 export const HowItWorksStill: Story = {
   render: howItWorks,
   globals: { ...DESKTOP, ...STILL },
-  play: playStill,
-}
-export const HowItWorksStillPhone: Story = {
-  render: howItWorks,
-  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
   play: playStill,
 }
 
@@ -332,15 +319,7 @@ const playHowSignedIn: Play = async ({ canvasElement }) => {
   const main = within(await within(canvasElement).findByRole('main'))
   // The action rises in under the title, and counts once it has arrived.
   const title = await main.findByRole('heading', { level: 1 })
-  await Promise.all(
-    (title.closest('section') as HTMLElement)
-      .getAnimations({ subtree: true })
-      .map((animation) =>
-        animation.effect?.getTiming().iterations === Number.POSITIVE_INFINITY
-          ? null
-          : animation.finished,
-      ),
-  )
+  await entrancesDone((title.closest('section') as HTMLElement).getAnimations({ subtree: true }))
   await arrive(canvasElement)
   const actions = await expectOneAction(canvasElement, 'Open your library', '/library')
   await expect(actions).toHaveLength(2)
@@ -351,11 +330,6 @@ const playHowSignedIn: Play = async ({ canvasElement }) => {
 export const HowItWorksSignedIn: Story = {
   render: howItWorksSignedIn,
   globals: DESKTOP,
-  play: playHowSignedIn,
-}
-export const HowItWorksSignedInPhoneDaylight: Story = {
-  render: howItWorksSignedIn,
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playHowSignedIn,
 }
 const legal = (page: 'terms' | 'privacy') => () => (
@@ -440,13 +414,7 @@ const playPrivacy: Play = async (context) => {
 }
 
 export const Terms: Story = { render: legal('terms'), globals: DESKTOP, play: playLegal }
-export const TermsDaylight: Story = {
-  render: legal('terms'),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playLegal,
-}
-export const TermsTablet: Story = { render: legal('terms'), globals: TABLET, play: playLegal }
-export const TermsPhone: Story = { render: legal('terms'), globals: PHONE, play: playLegal }
+export const TermsTablet: Story = { render: legal('terms'), globals: TABLET, play: fits }
 // At 320 px (WCAG 1.4.10) the mark, without its name, the way in and Menu share the bar's one
 // row, inside the column's margins.
 export const TermsNarrow: Story = {
@@ -470,12 +438,6 @@ export const TermsNarrow: Story = {
     )
     await noSidewaysScroll(canvasElement)
   },
-}
-export const Privacy: Story = { render: legal('privacy'), globals: DESKTOP, play: playPrivacy }
-export const PrivacyDaylight: Story = {
-  render: legal('privacy'),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playPrivacy,
 }
 export const PrivacyPhoneDaylight: Story = {
   render: legal('privacy'),
@@ -512,8 +474,3 @@ const playMissing: Play = async ({ canvasElement }) => {
 }
 
 export const LegalNotFound: Story = { render: missing, globals: DESKTOP, play: playMissing }
-export const LegalNotFoundPhone: Story = {
-  render: missing,
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playMissing,
-}

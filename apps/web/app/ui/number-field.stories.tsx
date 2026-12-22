@@ -5,7 +5,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   edgeOf,
   expectFocusRing,
   expectTargets,
@@ -71,20 +70,6 @@ export const Disabled: Story = {
     }
   },
 }
-export const Decibels: Story = {
-  args: {
-    defaultValue: -3,
-    min: -30,
-    max: 6,
-    step: 1,
-    unit: 'dB',
-    inputLabel: 'Guitar volume',
-    decrementLabel: 'Quieter',
-    incrementLabel: 'Louder',
-  },
-  globals: BOTH_THEMES,
-}
-
 export const Steppers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -107,15 +92,6 @@ export const SteppersPracticeDensity: Story = {
     await expect(well(canvasElement).getBoundingClientRect().height).toBe(40)
   },
 }
-
-export const Hover: Story = {
-  play: async ({ canvasElement }) => {
-    const faster = within(canvasElement).getByRole('button', { name: 'Faster' })
-    await userEvent.hover(faster)
-    await expect(faster).toBeVisible()
-  },
-}
-export const HoverDaylight: Story = { ...Hover, globals: DAYLIGHT }
 
 export const Focus: Story = {
   play: async ({ canvasElement }) => {
@@ -148,7 +124,4 @@ export const AtTheLimit: Story = {
     await expect(canvas.getByRole('button', { name: 'Slower' })).toBeEnabled()
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 export const AllStatesIncreasedContrast: Story = { globals: BOTH_THEMES_MORE_CONTRAST }
-export const Stage: Story = { globals: { appearance: 'stage' } }

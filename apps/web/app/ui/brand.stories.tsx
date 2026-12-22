@@ -87,8 +87,5 @@ const checkIcons: Story['play'] = async ({ canvasElement }) => {
   }
 }
 
-export const Wordmarks: Story = { render: Marks, play: checkMarks }
-export const CustomIcons: Story = { render: Icons, play: checkIcons }
 export const BothThemes: Story = { render: Marks, globals: BOTH_THEMES, play: checkMarks }
 export const IconsBothThemes: Story = { render: Icons, globals: BOTH_THEMES, play: checkIcons }
-export const IconsStage: Story = { render: Icons, globals: { appearance: 'stage' } }

@@ -16,7 +16,6 @@ const labels = {
   errorLabel: "Couldn't save. Try again.",
 }
 
-export const Saving: Story = { args: { state: 'saving', ...labels } }
 export const Saved: Story = {
   args: { state: 'saved', ...labels },
   play: async ({ canvasElement }) => {
@@ -31,7 +30,6 @@ export const Saved: Story = {
     await expect(getComputedStyle(tick).animationName).toBe('check-draw')
   },
 }
-export const ErrorState: Story = { name: 'Error', args: { state: 'error', ...labels } }
 /** Saving, saved and error, in both themes; each a glyph and words at text contrast. */
 export const AllStates: Story = {
   play: async ({ canvasElement }) => {
@@ -62,10 +60,6 @@ export const AllStates: Story = {
       ]}
     />
   ),
-}
-export const SavedStage: Story = {
-  args: { state: 'saved', ...labels },
-  globals: { appearance: 'stage' },
 }
 export const SavedReducedMotion: Story = {
   args: { state: 'saved', ...labels },

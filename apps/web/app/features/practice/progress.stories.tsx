@@ -17,16 +17,6 @@ import { climb, type StorySession, storyProgress } from './progress-story-data'
 // The Progress dialog (27 §3.7.4, 12 §1.1, Practice-Piano.dc.html; s39). Sessions are placed relative to the
 // run's own clock, so "Today" is today.
 const VIEWPORTS = {
-  desktop1440: {
-    name: 'Desktop 1440',
-    styles: { width: '1440px', height: '900px' },
-    type: 'desktop',
-  },
-  desktop1180: {
-    name: 'Desktop 1180',
-    styles: { width: '1180px', height: '820px' },
-    type: 'desktop',
-  },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
 }
 const meta = {
@@ -313,29 +303,4 @@ export const PhoneSheet: Story = {
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
   },
 }
-export const PhoneSheetLight: Story = {
-  ...PhoneSheet,
-  globals: { appearance: 'light', viewport: { value: 'phone375' } },
-}
-
-export const Wide: Story = { ...NineSessions, globals: { viewport: { value: 'desktop1440' } } }
-
-export const At1180: Story = { ...NineSessions, globals: { viewport: { value: 'desktop1180' } } }
-
 export const Daylight: Story = { ...NineSessions, globals: { appearance: 'light' } }
-
-export const Daylight1440: Story = {
-  ...NineSessions,
-  globals: { appearance: 'light', viewport: { value: 'desktop1440' } },
-}
-
-export const IncreasedContrast: Story = { ...NineSessions, globals: { contrast: 'more' } }
-
-export const DaylightIncreasedContrast: Story = {
-  ...NineSessions,
-  globals: { appearance: 'light', contrast: 'more' },
-}
-
-export const WarmUpDaylight: Story = { ...WarmUp, globals: { appearance: 'light' } }
-
-export const WeeklyGoalDaylight: Story = { ...WeeklyGoalOn, globals: { appearance: 'light' } }

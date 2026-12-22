@@ -134,16 +134,13 @@ async function signedIn(on: TestApi = api): Promise<User> {
   return { id, username, email, call: caller(on, cookie) }
 }
 
-// The bodies of the emails to `to` whose subject contains `subject`, newest first.
-async function mails(to: string, subject: string, timeoutMs = 10_000): Promise<string[]> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const found = api.outbox.filter((m) => m.to === to && m.subject.includes(subject))
-    if (found.length > 0) return found.reverse().map((m) => m.text)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  return []
-}
+// The bodies of the emails to `to` whose subject contains `subject`, newest first. Billing sends its
+// emails before it answers the request that caused them, so there is nothing to wait for.
+const mails = (to: string, subject: string): string[] =>
+  api.outbox
+    .filter((m) => m.to === to && m.subject.includes(subject))
+    .reverse()
+    .map((m) => m.text)
 
 // Provider events as the provider would POST them, signed, straight to the webhook: how a failed
 // payment or a refund arrives now that no page can rehearse one (25 §2).
@@ -436,7 +433,7 @@ describe('checkout and Plus', () => {
 
     // The emails name the plan that is ending.
     expect((await portal(user, 'cancel')).status).toBe(200)
-    const [confirmation] = await mails(user.email, 'Splitune Ultra is cancelled')
+    const [confirmation] = mails(user.email, 'Splitune Ultra is cancelled')
     expect(confirmation).toContain('Ultra stays active until')
 
     const direct = await signedIn()
@@ -480,7 +477,7 @@ describe('checkout and Plus', () => {
         status: 'active',
         cancel_at_period_end: true,
       })
-      const [confirmation] = await mails(user.email, 'Splitune Plus is cancelled')
+      const [confirmation] = mails(user.email, 'Splitune Plus is cancelled')
       expect(confirmation).toContain('Plus stays active until')
       expect(confirmation).toContain('/settings/billing')
       expect((await portal(user, 'cancel')).status).toBe(409)
@@ -535,14 +532,14 @@ describe('checkout and Plus', () => {
       const user = await signedIn(clocked)
       await subscribe(user, 'paid_yearly')
       await advance(clocked, user, 350)
-      expect(await mails(user.email, 'renews on', 500)).toEqual([])
+      expect(mails(user.email, 'renews on')).toEqual([])
       await advance(clocked, user, 10)
-      const reminders = await mails(user.email, 'renews on')
+      const reminders = mails(user.email, 'renews on')
       expect(reminders).toHaveLength(1)
       expect(reminders[0]).toContain('$79.99')
       expect(reminders[0]).toContain('/settings/billing')
       await advance(clocked, user, 1)
-      expect(await mails(user.email, 'renews on')).toHaveLength(1)
+      expect(mails(user.email, 'renews on')).toHaveLength(1)
       await advance(clocked, user, 10)
       expect(await me(user)).toMatchObject({
         plan: 'paid_yearly',
@@ -607,7 +604,7 @@ describe('webhook', () => {
         subscription: { status: 'past_due' },
       })
       expect((await me(user)).entitlements).toContain('processing.priority')
-      const [notice] = await mails(user.email, "payment didn't go through")
+      const [notice] = mails(user.email, "payment didn't go through")
       expect(notice).toContain('Nothing was charged')
       expect(notice).toContain('/settings/billing')
       // An update (cancel, resume) keeps the status; a retry that never succeeds expires the plan.

@@ -6,7 +6,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   edgeOf,
   expectFocusRing,
   expectInkEdge,
@@ -220,16 +219,6 @@ export const IconButtons: Story = {
   },
 }
 
-export const Hover: Story = {
-  args: { children: 'Save clip' },
-  play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button')
-    await userEvent.hover(button)
-    await expect(button).toBeVisible()
-  },
-}
-export const HoverDaylight: Story = { ...Hover, globals: DAYLIGHT }
-
 /** Focus: the 2 px ink outline 2 px off the painted face, ≥ 3:1 on the page, never clipped. */
 export const Focus: Story = {
   args: { variant: 'primary' },
@@ -242,8 +231,6 @@ export const Focus: Story = {
     await expect(getComputedStyle(button).outlineOffset).toBe('0px')
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 export const FocusIncreasedContrast: Story = {
   ...Focus,
   globals: { contrast: 'more' },
@@ -488,4 +475,3 @@ export const AllStatesIncreasedContrast: Story = {
   render: Gallery,
   globals: BOTH_THEMES_MORE_CONTRAST,
 }
-export const Stage: Story = { render: Gallery, globals: { appearance: 'stage' } }

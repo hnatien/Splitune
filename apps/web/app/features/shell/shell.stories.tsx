@@ -7,15 +7,15 @@ import { meQuery } from '@/lib/session'
 import { appears, expectTargets, isClear } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { libraryQuery, workerStatusQuery } from '../library/queries'
+import { entrancesDone } from '../marketing/story-checks'
 import { useKeys } from '../practice/keys-store'
 import { LIBRARY, ME, ME_PLUS, ME_ULTRA, WORKER_OFFLINE, WORKER_ONLINE } from '../story-fixtures'
 import { AppShell } from './app-shell'
 import { FocusShell } from './focus-shell'
-import { MarketingShell } from './marketing-shell'
 import { type PaletteAction, parseLoopQuery, usePalette, usePaletteActions } from './palette-store'
 
-// The shells (27 §1). Phone and tablet stories set the viewport global, so the same breakpoints
-// apply as in the app.
+// The signed-in shell and the focus shell (27 §1; the public ones are in public-shells). Phone
+// stories set the viewport global, so the same breakpoints apply as in the app.
 const meta = {
   title: 'Screens/Shell',
   parameters: { layout: 'fullscreen' },
@@ -30,7 +30,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
-const TABLET = { viewport: { value: 'tablet', isRotated: false } }
 const DAYLIGHT = { appearance: 'light' }
 
 const SONGS = LIBRARY.slice(0, 5)
@@ -102,11 +101,6 @@ const playDesktop: Story['play'] = async ({ canvasElement }) => {
 }
 
 export const AppDesktop: Story = { render: appShell('/library'), play: playDesktop }
-export const AppDesktopDaylight: Story = {
-  render: appShell('/library'),
-  play: playDesktop,
-  globals: DAYLIGHT,
-}
 
 // Inside Settings the bar starts with the way back, as in Practice.
 const playSettings: Story['play'] = async ({ canvasElement }) => {
@@ -121,11 +115,6 @@ const playSettings: Story['play'] = async ({ canvasElement }) => {
 export const AppDesktopSettings: Story = {
   render: appShell('/settings/account'),
   play: playSettings,
-}
-export const AppDesktopSettingsDaylight: Story = {
-  render: appShell('/settings/account'),
-  play: playSettings,
-  globals: DAYLIGHT,
 }
 
 // The machine that analyses songs is off: the bar says so, with its own glyph.
@@ -147,11 +136,6 @@ const playOffline: Story['play'] = async ({ canvasElement }) => {
   await appears(await app.findByText('Processing machine offline'))
 }
 export const AppDesktopWorkerOffline: Story = { render: offlineShell, play: playOffline }
-export const AppDesktopWorkerOfflineDaylight: Story = {
-  render: offlineShell,
-  play: playOffline,
-  globals: DAYLIGHT,
-}
 
 // `A` opens Add song from anywhere in the shell, unless single keys are off (WCAG 2.1.4) or the
 // learner is typing.
@@ -219,7 +203,7 @@ async function openUsage(canvasElement: HTMLElement) {
   await userEvent.click(trigger)
   await userEvent.click(await screen().findByRole('menuitem', { name: 'Usage' }))
   const dialog = await screen().findByRole('dialog', { name: 'Analysis limits' })
-  await Promise.all(dialog.getAnimations({ subtree: true }).map((a) => a.finished))
+  await entrancesDone(dialog.getAnimations({ subtree: true }))
   return { trigger, dialog, popover: within(dialog) }
 }
 
@@ -248,11 +232,6 @@ const playUsageFree: Story['play'] = async ({ canvasElement }) => {
 }
 
 export const UsagePopoverFree: Story = { render: appShell('/library'), play: playUsageFree }
-export const UsagePopoverFreeDaylight: Story = {
-  render: appShell('/library'),
-  play: playUsageFree,
-  globals: DAYLIGHT,
-}
 export const UsagePopoverPlus: Story = {
   render: appShellAs(ME_PLUS),
   play: async ({ canvasElement }) => {
@@ -275,11 +254,6 @@ const playUsagePhone: Story['play'] = async ({ canvasElement }) => {
 export const UsagePopoverPhone: Story = {
   render: appShell('/library'),
   globals: PHONE,
-  play: playUsagePhone,
-}
-export const UsagePopoverPhoneDaylight: Story = {
-  render: appShell('/library'),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playUsagePhone,
 }
 
@@ -314,17 +288,10 @@ const playPhone: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.queryByRole('complementary', { name: 'App' })).toBeNull()
 }
 
-export const AppPhone: Story = { render: appShell('/library'), play: playPhone, globals: PHONE }
 export const AppPhoneDaylight: Story = {
   render: appShell('/library'),
   play: playPhone,
   globals: { ...PHONE, ...DAYLIGHT },
-}
-export const AppTablet: Story = { render: appShell('/library'), play: playPhone, globals: TABLET }
-export const AppTabletDaylight: Story = {
-  render: appShell('/library'),
-  play: playPhone,
-  globals: { ...TABLET, ...DAYLIGHT },
 }
 
 // The account menu (27 §1): the name · the plan and the username, the three appearances (D2) as a row of icons
@@ -374,16 +341,6 @@ const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
   await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
 }
 export const AccountMenuOpen: Story = { render: appShell('/library'), play: playAccountMenu }
-export const AccountMenuOpenDaylight: Story = {
-  render: appShell('/library'),
-  play: playAccountMenu,
-  globals: DAYLIGHT,
-}
-export const AccountMenuOpenPhone: Story = {
-  render: appShell('/library'),
-  play: playAccountMenu,
-  globals: PHONE,
-}
 // The plan beside the name names the tier, never the billing interval.
 const playAccountMenuPlan =
   (plan: string): NonNullable<Story['play']> =>
@@ -396,10 +353,9 @@ export const AccountMenuPlus: Story = {
   render: appShellAs(ME_PLUS),
   play: playAccountMenuPlan('Plus'),
 }
-export const AccountMenuUltraDaylight: Story = {
+export const AccountMenuUltra: Story = {
   render: appShellAs(ME_ULTRA),
   play: playAccountMenuPlan('Ultra'),
-  globals: DAYLIGHT,
 }
 
 // A file dragged over the app turns the whole window into the drop target, with what it takes.
@@ -413,20 +369,10 @@ const playDrop: Story['play'] = async ({ canvasElement }) => {
   await waitFor(() => expect(words).toBeVisible())
   await expect(within(document.body).getByText(/MP3, M4A, WAV/)).toBeVisible()
   const target = words.closest('[role=status]') as HTMLElement
-  await Promise.all(target.getAnimations().map((animation) => animation.finished))
+  await entrancesDone(target.getAnimations())
   await expect(target.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth - 40)
 }
 export const DropOverlay: Story = { render: appShell('/library'), play: playDrop }
-export const DropOverlayDaylight: Story = {
-  render: appShell('/library'),
-  play: playDrop,
-  globals: DAYLIGHT,
-}
-export const DropOverlayPhone: Story = {
-  render: appShell('/library'),
-  play: playDrop,
-  globals: PHONE,
-}
 
 // The dialog is a lazy chunk: on a cold dev server Vite compiles it on first request, which can
 // take longer than Testing Library's 1 s default when many stories run at once.
@@ -440,6 +386,8 @@ async function openPalette(canvasElement: HTMLElement) {
   const dialog = await within(document.body).findByRole('dialog', undefined, LAZY)
   // The dialog fades and zooms in (26 §10); wait until it has.
   await waitFor(() => expect(dialog).toBeVisible())
+  // The field takes the focus a frame later: a key pressed before that is lost.
+  await waitFor(() => expect(within(dialog).getByRole('combobox')).toHaveFocus())
   return within(dialog)
 }
 
@@ -465,11 +413,6 @@ const playPaletteOpen: Story['play'] = async ({ canvasElement }) => {
   await expect(palette.getByRole('option', { name: 'Appearance: Follow my device' })).toBeVisible()
 }
 export const PaletteOpen: Story = { render: appShell('/library'), play: playPaletteOpen }
-export const PaletteOpenDaylight: Story = {
-  render: appShell('/library'),
-  play: playPaletteOpen,
-  globals: DAYLIGHT,
-}
 
 export const PaletteResults: Story = {
   render: appShell('/library'),
@@ -521,16 +464,6 @@ const playPaletteEmpty: Story['play'] = async ({ canvasElement }) => {
   await appears(await palette.findByText('No matches. Try a song title or “loop 17-20”.'))
 }
 export const PaletteEmpty: Story = { render: appShell('/library'), play: playPaletteEmpty }
-export const PaletteEmptyDaylight: Story = {
-  render: appShell('/library'),
-  play: playPaletteEmpty,
-  globals: DAYLIGHT,
-}
-export const PalettePhone: Story = {
-  render: appShell('/library'),
-  play: playPaletteOpen,
-  globals: PHONE,
-}
 
 // Offline (27 §4): songs come from the cache only.
 export const PaletteOffline: Story = {
@@ -550,30 +483,6 @@ export const PaletteOffline: Story = {
   },
 }
 
-const marketing = (signedIn: boolean) => () => (
-  <AppStory path="/">
-    <MarketingShell signedIn={signedIn}>
-      <p className="mx-auto max-w-page px-4 py-8">Page content</p>
-    </MarketingShell>
-  </AppStory>
-)
-
-export const MarketingDesktop: Story = {
-  render: marketing(false),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const header = within(await canvas.findByRole('banner'))
-    await expect(header.getByRole('link', { name: 'Try an example song' })).toHaveAttribute(
-      'href',
-      '/start',
-    )
-    await expect(header.getByRole('link', { name: 'How it works' })).toBeVisible()
-    await expect(header.getByRole('link', { name: 'Pricing' })).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Menu' })).toBeNull()
-  },
-}
-export const MarketingDesktopSignedIn: Story = { render: marketing(true) }
-
 const focus = (exit: boolean) => () => (
   <AppStory path="/songs/s1/practice" seed={seed}>
     <FocusShell exit={exit} status={<span className="truncate">Wonderwall</span>}>
@@ -591,12 +500,6 @@ const playFocus: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.queryByRole('navigation', { name: 'Main' })).toBeNull()
 }
 export const FocusDesktop: Story = { render: focus(false), play: playFocus }
-export const FocusDesktopDaylight: Story = {
-  render: focus(false),
-  play: playFocus,
-  globals: DAYLIGHT,
-}
-export const FocusPhone: Story = { render: focus(false), play: playFocus, globals: PHONE }
 
 // Signed in, ⌘K works in the focus shell too, and touch screens get its button (27 §3.12).
 export const FocusPalette: Story = {

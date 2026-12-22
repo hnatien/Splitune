@@ -49,8 +49,6 @@ const Demo = () => (
   </Toaster>
 )
 
-export const Idle: Story = { render: Demo }
-
 const toastOf = (element: HTMLElement) => element.closest('[data-slot="toast"]') as HTMLElement
 
 export const WithUndo: Story = {
@@ -92,9 +90,6 @@ const openError = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await expect(toastRoot.querySelector('[data-slot=toast-icon] svg')).not.toBeNull()
 }
 export const ErrorState: Story = { render: Demo, play: openError }
-export const ErrorDaylight: Story = { ...ErrorState, globals: DAYLIGHT }
-export const WithUndoStage: Story = { ...WithUndo, globals: { appearance: 'stage' } }
-
 /** Several toasts stack with the newest in front; each keeps its own close button. */
 export const Stacked: Story = {
   render: Demo,

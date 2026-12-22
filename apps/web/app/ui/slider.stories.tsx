@@ -7,7 +7,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   edgeOf,
   expectFocusRing,
   expectTargets,
@@ -82,20 +81,6 @@ export const Horizontal: Story = {
     await expect(thumb).toHaveAttribute('aria-valuenow', '81')
     await expect(within(canvasElement).getByRole('textbox', { name: 'Speed' })).toHaveValue('81')
   },
-}
-
-export const Vertical: Story = {
-  render: () => (
-    <div className="h-56">
-      <Slider
-        orientation="vertical"
-        defaultValue={-6}
-        min={-30}
-        max={6}
-        thumbLabels={['Guitar volume']}
-      />
-    </div>
-  ),
 }
 
 export const Range: Story = {
@@ -176,8 +161,6 @@ export const Focus: Story = {
     await expectFocusRing(parts(canvasElement).thumb)
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 const Gallery = () => (
   <StateGrid
     className="flex flex-col gap-6"
@@ -225,8 +208,4 @@ export const AllStates: Story = { render: Gallery, globals: BOTH_THEMES }
 export const AllStatesIncreasedContrast: Story = {
   render: Gallery,
   globals: BOTH_THEMES_MORE_CONTRAST,
-}
-export const Stage: Story = {
-  render: Gallery,
-  globals: { appearance: 'stage', density: 'practice' },
 }

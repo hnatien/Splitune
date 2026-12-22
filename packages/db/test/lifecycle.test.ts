@@ -102,7 +102,9 @@ async function songWithStems(
 describe('scheduled runs', () => {
   it('claims a run once per due time, across callers', async () => {
     const name = `test-${randomUUID()}`
-    const due = new Date()
+    // Due times far on either side of now(), so no gap between this clock and Postgres's matters.
+    const due = new Date('2000-01-01T00:00:00Z')
+    const next = new Date('2100-01-01T00:00:00Z')
     const claims = await Promise.all(
       Array.from({ length: 5 }, () => lifecycle.claimScheduledRun(maintenance, name, due)),
     )
@@ -110,9 +112,9 @@ describe('scheduled runs', () => {
     expect(await lifecycle.claimScheduledRun(maintenance, name, due)).toBe(false)
     await lifecycle.finishScheduledRun(maintenance, name, { status: 'done', result: { n: 1 } })
     // The next due time is after the last start: claimable again.
-    expect(await lifecycle.claimScheduledRun(maintenance, name, new Date(Date.now() + 1000))).toBe(
-      true,
-    )
+    expect(await lifecycle.claimScheduledRun(maintenance, name, next)).toBe(true)
+    // Postgres's clock is behind this due time: the run still can't be claimed twice.
+    expect(await lifecycle.claimScheduledRun(maintenance, name, next)).toBe(false)
     const [row] = (await lifecycle.scheduledRuns(maintenance)).filter((r) => r.name === name)
     expect(row).toMatchObject({ lastStatus: 'done', lastResult: { n: 1 } })
   })
@@ -438,6 +440,9 @@ describe('retention', () => {
     expect(keys).toContain(live)
     expect(keys).not.toContain(expired)
 
+    // Other files share this database: dashboards.test.ts seeds a fixed week, which gets older than
+    // the window as time passes.
+    await lifecycle.pruneAnalyticsEvents(maintenance, { before: daysAgo(365) })
     const hash = `retention-${randomUUID()}`
     await db.insert(analyticsEvents).values([
       { userHash: hash, name: 'speed_changed', at: daysAgo(400) },

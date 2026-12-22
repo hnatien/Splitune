@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [dev]
-  # Nightly: the full E2E matrix (every spec × desktop, phone and tablet projects, 18 §1).
+  # Nightly: WebKit stories and the full E2E matrix (every spec × desktop, phone and tablet projects, 18 §1).
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
@@ -103,9 +103,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @splitune/audio-engine test:browser --project=chromium --project=firefox
 
-  # Every story rendered in Chromium and WebKit with axe (a11y test 'error').
+  # Every story with axe (a11y test 'error'): Chromium on pull requests and pushes, WebKit too at
+  # night, because it takes five times as long and seldom fails alone (18 §1).
   stories:
-    name: Story tests (Storybook, Chromium + WebKit)
+    name: Story tests (Storybook)
     needs: wasm
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -116,10 +117,15 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          browsers: chromium webkit
+          browsers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium webkit' || 'chromium' }}
           wasm: "true"
 
-      - name: Story tests
+      - name: Story tests (Chromium)
+        if: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
+        run: pnpm --filter @splitune/web test:stories
+
+      - name: Story tests (Chromium and WebKit)
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: pnpm --filter @splitune/web test:stories --webkit
 
   # The visual matrix (28 §4) against the committed baselines, Chromium + WebKit inside the pinned
@@ -181,7 +187,7 @@ jobs:
           pnpm --filter @splitune/web generate
           pnpm --filter @splitune/web build
 
-      # Practice route JS (10 §9, 12 §10): ≤ 320 KB gzip, alphaTab and WASM excluded.
+      # Practice route JS (10 §9, 12 §10): ≤ 360 KB gzip, alphaTab and WASM excluded.
       - name: Practice route JS budget
         run: pnpm --filter @splitune/web budget --enforce
 

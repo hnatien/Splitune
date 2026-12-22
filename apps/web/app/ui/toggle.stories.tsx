@@ -6,7 +6,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   edgeOf,
   expectFocusRing,
   expectInkEdge,
@@ -73,16 +72,6 @@ export const Disabled: Story = {
   },
 }
 
-export const Hover: Story = {
-  render: () => <Chip />,
-  play: async ({ canvasElement }) => {
-    const chip = within(canvasElement).getByRole('button')
-    await userEvent.hover(chip)
-    await expect(chip).toBeVisible()
-  },
-}
-export const HoverDaylight: Story = { ...Hover, globals: DAYLIGHT }
-
 export const Focus: Story = {
   render: () => <Chip />,
   play: async ({ canvasElement }) => {
@@ -92,8 +81,6 @@ export const Focus: Story = {
     await expectFocusRing(chip)
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 export const Pressed: Story = {
   render: () => <Chip />,
   play: async ({ canvasElement }) => {
@@ -320,16 +307,6 @@ export const GroupIndicatorHidden: Story = {
   },
 }
 
-export const GroupHover: Story = {
-  render: () => <ViewGroup />,
-  play: async ({ canvasElement }) => {
-    const notes = within(canvasElement).getByRole('button', { name: 'Notes' })
-    await userEvent.hover(notes)
-    await expect(notes).toBeVisible()
-  },
-}
-export const GroupHoverDaylight: Story = { ...GroupHover, globals: DAYLIGHT }
-
 export const GroupFocus: Story = {
   render: () => <ViewGroup />,
   play: async ({ canvasElement }) => {
@@ -341,8 +318,6 @@ export const GroupFocus: Story = {
     await expect(within(canvasElement).getByRole('button', { name: 'Notes' })).toHaveFocus()
   },
 }
-export const GroupFocusDaylight: Story = { ...GroupFocus, globals: DAYLIGHT }
-
 export const GroupDisabled: Story = {
   render: () => <ViewGroup disabled />,
   globals: BOTH_THEMES,
@@ -473,4 +448,3 @@ export const AllStatesIncreasedContrast: Story = {
   render: Gallery,
   globals: BOTH_THEMES_MORE_CONTRAST,
 }
-export const Stage: Story = { render: Gallery, globals: { appearance: 'stage' } }

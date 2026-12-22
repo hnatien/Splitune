@@ -5,13 +5,7 @@ import { contrastRatio, sameColour, tokenColour } from './fixtures.ts'
 import { ProgressChart, type ProgressPoint } from './progress-chart.tsx'
 import { Sparkline } from './sparkline.tsx'
 import { Stat, Stats } from './stat.tsx'
-import {
-  BOTH_THEMES,
-  BOTH_THEMES_MORE_CONTRAST,
-  DAYLIGHT,
-  StateGrid,
-  themeFrames,
-} from './story-kit.tsx'
+import { BOTH_THEMES, BOTH_THEMES_MORE_CONTRAST, StateGrid, themeFrames } from './story-kit.tsx'
 
 const meta = { title: 'Kit/Progress' } satisfies Meta
 export default meta
@@ -106,25 +100,6 @@ export const OneSession: Story = {
     const chart = within(canvasElement).getAllByRole('img')[0] as HTMLElement
     await expect(chart.querySelectorAll('[data-marker]')).toHaveLength(2)
   },
-}
-
-/** Daily sessions for 30 days, with a plateau and a dip: markers stay apart at 344 px. */
-export const ThirtyDays: Story = {
-  globals: DAYLIGHT,
-  render: () => (
-    <Frame>
-      <ProgressChart
-        points={Array.from({ length: 30 }, (_, i) => ({
-          at: day(29 - i),
-          best: Math.min(100, 50 + i * 2 - (i % 7 === 3 ? 6 : 0)),
-          cold: Math.min(95, 45 + i * 2 - (i % 5 === 0 ? 5 : 0)),
-        }))}
-        domain={DOMAIN}
-        label="Best clean speed rose from 50 to 100 percent over 30 sessions"
-        legend={LEGEND}
-      />
-    </Frame>
-  ),
 }
 
 export const IncreasedContrast: Story = {

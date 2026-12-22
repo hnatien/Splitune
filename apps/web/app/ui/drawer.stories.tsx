@@ -72,8 +72,6 @@ const expectSheet = async (popup: HTMLElement, edge: 'Top' | 'Left') => {
   )
 }
 
-export const Closed: Story = { render: () => <MixerDrawer side="down" /> }
-
 /** Bottom sheet: 20 px top corners, a top hairline and a 40 × 5 grab handle. */
 export const Bottom: Story = {
   render: () => <MixerDrawer side="down" />,
@@ -89,9 +87,6 @@ export const Bottom: Story = {
     await expectTargets([within(popup).getByRole('button', { name: 'Done' })])
   },
 }
-export const BottomDaylight: Story = { ...Bottom, globals: DAYLIGHT }
-export const BottomStage: Story = { ...Bottom, globals: { appearance: 'stage' } }
-
 /** Side sheet: from the right, with its hairline and 20 px corners on the left. */
 export const Side: Story = {
   render: () => <MixerDrawer side="right" />,
@@ -101,8 +96,6 @@ export const Side: Story = {
     await expect(popup.getBoundingClientRect().right).toBeCloseTo(window.innerWidth, 0)
   },
 }
-export const SideDaylight: Story = { ...Side, globals: DAYLIGHT }
-
 /** Escape closes the sheet and returns focus to what opened it. */
 export const Dismiss: Story = {
   render: () => <MixerDrawer side="down" />,

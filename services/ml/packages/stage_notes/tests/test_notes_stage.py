@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 from splitune_ml_core import calibration, contracts, register
+from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageJob
 from splitune_ml_core.stages import STAGES
 from stage_notes import bass, guitar, piano, stage, transcribers
@@ -24,18 +25,42 @@ RATE = 44100
 AUDIO_HASH = "ab" * 32
 
 
-@pytest.fixture(autouse=True)
-def _weights() -> None:
+def require_weights(*records: str) -> None:
+    """Skips when a record's weights are not installed; damaged ones still fail."""
     try:
-        register.verify(register.model("basic-pitch"), transcribers.models_dir() / "basic-pitch")
-        register.verify(register.model("guitab-e25"), transcribers.models_dir() / "guitab")
-        register.verify(
-            register.model("kong-crnn-guitar-fl"), transcribers.models_dir() / "kong-guitar-fl"
-        )
-    except Exception:
-        pytest.skip(
-            "weights not installed (scripts/fetch_models.py basic-pitch guitab kong-guitar)"
-        )
+        for record in records:
+            register.verify(
+                register.model(record), transcribers.models_dir() / register.WEIGHTS_DIRS[record]
+            )
+    except StageError as error:
+        if error.code != "weights_missing":
+            raise
+        pytest.skip(f"weights not installed (scripts/fetch_models.py): {', '.join(records)}")
+
+
+@pytest.fixture
+def guitar_weights() -> None:
+    require_weights("kong-crnn-guitar-fl", "guitab-e25", "basic-pitch")
+
+
+@pytest.fixture
+def bass_weights() -> None:
+    require_weights("kong-crnn-filobass")
+
+
+@pytest.fixture
+def basic_pitch_weights() -> None:
+    require_weights("basic-pitch")
+
+
+@pytest.fixture
+def piano_weights() -> None:
+    require_weights("transkun-v2", "pm2s-hand-part")
+
+
+@pytest.fixture
+def solo_piano_weights() -> None:
+    require_weights("transkun-v2-pop", "pm2s-hand-part")
 
 
 def write_stereo(path: Path, mono: np.ndarray[Any, Any]) -> Path:
@@ -105,6 +130,7 @@ def job(tmp: Path, module: Any, inputs: dict[str, str], decoded: Path, frames: i
     )
 
 
+@pytest.mark.usefixtures("guitar_weights")
 def test_guitar_notes_from_the_isolated_stem(tmp_path: Path) -> None:
     stem = phrase(RATE)
     noise = 0.05 * np.random.default_rng(0).standard_normal(len(stem)).astype(np.float32)
@@ -136,6 +162,7 @@ def test_guitar_notes_from_the_isolated_stem(tmp_path: Path) -> None:
     assert notes.tuning.suggested.name == "standard"
 
 
+@pytest.mark.usefixtures("guitar_weights")
 def test_guitar_notes_compensate_a_recording_off_a440(tmp_path: Path) -> None:
     stem = phrase(RATE, cents=30.0)
     decoded = write_stereo(tmp_path / "decoded.flac", stem)
@@ -150,6 +177,7 @@ def test_guitar_notes_compensate_a_recording_off_a440(tmp_path: Path) -> None:
     assert onsets[0] == pytest.approx(2.0, abs=0.05)  # times mapped back
 
 
+@pytest.mark.usefixtures("bass_weights")
 def test_mixture_fallback_and_bass_low_band_energy(tmp_path: Path) -> None:
     audio = phrase(RATE)
     decoded = write_stereo(tmp_path / "decoded.flac", audio)
@@ -163,11 +191,8 @@ def test_mixture_fallback_and_bass_low_band_energy(tmp_path: Path) -> None:
 
 
 @pytest.mark.models
+@pytest.mark.usefixtures("piano_weights")
 def test_piano_notes_from_the_isolated_stem_with_transkun(tmp_path: Path) -> None:
-    try:
-        register.verify(register.model("transkun-v2"), transcribers.models_dir() / "transkun")
-    except Exception:
-        pytest.skip("Transkun weights not installed (scripts/fetch_models.py transkun)")
     stem = phrase(RATE)
     decoded = write_stereo(tmp_path / "decoded.flac", stem)
     inputs = {"separation": str(separation(tmp_path, tmp_path / "cache", "piano", stem))}
@@ -189,6 +214,7 @@ def test_piano_notes_from_the_isolated_stem_with_transkun(tmp_path: Path) -> Non
     assert [m.model_id for m in notes.models] == ["transkun/2.0", "pm2s/hand_part"]
 
 
+@pytest.mark.usefixtures("basic_pitch_weights")
 def test_basic_pitch_guitar_notes_carry_the_string_classifier_cue(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -355,14 +381,8 @@ def test_the_source_kind_follows_the_solo_check() -> None:
 
 
 @pytest.mark.models
+@pytest.mark.usefixtures("solo_piano_weights")
 def test_solo_bypass_transcribes_the_mixture_without_a_fallback(tmp_path: Path) -> None:
-    try:
-        for record in ("transkun-v2", "transkun-v2-pop"):
-            register.verify(
-                register.model(record), transcribers.models_dir() / register.WEIGHTS_DIRS[record]
-            )
-    except Exception:
-        pytest.skip("Transkun weights missing (scripts/fetch_models.py transkun transkun-pop)")
     audio = phrase(RATE)
     decoded = write_stereo(tmp_path / "decoded.flac", audio)
     silent = np.zeros_like(audio)  # a stem that lost everything: the bypass must ignore it

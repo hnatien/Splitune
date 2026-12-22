@@ -22,7 +22,7 @@ import { ErrorPage, NotFoundPage } from './error-page'
 import { UnsupportedBrowser } from './unsupported'
 
 // System pages and banners (27 §3.11, s47 direction §1; 15 §4 for the deleted-account page).
-// Dark and Light at 1440, 768 and 375.
+// Each state in Dark; the error page also in Light on a phone.
 const meta = {
   title: 'Screens/System',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -72,16 +72,6 @@ export const AccountWasDeleted: Story = {
   globals: DESKTOP,
   play: playAccountDeleted,
 }
-export const AccountWasDeletedDaylight: Story = {
-  render: accountDeleted,
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playAccountDeleted,
-}
-export const AccountWasDeletedPhone: Story = {
-  render: accountDeleted,
-  globals: PHONE,
-  play: playAccountDeleted,
-}
 
 const notFound = (seed: (client: QueryClient) => void) => () => (
   <AppStory path="/nope" seed={seed}>
@@ -113,16 +103,6 @@ const playNotFound =
 export const NotFound: Story = {
   render: notFound(signedOut),
   globals: DESKTOP,
-  play: playNotFound(false),
-}
-export const NotFoundDaylight: Story = {
-  render: notFound(signedOut),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playNotFound(false),
-}
-export const NotFoundPhone: Story = {
-  render: notFound(signedOut),
-  globals: PHONE,
   play: playNotFound(false),
 }
 export const NotFoundSignedIn: Story = {
@@ -226,11 +206,7 @@ export const Unsupported: Story = {
   globals: DESKTOP,
   play: playUnsupported(true),
 }
-export const UnsupportedDaylight: Story = {
-  render: unsupported(signedIn),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playUnsupported(true),
-}
+/** Signed out, the way on is the home page, not a library. */
 export const UnsupportedPhone: Story = {
   render: unsupported(signedOut),
   globals: PHONE,
@@ -270,11 +246,6 @@ export const UpdateReady: Story = {
     )
   },
 }
-export const UpdateReadyPhone: Story = { ...UpdateReady, globals: { ...PHONE, appearance: 'dark' } }
-export const UpdateReadyPhoneDaylight: Story = {
-  ...UpdateReady,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
 export const UpdateHeldWhilePlaying: Story = {
   beforeEach: () => {
     usePwa.setState({ updateReady: true })
@@ -286,7 +257,10 @@ export const UpdateHeldWhilePlaying: Story = {
   },
   render: () => <BarePage />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByText(/A new version is ready/)).toBeNull()
+    const canvas = within(canvasElement)
+    // The router draws the page a moment later: before it, nothing is there to hold the banner.
+    await appears(await canvas.findByText('Page'))
+    await expect(canvas.queryByText(/A new version is ready/)).toBeNull()
   },
 }
 
@@ -365,5 +339,3 @@ export const InAppBrowser: Story = {
     await expect(canvas.getByRole('button', { name: 'Copy link' })).toBeVisible()
   },
 }
-export const OfflineDaylight: Story = { ...Offline, globals: { ...TABLET, ...DAYLIGHT } }
-export const InAppBrowserPhone: Story = { ...InAppBrowser, globals: PHONE }

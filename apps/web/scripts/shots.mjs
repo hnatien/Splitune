@@ -5,7 +5,7 @@
 //
 //   pnpm --filter @splitune/web shots                          stories next to what git shows changed
 //   pnpm --filter @splitune/web shots app/features/settings   story files under a path
-//   pnpm --filter @splitune/web shots screens-home--phone     story ids containing the text
+//   pnpm --filter @splitune/web shots screens-home--phone-daylight     story ids containing the text
 //   --viewports phone,tablet,desktop  --themes light,dark,stage  --full (whole page)
 //   --all  shoot every story the changed files chose, past MAX_FROM_CHANGED
 //

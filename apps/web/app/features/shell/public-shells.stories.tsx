@@ -10,17 +10,16 @@ import {
   LAPTOP,
   noSidewaysScroll,
   PHONE,
-  TABLET,
   VIEWPORTS,
-  WIDE,
 } from '../marketing/story-checks'
 import { BareShell } from './bare-shell'
 import { MarketingShell } from './marketing-shell'
 
 // The public shells (27 §1): the marketing shell and the bare shell of checkout and the system
-// pages.
+// pages. Under Screens/, so they render edge to edge: a component story's margin (preview.tsx) took
+// 48 px off the bar, and at 1024 the bar's gaps were measured on a row the app never has.
 const meta = {
-  title: 'Shell/Public',
+  title: 'Screens/Shell/Public',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
 } satisfies Meta
 export default meta
@@ -143,11 +142,6 @@ export const MarketingDesktop: Story = {
   globals: DESKTOP,
   play: playDesktop,
 }
-export const MarketingDesktopDaylight: Story = {
-  render: marketing(false),
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playDesktop,
-}
 /** Until an address is named the footer offers no Contact link, rather than a guessed one. */
 export const MarketingWithoutContact: Story = {
   render: marketing(false, '/pricing', null),
@@ -157,10 +151,6 @@ export const MarketingWithoutContact: Story = {
     await expect(footer.getByRole('link', { name: 'Help' })).toBeVisible()
     await expect(footer.queryByRole('link', { name: 'Contact' })).toBeNull()
   },
-}
-export const MarketingWithoutContactDaylight: Story = {
-  ...MarketingWithoutContact,
-  globals: { ...DESKTOP, ...DAYLIGHT },
 }
 /**
  * At 1024, the narrowest width with the full bar, the bar is one run: the wordmark, the five
@@ -194,15 +184,6 @@ export const MarketingLaptop: Story = {
       await expect(link.getBoundingClientRect().height).toBeLessThanOrEqual(signIn.height)
     }
   },
-}
-export const MarketingLaptopDaylight: Story = {
-  ...MarketingLaptop,
-  globals: { ...LAPTOP, ...DAYLIGHT },
-}
-export const MarketingWide: Story = {
-  render: marketing(false),
-  globals: WIDE,
-  play: ({ canvasElement }) => playBar(canvasElement),
 }
 export const MarketingSignedIn: Story = {
   render: marketing(true, '/how-it-works'),
@@ -251,21 +232,6 @@ const playPhoneMenu: Play = async ({ canvasElement }) => {
   await expectFooter(canvasElement)
   await noSidewaysScroll(canvasElement)
 }
-export const MarketingTablet: Story = {
-  render: marketing(false),
-  globals: TABLET,
-  play: playPhoneMenu,
-}
-export const MarketingTabletDaylight: Story = {
-  render: marketing(false),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playPhoneMenu,
-}
-export const MarketingPhoneMenuOpen: Story = {
-  render: marketing(false),
-  play: playPhoneMenu,
-  globals: PHONE,
-}
 export const MarketingPhoneMenuOpenDaylight: Story = {
   render: marketing(false),
   play: playPhoneMenu,
@@ -302,9 +268,3 @@ const playBare: Play = async ({ canvasElement }) => {
   await noSidewaysScroll(canvasElement)
 }
 export const Bare: Story = { render: bare, globals: DESKTOP, play: playBare }
-export const BareDaylight: Story = {
-  render: bare,
-  globals: { ...DESKTOP, ...DAYLIGHT },
-  play: playBare,
-}
-export const BarePhone: Story = { render: bare, globals: PHONE, play: playBare }

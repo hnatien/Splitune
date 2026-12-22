@@ -269,15 +269,7 @@ export const Legend: Story = {
   },
 }
 
-export const Hyperlegible: Story = {
-  render: () => <ChordStrip />,
-  globals: { readingFont: 'hyperlegible' },
-}
 export const AtTheStand: Story = { render: () => <ChordStrip />, globals: { distance: 'stand' } }
-export const Glance: Story = { render: () => <ChordStrip />, globals: { distance: 'floor' } }
-export const Dark: Story = { render: () => <ChordStrip />, globals: { appearance: 'dark' } }
-export const Light: Story = { render: () => <ChordStrip />, globals: { appearance: 'light' } }
-export const Stage: Story = { render: () => <ChordStrip />, globals: { appearance: 'stage' } }
 export const IncreasedContrast: Story = {
   render: () => <ChordStrip />,
   globals: { ...BOTH_THEMES, contrast: 'more' },
@@ -318,15 +310,6 @@ export const LegendButton: Story = {
     await expect(within(popup).queryByText(COPY.probably)).toBeNull()
   },
 }
-export const LegendButtonDark: Story = {
-  ...LegendButton,
-  globals: { ...PHONE, appearance: 'dark' },
-}
-export const LegendButtonStage: Story = {
-  ...LegendButton,
-  globals: { ...PHONE, appearance: 'stage' },
-}
-
 /** On fine pointers the chip prints its words; open, it has the ink edge. */
 export const LegendButtonDesk: Story = {
   render: () => <ChordStrip popover />,
@@ -450,9 +433,6 @@ export const CurrentChipDesk: Story = {
 }
 export const CurrentChipStand: Story = { ...CurrentChipDesk, globals: { distance: 'stand' } }
 export const CurrentChipFloor: Story = { ...CurrentChipDesk, globals: { distance: 'floor' } }
-export const CurrentChipDark: Story = { ...CurrentChipDesk, globals: { appearance: 'dark' } }
-export const CurrentChipStage: Story = { ...CurrentChipDesk, globals: { appearance: 'stage' } }
-
 /** The glance view's way to a loop: one tap loops the current bar. */
 export const GlanceLoopThisBar: Story = {
   render: () => (
@@ -475,12 +455,4 @@ export const GlanceLoopThisBar: Story = {
     await appears(await canvas.findByText(/Bars (\d+)–\1/))
     await expect(canvas.queryByRole('button', { name: m['practice.loop_this_bar']() })).toBeNull()
   },
-}
-export const GlanceLoopThisBarDark: Story = {
-  ...GlanceLoopThisBar,
-  globals: { distance: 'floor', appearance: 'dark' },
-}
-export const GlanceLoopThisBarStage: Story = {
-  ...GlanceLoopThisBar,
-  globals: { distance: 'floor', appearance: 'stage' },
 }

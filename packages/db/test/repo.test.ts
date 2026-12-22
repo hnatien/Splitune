@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   type Analysis,
@@ -724,7 +724,8 @@ describe('uploads', () => {
       await repo.uploads.createUnlessDuplicate(
         alice,
         upload(other, sha),
-        new Date(Date.now() + 1000),
+        // After every upload so far, whatever Postgres's clock says.
+        new Date('2100-01-01T00:00:00Z'),
       ),
     ).toHaveProperty('upload')
   })
@@ -751,9 +752,17 @@ describe('rate limits', () => {
 
   it('starts a new window after the old one expired', async () => {
     const key = `test:${randomUUID()}`
-    expect((await hitRateLimit(db, key, 1, 1)).allowed).toBe(true)
-    expect((await hitRateLimit(db, key, 1, 1)).allowed).toBe(false)
-    await new Promise((resolve) => setTimeout(resolve, 1100))
-    expect(await hitRateLimit(db, key, 1, 1)).toEqual({ allowed: true, count: 1, retryAfterS: 0 })
+    // Moves the window's start back instead of waiting for it to pass.
+    const startedAgo = (seconds: number) =>
+      db.execute(
+        sql`update rate_limits set window_start = now() - make_interval(secs => ${seconds})
+            where key = ${key}`,
+      )
+    expect((await hitRateLimit(db, key, 1, 60)).allowed).toBe(true)
+    await startedAgo(30)
+    expect((await hitRateLimit(db, key, 1, 60)).allowed).toBe(false)
+    await startedAgo(61)
+    expect(await hitRateLimit(db, key, 1, 60)).toEqual({ allowed: true, count: 1, retryAfterS: 0 })
+    expect((await hitRateLimit(db, key, 1, 60)).allowed).toBe(false)
   })
 })

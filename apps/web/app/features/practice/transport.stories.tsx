@@ -144,11 +144,6 @@ export const At1280: Story = {
     expect(Math.abs(play.left + play.width / 2 - 640)).toBeLessThanOrEqual(1)
   },
 }
-export const At1280Light: Story = {
-  ...At1280,
-  globals: { appearance: 'light', viewport: { value: 'desktop1280' } },
-}
-
 /** 1024: two rows, the tools with speed and volume over the position. */
 export const Tablet1024: Story = {
   beforeEach: touch,
@@ -164,11 +159,6 @@ export const Tablet1024: Story = {
     )
   },
 }
-export const Tablet1024Light: Story = {
-  ...Tablet1024,
-  globals: { appearance: 'light', viewport: { value: 'tablet1024' } },
-}
-
 /** 768: the same two rows, words without glyphs. */
 export const Tablet768: Story = {
   beforeEach: touch,
@@ -181,11 +171,6 @@ export const Tablet768: Story = {
     expect(named(transport).loop.querySelector('svg')).toBeNull()
   },
 }
-export const Tablet768Light: Story = {
-  ...Tablet768,
-  globals: { appearance: 'light', viewport: { value: 'tablet768' } },
-}
-
 /** A 375 phone: five equal cells in words (Loop 5–6, Mix Part loud, Count-in, Click, Volume),
  * each a 44 px target, over Restart, Previous, Play and Next, then − speed +. */
 const phoneRows = async (context: { canvasElement: HTMLElement }) => {
@@ -216,21 +201,12 @@ export const Phone375: Story = {
   globals: { viewport: { value: 'phone375' } },
   play: phoneRows,
 }
-export const Phone375Light: Story = {
-  ...Phone375,
-  globals: { appearance: 'light', viewport: { value: 'phone375' } },
-}
 export const Phone360: Story = {
   beforeEach: phone,
   render: screen(),
   globals: { viewport: { value: 'phone360' } },
   play: phoneRows,
 }
-export const Phone360Light: Story = {
-  ...Phone360,
-  globals: { appearance: 'light', viewport: { value: 'phone360' } },
-}
-
 /** Count-in steps Off, 1 bar, 2 bars, Off on each press, as I does, and says it under its name. */
 export const CountInSteps: Story = {
   render: screen(),
@@ -250,33 +226,6 @@ export const CountInSteps: Story = {
     expect(new Set(seen).size).toBe(3)
   },
 }
-export const CountInStepsLight: Story = {
-  ...CountInSteps,
-  globals: { appearance: 'light', viewport: { value: 'desktop1280' } },
-}
-
-/** Volume says its level under its name and opens its fader and Mute in words. */
-export const VolumeOpen: Story = {
-  render: screen(),
-  globals: { viewport: { value: 'desktop1280' } },
-  play: async ({ canvasElement }) => {
-    const transport = await transportOf(canvasElement)
-    const volume = within(transport).getByRole('button', { name: /^Volume: 100\s%$/ })
-    await userEvent.click(volume)
-    const panel = within(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Volume' }),
-    )
-    await userEvent.click(panel.getByRole('button', { name: 'Mute' }))
-    await waitFor(() => expect(volume).toHaveAccessibleName('Volume: Muted'))
-    await userEvent.click(panel.getByRole('button', { name: 'Mute' }))
-    await waitFor(() => expect(volume).toHaveAccessibleName(/^Volume: 100\s%$/))
-  },
-}
-export const VolumeOpenLight: Story = {
-  ...VolumeOpen,
-  globals: { appearance: 'light', viewport: { value: 'desktop1280' } },
-}
-
 /** On a phone the Volume cell opens the same popover, inside the screen. */
 export const VolumeOpenPhone: Story = {
   beforeEach: phone,

@@ -7,7 +7,6 @@ import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
-  DAYLIGHT,
   edgeOf,
   expectInkEdge,
   expectTargets,
@@ -124,11 +123,6 @@ export const DropZoneDisabledClick: Story = {
   },
 }
 
-export const DropZoneDaylight: Story = {
-  render: () => <DropZone {...ZONE} onFiles={() => undefined} />,
-  globals: DAYLIGHT,
-}
-
 /** `.drop`: rest (1 px dashed --edge on --panel), dragging and disabled, in both themes. */
 export const DropZoneStates: Story = {
   globals: BOTH_THEMES,
@@ -143,11 +137,6 @@ export const DropZoneStates: Story = {
     />
   ),
 }
-export const DropZoneDraggingStage: Story = {
-  render: () => <DropZone {...ZONE} dragging onFiles={() => undefined} />,
-  globals: { appearance: 'stage' },
-}
-
 // A plucked-string envelope: sharp attacks, decays and a quieter middle.
 const PEAKS = Array.from({ length: 400 }, (_, i) => {
   const beat = (i % 25) / 25
@@ -164,6 +153,7 @@ const WaveformDemo = () => (
 /** The picked file's peaks in the opaque peak grey (≥ 3:1), named for screen readers. */
 export const Waveform: Story = {
   render: WaveformDemo,
+  globals: BOTH_THEMES,
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement)) {
       const image = within(frame).getByRole('img')
@@ -174,9 +164,6 @@ export const Waveform: Story = {
     }
   },
 }
-
-export const WaveformStage: Story = { ...Waveform, globals: { appearance: 'stage' } }
-export const WaveformBothThemes: Story = { ...Waveform, globals: BOTH_THEMES }
 
 function AnalysisChoice({ disabled = false }: { disabled?: boolean }) {
   const [value, setValue] = useState('full')
@@ -247,10 +234,6 @@ export const AnalysisCardsDisabled: Story = {
       await expect(getComputedStyle(full).opacity).toBe('1')
     }
   },
-}
-export const AnalysisCardsStage: Story = {
-  render: () => <AnalysisChoice />,
-  globals: { appearance: 'stage' },
 }
 export const AnalysisCardsContrast: Story = {
   render: () => <AnalysisChoice />,

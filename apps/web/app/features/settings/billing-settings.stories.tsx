@@ -12,7 +12,6 @@ import {
   filledControls,
   noSidewaysScroll,
   PHONE,
-  STILL,
   TABLET,
   VIEWPORTS,
 } from '../marketing/story-checks'
@@ -39,8 +38,8 @@ import { UsageSettings } from './usage-settings'
 
 // Settings → Billing (27 §3.9, §3.10) in every state: Free, Plus monthly and yearly, Ultra,
 // cancelling, past due, refunded, lapsed, the checkout returns, prices or history that fail to
-// load, offline, and a failed action. Each in Dark and Light across 375, 768 and 1440 (the visual
-// matrix shoots every one at all six). Then Settings → Usage, which links here.
+// load, offline, and a failed action. Each in Dark, Free also in Light on a phone; the visual matrix
+// shoots five of them (e2e/visual). Then Settings → Usage, which links here.
 const meta = {
   title: 'Screens/Settings/Billing',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -151,10 +150,6 @@ export const CheckoutCancelled: Story = {
     await expect(filledInMain(canvasElement)).toHaveLength(1)
   },
 }
-export const CheckoutCancelledDaylight: Story = {
-  ...CheckoutCancelled,
-  globals: { ...DESKTOP, ...DAYLIGHT },
-}
 
 /**
  * Plus, monthly, back from checkout: the success line, the plan with its price and renewal, the
@@ -192,11 +187,6 @@ export const PlusMonthly: Story = {
   globals: DESKTOP,
   play: playPlus,
 }
-export const PlusMonthlyPhoneDaylight: Story = {
-  ...PlusMonthly,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
-export const PlusMonthlyTablet: Story = { ...PlusMonthly, globals: TABLET }
 /** Plus, yearly: the yearly price, and the switch goes the other way. */
 const playYearly: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
@@ -209,10 +199,9 @@ const playYearly: Play = async ({ canvasElement }) => {
 }
 export const PlusYearly: Story = {
   render: billing(ME_PLUS_YEARLY, { history: HISTORY_PLUS }),
-  globals: { ...TABLET, ...DAYLIGHT },
+  globals: DESKTOP,
   play: playYearly,
 }
-export const PlusYearlyPhone: Story = { ...PlusYearly, globals: PHONE }
 
 /** Ultra: Ultra named on its plan and its cancel, no tier above to sell, a long history folded. */
 const playUltra: Play = async ({ canvasElement }) => {
@@ -242,8 +231,6 @@ export const Ultra: Story = {
   globals: DESKTOP,
   play: playUltra,
 }
-export const UltraPhoneDaylight: Story = { ...Ultra, globals: { ...PHONE, ...DAYLIGHT } }
-export const UltraTablet: Story = { ...Ultra, globals: TABLET }
 
 /**
  * Cancelled at the period end: the plan says when it ends and what follows, Resume is the one
@@ -272,12 +259,6 @@ export const Cancelling: Story = {
   globals: DESKTOP,
   play: playCancelling,
 }
-export const CancellingPhoneDaylight: Story = {
-  ...Cancelling,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
-/** Reduced motion: the same page, with nothing that moves (the button press scale is off). */
-export const CancellingStill: Story = { ...Cancelling, globals: { ...TABLET, ...STILL } }
 
 /**
  * Past due: a failed glyph and words beside the plan (never the success check), what happens
@@ -307,8 +288,6 @@ export const PastDue: Story = {
   globals: PHONE,
   play: playPastDue,
 }
-export const PastDueDaylight: Story = { ...PastDue, globals: { ...DESKTOP, ...DAYLIGHT } }
-export const PastDueTablet: Story = { ...PastDue, globals: TABLET }
 
 /** Refunded: the plan carries on, the refund is said under it and is the history's latest row. */
 const playRefunded: Play = async ({ canvasElement }) => {
@@ -325,16 +304,11 @@ export const Refunded: Story = {
   globals: TABLET,
   play: playRefunded,
 }
-export const RefundedPhoneDaylight: Story = {
-  ...Refunded,
-  globals: { ...PHONE, ...DAYLIGHT },
-}
-export const RefundedDesktop: Story = { ...Refunded, globals: DESKTOP }
 
 /** Plus ran out: Free again with See Plus, and the history of the plan that ended. */
 export const Lapsed: Story = {
   render: billing(ME_LAPSED, { history: HISTORY_LAPSED }),
-  globals: { ...DESKTOP, ...DAYLIGHT },
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
     await appears(await canvas.findByText('Moved to Free'))
@@ -346,7 +320,6 @@ export const Lapsed: Story = {
     await honest(canvasElement)
   },
 }
-export const LapsedPhone: Story = { ...Lapsed, globals: PHONE }
 
 /**
  * Prices and history that fail to load (both left unseeded: Storybook's server answers): the plan
@@ -373,10 +346,6 @@ export const PricesFailed: Story = {
   render: billing(ME_PLUS, { prices: false }),
   globals: DESKTOP,
   play: playFailed,
-}
-export const PricesFailedPhoneDaylight: Story = {
-  ...PricesFailed,
-  globals: { ...PHONE, ...DAYLIGHT },
 }
 
 // Offline (27 §4): the page still shows the plan; changing it says it needs a connection.
@@ -410,7 +379,6 @@ export const Offline: Story = {
   globals: PHONE,
   play: playOffline,
 }
-export const OfflineDaylight: Story = { ...Offline, globals: { ...DESKTOP, ...DAYLIGHT } }
 
 /** An action that fails online (Storybook's server answers): the error line takes focus. */
 export const ActionFailed: Story = {
@@ -428,20 +396,24 @@ export const ActionFailed: Story = {
   },
 }
 
-/** Keyboard: from the page's top, Tab reaches the plan's action first and Cancel last. */
+/** Keyboard: from the settings list, Tab reaches the plan's action first and Cancel last. */
 export const KeyboardOrder: Story = {
   render: billing(ME_PLUS, { history: HISTORY_PLUS }),
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
     await appears(await canvas.findByRole('button', { name: 'Switch to yearly' }))
-    const order = [
-      ...(canvasElement.querySelector('main')?.querySelectorAll<HTMLElement>('button, a[href]') ??
-        []),
-    ]
-      .filter((el) => !el.closest('nav'))
-      .map((el) => el.textContent?.trim())
-    await expect(order).toEqual(['Switch to yearly', 'See Ultra', 'Cancel Plus'])
+    const sections = canvas.getByRole('navigation', { name: 'Settings sections' })
+    within(sections).getAllByRole('link').at(-1)?.focus()
+    for (const name of ['Switch to yearly', 'See Ultra', 'Cancel Plus']) {
+      await userEvent.tab()
+      await expect(canvas.getByRole('button', { name })).toHaveFocus()
+    }
+    // Nothing in the page comes after Cancel.
+    await userEvent.tab()
+    await expect(canvasElement.querySelector('main')).not.toContainElement(
+      document.activeElement as HTMLElement,
+    )
   },
 }
 
@@ -487,7 +459,6 @@ export const UsageFree: Story = {
     await expect(canvas.getByRole('button', { name: 'Refresh usage' })).toBeVisible()
   },
 }
-export const UsageFreeDaylight: Story = { render: usage(ME), globals: { appearance: 'light' } }
 /** Every Lite analysis of the month used: the bar is full and says so in words. */
 export const UsageLiteUsedUp: Story = {
   render: usage(ME_CAPPED),
@@ -513,7 +484,6 @@ export const UsagePlus: Story = {
     await expect(canvas.getByRole('link', { name: 'View billing' })).toBeVisible()
   },
 }
-export const UsagePlusDaylight: Story = { render: usage(ME_PLUS), globals: { appearance: 'light' } }
 /** Ultra: Full and Lite both say what's used with no limit, and neither has a bar. */
 const playUsageUltra: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
@@ -523,11 +493,6 @@ const playUsageUltra: Play = async ({ canvasElement }) => {
   await expect(canvas.getByText('Splitune Ultra, monthly')).toBeVisible()
 }
 export const UsageUltra: Story = { render: usage(ME_ULTRA), play: playUsageUltra }
-export const UsageUltraDaylight: Story = {
-  render: usage(ME_ULTRA),
-  globals: { appearance: 'light' },
-  play: playUsageUltra,
-}
 export const UsagePhone: Story = {
   render: usage(ME),
   globals: { viewport: { value: 'mobile2', isRotated: false } },

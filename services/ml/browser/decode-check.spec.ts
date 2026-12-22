@@ -18,7 +18,9 @@ type Expected = {
 const { DECODE_CHECK_DIR } = process.env
 const dir = DECODE_CHECK_DIR ?? mkdtempSync(join(tmpdir(), 'splitune-decode-'))
 if (!DECODE_CHECK_DIR) {
-  execFileSync('uv', ['run', 'python', 'scripts/decode_fixtures.py', dir], { stdio: 'inherit' })
+  execFileSync('uv', ['run', '--no-sync', 'python', 'scripts/decode_fixtures.py', dir], {
+    stdio: 'inherit',
+  })
 }
 const expected: Expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'))
 const ORIGIN = 'http://decode.test'

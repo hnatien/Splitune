@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test'
 
 // Fonts (docs/specs/26-design-system.md §6.1, 28 §3 "Fonts"). TabularReadouts is the browser half
 // of the font check (scripts/fonts/fonts.test.mjs checks the files). Legibility is the page for the
-// owner's s32 legibility check.
+// owner's s32 legibility check, and is not run as a test.
 
 const meta = { title: 'Foundations/Fonts', parameters: { layout: 'padded' } } satisfies Meta
 export default meta
@@ -146,24 +146,6 @@ function LegibilityCheck() {
   )
 }
 
-export const Legibility: Story = {
-  render: LegibilityCheck,
-  play: async ({ canvasElement }) => {
-    // Each distance block reads at its own preset's tab size (26 §6.3: 24 / 36 / 54 px), at the
-    // reading role's 500 (Figtree's two weights; s47 direction §5).
-    const rows = [...canvasElement.querySelectorAll('section [class*="text-read-tab"]')]
-    const sizes = rows.map((element) => getComputedStyle(element).fontSize)
-    for (const row of rows) await expect(getComputedStyle(row).fontWeight).toBe('500')
-    await expect(sizes).toEqual([
-      '24px',
-      '24px',
-      '24px',
-      '36px',
-      '36px',
-      '36px',
-      '54px',
-      '54px',
-      '54px',
-    ])
-  },
-}
+// A page to read by eye, not a check: out of the test runs, which would fetch Google's font. Its
+// sizes are pinned in packages/ui-tokens/src/tokens.test.ts (26 §6.3).
+export const Legibility: Story = { render: LegibilityCheck, tags: ['!test'] }

@@ -6,6 +6,7 @@ import {
   DAYLIGHT,
   DESKTOP,
   filledControls,
+  fits,
   LAPTOP,
   NARROW,
   noSidewaysScroll,
@@ -18,7 +19,8 @@ import { PLANS } from '../story-fixtures'
 import { AuthShell } from './auth-shell'
 import { AuthScreen } from './sign-in'
 
-// Auth screens (27 §3.4) in the auth shell: every state, in Dark and Light at 1440, 768 and 375.
+// Auth screens (27 §3.4) in the auth shell: every state in Dark, and the sign-in page as it stands
+// at 1440, 1024 and (in Light) 375, that it fits at 768 and 320.
 const meta = {
   title: 'Screens/Auth',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -175,7 +177,8 @@ const playScreen =
 
     // Under the door (claude.ai/login): the plans, whose every action leads back to the form,
     // then the questions an account raises, then the site's footer.
-    const plans = await canvas.findByRole('region', { name: 'Explore plans.' })
+    // The plans load after the card: slowly in the first story of a run on a busy machine.
+    const plans = await canvas.findByRole('region', { name: 'Explore plans.' }, { timeout: 5_000 })
     const cards = within(plans).getAllByRole('heading', { level: 3 })
     await expect(cards.map((card) => card.textContent)).toEqual(['Free', 'Plus', 'Ultra'])
     const actions = within(plans).getAllByRole('button', { name: 'Get started' })
@@ -188,40 +191,21 @@ const playScreen =
     await noSidewaysScroll(canvasElement)
   }
 
-const matrix = (mode: Mode) => {
-  const story = (globals: NonNullable<Story['globals']>): Story => ({
-    render: screen(mode),
-    globals,
-    play: playScreen(mode),
-  })
-  return {
-    desktop: story(DESKTOP),
-    desktopDaylight: story({ ...DESKTOP, ...DAYLIGHT }),
-    laptop: story(LAPTOP),
-    tablet: story(TABLET),
-    tabletDaylight: story({ ...TABLET, ...DAYLIGHT }),
-    phone: story(PHONE),
-    phoneDaylight: story({ ...PHONE, ...DAYLIGHT }),
-  }
+export const SignIn: Story = {
+  render: screen('sign-in'),
+  globals: DESKTOP,
+  play: playScreen('sign-in'),
 }
-
-const signIn = matrix('sign-in')
-export const SignIn: Story = signIn.desktop
-export const SignInDaylight: Story = signIn.desktopDaylight
-export const SignInLaptop: Story = signIn.laptop
-export const SignInTablet: Story = signIn.tablet
-export const SignInTabletDaylight: Story = signIn.tabletDaylight
-export const SignInPhone: Story = signIn.phone
-export const SignInPhoneDaylight: Story = signIn.phoneDaylight
+/** 1024 px, the narrowest width with the photograph beside the card. */
+export const SignInLaptop: Story = { ...SignIn, globals: LAPTOP }
+export const SignInTablet: Story = { ...SignIn, globals: TABLET, play: fits }
+export const SignInPhoneDaylight: Story = { ...SignIn, globals: { ...PHONE, ...DAYLIGHT } }
 
 /** At 320 px (WCAG 1.4.10) the card still fits the page. */
 export const SignInNarrow: Story = {
   render: screen('sign-in'),
   globals: NARROW,
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('heading', { level: 1 })
-    await noSidewaysScroll(canvasElement)
-  },
+  play: fits,
 }
 
 /**
@@ -253,11 +237,6 @@ export const SignInBackToForm: Story = {
   globals: { ...DESKTOP, ...STILL },
   play: playBackToForm,
 }
-export const SignUpBackToFormPhoneDaylight: Story = {
-  render: screen('sign-up'),
-  globals: { ...PHONE, ...DAYLIGHT, ...STILL },
-  play: playBackToForm,
-}
 
 /** Google, when configured, stands first in the card, an "or" between it and the fields. */
 const playGoogle: Play = async ({ canvasElement }) => {
@@ -281,16 +260,6 @@ export const SignInWithGoogle: Story = {
   globals: DESKTOP,
   play: playGoogle,
 }
-export const SignInWithGooglePhoneDaylight: Story = {
-  render: screen('sign-in', { google: true }),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playGoogle,
-}
-export const SignUpWithGoogleTablet: Story = {
-  render: screen('sign-up', { google: true }),
-  globals: TABLET,
-  play: playGoogle,
-}
 
 /** A Google sign-in that did not finish comes back here, and the card says so first. */
 const FAILED = "Google sign-in didn't finish. Try again, or use your username and password."
@@ -305,11 +274,6 @@ const playGoogleFailed: Play = async ({ canvasElement }) => {
 export const SignInGoogleFailed: Story = {
   render: screen('sign-in', { google: true, failure: FAILED }),
   globals: DESKTOP,
-  play: playGoogleFailed,
-}
-export const SignInGoogleFailedPhoneDaylight: Story = {
-  render: screen('sign-in', { google: true, failure: FAILED }),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playGoogleFailed,
 }
 
@@ -328,21 +292,6 @@ const playMissing: Play = async ({ canvasElement }) => {
 export const SignInMissing: Story = {
   render: screen('sign-in'),
   globals: DESKTOP,
-  play: playMissing,
-}
-export const SignInMissingDaylight: Story = {
-  render: screen('sign-in'),
-  globals: { ...TABLET, ...DAYLIGHT },
-  play: playMissing,
-}
-export const SignInMissingPhone: Story = {
-  render: screen('sign-in'),
-  globals: PHONE,
-  play: playMissing,
-}
-export const SignInMissingPhoneDaylight: Story = {
-  render: screen('sign-in'),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playMissing,
 }
 
@@ -380,11 +329,6 @@ const playShown: Play = async ({ canvasElement }) => {
 export const PasswordShown: Story = {
   render: screen('sign-up'),
   globals: DESKTOP,
-  play: playShown,
-}
-export const PasswordShownPhoneDaylight: Story = {
-  render: screen('sign-up'),
-  globals: { ...PHONE, ...DAYLIGHT },
   play: playShown,
 }
 
@@ -433,24 +377,6 @@ export const SignInWrong: Story = {
   beforeEach: wrong,
   play: playWrong,
 }
-export const SignInWrongDaylight: Story = {
-  render: screen('sign-in'),
-  globals: { ...TABLET, ...DAYLIGHT },
-  beforeEach: wrong,
-  play: playWrong,
-}
-export const SignInWrongPhone: Story = {
-  render: screen('sign-in'),
-  globals: PHONE,
-  beforeEach: wrong,
-  play: playWrong,
-}
-export const SignInWrongPhoneDaylight: Story = {
-  render: screen('sign-in'),
-  globals: { ...PHONE, ...DAYLIGHT },
-  beforeEach: wrong,
-  play: playWrong,
-}
 
 /** Too many tries, and a request that failed: said in the card, over the button. */
 const playFailure =
@@ -471,43 +397,26 @@ export const SignInRateLimited: Story = {
   beforeEach: answering({ status: 429 }),
   play: playFailure(/^Too many tries in a short time\. Try again in 60 s\.$/),
 }
-export const SignInRateLimitedPhoneDaylight: Story = {
-  render: screen('sign-in'),
-  globals: { ...PHONE, ...DAYLIGHT },
-  beforeEach: answering({ status: 429 }),
-  play: playFailure(/^Too many tries in a short time\. Try again in 60 s\.$/),
-}
 export const SignInFailed: Story = {
   render: screen('sign-in'),
-  globals: { ...DESKTOP, ...DAYLIGHT },
+  globals: DESKTOP,
   beforeEach: answering({ status: 500 }),
   play: playFailure(/^Something went wrong on this screen\.$/),
 }
 
-const signUp = matrix('sign-up')
-const playSignUp =
-  (play: Play): Play =>
-  async (context) => {
-    await play(context)
-    const canvas = within(context.canvasElement)
-    // What a username may be, and that a password cannot be reset, before either is typed.
-    await expect(canvas.getByText(/^3–30 letters, numbers/)).toBeVisible()
-    await expect(canvas.getByText(/there's no reset\.$/)).toBeVisible()
-    await expect(canvas.getByText(/No email needed\.$/)).toBeVisible()
-    // A screen reader hears each hint with its field.
-    await expect(canvas.getByLabelText('Username')).toHaveAccessibleDescription(/^3–30 letters/)
-    await expect(canvas.getByLabelText('Password')).toHaveAccessibleDescription(
-      /there's no reset\.$/,
-    )
-  }
-const withHints = (story: Story): Story => ({ ...story, play: playSignUp(story.play as Play) })
-export const SignUp: Story = withHints(signUp.desktop)
-export const SignUpDaylight: Story = withHints(signUp.desktopDaylight)
-export const SignUpLaptop: Story = withHints(signUp.laptop)
-export const SignUpTablet: Story = withHints(signUp.tablet)
-export const SignUpTabletDaylight: Story = withHints(signUp.tabletDaylight)
-export const SignUpPhone: Story = withHints(signUp.phone)
-export const SignUpPhoneDaylight: Story = withHints(signUp.phoneDaylight)
+const playSignUp: Play = async (context) => {
+  await playScreen('sign-up')(context)
+  const canvas = within(context.canvasElement)
+  // What a username may be, and that a password cannot be reset, before either is typed.
+  await expect(canvas.getByText(/^3–30 letters, numbers/)).toBeVisible()
+  await expect(canvas.getByText(/there's no reset\.$/)).toBeVisible()
+  await expect(canvas.getByText(/No email needed\.$/)).toBeVisible()
+  // A screen reader hears each hint with its field.
+  await expect(canvas.getByLabelText('Username')).toHaveAccessibleDescription(/^3–30 letters/)
+  await expect(canvas.getByLabelText('Password')).toHaveAccessibleDescription(/there's no reset\.$/)
+}
+export const SignUp: Story = { render: screen('sign-up'), globals: DESKTOP, play: playSignUp }
+export const SignUpPhone: Story = { ...SignUp, globals: PHONE }
 
 /** A username with a space and a short password, each with its own error; focus on the first. */
 const playInvalid: Play = async ({ canvasElement }) => {
@@ -525,14 +434,10 @@ const playInvalid: Play = async ({ canvasElement }) => {
   await waitFor(() => expect(canvas.getByLabelText('Username')).toHaveFocus())
   await noSidewaysScroll(canvasElement)
 }
+// On a phone: the longest errors in the narrowest card, and nothing runs off the page.
 export const SignUpInvalid: Story = {
   render: screen('sign-up'),
-  globals: DESKTOP,
-  play: playInvalid,
-}
-export const SignUpInvalidPhoneDaylight: Story = {
-  render: screen('sign-up'),
-  globals: { ...PHONE, ...DAYLIGHT },
+  globals: PHONE,
   play: playInvalid,
 }
 
@@ -550,12 +455,6 @@ const taken = answering({ status: 422, code: 'USERNAME_IS_ALREADY_TAKEN' })
 export const SignUpTaken: Story = {
   render: screen('sign-up'),
   globals: DESKTOP,
-  beforeEach: taken,
-  play: playTaken,
-}
-export const SignUpTakenPhoneDaylight: Story = {
-  render: screen('sign-up'),
-  globals: { ...PHONE, ...DAYLIGHT },
   beforeEach: taken,
   play: playTaken,
 }

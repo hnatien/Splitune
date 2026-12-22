@@ -15,7 +15,6 @@ import { SpeedControl } from './speed-control.tsx'
 import {
   BOTH_THEMES,
   BOTH_THEMES_MORE_CONTRAST,
-  DAYLIGHT,
   expectTargets,
   StateGrid,
   themeFrames,
@@ -161,22 +160,6 @@ export const KeysNamedNotPrinted: Story = {
   },
 }
 
-export const Hover: Story = {
-  render: Dock,
-  play: async ({ canvasElement }) => {
-    const next = within(canvasElement).getByRole('button', { name: 'Next bar' })
-    await userEvent.hover(next)
-    // Testing Library's hover is a synthetic event that never reaches CSS :hover, so the hover
-    // fill itself is checked in the screenshots; here hovering must not change the state.
-    await expect(next).toBeVisible()
-    await expect(next).not.toHaveAttribute('aria-pressed')
-    await expect(
-      contrastRatio(tokenColour('--foreground', next), tokenColour('--hover', next)),
-    ).toBeGreaterThanOrEqual(7)
-  },
-}
-export const HoverDaylight: Story = { ...Hover, globals: DAYLIGHT }
-
 export const Focus: Story = {
   render: Dock,
   play: async ({ canvasElement }) => {
@@ -188,8 +171,6 @@ export const Focus: Story = {
     await expect(style.outlineStyle).toBe('solid')
   },
 }
-export const FocusDaylight: Story = { ...Focus, globals: DAYLIGHT }
-
 /** On: the 1.5 px ink edge, ≥ 3:1 on the page, no fill, and the state in the accessible name. */
 export const On: Story = {
   render: () => (
@@ -313,8 +294,4 @@ export const AllStates: Story = { render: Dock, globals: BOTH_THEMES }
 export const AllStatesIncreasedContrast: Story = {
   render: Dock,
   globals: BOTH_THEMES_MORE_CONTRAST,
-}
-export const Stage: Story = {
-  render: Dock,
-  globals: { appearance: 'stage', density: 'practice', distance: 'stand' },
 }

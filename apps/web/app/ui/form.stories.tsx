@@ -193,7 +193,6 @@ export const InputFocus: Story = {
     )
   },
 }
-export const InputFocusDaylight: Story = { ...InputFocus, globals: DAYLIGHT }
 export const InputFocusIncreasedContrast: Story = {
   render: () => <Email />,
   globals: { contrast: 'more' },
@@ -480,4 +479,3 @@ export const AllStatesIncreasedContrast: Story = {
   render: Gallery,
   globals: BOTH_THEMES_MORE_CONTRAST,
 }
-export const Stage: Story = { render: Gallery, globals: { appearance: 'stage' } }

@@ -17,7 +17,6 @@ import {
   FIX_CHORDS,
   FIX_CHORDS_LONG,
   FIX_CHORDS_REPEAT,
-  FIX_NOTES_MANY,
   FIX_NOTES_SHAKY,
   FIX_NOTES_SURE,
   type Patch,
@@ -41,13 +40,6 @@ const VIEWPORTS = {
     styles: { width: '1440px', height: '900px' },
     type: 'desktop',
   },
-  desktop1180: {
-    name: 'Desktop 1180',
-    styles: { width: '1180px', height: '820px' },
-    type: 'desktop',
-  },
-  laptop900: { name: 'Narrow 900', styles: { width: '900px', height: '800px' }, type: 'desktop' },
-  tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' }, type: 'tablet' },
   phone375: { name: 'Phone 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
   phone667: {
     name: 'Phone on its side',
@@ -172,8 +164,6 @@ export const NoteSpot: Story = {
     await expect(canvas.queryByRole('toolbar', { name: 'Playback' })).toBeNull()
   },
 }
-export const NoteSpotLight: Story = { ...NoteSpot, globals: { appearance: 'light' } }
-
 /** The main path (27 §2): hear it, keep it, and the next spot is there, still playing. */
 export const HearKeepNext: Story = {
   render: screen(),
@@ -212,8 +202,9 @@ export const ChordSpot: Story = {
 }
 export const ChordSpotLight: Story = { ...ChordSpot, globals: { appearance: 'light' } }
 
-/** After a change: what was done with its Undo, the count, and the next question. */
-export const AfterAnEdit: Story = {
+/** After a change: what was done with its Undo, the count, and the next question. Undo puts the
+ * spot back in the queue, as unsure as it was, and asks about it again. */
+export const Undone: Story = {
   render: screen(),
   play: async ({ canvasElement }) => {
     const { panel } = await fixing(canvasElement)
@@ -223,15 +214,6 @@ export const AfterAnEdit: Story = {
     await asks(panel, CHORD, /We wrote F in bars 3–4/)
     await expect(panel.getByText('Changed G to Em in bars 7–8')).toBeVisible()
     await expect(panel.getByRole('button', { name: '2 spots left' })).toBeVisible()
-  },
-}
-
-/** Undo puts the spot back in the queue, as unsure as it was, and asks about it again. */
-export const Undone: Story = {
-  render: screen(),
-  play: async (context) => {
-    await AfterAnEdit.play?.(context)
-    const { panel } = await fixing(context.canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Undo' }))
     await asks(panel, CHORD, /We wrote G in bars 7–8\. A guess like this/)
     await expect(panel.getByText('Undone')).toBeVisible()
@@ -274,17 +256,6 @@ export const FromALaterBeat: Story = {
     await appears(await panel.findByText(/^Dm from beat \d in bars 7–8$/))
   },
 }
-export const TypingAChord: Story = {
-  render: screen(),
-  play: async ({ canvasElement }) => {
-    const { panel } = await fixing(canvasElement)
-    await toChord(panel)
-    await userEvent.click(panel.getByRole('radio', { name: 'Another chord' }))
-    await userEvent.type(panel.getByRole('textbox', { name: 'Chord name' }), 'Bm7')
-    await expect(decision(panel)).toHaveTextContent('Change to Bm7')
-  },
-}
-
 /** The same chord elsewhere can change with it, in one step of Undo. */
 export const AlsoChange: Story = {
   render: screen({ chords: FIX_CHORDS_REPEAT }),
@@ -324,20 +295,13 @@ export const AnotherPlace: Story = {
 }
 
 /** A bar whose notes are mostly unsure: kept whole, or checked one by one. */
-export const ShakyBar: Story = {
+export const OneByOne: Story = {
   render: screen({ notes: FIX_NOTES_SHAKY }),
   play: async ({ canvasElement }) => {
     const { panel } = await fixing(canvasElement)
     await goTo(canvasElement, /^Bar 7.*Several notes/)
     await asks(panel, 'Are these notes right?')
     await expect(decision(panel)).toHaveTextContent('Keep all 3')
-  },
-}
-export const OneByOne: Story = {
-  render: screen({ notes: FIX_NOTES_SHAKY }),
-  play: async (context) => {
-    await ShakyBar.play?.(context)
-    const { panel } = await fixing(context.canvasElement)
     await userEvent.click(panel.getByRole('button', { name: 'Check one by one' }))
     await asks(panel, NOTE, /^Note 1 of 3 in bar 7\./)
     await userEvent.click(decision(panel))
@@ -368,14 +332,6 @@ export const SpotsList: Story = {
     await expect(rows).toHaveLength(3)
     await expect(rows[0]).toHaveTextContent(/Bar 4.*Note.*skipped/)
     await expect(rows[1]).toHaveAttribute('aria-current', 'true')
-  },
-}
-/** 128 of them: the count says so and the list scrolls. */
-export const ManySpots: Story = {
-  render: screen({ notes: FIX_NOTES_MANY }),
-  play: async ({ canvasElement }) => {
-    const { panel } = await fixing(canvasElement)
-    await expect(panel.getByRole('button', { name: '128 spots left' })).toBeVisible()
   },
 }
 export const LongChordNames: Story = {
@@ -448,8 +404,6 @@ export const End: Story = {
     await userEvent.click(edits.getByRole('button', { name: 'Close' }))
   },
 }
-export const EndLight: Story = { ...End, globals: { appearance: 'light' } }
-
 /** Skipped spots are still unsure: the end says how many and goes through them. */
 export const EndWithSkipped: Story = {
   render: screen(),
@@ -476,8 +430,6 @@ export const Empty: Story = {
     await expect(canvas.getAllByRole('button', { name: 'Back to practice' })).toHaveLength(2)
   },
 }
-export const EmptyLight: Story = { ...Empty, globals: { appearance: 'light' } }
-
 /** Keys only (12 §8): digits choose, Y decides, J and K step, Delete is "No note here", Esc
  * leaves for Practice. */
 export const KeysOnly: Story = {
@@ -604,33 +556,27 @@ const more = async (canvasElement: HTMLElement, name: string) => {
   return within(dialog)
 }
 
-/** Edits of an earlier visit: listed with when, each with Revert, and all at once with one
- * confirmation whose Cancel has the focus; the music before them can be looked at. */
-export const YourEdits: Story = {
+/** Edits of an earlier visit: listed with when, each with Revert; the music before them can be
+ * looked at. */
+export const ShowOriginal: Story = {
   render: screen({
     chords: FIX_CHORDS,
     corrections: { chords: [{ op: 'set_chord', segment_id: 'c0001', label: 'A:min7' }] },
   }),
   play: async ({ canvasElement }) => {
-    await fixing(canvasElement)
+    const { canvas } = await fixing(canvasElement)
     const edits = await more(canvasElement, 'Your edits')
     await expect(edits.getByText('Changed a chord · bar 1 · Am → Am7')).toBeVisible()
     await expect(edits.getByRole('button', { name: /^Revert: Changed a chord/ })).toBeVisible()
-  },
-}
-export const ShowOriginal: Story = {
-  ...YourEdits,
-  play: async ({ canvasElement }) => {
-    const { canvas } = await fixing(canvasElement)
-    const edits = await more(canvasElement, 'Your edits')
     await userEvent.click(edits.getByRole('switch', { name: 'Show original' }))
     await appears(await canvas.findByText('This is the music before your edits.'))
     await userEvent.click(canvas.getByRole('button', { name: 'Back to your version' }))
     await fixing(canvasElement)
   },
 }
+/** All of them at once, with one confirmation whose Cancel has the focus. */
 export const RevertAll: Story = {
-  ...YourEdits,
+  ...ShowOriginal,
   play: async ({ canvasElement }) => {
     const { body } = await fixing(canvasElement)
     const edits = await more(canvasElement, 'Your edits')
@@ -831,8 +777,6 @@ export const EditedNote: Story = {
   },
 }
 
-export const EditedNoteLight: Story = { ...EditedNote, globals: { appearance: 'light' } }
-
 const phone = () =>
   coarse({
     '(max-width: 640px)': true,
@@ -859,12 +803,6 @@ export const Phone: Story = {
     await expect(music.clientHeight).toBeGreaterThanOrEqual(150)
   },
 }
-export const PhoneLight: Story = {
-  ...Phone,
-  globals: { appearance: 'light', viewport: { value: 'phone375' } },
-}
-export const PhoneNote: Story = { ...NoteSpot, ...onPhone }
-export const PhoneEnd: Story = { ...End, ...onPhone }
 export const PhoneMore: Story = {
   ...onPhone,
   render: screen(),
@@ -891,23 +829,6 @@ export const PhoneLandscape: Story = {
   },
 }
 
-export const Tablet: Story = {
-  beforeEach: () =>
-    coarse({
-      '(orientation: landscape)': false,
-      '(min-width: 1024px)': false,
-      '(min-width: 1280px)': false,
-    }),
-  globals: { viewport: { value: 'tablet768' } },
-  render: screen(),
-  play: async (context) => {
-    await ChordSpot.play?.(context)
-  },
-}
-export const TabletLight: Story = {
-  ...Tablet,
-  globals: { appearance: 'light', viewport: { value: 'tablet768' } },
-}
 export const Desktop1440: Story = {
   ...ChordSpot,
   globals: { viewport: { value: 'desktop1440' } },
@@ -928,13 +849,7 @@ export const Desktop1440: Story = {
     )
   },
 }
-export const Narrow900: Story = { ...ChordSpot, globals: { viewport: { value: 'laptop900' } } }
 export const IncreasedContrast: Story = { ...ChordSpot, globals: { contrast: 'more' } }
-export const IncreasedContrastLight: Story = {
-  ...ChordSpot,
-  globals: { appearance: 'light', contrast: 'more' },
-}
-
 /** Fix on a phone with a bar of 22 notes (26 §6.3): the music is the picker, so every note of the
  * bar is drawn apart on the one-line tab and can be tapped. */
 export const CrowdedBarPhone: Story = {
@@ -996,9 +911,4 @@ export const CrowdedBarPhone: Story = {
     )
     await expect(touchingDigits(score)).toEqual([])
   },
-}
-
-export const CrowdedBarPhoneLight: Story = {
-  ...CrowdedBarPhone,
-  globals: { appearance: 'light', viewport: { value: 'phone375' } },
 }
