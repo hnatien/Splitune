@@ -252,7 +252,7 @@ export default function AddSongDialog({
             className="min-h-0 flex-1 gap-0"
           >
             <div ref={head} className="shrink-0 px-4 pt-4 pb-4 sm:px-6 sm:pt-5">
-              <TabsList look="pill">
+              <TabsList look="segmented">
                 {tabs.map(({ value, label, Icon }) => (
                   <TabsTrigger key={value} value={value}>
                     <Icon aria-hidden />

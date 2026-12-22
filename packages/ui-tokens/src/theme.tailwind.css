@@ -368,6 +368,9 @@
   --color-key-right-fg: var(--key-right-fg);
   --color-tile-foreground: var(--tile-foreground);
   --color-scrim: var(--scrim);
+  --color-segment-track: var(--segment-track);
+  --color-segment: var(--segment);
+  --color-segment-edge: var(--segment-edge);
   --color-hud-bg: var(--hud-bg);
   --color-hud-fg: var(--hud-fg);
   --color-stage: var(--stage);

@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { meQuery } from '@/lib/session'
 import { sameColour, tokenColour } from '@/ui/fixtures'
+import { expectSegment, isSegmentClear } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import {
   arrive,
@@ -101,8 +102,8 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   const plus = within(canvas.getByRole('region', { name: 'Plus' }))
   const ultra = within(canvas.getByRole('region', { name: 'Ultra' }))
   // Monthly or yearly for both paid plans, monthly chosen (23 §5); the prices follow the choice,
-  // rising in when it changes. The chosen one carries the ink edge and ink words; neither is
-  // filled, so the fill is left to the cards' actions.
+  // rising in when it changes. The chosen one is the filled segment with ink words, never
+  // the primary fill, which is left to the cards' actions.
   const period = within(canvas.getByRole('group', { name: 'Billing' }))
   const monthly = period.getByRole('radio', { name: 'Monthly' })
   const yearly = period.getByRole('radio', { name: 'Yearly' })
@@ -120,7 +121,8 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   const half = (radio: HTMLElement) => getComputedStyle(radio.closest('label') as HTMLElement)
   const ink = tokenColour('--foreground', yearly)
   await waitFor(() => expect(sameColour(half(yearly).color, ink)).toBe(true))
-  await expect(half(yearly).boxShadow).not.toBe(half(monthly).boxShadow)
+  await waitFor(() => expectSegment(yearly.closest('label') as HTMLElement))
+  await expect(isSegmentClear(monthly.closest('label') as HTMLElement)).toBe(true)
   await expect(sameColour(half(monthly).color, ink)).toBe(false)
   for (const radio of [monthly, yearly]) {
     await expect(sameColour(half(radio).backgroundColor, tokenColour('--primary', radio))).toBe(

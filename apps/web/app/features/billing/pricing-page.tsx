@@ -10,6 +10,7 @@ import type { MeData } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/ui/button'
 import { ChordChip } from '@/ui/chord-chip'
+import { SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 import { Status } from '@/ui/status'
 import { InlineError } from '@/ui/status-message'
 import {
@@ -272,9 +273,7 @@ export function PricingUnavailable({
 }
 
 /**
- * Monthly or yearly, as one choice of two (radio buttons) in the system's way (26 §12.1): pills
- * side by side with no track, the chosen one carrying the 1.5 px ink edge and ink words. The fill
- * is left to the cards' actions.
+ * Monthly or yearly, as one choice of two (radio buttons) on the segmented bar (26 §12.1).
  */
 function IntervalSwitch({
   value,
@@ -287,12 +286,15 @@ function IntervalSwitch({
 }) {
   const name = useId()
   return (
-    <fieldset className={cn('flex w-fit gap-1', className)}>
+    <fieldset className={cn('flex w-fit [--box:var(--control-size)]', SEGMENT_TRACK, className)}>
       <legend className="sr-only">{m['plan.interval']()}</legend>
       {(['month', 'year'] as const).map((interval) => (
         <label
           key={interval}
-          className="relative inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-label text-muted-foreground inset-ring inset-ring-transparent transition-colors duration-(--duration-fast) ease-standard hover:text-foreground has-checked:text-foreground has-checked:inset-ring-[1.5px] has-checked:inset-ring-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+          className={cn(
+            SEGMENT_BOX,
+            'inline-flex cursor-pointer items-center px-4 text-label text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground has-checked:text-foreground has-checked:before:bg-segment has-checked:before:inset-ring-[1.5px] has-checked:before:inset-ring-segment-edge has-focus-visible:before:outline-(length:--focus-width) has-focus-visible:before:outline-ring has-focus-visible:before:outline-solid',
+          )}
         >
           <input
             type="radio"

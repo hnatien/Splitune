@@ -1,8 +1,9 @@
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 
-type TabsLook = 'line' | 'pill'
+type TabsLook = 'line' | 'segmented'
 
 const TabsLookContext = React.createContext<TabsLook>('line')
 
@@ -19,13 +20,13 @@ function Tabs({ className, orientation = 'horizontal', ...props }: TabsPrimitive
 }
 
 /**
- * `.tabs` (doc 26 §12.1), two looks with one rule: the selected tab is marked by the ink.
+ * `.tabs` (doc 26 §12.1), two looks.
  *
  * `line` (sections of a page or of the panel): a --border rule under tabs whose boxes are the
  * target; the selected tab is --foreground with a 2 px ink underline, the others muted.
  *
- * `pill` (views of one thing: Tab · Chords, File · Link · Record): compact rounded tabs that sit
- * side by side and never span the width; the selected tab carries the 1.5 px ink edge.
+ * `segmented` (views of one thing: File · Link · Record): the segmented bar, compact, never
+ * spanning the width; the selected tab is the filled segment.
  */
 function TabsList({
   className,
@@ -38,8 +39,11 @@ function TabsList({
       data-slot="tabs-list"
       data-look={look}
       className={cn(
-        look === 'pill'
-          ? 'group/tabs-list flex w-fit items-center gap-0.5 text-muted-foreground'
+        look === 'segmented'
+          ? cn(
+              'group/tabs-list flex w-fit items-center text-muted-foreground [--box:var(--control-size)]',
+              SEGMENT_TRACK,
+            )
           : 'group/tabs-list relative flex items-stretch gap-1 border-b border-border text-muted-foreground group-data-vertical/tabs:flex-col group-data-vertical/tabs:border-b-0 group-data-vertical/tabs:border-l',
         className,
       )}
@@ -52,7 +56,10 @@ function TabsList({
 
 const TRIGGER = {
   line: '-mb-px min-h-control min-w-control border-b-2 border-transparent px-3 text-label group-data-vertical/tabs:-ml-px group-data-vertical/tabs:mb-0 group-data-vertical/tabs:justify-start group-data-vertical/tabs:border-b-0 group-data-vertical/tabs:border-l-2 data-active:border-selected',
-  pill: 'min-h-(--box) rounded-full border-(length:--pad) border-transparent bg-clip-padding px-3.5 text-label inset-ring inset-ring-transparent [--box:var(--control-size)] [--face:2.25rem] [--pad:calc((var(--box)-var(--face))/2)] not-data-active:hover:bg-hover focus-visible:outline-offset-[calc(2px-var(--pad))] data-active:inset-ring-[1.5px] data-active:inset-ring-selected',
+  segmented: cn(
+    SEGMENT_BOX,
+    'px-3 text-label data-active:before:bg-segment data-active:before:inset-ring-[1.5px] data-active:before:inset-ring-segment-edge',
+  ),
 } as const
 
 function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {

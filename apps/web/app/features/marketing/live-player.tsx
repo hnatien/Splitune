@@ -85,7 +85,7 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
   return (
     <fieldset className="flex min-w-0 flex-col justify-center border-border p-2 max-lg:border-b lg:border-r lg:p-3">
       <legend className="sr-only">{m['home.parts_choose']()}</legend>
-      <div className="flex gap-1 lg:flex-col lg:gap-2">
+      <div className="flex max-lg:rounded-field max-lg:bg-segment-track max-lg:p-0.5 lg:flex-col lg:gap-2">
         {LANES.map(({ id, name, shape, rule, fill }) => {
           const chosen = id === part
           const note = chosen ? m['mixer.your_part']() : undefined
@@ -107,7 +107,7 @@ function Band({ part, onChange }: { part: LivePartName; onChange: (part: LivePar
               key={id}
               className={cn(
                 LANE,
-                'cursor-pointer inset-ring inset-ring-transparent transition-[background-color,box-shadow] duration-(--duration-fast) ease-standard hover:bg-hover has-checked:inset-ring-[1.5px] has-checked:inset-ring-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring max-lg:min-h-target-min max-lg:flex-1 max-lg:justify-items-center max-lg:rounded-full max-lg:px-3',
+                'cursor-pointer inset-ring inset-ring-transparent transition-[background-color,box-shadow] duration-(--duration-fast) ease-standard has-checked:inset-ring-[1.5px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring max-lg:min-h-target-min max-lg:flex-1 max-lg:justify-items-center max-lg:rounded-media max-lg:px-3 max-lg:has-checked:bg-segment max-lg:has-checked:inset-ring-segment-edge lg:hover:bg-hover lg:has-checked:inset-ring-selected',
               )}
             >
               <input

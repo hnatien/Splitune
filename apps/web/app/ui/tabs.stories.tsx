@@ -5,18 +5,18 @@ import {
   BOTH_THEMES_MORE_CONTRAST,
   contrast,
   DAYLIGHT,
-  edgeOf,
   expectFocusRing,
-  expectInkEdge,
+  expectSegment,
+  expectSegmentFocus,
   expectTargets,
   isClear,
+  isSegmentClear,
   surfaceOf,
   themeFrames,
 } from './story-kit.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.tsx'
 
-// Doc 26 §12.1 `.tabs`, s47 direction §4: one rule, two looks; the ink marks the selected tab.
-// Never a grey capsule or track.
+// Doc 26 §12.1 `.tabs`, two looks: a line of tabs marked by the ink, and the segmented bar.
 const meta = { title: 'Base/Tabs', component: Tabs } satisfies Meta<typeof Tabs>
 export default meta
 type Story = StoryObj<typeof meta>
@@ -37,11 +37,10 @@ const SourceTabs = ({ value = 'file' }: { value?: string }) => (
   </Tabs>
 )
 
-// The pill look (Add song's source switch, Tab · Chords): compact rounded tabs side by side that
-// never span the width, the selected one with the ink edge.
-const PillTabs = ({ value = 'file' }: { value?: string }) => (
+// The segmented look (Add song's source switch): compact, never spanning the width.
+const SegmentedTabs = ({ value = 'file' }: { value?: string }) => (
   <Tabs defaultValue={value} className="max-w-md">
-    <TabsList look="pill" aria-label="Add a song">
+    <TabsList look="segmented" aria-label="Add a song">
       <TabsTrigger value="file">File</TabsTrigger>
       <TabsTrigger value="link">Link</TabsTrigger>
       <TabsTrigger value="record">Record</TabsTrigger>
@@ -160,8 +159,8 @@ export const PracticeInspector: Story = {
   },
 }
 
-export const Pill: Story = {
-  render: () => <PillTabs />,
+export const Segmented: Story = {
+  render: () => <SegmentedTabs />,
   globals: BOTH_THEMES,
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement)) {
@@ -173,37 +172,32 @@ export const Pill: Story = {
       await expect(list.getBoundingClientRect().width).toBeLessThan(
         (list.parentElement as HTMLElement).getBoundingClientRect().width,
       )
-      // No track and no capsule: the selected tab is the ink edge on the page's own surface.
-      await expect(isClear(getComputedStyle(list).backgroundColor)).toBe(true)
       const file = canvas.getByRole('tab', { name: 'File' })
       const record = canvas.getByRole('tab', { name: 'Record' })
-      await expectInkEdge(file)
-      await expect(edgeOf(record)).toBeUndefined()
-      await expect(getComputedStyle(file).backgroundColor).toBe(
-        getComputedStyle(record).backgroundColor,
-      )
+      await expectSegment(file)
+      await expect(isSegmentClear(record)).toBe(true)
       await userEvent.click(record)
       await expect(record).toHaveAttribute('aria-selected', 'true')
-      await waitFor(() => expect(edgeOf(record)?.width).toBe(1.5))
+      await waitFor(() => expectSegment(record))
       await expect(canvas.getByText('Record yourself playing.')).toBeVisible()
     }
   },
 }
-export const PillSelected: Story = {
-  render: () => <PillTabs value="link" />,
+export const SegmentedSelected: Story = {
+  render: () => <SegmentedTabs value="link" />,
   globals: BOTH_THEMES_MORE_CONTRAST,
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement))
-      await expectInkEdge(within(frame).getByRole('tab', { name: 'Link' }))
+      await expectSegment(within(frame).getByRole('tab', { name: 'Link' }), true)
   },
 }
-export const PillFocus: Story = {
-  render: () => <PillTabs />,
+export const SegmentedFocus: Story = {
+  render: () => <SegmentedTabs />,
   play: async ({ canvasElement }) => {
     await userEvent.tab()
     const file = within(canvasElement).getByRole('tab', { name: 'File' })
     await expect(file).toHaveFocus()
-    await expectFocusRing(file)
+    await expectSegmentFocus(file)
   },
 }
 
@@ -230,7 +224,7 @@ export const LongLabels: Story = {
 const Gallery = () => (
   <div className="flex flex-col gap-8">
     <SourceTabs />
-    <PillTabs />
+    <SegmentedTabs />
     <InspectorTabs />
   </div>
 )

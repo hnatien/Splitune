@@ -186,6 +186,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
     choices.length === 0 ? null : (
       <ToggleGroup
         aria-label={m['library.filter_instrument']()}
+        size="sm"
         className="flex-wrap"
         value={[search.instrument ?? ALL]}
         onValueChange={(value) => {
@@ -194,7 +195,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
         }}
       >
         {[ALL, ...choices].map((value) => (
-          <ToggleGroupItem key={value} value={value} size="sm">
+          <ToggleGroupItem key={value} value={value}>
             {value === ALL ? m['library.filter_all']() : instrumentLabel(value as InstrumentName)}
           </ToggleGroupItem>
         ))}

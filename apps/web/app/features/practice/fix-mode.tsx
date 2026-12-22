@@ -312,6 +312,7 @@ export function FixListenChoice({ className }: { className?: string }) {
       <span className="shrink-0 text-label-sm text-muted-foreground">{m['fix.listen']()}</span>
       <ToggleGroup
         aria-label={m['fix.listen']()}
+        size="practice"
         value={[choices.includes(listen) ? listen : 'original']}
         onValueChange={(next) => {
           const picked = next[0] as FixListen | undefined
@@ -319,7 +320,7 @@ export function FixListenChoice({ className }: { className?: string }) {
         }}
       >
         {choices.map((choice) => (
-          <ToggleGroupItem key={choice} value={choice} className="min-h-target-practice">
+          <ToggleGroupItem key={choice} value={choice}>
             {LISTEN_LABEL[choice]()}
           </ToggleGroupItem>
         ))}

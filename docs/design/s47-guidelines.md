@@ -38,8 +38,8 @@ The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`;
 - [ ] Shadows (floating layers only) have ≥ 2 layers, are black-only and translucent. A shadow is never a boundary under increased contrast or forced colours.
 
 ## Pills and selection states
-- [ ] A selected chip or toggle is an ink edge, an ink line, a check or an inversion (`26` §4.5), plus `aria-pressed`/`aria-selected`.
-- [ ] Every selected or current state has a non-colour cue reaching ≥ 3:1 against what is next to it: ink edge, 2 px ink line, check, inversion or knob position.
+- [ ] A selected chip or toggle is an ink edge, an ink line, a check or an inversion, and only a segmented bar's is a grey fill (`26` §4.5), plus `aria-pressed`/`aria-selected`.
+- [ ] Every selected or current state has a non-colour cue reaching ≥ 3:1 against what is next to it: ink edge, 2 px ink line, check, inversion or knob position. A segmented bar shows its edge under increased contrast (`26` §4.5).
 - [ ] Hover steps one grey up (Radix 3→4, Geist Color 1→2). Hover is supplementary and must not reduce any other indicator's contrast.
 - [ ] Hover, active and focus are more contrasted than rest.
 - [ ] Disabled uses no fill, a dashed ≥ 3:1 `--edge` ring and "Unavailable" in the name, never opacity. A tooltip or a line says why.

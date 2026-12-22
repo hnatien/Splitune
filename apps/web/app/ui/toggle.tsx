@@ -10,8 +10,6 @@ const toggleVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          'text-muted-foreground inset-ring-transparent data-pressed:inset-ring-[1.5px] data-pressed:inset-ring-selected',
         outline:
           'text-muted-foreground inset-ring-border-strong data-pressed:inset-ring-[1.5px] data-pressed:inset-ring-selected',
         invert:

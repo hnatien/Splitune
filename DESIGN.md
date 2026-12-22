@@ -320,16 +320,16 @@ components:
     textColor: "{colors.light-ink}"
     rounded: "{rounded.dialog}"
   stage-tabs:
-    backgroundColor: "{colors.dark-panel}"
+    backgroundColor: "{colors.dark-hover}"
     textColor: "{colors.dark-secondary-text}"
     typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: "4px"
-    height: "48px"
+    rounded: "{rounded.field}"
+    padding: "2px"
+    height: "32px"
   stage-tab-marker:
-    backgroundColor: "{colors.dark-page}"
+    backgroundColor: "{colors.dark-hairline-strong}"
     textColor: "{colors.dark-ink}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.media}"
   example-tag:
     backgroundColor: "{colors.light-page}"
     textColor: "{colors.light-secondary-text}"
@@ -344,9 +344,8 @@ components:
 
 # Design System: Splitune
 
-<!-- impeccable:design-map -->
 Name: Splitune
-Colors: primary: dark-ink oklch(0.955 0 0); secondary: unsure-dark oklch(0.72 0.137 255); tertiary: stem-guitar-dark oklch(0.605 0.103 193); neutral: dark-page oklch(0.168 0 0) (+53 more in the sidecar)
+Colors: primary: dark-ink oklch(0.955 0 0); secondary: unsure-dark oklch(0.72 0.137 255); tertiary: stem-guitar-dark oklch(0.605 0.103 193); neutral: dark-page oklch(0.168 0 0) (+53 more in the frontmatter)
 Fonts: Figtree (show, chapter, scene, deck, statement, intro, hero, display, readout, heading, title, lead, field, body, label, body-sm, label-sm, caption, read-chord-current); JetBrains Mono (kbd, read-tab, read-readout)
 Type sizes: show clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem), chapter clamp(2rem, 1.4rem + 2.6vw, 3.25rem), scene clamp(1.5rem, 1.3rem + 0.9vw, 2rem), deck clamp(1.125rem, 1.03rem + 0.4vw, 1.375rem) (+18 more in the frontmatter)
 Spacing: unit 4px, gutter-phone 16px, gutter-tablet 24px, gutter-desktop 32px, target-min 24px, target 44px, target-practice 48px, target-play 64px, target-stand 88px, panel 340px, site 1440px (+8 more in the frontmatter)
@@ -360,12 +359,12 @@ Elevation:
 - (+1 more)
 Don't:
 - Don't introduce a brand hue or any amber, orange or yellow accent; the interface is the twelve greys and the ink.
-- Don't show a selected or "on" state with a grey fill; selection is ink.
+- Don't show a selected or "on" state with a grey fill, except the segmented bar's chosen segment; selection is ink.
 - Don't use a plate as a band's ground, a button, a state or a text colour, or animate a colour; a plate changes by opacity.
 - Don't use a weight other than 400 or 500 outside `text-statement` on onboarding, or reach for `text-headline` or `text-tile`.
 - Don't put an eyebrow, kicker or uppercase tracked label above a heading.
 - Don't put a rule under an app top bar, box a group of settings in a card per setting, or lay a list out as a card grid.
-- Don't round a control less than a pill, or give anything else a radius other than the one named for what it rounds.
+- Don't round a control less than a pill (the segmented bar is the exception: track 10 px, segment 6 px), or give anything else a radius other than the one named for what it rounds.
 - Don't lift resting surfaces, bands, cards or cells with shadows; only floating layers and the sheets on a plate are lifted.
 - Don't fade a disabled control with opacity; use dimmed text and a dashed control edge.
 - Don't badge, highlight or lift one plan card over the others, pre-select the yearly period or show a discount badge.
@@ -377,4 +376,4 @@ Map: packages/ui-tokens/src/theme.tailwind.css
 Map: apps/web/app/features/marketing/page-kit.tsx
 Map: apps/web/app/ui
 Map: apps/web/app/features/practice (practice-page.tsx, transport.tsx, inspector.tsx, fix-mode.tsx, fix-cards.tsx)
-Full: .impeccable/design-full.md (read a section when you need its detail)
+Full: docs/design/design-full.md (read a section when you need its detail)

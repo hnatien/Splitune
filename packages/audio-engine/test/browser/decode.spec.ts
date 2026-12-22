@@ -117,7 +117,16 @@ for (const file of files) {
       })
       test.skip('skipped' in result, 'skipped' in result ? result.skipped : '')
       if ('skipped' in result) return
-      expect(result).toMatchObject({ frames: SECONDS * 48000, path, chunks: 2, atBoundaries: 0 })
+      expect(result).toMatchObject({
+        frames: SECONDS * 48000,
+        path,
+        chunks: 2,
+        atBoundaries: 0,
+        levels: true,
+      })
+      if (path === 'webcodecs' && file !== 'opus.webm') {
+        expect(result.answered, 'a chunk goes before the waveform').toEqual(['chunk', 'levels'])
+      }
       if (file === 'ffmpeg.m4a' && path === 'webcodecs') {
         // FFmpeg's AAC encoder uses perceptual noise substitution, whose decoded noise depends on
         // where decoding started: a few frames of noise differ (here near the end), never the

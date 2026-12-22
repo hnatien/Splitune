@@ -6,7 +6,7 @@ import type { z } from 'zod'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { meQuery } from '@/lib/session'
 import { DEFAULT_DISPLAY } from '@/ui/display'
-import { appears } from '@/ui/story-kit'
+import { appears, expectSegment } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
 import { workerStatusQuery } from '../library/queries'
@@ -61,7 +61,7 @@ export const Display: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     // Theme is one row: a monitor, a sun and a moon, named for assistive tech, the chosen
-    // one with the ink edge (26 §12.1) and its hint under the label.
+    // one the filled segment (26 §12.1) and its hint under the label.
     const appearance = await canvas.findByRole('group', { name: 'Theme' })
     const choices = within(appearance).getAllByRole('button')
     await expect(choices.map((choice) => choice.getAttribute('aria-label'))).toEqual([
@@ -71,7 +71,7 @@ export const Display: Story = {
     ])
     const dark = within(appearance).getByRole('button', { name: 'Dark' })
     await expect(dark).toHaveAttribute('aria-pressed', 'true')
-    await expect(getComputedStyle(dark).boxShadow).toContain('1.5px')
+    await expectSegment(dark)
     await expect(canvas.getByText('Easy on the eyes in dim rooms.')).toBeVisible()
     await userEvent.click(within(appearance).getByRole('button', { name: 'Light' }))
     await waitFor(() => expect(useDisplay.getState().appearance).toBe('light'))
