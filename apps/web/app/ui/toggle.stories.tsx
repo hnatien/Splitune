@@ -10,9 +10,12 @@ import {
   edgeOf,
   expectFocusRing,
   expectInkEdge,
+  expectSegment,
+  expectSegmentFocus,
   expectTargets,
   expectUnavailable,
   isClear,
+  isSegmentClear,
   StateGrid,
   surfaceOf,
   themeFrames,
@@ -20,7 +23,7 @@ import {
 import { Toggle } from './toggle.tsx'
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx'
 
-// Doc 26 §12.1 `.chip` (Toggle) and ToggleGroup, s47 direction §3–§4: "on" is never a grey fill;
+// Doc 26 §12.1 `.chip` (Toggle) : "on" is never a grey fill. ToggleGroup is the segmented bar, whose chosen segment is one;
 // `invert` is for the one- and two-letter toggles (M, S).
 const meta = { title: 'Base/Toggle', component: Toggle } satisfies Meta<typeof Toggle>
 export default meta
@@ -218,14 +221,12 @@ function IconGroup() {
   )
 }
 
-/** The chosen item has the ink edge; the others have none; nothing sits behind the group. */
+/** The chosen item is the filled segment on the group's track; the others show the track. */
 const expectChosen = async (group: HTMLElement, chosen: HTMLElement) => {
-  await expect(isClear(getComputedStyle(group).backgroundColor)).toBe(true)
   for (const item of within(group).getAllByRole('button')) {
-    if (item === chosen) await expectInkEdge(item)
-    // The edge of the one that was chosen fades out, so it is gone a moment after the click.
-    else await waitFor(() => expect(edgeOf(item)).toBeUndefined())
-    await expect(isClear(getComputedStyle(item).backgroundColor)).toBe(true)
+    // The fill fades between the two, so it settles a moment after the click.
+    if (item === chosen) await waitFor(() => expectSegment(item))
+    else await waitFor(() => expect(isSegmentClear(item)).toBe(true))
   }
 }
 
@@ -238,10 +239,19 @@ export const Group: Story = {
       const tab = within(frame).getByRole('button', { name: 'Tab' })
       await expect(tab).toHaveAttribute('aria-pressed', 'true')
       await expectChosen(group, tab)
-      // Items are the target (44), their faces 40.
+      // Items are the target (44); the bar is drawn smaller inside them.
       await expectTargets(within(frame).getAllByRole('button'), 44)
-      await expect(tab.clientHeight).toBe(40)
     }
+  },
+}
+
+/** Increased contrast draws the ink edge on the segment, since a grey fill is under 3:1. */
+export const GroupIncreasedContrast: Story = {
+  render: () => <ViewGroup />,
+  globals: BOTH_THEMES_MORE_CONTRAST,
+  play: async ({ canvasElement }) => {
+    for (const frame of themeFrames(canvasElement))
+      await expectSegment(within(frame).getByRole('button', { name: 'Tab' }), true)
   },
 }
 
@@ -252,14 +262,12 @@ export const GroupPressed: Story = {
     const chords = canvas.getByRole('button', { name: 'Chords' })
     await userEvent.click(chords)
     await expect(chords).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(edgeOf(chords)?.width).toBe(1.5))
-    // The edge leaving Tab fades out over the same transition.
-    await waitFor(() => expectChosen(canvas.getByRole('group'), chords))
+    await expectChosen(canvas.getByRole('group'), chords)
   },
 }
 
-/** With `indicator` (the practice screen's view switch) the ink edge is one mark that slides to
- * the new choice: it lies on the chosen item's face, the items carry no edge of their own, and
+/** With `indicator` (the practice screen's view switch) the segment is one mark that slides to
+ * the new choice: it lies on the chosen item's face, the items carry no fill of their own, and
  * after a press it comes to rest on the item that was pressed. */
 export const GroupIndicator: Story = {
   render: () => <ViewGroup indicator />,
@@ -268,11 +276,10 @@ export const GroupIndicator: Story = {
     const liesOn = (mark: HTMLElement, item: HTMLElement) => {
       const a = mark.getBoundingClientRect()
       const b = item.getBoundingClientRect()
-      const pad = Number.parseFloat(getComputedStyle(item).borderLeftWidth)
-      expect(Math.abs(a.left - (b.left + pad))).toBeLessThan(1)
-      expect(Math.abs(a.top - (b.top + pad))).toBeLessThan(1)
-      expect(Math.abs(a.width - (b.width - pad * 2))).toBeLessThan(1)
-      expect(Math.abs(a.height - (b.height - pad * 2))).toBeLessThan(1)
+      expect(Math.abs(a.left - (b.left + 2))).toBeLessThan(1)
+      expect(Math.abs(a.width - (b.width - 4))).toBeLessThan(1)
+      expect(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2))).toBeLessThan(1)
+      expect(a.height).toBe(28)
     }
     for (const frame of themeFrames(canvasElement)) {
       const group = within(frame).getByRole('group')
@@ -284,16 +291,32 @@ export const GroupIndicator: Story = {
         return found
       })
       await waitFor(() => liesOn(mark, tab))
-      await expectInkEdge(mark)
-      // The mark is the edge: no item draws a second one under it.
+      await expect(isClear(getComputedStyle(mark).backgroundColor)).toBe(false)
+      // The mark is the segment: no item draws a second one over it.
       for (const item of within(group).getAllByRole('button')) {
-        await waitFor(() => expect(isClear(edgeOf(item)?.color ?? 'transparent')).toBe(true))
+        await waitFor(() => expect(isSegmentClear(item)).toBe(true))
       }
       await userEvent.click(chords)
       await expect(chords).toHaveAttribute('aria-pressed', 'true')
       await waitFor(() => liesOn(mark, chords))
       await expectTargets(within(group).getAllByRole('button'), 44)
     }
+  },
+}
+
+/** A hidden group has nothing to measure; once shown, its mark is on the chosen item. */
+export const GroupIndicatorHidden: Story = {
+  render: () => (
+    <div data-testid="host" className="hidden">
+      <ViewGroup indicator />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const host = within(canvasElement).getByTestId('host')
+    const mark = () => host.querySelector('[data-slot=toggle-indicator]')
+    await expect(mark()).toBeNull()
+    host.classList.remove('hidden')
+    await waitFor(() => expect(mark()?.getBoundingClientRect().height).toBe(28))
   },
 }
 
@@ -313,7 +336,7 @@ export const GroupFocus: Story = {
     await userEvent.tab()
     const tab = within(canvasElement).getByRole('button', { name: 'Tab' })
     await expect(tab).toHaveFocus()
-    await expectFocusRing(tab)
+    await expectSegmentFocus(tab)
     await userEvent.keyboard('{ArrowRight}')
     await expect(within(canvasElement).getByRole('button', { name: 'Notes' })).toHaveFocus()
   },
@@ -337,9 +360,7 @@ export const GroupPracticeDensity: Story = {
   render: () => <ViewGroup />,
   globals: { density: 'practice' },
   play: async ({ canvasElement }) => {
-    const items = within(canvasElement).getAllByRole('button')
-    await expectTargets(items, 48)
-    for (const item of items) await expect(item.clientHeight).toBe(40)
+    await expectTargets(within(canvasElement).getAllByRole('button'), 48)
   },
 }
 
@@ -352,11 +373,11 @@ export const Icons: Story = {
     await expectChosen(canvas.getByRole('group'), grid)
     await userEvent.click(list)
     await expect(list).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(edgeOf(list)?.width).toBe(1.5))
+    await expectChosen(canvas.getByRole('group'), list)
     list.focus()
     await userEvent.keyboard('{ArrowLeft}{Enter}')
     await expect(grid).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(edgeOf(grid)?.width).toBe(1.5))
+    await expectChosen(canvas.getByRole('group'), grid)
     await expectTargets(canvas.getAllByRole('button'))
   },
 }
@@ -393,7 +414,6 @@ export const Vertical: Story = {
       const group = within(frame).getByRole('group')
       const original = within(frame).getByRole('button', { name: 'Original' })
       await userEvent.click(original)
-      await waitFor(() => expect(edgeOf(original)?.width).toBe(1.5))
       await expectChosen(group, original)
       await expect(original.getBoundingClientRect().width).toBe(group.getBoundingClientRect().width)
     }
@@ -410,7 +430,7 @@ export const NoneChosen: Story = {
   play: async ({ canvasElement }) => {
     for (const item of within(canvasElement).getAllByRole('button')) {
       await expect(item).toHaveAttribute('aria-pressed', 'false')
-      await expect(edgeOf(item)).toBeUndefined()
+      await expect(isSegmentClear(item)).toBe(true)
     }
   },
 }

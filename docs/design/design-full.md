@@ -320,16 +320,16 @@ components:
     textColor: "{colors.light-ink}"
     rounded: "{rounded.dialog}"
   stage-tabs:
-    backgroundColor: "{colors.dark-panel}"
+    backgroundColor: "{colors.dark-hover}"
     textColor: "{colors.dark-secondary-text}"
     typography: "{typography.label}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.field}"
     padding: "4px"
     height: "48px"
   stage-tab-marker:
-    backgroundColor: "{colors.dark-page}"
+    backgroundColor: "{colors.dark-hairline-strong}"
     textColor: "{colors.dark-ink}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.media}"
   example-tag:
     backgroundColor: "{colors.light-page}"
     textColor: "{colors.light-secondary-text}"
@@ -350,17 +350,17 @@ components:
 
 Splitune is a desk the learner comes back to every day, not a console. The song, the waveform and the notation are what lie on the desk and they take the ink; everything else is a drawer that opens when asked. Navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and a screen docks at most one panel. In the default practice state the notation gets at least 70 % of a 1440×900 viewport, and anything that would take that room is summoned by a key rather than docked.
 
-The palette is black, white and twelve greys between them, each grey named by the job it does, with no brand hue. The ink (the foreground) is the only accent: body text and notation, the one filled control per view, every selected or current mark, the focus outline and "now" in the music (playhead, loop edges, current beat). Selection is never a grey fill; it is an ink edge, an ink line, a check or an inversion. Colour is held back for meaning (unsure, success, destructive, six stems, two hands) and always arrives with a second cue. Browsing (library, settings, add song) is generous at 44 px targets; practice is large and bottom-weighted at 48 px targets with a 64 px Play, readable from a music stand at sizes chosen by viewing distance.
+The palette is black, white and twelve greys between them, each grey named by the job it does, with no brand hue. The ink (the foreground) is the only accent: body text and notation, the one filled control per view, every selected or current mark, the focus outline and "now" in the music (playhead, loop edges, current beat). Selection is an ink edge, an ink line, a check or an inversion, never a grey fill, except in the segmented bar. Colour is held back for meaning (unsure, success, destructive, six stems, two hands) and always arrives with a second cue. Browsing (library, settings, add song) is generous at 44 px targets; practice is large and bottom-weighted at 48 px targets with a 64 px Play, readable from a music stand at sizes chosen by viewing distance.
 
 The public pages (Home, How it works, Instruments, Pricing, Benchmarks, Help, Terms, Privacy) are the same desk seen from outside, laid out as **a tall sheet of wide, quiet bands**. Each band says one thing in one large sentence and then shows the app itself doing it. The bands alternate the theme's two greys and a page closes on black; colour appears only in the stages, flat pastel plates in the stems' hues on which the app's own UI stands, always in Light. Every page and band opens on the same head (a heading, one paragraph, at most one action), and what follows is held in one of four containers: the cell, the card, the plate and the sheet. Motion there is once-only and limited to transform and opacity; only pictures of the product loop, on one clock, each with a pause.
 
 **Key Characteristics:**
 - Two twelve-step achromatic ramps, Dark (default) and Light, tuned apart rather than mirrored; near-black and off-white grounds, no brand hue.
 - The ink is the only accent: the one filled control, selection, focus and every "now" mark.
-- Selection is shape (an ink edge, an ink line, a check or an inversion), never a grey fill.
+- Selection is shape (an ink edge, an ink line, a check or an inversion), never a grey fill, except in the segmented bar.
 - Colour only for status, stems, hands and, on the public pages, the plates; never alone.
 - Figtree at 400 and 500 everywhere a person reads today, sized by role; JetBrains Mono for key caps and reading numbers.
-- Every control is a pill; everything else is radiused by what it rounds (media 6, field 10, cover 12, panel 14, dialog 20, tile 28).
+- Every control is a pill, except the segmented bar (track 10, segment 6); everything else is radiused by what it rounds (media 6, field 10, cover 12, panel 14, dialog 20, tile 28).
 - Only floating layers cast a shadow, plus the sheets that stand on a stage.
 - Public pages: full-width bands on one 90 rem column, one head pattern, four containers, the product live on a plate, a black close.
 
@@ -397,7 +397,7 @@ Increased contrast moves text, lines and boundaries one step further from the gr
 ### Named Rules
 **The No Hue Rule.** The interface has no brand colour. Everything that is not a status, a stem, a hand or a plate is one of the twelve greys, the stage's black or the felt. No amber, orange or yellow anywhere.
 
-**The Selection Is Ink Rule.** Selected, current and "on" are a 1.5 px ink edge, a 2 px ink line, a check or an inversion. There is no selected-surface token: no two steps of a ramp differ by 3:1, so a grey fill can never be the state.
+**The Selection Is Ink Rule.** Selected, current and "on" are a 1.5 px ink edge, a 2 px ink line, a check or an inversion. No two surfaces of a ramp differ by 3:1, so a grey fill is not the state. The segmented bar is the one exception: its chosen segment is filled, and gains the ink edge under increased contrast.
 
 **The Never Colour Alone Rule.** Every colour carries a second cue: status is a glyph and words, confidence is shape and hatch, a stem's rule sits beside its name, every value a benchmark bar shows is also written.
 
@@ -489,10 +489,11 @@ Calm pills that grow to their target with a transparent border.
 - **States:** press scales to 0.97; disabled is dimmed text and a dashed control-edge outline with no fill, never an opacity fade; loading keeps the label and adds a spinner after 300 ms.
 
 ### Toggles and Tabs
-- **Toggle, ToggleGroup:** pills side by side with no track; on is the 1.5 px ink edge, whose marker slides between options.
-- **Tabs `line`:** a hairline with a 2 px ink underline on the selected tab. **Tabs `pill`:** compact pill tabs for views of one thing, the selected one with the ink edge.
-- **Stage tabs** (`StageTabs`, public pages): one row of equal tabs at most 576 px wide on a panel-grey pill track with a hairline ring; the chosen tab's marker is the page ground with the 1.5 px ink edge and slides by transform (`--duration-slow`). Arrow keys choose. The views share one grid cell, so the band never changes height.
-- **Interval switch** (Pricing): Monthly and Yearly as two pills with no track, the chosen one with the ink edge and ink words; monthly first.
+- **Toggle:** a pill; on is the 1.5 px ink edge.
+- **ToggleGroup:** the segmented bar: a filled 32 px track (10 px radius), the chosen option a filled 28 px segment (6 px radius) with ink words, in a full-size target; the segment can slide between options.
+- **Tabs `line`:** a hairline with a 2 px ink underline on the selected tab. **Tabs `segmented`:** the segmented bar, for views of one thing.
+- **Stage tabs** (`StageTabs`, public pages): one row of equal tabs at most 576 px wide as a segmented bar; the segment slides by transform (`--duration-slow`). Arrow keys choose. The views share one grid cell, so the band never changes height.
+- **Interval switch** (Pricing): Monthly and Yearly as a segmented bar; monthly first.
 
 ### Status and Chips
 - **Status:** a glyph and words, never a coloured pill; hue only for ready and failed.
@@ -558,12 +559,12 @@ The front door (2026-12-20, on the pattern of claude.ai's sign-in page): the wor
 
 ### Don't:
 - **Don't** introduce a brand hue or any amber, orange or yellow accent; the interface is the twelve greys and the ink.
-- **Don't** show a selected or "on" state with a grey fill; selection is ink.
+- **Don't** show a selected or "on" state with a grey fill, except the segmented bar's chosen segment; selection is ink.
 - **Don't** use a plate as a band's ground, a button, a state or a text colour, or animate a colour; a plate changes by opacity.
 - **Don't** use a weight other than 400 or 500 outside `text-statement` on onboarding, or reach for `text-headline` or `text-tile`.
 - **Don't** put an eyebrow, kicker or uppercase tracked label above a heading.
 - **Don't** put a rule under an app top bar, box a group of settings in a card per setting, or lay a list out as a card grid.
-- **Don't** round a control less than a pill, or give anything else a radius other than the one named for what it rounds.
+- **Don't** round a control less than a pill (the segmented bar excepted), or give anything else a radius other than the one named for what it rounds.
 - **Don't** lift resting surfaces, bands, cards or cells with shadows; only floating layers and the sheets on a plate are lifted.
 - **Don't** fade a disabled control with opacity; use dimmed text and a dashed control edge.
 - **Don't** badge, highlight or lift one plan card over the others, pre-select the yearly period or show a discount badge.

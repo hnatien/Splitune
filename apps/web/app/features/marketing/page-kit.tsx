@@ -6,6 +6,7 @@ import { Fragment, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
+import { SEGMENT, SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 import { ExampleLink } from '../onboarding/example-link'
 import { Reveal } from './reveal'
 
@@ -267,19 +268,28 @@ export function StageTabs<T extends string>({
         activateOnFocus
         data-slot="stage-tabs"
         style={{ '--n': tabs.length, '--at': at } as React.CSSProperties}
-        className="relative isolate grid w-full max-w-xl auto-cols-fr grid-flow-col rounded-full bg-panel p-1 inset-ring inset-ring-border"
+        className={cn(
+          'grid w-full max-w-xl auto-cols-fr grid-flow-col px-0.5 [--box:var(--control-size)]',
+          SEGMENT_TRACK,
+        )}
       >
         <span
           aria-hidden
-          className="absolute inset-y-1 left-1 -z-10 w-[calc((100%-0.5rem)/var(--n))] translate-x-[calc(100%*var(--at))] rounded-full bg-background inset-ring-[1.5px] inset-ring-selected transition-transform duration-(--duration-slow) ease-standard"
+          className={cn(
+            'absolute inset-y-[calc((var(--box)-1.75rem)/2)] left-0.5 -z-10 w-[calc((100%-0.25rem)/var(--n))] translate-x-[calc(100%*var(--at))] rounded-media transition-transform duration-(--duration-slow) ease-standard',
+            SEGMENT,
+          )}
         />
         {tabs.map((tab) => (
           <TabsPrimitive.Tab
             key={tab.id}
             value={tab.id}
-            className="min-h-10 min-w-0 truncate rounded-full px-2 text-label text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:text-foreground sm:px-4"
+            className={cn(
+              SEGMENT_BOX,
+              'min-w-0 px-1 text-label text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground data-active:text-foreground sm:px-4',
+            )}
           >
-            {tab.name}
+            <span className="block truncate">{tab.name}</span>
           </TabsPrimitive.Tab>
         ))}
       </TabsPrimitive.List>

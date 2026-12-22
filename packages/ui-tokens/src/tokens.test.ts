@@ -226,6 +226,8 @@ describe('forced colours', () => {
       '--bar-current',
       '--loop-fill',
       '--score-loop-fill',
+      '--segment-track',
+      '--segment',
       '--hud-bg',
     ]) {
       expect([role, forced.get(role)]).toEqual([role, 'Canvas'])

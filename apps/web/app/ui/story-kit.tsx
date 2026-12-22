@@ -153,6 +153,41 @@ export async function expectInkEdge(element: Element, width = 1.5) {
   ).toBeGreaterThanOrEqual(3)
 }
 
+/**
+ * The segmented bar (26 §12.1): the chosen segment is filled on its track, inside the target.
+ * `edged` is increased contrast, where the segment carries the ink edge too.
+ */
+export async function expectSegment(item: Element, edged = false) {
+  const face = getComputedStyle(item, '::before')
+  await expect(face.backgroundColor, 'segment').toBe(resolve(item, 'backgroundColor', '--segment'))
+  await expect(face.height, 'segment height').toBe('28px')
+  const track = getComputedStyle(item.parentElement ?? item, '::before')
+  await expect(track.backgroundColor, 'track').toBe(
+    resolve(item, 'backgroundColor', '--segment-track'),
+  )
+  if (!edged) return
+  const ring = parseShadows(face.boxShadow).find((shadow) => shadow.inset)
+  await expect(ring?.spread, 'ink edge width').toBe(1.5)
+  await expect(
+    contrast(ring?.color ?? 'transparent', track.backgroundColor),
+  ).toBeGreaterThanOrEqual(3)
+}
+
+/** An unchosen segment paints nothing: the track shows. */
+export function isSegmentClear(item: Element): boolean {
+  return isClear(getComputedStyle(item, '::before').backgroundColor)
+}
+
+/** The focus outline of a segment, drawn round its face rather than the whole target. */
+export async function expectSegmentFocus(item: Element) {
+  const face = getComputedStyle(item, '::before')
+  await expect(face.outlineStyle).toBe('solid')
+  await expect(face.outlineWidth).toBe('2px')
+  await expect(
+    contrast(face.outlineColor, resolve(item, 'backgroundColor', '--segment-track')),
+  ).toBeGreaterThanOrEqual(3)
+}
+
 /** A floating layer: the raised surface, one hairline, the given shadow and radius tokens. */
 export async function expectFloatingLayer(
   element: Element,

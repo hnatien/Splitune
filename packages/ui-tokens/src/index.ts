@@ -147,6 +147,9 @@ export const COMPONENT_TOKENS = [
   '--melody-vocals',
   '--tile-foreground',
   '--scrim',
+  '--segment-track',
+  '--segment',
+  '--segment-edge',
   '--hud-bg',
   '--hud-fg',
   '--stage',
@@ -341,6 +344,11 @@ export const CONTRAST_PAIRS: [TokenName, TokenName, number][] = [
   ['--beat-slot', '--panel', 3],
   // PedalHud
   ['--hud-fg', '--hud-bg', 4.5],
+  ['--foreground', '--segment', 7],
+  ['--muted-foreground', '--segment-track', 4.5],
+  ['--selected', '--segment-track', 3],
+  ['--ring', '--segment-track', 3],
+  ['--ring', '--segment', 3],
 ]
 
 /** Stems in mixer order after "Your part"; each has a fixed colour token and a second cue (§4.4). */

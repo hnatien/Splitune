@@ -4,7 +4,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { meQuery } from '@/lib/session'
-import { appears, expectTargets } from '@/ui/story-kit'
+import { appears, expectSegment, expectTargets } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { memoryOutbox } from '../practice/model/outbox-memory'
 import { configurePracticeSync } from '../practice/model/practice-sync'
@@ -476,8 +476,8 @@ export const Filters: Story = {
     const chips = await canvas.findByRole('group', { name: 'Instrument' })
     const all = within(chips).getByRole('button', { name: 'All' })
     await expect(all).toHaveAttribute('aria-pressed', 'true')
-    // The chosen pill is the ink edge, not a fill (26 §4.5).
-    await expect(getComputedStyle(all).boxShadow).toContain('1.5px')
+    // The chosen one is the filled segment (26 §12.1).
+    await expectSegment(all)
     await userEvent.click(within(chips).getByRole('button', { name: 'Bass' }))
     await waitFor(() => expect(canvas.getByTestId('search').textContent).toContain('"bass"'))
     // What is shown is its own control, and its trigger names the filter that is on.

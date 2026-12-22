@@ -36,7 +36,7 @@ export function SpeedPresets({
       className={className}
     >
       {SPEED_PRESETS.map((preset) => (
-        <ToggleGroupItem key={preset} value={String(preset)} className="px-2 tabular-nums">
+        <ToggleGroupItem key={preset} value={String(preset)} className="px-1 tabular-nums">
           {preset}
           {NBSP}%
         </ToggleGroupItem>

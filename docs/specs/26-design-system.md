@@ -10,9 +10,9 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 
 - **Calm workspace.** The music takes the ink and the interface recedes: navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and a screen docks at most one panel.
 - **Black, white and the greys between them.** Two neutral ramps of twelve steps, each step named by its job. No accent colour. Colour means something (status, stems, the two hands, "unsure") and never carries that meaning alone.
-- **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. There is no selected-surface token, so a grey fill cannot stand for a state.
+- **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. The one exception is the segmented bar (§12.1), whose chosen segment is a grey fill on a track.
 - **At most one filled control per view**, plus Play on the practice screen.
-- **Figtree at 400 and 500**, sized by role. Controls are pills. Only floating layers cast a shadow.
+- **Figtree at 400 and 500**, sized by role. Controls are pills, except the segmented bar. Only floating layers cast a shadow.
 - **Every practice action has a key**, and a two-button pedal runs a session.
 - **Dark and Light are both first-class**, with Stage (Dark at larger reading sizes), an increased-contrast variant of each and a forced-colours mapping, all contrast-tested.
 
@@ -96,7 +96,7 @@ Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`)
 
 ### 4.5 Usage rules
 
-- **Selection is never a grey fill.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (tabs, toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar, the playhead), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`.
+- **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar, the playhead), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and increased contrast and forced colours draw the 1.5 px edge (`--segment-edge`).
 - **`--wash` never appears without an ink line.** It only makes the line's area easier to find.
 - **Hover is supplementary**: one step of the ramp (`--hover`), never the only cue.
 - **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
@@ -112,6 +112,7 @@ Defined in `themes.css`; each reads a role, never a primitive, unless noted.
 
 - Song map and score: `--bar-current` (the `--wash` under a 2 px ink underline), `--score-loop-fill`/`--loop-fill`, `--loop-edge`/`--playhead`/`--now-line` (`--signal`), `--staff`, `--waveform-*`, `--hatch` (the unsure hatch).
 - Beat readout: `--beat-now`, `--beat-done`, `--beat-slot`. Keyboard diagram: `--key-*` literals. Sustain tails and the sung note: `--fret-guitar`, `--fret-bass`, `--melody-vocals`.
+- Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (the segment's own colour until contrast is increased).
 - HUD: `--hud-bg`, `--hud-fg`. Modal: `--scrim`. Shadows: `--elevation-popover`, `--elevation-dialog` (§9).
 - Public pages: `--stage` (the black band Home's piano is lit on, the same in both themes, also the ground of the band a public page closes on, `27` §3.1) and `--piano-felt`. Every public page stands on the theme's own ground; `.ground-alt` swaps the page's two greys for a band on the other ground, so a card stays a grey away from it. `--plate-*` are the plates (§4.8).
 
@@ -201,7 +202,7 @@ The target is the element's own border box. A control whose face is smaller than
 
 ## 9. Shape, borders and elevation
 
-- **Radii by what they round:** controls are pills (`rounded-full`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); the panel, popovers, menus and toasts (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
+- **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track `rounded-field`, segment `rounded-media`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); the panel, popovers, menus and toasts (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
 - **Lines:** `--border` is decorative. `--border-strong` rings a control that also has a label or an icon. `--edge` is a control's only boundary (fields, steppers, checkboxes, switch and slider tracks) and is at least 3:1. One hairline per edge.
 - **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. The panel is docked, so it has a hairline and no shadow. A shadow is never the only boundary.
 - **Focus:** a 2 px solid ink outline at a 2 px offset, 3 px under increased contrast, inside the edge on fields. `:focus-visible` only. Removing an outline without a replacement fails lint.
@@ -235,7 +236,7 @@ The practice screen (`27` §3.7.1) moves only to say what changed, each move onc
 |---|---|---|
 | The hand-off | the chord changed | every name on the chord line travels from where it stood to where it now stands (`hand-off.ts`; measured once per change, moved by `transform`): Next glides to Now's place and grows to its size, the names behind close up, a new name fades in at the end, and the chord that was Now fades out where it stood. The 2 px line under the current chord runs out as the change comes, written from the audio clock by `transform`; under reduced motion it is a plain line that does not move |
 | Play ⇄ Pause | the transport's state | the mark morphs between the triangle and the two bars |
-| The view switch | which paper is shown | the one ink edge slides to the new choice (`ToggleGroup indicator`); the paper switched to fades in. The paper the screen opens on does not fade |
+| The view switch | which paper is shown | the one segment slides to the new choice (`ToggleGroup indicator`); the paper switched to fades in. The paper the screen opens on does not fade |
 | A loop is made | the loop exists | a wash of ink drains out of the loop capsule; the capsule itself is never faded, moved or resized, so it is a control from its first frame |
 | The Fix inspector | the panel docked | slides 24 px and fades in |
 | Loop and Mix | nothing: a tool is opened again and again while playing | they appear and leave at once |
@@ -268,8 +269,9 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props a
 |---|---|
 | **Button** | A pill. `primary` is the one filled ink control, `outline` the everyday button, `quiet` recedes into the chrome, `selected` is an "on" state (the 1.5 px ink edge). `shortcut` sets `aria-keyshortcuts`; the key is not printed. Loading keeps the label and adds a spinner after 300 ms. |
 | **Kbd** | A key cap: 11 px, 20 px tall, a flat `--border-strong` edge, no fill. Hidden on coarse pointers. |
-| **Toggle, ToggleGroup** | Pills side by side with no track. On is the 1.5 px ink edge (with `indicator`, one edge that slides to the new choice); `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
-| **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="pill"`: compact rounded tabs that never span the width, the selected one with the ink edge, for views of one thing. |
+| **ToggleGroup** | The segmented bar: one of a few on a filled 32 px track, the chosen one a filled 28 px segment inside it, with ink words. With `indicator` the segment slides to the new choice. The target is still the whole box (§8), taller than the track. `ui/segment.ts` holds the look for Tabs, the account menu and the public pages' switches. |
+| **Toggle** | A pill. On is the 1.5 px ink edge; `invert` fills with the ink for the letter toggles; `dot` adds a hollow dot that fills. |
+| **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="segmented"`: the segmented bar, never spanning the width, for views of one thing. |
 | **ChoiceRow, ChoiceRowGroup** | One of several, as rows; the chosen row has the ink edge and a check. `size="sm"` is the list form. |
 | **Switch, Checkbox, RadioGroup** | An `--edge` boundary at rest; on is the ink with a knob position, a check or a dot. The Switch is shadcn's base-nova Switch as published; in a label row the row is the 44 px target, on its own its hit area is 56 × 34.4. |
 | **Field, Label, Input, Select, NumberField, Slider** | Labels above. A Slider's knob is centred on its value (`thumbAlignment="center"`, the control padded by half the knob's box), so the fill ends under the knob and a slider at its minimum (a muted volume) shows no fill. A 1 px `--edge` border that turns to ink on hover and focus. Errors under the field with an icon and `aria-describedby`. A Select's list opens just under its trigger (at least as wide, aligned to its start): body-text rows (§8), the row under the pointer or keys on `--hover`, the chosen one with a check. |

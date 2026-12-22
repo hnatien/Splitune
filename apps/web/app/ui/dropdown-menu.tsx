@@ -219,18 +219,15 @@ function DropdownMenuRadioItem({
 }
 
 /**
- * A choice of a few icons in one row (the account menu's appearance): 28 px icon pills in a
- * hairline well, the chosen one carrying the 1.5 px ink edge and ink icon like a toggle-group chip.
+ * A choice of a few icons in one row (the account menu's appearance): the
+ * segmented bar with 28 px segments, the chosen one filled.
  * Each segment's name is its accessible text; ↑/↓ step through them like any other item.
  */
 function DropdownMenuSegments({ className, ...props }: MenuPrimitive.RadioGroup.Props) {
   return (
     <MenuPrimitive.RadioGroup
       data-slot="dropdown-menu-segments"
-      className={cn(
-        'flex w-fit items-center gap-0.5 rounded-full bg-background p-0.5 inset-ring inset-ring-border',
-        className,
-      )}
+      className={cn('flex w-fit items-center rounded-field bg-segment-track p-0.5', className)}
       {...props}
     />
   )
@@ -246,7 +243,7 @@ function DropdownMenuSegment({
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-segment"
       className={cn(
-        "grid size-7 shrink-0 cursor-default place-items-center rounded-full text-muted-foreground select-none transition-[color,background-color,box-shadow] duration-(--duration-fast) ease-standard focus:bg-hover focus:text-foreground data-checked:text-foreground data-checked:inset-ring-[1.5px] data-checked:inset-ring-selected [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
+        "grid size-7 shrink-0 cursor-default place-items-center rounded-media text-muted-foreground select-none transition-[color,background-color,box-shadow] duration-(--duration-fast) ease-standard data-checked:bg-segment data-checked:text-foreground data-checked:inset-ring-[1.5px] data-checked:inset-ring-segment-edge focus:text-foreground focus:inset-ring-[1.5px] focus:inset-ring-edge [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
         className,
       )}
       {...props}

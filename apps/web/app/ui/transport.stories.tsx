@@ -27,7 +27,7 @@ import { LoopBadge } from './loop-badge.tsx'
 import { PassControl } from './pass-control.tsx'
 import { PedalHud } from './pedal-hud.tsx'
 import { SpeedControl } from './speed-control.tsx'
-import { expectTargets, StateGrid } from './story-kit.tsx'
+import { expectSegment, expectTargets, StateGrid } from './story-kit.tsx'
 import { TransportButton } from './transport-button.tsx'
 
 // The practice transport as the s47 direction sets it (§6). No key is printed on any control.
@@ -325,7 +325,7 @@ export const NumbersHoldTheirWidth: Story = {
   },
 }
 
-/** The readout opens the speed panel: presets with the current one edged, and a typed field. */
+/** The readout opens the speed panel: presets with the current one filled, and a typed field. */
 export const SpeedPanelTyped: Story = {
   render: () => <Transport />,
   globals: { motion: 'reduce' },
@@ -337,7 +337,7 @@ export const SpeedPanelTyped: Story = {
     const presets = within(panel).getByRole('group', { name: 'Speed presets' })
     const seventy = within(presets).getByRole('button', { name: /^70/ })
     await expect(seventy).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(inkEdgeOf(seventy).width).toBe(1.5))
+    await waitFor(() => expectSegment(seventy))
     // The field has focus on open, so a number and Enter set the speed.
     const field = within(panel).getByRole('textbox', { name: 'Speed in percent' })
     await waitFor(() => expect(field).toHaveFocus())
@@ -592,7 +592,7 @@ export const SpeedOpenedByKey: Story = {
   },
 }
 
-/** From `2xl` the presets sit inline, the current speed edged; the readout keeps the panel. */
+/** From `2xl` the presets sit inline, the current speed filled; the readout keeps the panel. */
 export const InlinePresets: Story = {
   render: () => (
     <SpeedControl
@@ -610,7 +610,7 @@ export const InlinePresets: Story = {
     const presets = await canvas.findByRole('group', { name: 'Speed presets' }, { timeout: 10_000 })
     const seventy = within(presets).getByRole('button', { name: /^70/ })
     await expect(seventy).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(inkEdgeOf(seventy).width).toBe(1.5))
+    await waitFor(() => expectSegment(seventy))
     await expect(within(presets).getByRole('button', { name: /^80/ })).toHaveAttribute(
       'aria-pressed',
       'false',

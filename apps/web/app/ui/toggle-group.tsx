@@ -1,19 +1,32 @@
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
-import type { VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
-import { toggleVariants } from '@/ui/toggle'
+import { SEGMENT, SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 
-type GroupStyle = VariantProps<typeof toggleVariants> & { orientation?: 'horizontal' | 'vertical' }
+const itemVariants = cva(
+  "inline-flex min-w-(--box) shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-muted-foreground transition-colors duration-(--duration-fast) ease-standard select-none hover:text-foreground focus-visible:z-10 disabled:pointer-events-none disabled:text-faint-foreground data-pressed:text-foreground disabled:data-pressed:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
+  {
+    variants: {
+      size: {
+        sm: 'text-label-sm',
+        md: 'text-label',
+        practice: 'text-label [&_svg:not([class*=size-])]:size-5',
+      },
+    },
+    defaultVariants: { size: 'md' },
+  },
+)
+
+type GroupStyle = VariantProps<typeof itemVariants> & { orientation?: 'horizontal' | 'vertical' }
 
 const ToggleGroupContext = React.createContext<GroupStyle & { indicator?: boolean }>({
   size: 'md',
-  variant: 'default',
   orientation: 'horizontal',
 })
 
-/** Where the chosen item's face is inside the group, for the sliding edge. */
+/** Where the chosen item's face is inside the group, for the sliding segment. */
 interface Face {
   x: number
   y: number
@@ -24,7 +37,7 @@ interface Face {
 /**
  * The chosen item's face, measured after each render and when the group is resized. The group
  * is marked ready once it is known, so until then (and without script) the item shows its own
- * edge and nothing is ever unmarked.
+ * fill and nothing is ever unmarked.
  */
 function useChosenFace(enabled: boolean) {
   const group = React.useRef<HTMLDivElement>(null)
@@ -36,12 +49,18 @@ function useChosenFace(enabled: boolean) {
       setFace(null)
       return
     }
-    const pad = Number.parseFloat(getComputedStyle(item).borderLeftWidth) || 0
+    // A hidden group (Stage hides the piano's hands) has no lengths to read; it is measured again
+    // by the observer once it is shown.
+    if (item.offsetWidth === 0) {
+      setFace(null)
+      return
+    }
+    const face = getComputedStyle(item, '::before')
     const next = {
-      x: item.offsetLeft + pad,
-      y: item.offsetTop + pad,
-      width: item.offsetWidth - pad * 2,
-      height: item.offsetHeight - pad * 2,
+      x: item.offsetLeft + Number.parseFloat(face.left),
+      y: item.offsetTop + Number.parseFloat(face.top),
+      width: Number.parseFloat(face.width),
+      height: Number.parseFloat(face.height),
     }
     setFace((old) =>
       old &&
@@ -68,15 +87,13 @@ function useChosenFace(enabled: boolean) {
 }
 
 /**
- * A row of choices (doc 26 §12.1): pills side by side with no track behind them. The chosen one
- * carries the 1.5 px ink edge and ink text; the others are muted text that darkens on hover. The
- * edge is the cue (≥ 3:1 against every surface), and no surface changes. With `indicator` the
- * edge is one mark that slides from the old choice to the new one, so the eye is taken to what
- * changed; it is the same edge in the same place once it lands.
+ * A segmented bar (doc 26 §12.1): the choices lie in one track and the chosen one is a filled
+ * segment with ink text; the others are muted text that darkens on hover. With `indicator` the
+ * segment is one mark that slides from the old choice to the new one, so the eye is taken to what
+ * changed.
  */
 function ToggleGroup({
   className,
-  variant = 'default',
   size,
   orientation = 'horizontal',
   indicator = false,
@@ -88,24 +105,28 @@ function ToggleGroup({
     <ToggleGroupPrimitive
       ref={group}
       data-slot="toggle-group"
-      data-variant={variant}
       data-size={size}
       data-indicator={indicator && face ? '' : undefined}
       orientation={orientation}
       className={cn(
-        'group/toggle-group relative flex w-fit items-center gap-0.5 data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
+        'group/toggle-group flex w-fit items-center data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
+        SEGMENT_TRACK,
+        size === 'practice' ? '[--box:var(--target-practice)]' : '[--box:var(--control-size)]',
         className,
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, orientation, indicator }}>
+      <ToggleGroupContext.Provider value={{ size, orientation, indicator }}>
         {children}
       </ToggleGroupContext.Provider>
       {indicator && face && (
         <span
           aria-hidden
           data-slot="toggle-indicator"
-          className="pointer-events-none absolute top-0 left-0 rounded-full inset-ring-[1.5px] inset-ring-selected transition-[translate,width,height] duration-(--duration-base) ease-enter"
+          className={cn(
+            'pointer-events-none absolute top-0 left-0 -z-10 rounded-media transition-[translate,width,height] duration-(--duration-base) ease-enter',
+            SEGMENT,
+          )}
           style={{
             translate: `${face.x}px ${face.y}px`,
             width: face.width,
@@ -120,20 +141,20 @@ function ToggleGroup({
 function ToggleGroupItem({
   className,
   children,
-  variant,
   size,
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: TogglePrimitive.Props & VariantProps<typeof itemVariants>) {
   const context = React.useContext(ToggleGroupContext)
   return (
     <TogglePrimitive
       data-slot="toggle-group-item"
       className={cn(
-        toggleVariants({ variant: context.variant ?? variant, size: context.size ?? size }),
-        'focus-visible:z-10',
-        // The sliding edge is the chosen item's edge once the group has measured it.
+        SEGMENT_BOX,
+        itemVariants({ size: context.size ?? size }),
+        'data-pressed:before:bg-segment data-pressed:before:inset-ring-[1.5px] data-pressed:before:inset-ring-segment-edge',
+        // The sliding mark is the chosen item's segment once the group has measured it.
         context.indicator &&
-          'group-data-indicator/toggle-group:data-pressed:inset-ring-transparent',
+          'group-data-indicator/toggle-group:data-pressed:before:bg-transparent group-data-indicator/toggle-group:data-pressed:before:inset-ring-transparent',
         className,
       )}
       {...props}
