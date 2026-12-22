@@ -29,6 +29,13 @@ export interface AppliedNotes extends Applied<Notes> {
   pins: ReadonlyMap<string, FretPin>
 }
 
+/**
+ * The comment of a `report_wrong` that takes a decision back (doc 12 §4). The overlay is
+ * append-only and a corrected chord or note counts as sure, so the undo of a decision on an unsure
+ * one puts the value back and then this: it is as unsure as it was transcribed.
+ */
+export const TAKEN_BACK = 'undo:mark_correct'
+
 const NO_PINS: ReadonlyMap<string, FretPin> = new Map()
 
 export function applyNoteCorrections(notes: Notes, ops: readonly CorrectionOp[]): AppliedNotes {
@@ -73,6 +80,14 @@ export function applyNoteCorrections(notes: Notes, ops: readonly CorrectionOp[])
       case 'delete_note': {
         if (!byId.delete(op.note_id)) skipped.push(index)
         pins.delete(op.note_id)
+        return
+      }
+      case 'report_wrong': {
+        const note = byId.get(op.entity_id)
+        const transcribed = notes.notes.find((n) => n.id === op.entity_id)
+        if (op.comment === TAKEN_BACK && note && transcribed) {
+          byId.set(note.id, { ...note, confidence: transcribed.confidence })
+        }
         return
       }
       default:
@@ -129,6 +144,15 @@ export function applyChordCorrections(
         tail,
         ...segments.slice(i + 1),
       ]
+    } else if (op.op === 'mark_correct') {
+      // Confirmed, so its name loses the "?" that build-tab.ts prints for an unsure one (12 §4).
+      segments = segments.map((s) => (s.id === op.entity_id ? { ...s, confidence: 1 } : s))
+    } else if (op.op === 'report_wrong' && op.comment === TAKEN_BACK) {
+      const transcribed = chords.segments.find((s) => s.id === op.entity_id)
+      if (!transcribed) return
+      segments = segments.map((s) =>
+        s.id === op.entity_id ? { ...s, confidence: transcribed.confidence } : s,
+      )
     }
   })
   return { value: { ...chords, segments }, skipped }

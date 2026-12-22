@@ -6,6 +6,7 @@ import {
   applyCorrections,
   applyNoteCorrections,
   applySectionCorrections,
+  TAKEN_BACK,
 } from '../src/index.ts'
 import type { Sections } from '../src/types.ts'
 import { fixture, fixtures, makeNotes } from './helpers.ts'
@@ -110,5 +111,45 @@ describe('applyCorrections', () => {
       { op: 'report_wrong', entity_id: 'n000002' },
     ])
     expect(value.notes).toStrictEqual(notes.notes)
+  })
+
+  it('a confirmed chord is sure, so its name on the tab loses its "?" (doc 12 §4)', () => {
+    const chords = fixtures.chords()
+    const id = chords.segments[0]?.id ?? ''
+    const unsure = {
+      ...chords,
+      segments: chords.segments.map((s) => (s.id === id ? { ...s, confidence: 0.3 } : s)),
+    }
+    const confidence = (ops: Parameters<typeof applyChordCorrections>[1]) =>
+      applyChordCorrections(unsure, ops).value.segments[0]?.confidence
+    const confirm = { op: 'mark_correct', entity_id: id } as const
+    expect(confidence([confirm])).toBe(1)
+    expect(confidence([confirm, { op: 'report_wrong', entity_id: id, comment: TAKEN_BACK }])).toBe(
+      0.3,
+    )
+  })
+
+  it('a decision taken back leaves a chord or note as unsure as it was transcribed', () => {
+    const chords = fixtures.chords()
+    const segment = chords.segments[1]
+    if (!segment) throw new Error('no chord')
+    const back = (id: string) =>
+      ({ op: 'report_wrong', entity_id: id, comment: TAKEN_BACK }) as const
+    expect(
+      applyChordCorrections(chords, [
+        { op: 'set_chord', segment_id: segment.id, label: 'D:min' },
+        { op: 'set_chord', segment_id: segment.id, label: segment.label },
+        back(segment.id),
+      ]).value.segments[1],
+    ).toMatchObject({ label: segment.label, confidence: segment.confidence })
+    const notes = fixtures.notes()
+    const note = notes.notes[3]
+    if (!note) throw new Error('no note')
+    const { value } = applyNoteCorrections(notes, [
+      { op: 'set_note', note_id: note.id, patch: { pitch_midi: note.pitch_midi + 1 } },
+      { op: 'set_note', note_id: note.id, patch: { pitch_midi: note.pitch_midi } },
+      back(note.id),
+    ])
+    expect(value.notes[3]).toStrictEqual(note)
   })
 })
