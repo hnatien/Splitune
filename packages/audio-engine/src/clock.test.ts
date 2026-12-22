@@ -114,6 +114,30 @@ describe('PositionClock', () => {
     expect(clock.sourceAt(2000)).toBe(2500)
   })
 
+  const stopped = (frame: number, heard: number) =>
+    ({ frame, heard, rate: 1, transport: 'stopped' }) as const
+
+  it('is where a seek put it at once while stopped, whatever the output latency', () => {
+    const clock = new PositionClock()
+    clock.push(stopped(0, 1000))
+    clock.push(stopped(960, 1000))
+    clock.seek(48000)
+    // The device still plays a frame from before the seek, and one more old report arrives.
+    expect(clock.sourceAt(500)).toBe(48000)
+    clock.push(stopped(1920, 1000))
+    expect(clock.sourceAt(1920)).toBe(48000)
+    clock.push(stopped(2880, 48000))
+    clock.push(playing(3840, 48000))
+    expect(clock.sourceAt(3840 + 100)).toBe(48100)
+  })
+
+  it('leaves a seek while playing to the reports, so the cursor stays with the sound', () => {
+    const clock = new PositionClock()
+    clock.push(playing(0, 0))
+    clock.seek(48000)
+    expect(clock.sourceAt(100)).toBe(100)
+  })
+
   it('starts over when the frames go backwards (new context)', () => {
     const clock = new PositionClock()
     clock.push(playing(48000, 100))

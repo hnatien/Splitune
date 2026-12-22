@@ -361,6 +361,7 @@ export class Engine {
   seek(seconds: number): void {
     const position = Math.round(seconds * this.sampleRate)
     this.send({ type: 'seek', position })
+    this.#clock.seek(position)
     this.#streamer.seek(position)
   }
 

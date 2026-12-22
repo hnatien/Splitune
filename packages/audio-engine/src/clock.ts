@@ -61,18 +61,36 @@ export function performanceTimeOf(contextTime: number, timing: OutputTiming): nu
   return timing.now + (contextTime - heardContextTime(timing)) * 1000
 }
 
+const SAME_PLACE = 256 // frames (~5 ms)
 const KEEP_REPORTS = 256 // ~5 s at one report per 20 ms; covers any output latency
 
 export class PositionClock {
   #reports: PositionReport[] = []
   #loop: { start: number; end: number } | null = null
+  // A seek made while stopped, until a report from after it arrives.
+  #sought: number | null = null
 
-  push(report: PositionReport): void {
+  push(next: PositionReport): void {
+    let report = next
+    if (this.#sought !== null) {
+      if (next.transport !== 'stopped' || Math.abs(next.heard - this.#sought) < SAME_PLACE)
+        this.#sought = null
+      else report = { ...next, heard: this.#sought }
+    }
     const reports = this.#reports
     // Reports arrive in frame order; a restarted context (frame going back) starts over.
     if ((reports.at(-1)?.frame ?? Number.NEGATIVE_INFINITY) > report.frame) reports.length = 0
     reports.push(report)
     if (reports.length > KEEP_REPORTS) reports.splice(0, reports.length - KEEP_REPORTS)
+  }
+
+  // Stopped, nothing sounds, so a seek is where we are at once. Waiting for it to be heard (the
+  // output latency, long on Bluetooth) opened the Fix page on the bar left behind.
+  seek(position: number): void {
+    const last = this.#reports.at(-1)
+    if (last?.transport !== 'stopped') return
+    this.#sought = position
+    this.#reports = [{ ...last, heard: position }]
   }
 
   setLoop(loop: { start: number; end: number } | null): void {
