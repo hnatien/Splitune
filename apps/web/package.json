@@ -5,8 +5,9 @@
   "description": "Web app (TanStack Start PWA) \u2014 docs/specs/10-web-app-architecture.md",
   "type": "module",
   "scripts": {
-    "generate": "paraglide-js compile --project ./project.inlang --outdir ./app/paraglide --emit-ts-declarations && tsr generate",
-    "dev": "vite dev",
+    "generate": "pnpm run generate:messages && tsr generate",
+    "generate:messages": "paraglide-js compile --project ./project.inlang --outdir ./app/paraglide --emit-ts-declarations --output-structure locale-modules",
+    "dev": "pnpm run generate:messages && vite dev",
     "build": "vite build",
     "start": "node --env-file-if-exists=../../.env .output/server/index.mjs",
     "typecheck": "pnpm run generate && tsc -p . && tsc -p tsconfig.sw.json",
