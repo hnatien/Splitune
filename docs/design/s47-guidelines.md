@@ -4,23 +4,23 @@ title: Design checklist
 
 # Design checklist
 
-The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`; the WCAG criteria are 2.2.
+The checklist `docs/specs/28-ui-quality-and-design-review.md` §7.1 scores screens against. Numbers and tokens: `26`; the WCAG criteria are 2.2.
 
 ## Hierarchy without colour
-- [ ] Each view has exactly one filled ink pill (plus Play). Every other action is secondary, quiet, ghost or link.
+- [ ] Each view has at most one filled ink pill; on Practice it is Play (`26` §1.2). Every other action is outline, quiet, destructive or link.
 - [ ] Navigation and chrome recede (muted text, no fills at rest) so the music or the task leads.
 - [ ] Hierarchy comes from size, weight (400 vs 500), position and spacing. No text is coloured for emphasis.
 - [ ] Surfaces nest at most three levels (page → panel → well).
 - [ ] Every surface, text and line token has chroma 0. Colour appears only for status, stems, hands and the public pages' plates, each with a second cue.
 
 ## Type scale with two weights
-- [ ] Chrome uses only weights 400 and 500. Heavier weights appear only in the notation reading tokens and the "?" glyph (`26` §4.9).
-- [ ] Each size has a text role (400, looser line height) and a label role (500, tighter line height), as in Base's paired fonts.
+- [ ] Chrome uses only weights 400 and 500. Heavier weights appear only in the notation renderer's own digits (`26` §4.9) and in `text-statement` (`26` §6.2).
+- [ ] Each size has a text role (400, looser line height) and a label role (500, tighter line height).
 - [ ] No text below 11 px. Body is 15 px; long-form is 17 px.
 - [ ] Every number that changes uses `tabular-nums` and never changes width.
 - [ ] Sentence case; no uppercase or letter-spaced eyebrows.
 - [ ] Figtree 400 at ≤ 13 px on the Dark ground is checked for halation at the music-stand test (`28` §6). If it fails, raise the text to 500.
-- [ ] Mobile inputs are ≥ 16 px. [Vercel] The app body is 15 px, so fields need 16 px on coarse pointers.
+- [ ] Mobile inputs are ≥ 16 px. The app body is 15 px, so fields need 16 px on coarse pointers.
 
 ## Spacing and density
 - [ ] Everything sits on the 4 px grid; gutters are 16 / 24 / 32.
@@ -40,21 +40,21 @@ The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`;
 ## Pills and selection states
 - [ ] A selected chip or toggle is an ink edge, an ink line, a check or an inversion, and only a segmented bar's is a grey fill (`26` §4.5), plus `aria-pressed`/`aria-selected`.
 - [ ] Every selected or current state has a non-colour cue reaching ≥ 3:1 against what is next to it: ink edge, 2 px ink line, check, inversion or knob position. A segmented bar shows its edge under increased contrast (`26` §4.5).
-- [ ] Hover steps one grey up (Radix 3→4, Geist Color 1→2). Hover is supplementary and must not reduce any other indicator's contrast.
+- [ ] Hover steps one grey up. Hover is supplementary and must not reduce any other indicator's contrast.
 - [ ] Hover, active and focus are more contrasted than rest.
 - [ ] Disabled uses no fill, a dashed ≥ 3:1 `--edge` ring and "Unavailable" in the name, never opacity. A tooltip or a line says why.
-- [ ] Every control is `rounded-full`; icon buttons are circles.
+- [ ] Every control is `rounded-full` except the segmented bar; icon buttons are circles.
 
 ## Focus and keyboard
 - [ ] Focus is a 2 px solid ink outline at 2 px offset (3 px under more contrast), ≥ 3:1 against every ground it can sit on.
 - [ ] `:focus-visible` only; `outline:none` always has a replacement (lint).
-- [ ] Sticky bars set `scroll-padding`; the dock, sheets, drawers, toasts and the pass prompt never fully hide the focused component (probe).
-- [ ] Modals trap focus and return it on close. Persistent panels reflow or are dismissible with Esc.
-- [ ] Every action has a key. Shortcuts are shown beside actions (tooltips, menus, ⌘K). Single-key shortcuts can be switched off.
+- [ ] Sticky bars set `scroll-padding`; the transport, sheets, dialogs, toasts and the pass prompt never fully hide the focused component (probe).
+- [ ] Modals trap focus and return it on close. A dialog or a popover closes with Esc.
+- [ ] Every action has a key. Shortcuts are shown in tooltips, menus, ⌘K and the shortcuts overlay, not printed on the controls (`26` §1.2). Single-key shortcuts can be switched off.
 - [ ] Navigation uses real `<a>` links; state lives in the URL.
 
 ## Motion
-- [ ] Interface transitions are 100–250 ms; dialogs and sheets 300 ms. Only `transform`/`opacity` animate; never `transition: all`.
+- [ ] Interface transitions are 100–200 ms, sheets 300 ms (`26` §10); dialogs appear and leave at once. Only `transform`/`opacity` animate; never `transition: all`.
 - [ ] Entering eases decelerate; exiting eases accelerate. Animations are interruptible.
 - [ ] Spinner or skeleton appears after 150–300 ms and stays at least 300–500 ms once shown.
 - [ ] Under reduced motion: durations 0, page turns, a stepped playhead, a static beat readout. The playhead never stops.
@@ -74,8 +74,8 @@ The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`;
 - [ ] 1.4.1: no information by hue alone. A ≥ 3:1 lightness difference or inversion counts; status, unsure, stems and hands also carry an icon, glyph, dash or label.
 - [ ] 2.4.7 and 1.4.11: the focus indicator is visible and ≥ 3:1. 2.4.13 (AAA) is a stretch goal only.
 - [ ] 2.4.11: the focused component is never entirely hidden.
-- [ ] 2.5.8: ≥ 24 × 24 or spacing. The project floor is 44 (browse) and 64/48 (practice); 24 is used only for the song-map chips.
-- [ ] APCA (Radix Lc 60/90, Vercel's preference) is at most an extra check, never a replacement for the ratios.
+- [ ] 2.5.8: ≥ 24 × 24 or spacing. The project floor is 44 (browse) and 64/48 (practice); 24 is allowed only for the song map's section chips on a fine pointer.
+- [ ] APCA is at most an extra check, never a replacement for the ratios.
 
 ## Forms
 - [ ] Fields are 44 px, with a 1 px `--edge` border that turns to ink on hover and focus and a focus outline at −1 px offset.
@@ -93,12 +93,12 @@ The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`;
 - [ ] A worker-offline state is a calm queued line, not a stalled bar.
 
 ## Media and player UI
-- [ ] Loops can be made by tapping two bars, a section chip or "Loop this bar" (≤ 2 actions). Edges snap to bars, with sixteenth-note nudges and steppers. Never drag-only.
+- [ ] Loops can be made by tapping two bars or "Loop this bar" (≤ 2 actions). Edges snap to bars, with steppers and arrow keys on the song map's handles. Never drag-only.
 - [ ] Loop context (pass count, rest, count-in) stays visible; notation outside the loop may be de-emphasised by a wash, never by colour alone.
 - [ ] Speed uses −/+ (5 %, Shift 1 %) around a plain readout, on every screen size; Shift 5–0 jump to 50–100 %. Pitch is preserved. % comes first, then BPM.
 - [ ] Speed ladder/training: start, goal, step and passes per step, plus an optional count-in before each pass. Its active state is visible on the speed control.
 - [ ] Count-in: 1–2 bars, at the start or before each repeat, taking the upcoming tempo.
 - [ ] Mixer: one row per stem with a name, solo/mute as filled vs outlined, and "solo"/"muted" in the readout and accessible name. Soloing de-emphasises the others by more than hue.
-- [ ] The playhead is a 2 px ink line, a block or a bar highlight (user choice). The current bar is an opaque wash beneath content. Follow modes are Page / Scroll / Off; pausing stops scrolling.
-- [ ] Sections are labelled chips; tapping one loops it; unnamed sections are "Part A/B/C".
+- [ ] The playhead is a 3 px ink line, a block or a bar highlight (user choice). The current bar is an opaque wash beneath content. Follow modes are Page / Scroll / Off; pausing stops scrolling.
+- [ ] Once a song has sections (open, `21` V3), they are labelled chips; tapping one loops it; unnamed sections are "Part A/B/C".
 - [ ] Media controls are keyboard-operable; Space plays and pauses where it doesn't conflict with focus.

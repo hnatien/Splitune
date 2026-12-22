@@ -10,7 +10,7 @@ import { requireSignIn } from '@/lib/require-sign-in'
 
 // Practice (12, 27 §3.7): client-only (10 §1), the progressive practice screen. Typed search params
 // make setups bookmarkable (?view=tab|chords&loop=17-20&speed=70&mix=minus-one; bars 1-based), and
-// ?tab= opens the tool drawer on Loop or Mix, the Progress dialog or the Aa popover; ?tab=fix, an
+// ?tab= opens the Loop or Mix dialog, the Progress dialog or the Aa popover; ?tab=fix, an
 // older link, opens the Fix page (27 §1, §3.8).
 const Search = z.object({
   view: z.enum(['tab', 'chords']).optional().catch(undefined),

@@ -4,7 +4,7 @@ title: Observability, product analytics and experiments
 
 # Observability, product analytics and experiments
 
-Personal mode (`25-personal-mode.md`): everything is free and self-hosted. Sentry, Axiom, PostHog, Inngest and paging are the dormant commercial path and are not built. Errors and logs go to Railway logs; analytics to the `analytics_events` Postgres table; dashboards to Grafana or SQL; flags to the `feature_flags` table. Cost alerts are compute-time alerts (queue length, minutes per analysis).
+Everything is free and self-hosted (`25-personal-mode.md`); there is no hosted error tracker, analytics service or pager. Errors and logs go to Railway logs; analytics to the `analytics_events` Postgres table; dashboards to Grafana or SQL; flags to the `feature_flags` table. Cost alerts are compute-time alerts (queue length, minutes per analysis).
 
 ## 1. Telemetry stack
 | Signal | Built as |
@@ -24,7 +24,7 @@ Schemas are the source of truth: `AnalyticsEvent` (browser, `POST /v1/events`) a
 Events that feed a target:
 | Event | Feeds |
 |---|---|
-| `first_isolated_playback {ms_since_song_selected, source}` | Time to first isolated playback. Target p50 ≤ 60 s for uploads; not met since doc 29 (practice opens after the whole analysis: 88.5 s on the PC, an estimated 4–4.5 min on the Mac). |
+| `first_isolated_playback {ms_since_song_selected, source}` | Time to first isolated playback. Target p50 ≤ 60 s for uploads; not met, because practice opens after the whole analysis (`29` §6): 88.5 s on the PC, an estimated 4–4.5 min on the Mac. |
 | `first_loop_reduced_speed {ms_since_landing, tempo_pct}` | Time to first slowed loop, target p50 ≤ 5 min |
 | `loop_created`, `loop_pass_completed {tempo_pct, outcome}` | Loop completions, clean passes (`input_mode` is `touch\|keyboard\|pedal`; `loop_created.method` adds `clip`) |
 | `part_switched {from, to, song_ready}` | Share of practised songs with a switch and common pairs; `song_ready` is false on an older part-level analysis |
@@ -47,7 +47,7 @@ Events that feed a target:
 No pager. These are what the digest and dashboards are read against: analysis failure rate over 5% in 30 min; p50 full analysis over 120 s; beat grid p50 over 15 s; underrun rate per browser doubling week over week; lifecycle job failures.
 
 ## 5. Flags and experiments
-- `FLAGS` in contracts carry the defaults; `createFlags()` in the API caches 30 s, a `feature_flags` row wins over the default; `/v1/me` returns every declared flag evaluated. Defaults: `import.url`, `examples`, `v1.speed_trainer` and `v1.drums` on (a row set to false is the kill switch); the other `v1.*` off. Limits also read flags (`14` §2).
+- `FLAGS` in contracts carry the defaults; `createFlags()` in the API caches 30 s, a `feature_flags` row wins over the default; `/v1/me` returns every declared flag evaluated. Defaults: `import.url`, `examples`, `v1.speed_trainer`, `v1.midi_wait_mode` and `v1.drums` on (a row set to false is the kill switch); `v1.mic_scoring` and `v1.export` off (not built). Limits also read flags (`14` §2).
 - `v1.drums` plans `notes.drums` and opens the drum grid and staff. Success metric: among drums analyses, the share whose recommended view is `drum_grid` (not `chords_only`), with the drums correction and report rate, per `model_id@version`. Pull the flag if drums' report rate exceeds guitar's.
 - No experiment framework or fake-door test is built.
 

@@ -42,10 +42,10 @@ The same four steps for every song.
 
 ```text
   1 ── Bring a song        Upload a file, paste a link or record it.
-  │                        It plays at once.
-  │
-  2 ── Pick your part      We isolate it and work out the beat,
+  │                        We isolate the parts and work out the beat,
   │                        chords and tab in a few minutes.
+  │
+  2 ── Pick your part      Choose what you play. Switch any time.
   │
   3 ── Loop the hard bars  Slow them down, add a count-in,
   │                        and rate each pass.
@@ -222,7 +222,7 @@ A pnpm + Turborepo monorepo (`apps/`, `packages/`) with a Python uv workspace in
 - [`docs/README.md`](docs/README.md): the map of the docs (specs, steps, research)
 - [`docs/status.md`](docs/status.md): what is built, partial or not started
 - [`PRODUCT.md`](PRODUCT.md): who it is for and what it promises
-- [`DESIGN.md`](DESIGN.md): the black-and-white design system
+- [`docs/specs/26-design-system.md`](docs/specs/26-design-system.md): the black-and-white design system
 - [`AGENTS.md`](AGENTS.md): commands and rules for working in the repo
 
 </details>

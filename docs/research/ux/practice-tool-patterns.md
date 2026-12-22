@@ -29,7 +29,7 @@ Default on for loop restart, 1 bar. The metronome follows the recording's detect
 Two separate controls: playback key (pitch-shift audio in semitones) and shapes key / capo (changes the displayed chord shapes without changing the sound). Show a "sounds like original key" confirmation; for guitar offer "easiest shapes" with the capo fret. Edge cases: alternate tunings change tab; pitch-shifted vocal stems are artefact-heavy beyond about ±3 semitones (unverified).
 
 ## Pattern 5. Per-stem mute / solo / volume
-Mixer drawer, one row per stem: mute, solo, volume; "Minus-one" preset (mute my instrument) and "My part loud" preset (+6 dB my stem, others down). Remember the mix per song; warn when a stem has low separation confidence; default to "my part + full backing at -6 dB" on first open. Edge cases: several guitars lumped into one stem; bass/kick masking on small speakers; phase cancellation when stems are summed after independent time-stretch.
+One row per stem: mute, solo, volume; "Minus-one" preset (mute my instrument) and "My part loud" preset (+6 dB my stem, others down). Remember the mix per song; warn when a stem has low separation confidence; default to "my part + full backing at -6 dB" on first open. Edge cases: several guitars lumped into one stem; bass/kick masking on small speakers; phase cancellation when stems are summed after independent time-stretch.
 
 ## Pattern 6. Waveform and section navigation
 Timeline = waveform of the selected stem with section labels, bar numbers and loop clips; tap-to-seek snaps to bar; pinch-zoom has a non-gesture alternative (WCAG 2.5.1). Section labels come from the structure analysis and are always editable.

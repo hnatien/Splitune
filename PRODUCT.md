@@ -33,18 +33,18 @@ Other products do one step each: stems, auto-tabs, practice players or fixed cur
 ## Operating Context
 
 - **Main surface:** `apps/web`, a TanStack Start PWA. `apps/listening` is a localhost-only rating tool for listening tests, not part of the product.
-- **Core flow:** Add song → analysis runs in named stages while the learner can already loop and slow the full mix → Practice (notation, loop, speed, mixer) → Library shows progress.
-- **Practice setting:** hands busy; device on a music stand, desk or floor. Every practice action works from the keyboard or a page-turner pedal. Stand view is the tablet layout.
+- **Core flow:** Add song → a waiting screen shows the analysis in named stages → the learner picks their part → Practice (notation, loop, speed, mixer) → Library shows progress.
+- **Practice setting:** hands busy; device on a music stand, desk or floor. Every practice action works from the keyboard or a page-turner pedal. A stand view for tablets is planned, not built.
 - **Practice unit:** a bounded, bar-snapped loop with self-assessed passes (Felt clean / Not yet) and a speed ladder that steps up after clean passes.
-- **Processing:** analysis runs on the owner's own machine. When it is off, new songs wait in a queue and say so; already-analysed songs still work.
-- **Docs:** `docs/specs/` 00–29 are the build specs; 25 (personal mode) overrides the rest. `docs/status.md` says what is built.
+- **Processing:** analysis runs on the owner's own machines. When they are off, new songs wait in a queue and say so; already-analysed songs still work.
+- **Docs:** `docs/specs/` 00–29 are the build specs; 25 describes personal mode, the way it runs now. `docs/status.md` says what is built.
 
 ## Capabilities and Constraints
 
-- **Built:** add by file, recording or URL; stem separation; beats, chords and key; guitar and bass tab and Notes view; piano notes, roll and grand staff; vocal Melody view; practice screen with loops, clips, speed ladder, count-in and mixer; example songs; mock billing with Free and Plus.
-- **In progress or not started** (`docs/status.md`): drums end to end, sections, keeping all stems, mic scoring, offline, export, native apps.
-- **Personal mode:** Railway Hobby (`app` + Postgres), Cloudflare R2 free tier, workers on the owner's machine, mock billing, no copyright gating. No billable resource is created without the owner's say. URL import exists only in this mode.
-- **Billing is simulated.** Prices and caps ($9.99/month, 15 Full analyses, 5 Lite) are untested starting hypotheses. No card fields are ever rendered.
+- **Built:** add by file, recording or URL; one analysis per song that keeps every stem, with a part switcher; beats, chords, key and sections; guitar and bass tab and Notes view; piano notes, roll and grand staff, and wait mode over MIDI; drum grid and staff (one drum stem, five hit classes); vocal Melody view; practice screen with loops, clips, speed ladder, count-in and mixer; the Fix page; example songs; mock billing with Free, Plus and Ultra.
+- **Partial or not started** (`docs/status.md`): section chips on the song map, sound delay and beat pulse, stand view and pedal setup, notifications, mic scoring, offline, export, native apps.
+- **Personal mode:** Railway Hobby (`app` + Postgres), Cloudflare R2 free tier, workers on the owner's machines, mock billing, no copyright gating. No billable resource is created without the owner's say. URL import exists only in this mode.
+- **Billing is simulated.** Prices and caps (Plus $9.99/month with 15 Full analyses, Ultra $19.99/month, Free with 5 Lite) are untested starting hypotheses. No card fields are ever rendered.
 - **Browsers:** tier 1 per `docs/specs/24-browser-compatibility.md`; feature-detect; no cross-origin isolation.
 - **Terminology** is fixed in `docs/specs/27-screens-flows-and-content.md` §5.2: Song, Add song, Part, Stem, Band, Mix, Loop, Clip, Section, Pass, clean pass, Speed, Speed ladder, Analysis, Auto-transcribed, Sure / Probably / Unsure, Fix, Stand view, Pedal.
 - **Undecided:** whether Splitune ever goes public or commercial (`25` §8 lists what that would re-enable); the default theme for Practice and Stand view, pending the owner's music-stand reading test.

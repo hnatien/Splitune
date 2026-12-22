@@ -4,7 +4,7 @@ title: Import, onboarding, library and URL import
 
 # Import, onboarding, library and URL import
 
-Covers M1 (import a file or record), M13 (first session with a bundled example), M14 (library) and the URL import with local video. Personal mode (`25-personal-mode.md`) is current: no rights checkbox, example songs can be any track, and a pasted YouTube link is downloaded, not embedded.
+Covers M1 (import a file or record), M13 (first session with a bundled example), M14 (library) and the URL import with local video. In personal mode (`25-personal-mode.md`) there is no rights checkbox, example songs can be any track, and a pasted YouTube link is downloaded, not embedded.
 
 - **Import = local decode first, upload second.** The browser decodes the file for the waveform and pre-flight checks, hashes it, then uploads resumably in the background; the server re-validates with ffprobe.
 - **A song opens when its analysis has finished** (`29` §6): until then its route is the waiting screen with the steps and an honest ETA.
@@ -15,9 +15,9 @@ Flow (`27` §3.3): the press of "Try an example song" opens `/start`, one screen
 - No account until the learner saves or imports. Progress before sign-up lives in IndexedDB `splitune-guest` (a `splitune.guest` localStorage marker flags it); `/start/saved` and the app shell (`useClaimOnSignIn`) claim it idempotently (loop, session, attempt and op ids, song dedupe key).
 - `/start?instrument&level`: the answers come from the URL, else a signed-in learner's `primary_instrument` and `level`, else the defaults (guitar, just started); the example is the suggestion for them (`exampleFor`; older links' `?song=` is ignored). Start practising opens the example's practice route, answers in that URL (`example`, `instrument`, `played`). A visitor's practice route admits a signed-out visitor only for an example (`guest-entry.ts`); a signed-in learner's example is claimed as their own song first.
 - Defaults: level toggle simplified (guitar beginners), roots (bass beginners), chords only ("Something else"); mix "Your part loud"; starting speed 70/80/80 % for just started/a few songs/returning, also saved as the device's default speed; example part by level (rhythm for guitar beginners, riff otherwise); an instrument without examples of its own borrows the guitar ones and always gets the rhythm (chords) example, opened chords only, and says so ("Guitar songs, on their chords"; the card's part reads "guitar chords" and the level hints name only the speed).
-- Examples: `pnpm examples:build` runs the full analysis and writes `assets/examples/{id}/{build}/` and `apps/api/examples.json`; the loop is chosen by `scripts/examples/loop.ts` (4 bars, 2 when bars exceed 3.2 s, the window with the most and surest notes, first and last bar excluded). Source: MUSDB18-HQ 30 s windows; one example per part: guitar riff, guitar rhythm, bass line, piano part, drum groove, vocal melody (`ExamplePart`). A vocal example must score above the 0.55 note-confidence floor or it opens on chords. Rejected: synthesised examples, which sound unlike the learner's own songs.
+- Examples: `pnpm examples:build` runs the full analysis and writes `assets/examples/{id}/{build}/` and `apps/api/examples.json`; the loop is chosen by `scripts/examples/loop.ts` (4 bars, 2 when bars exceed 3.2 s, the window with the most and surest notes, first and last bar excluded). Source: MUSDB18-HQ 30 s windows; one example per part: guitar riff, guitar rhythm, bass line, piano part, drum groove, vocal melody (`ExamplePart`). A vocal example must score above the 0.55 note-confidence floor or it opens on chords. Synthesised examples are not used: they sound unlike the learner's own songs.
 - `pnpm examples:sync pull|push <folder>` copies exactly the files the manifest names between a bucket and a folder; it never deletes or overwrites. Push built files to a bucket before deploying the manifest that names them.
-- Example songs never show "Is this your guitar?" and never request their (non-existent) source audio. The two examples cut from one recording (`stitch-up` and its bass line) become one song after both are claimed.
+- Example songs never request their (non-existent) source audio. The two examples cut from one recording (`stitch-up` and its bass line) become one song after both are claimed.
 - Events: `onboarding_step_viewed`, `first_isolated_playback`, `first_loop_reduced_speed` (`16`).
 
 ## 2. Import own file (M1, M2)
@@ -26,7 +26,7 @@ Flow (`27` §3.3): the press of "Try an example song" opens `/start`, one screen
   1. Pick the file.
   2. Decode locally (Mediabunny over WebCodecs, `decodeAudioData` fallback up to 200 MB, else "Preview after upload") for the waveform and checks. Nothing plays before the analysis finishes.
   3. Pre-flight (`preflight.ts`): too long and too large block; very quiet (RMS < −35 dBFS), clipping (> 0.1 % of samples at full scale) and mostly silence (> 50 % of 100 ms windows below −50 dBFS) warn. Speech and live-recording detection (`import.speech`, `import.live`) are not built.
-  4. SHA-256 in a Worker (`hash-wasm`, streamed so 500 MB never sits in memory); `GET /v1/uploads/lookup` finds a byte-identical upload by this user (notice: Open it · Import anyway). Re-encodes are merged later by the server's PCM `audio_hash`. Two simultaneous imports of the same file make one song; "Import anyway" makes a second.
+  4. SHA-256 in a Worker (`hash-wasm`, streamed so 500 MB never sits in memory); `GET /v1/uploads/lookup` finds a byte-identical upload by this user (notice: Open it · Import anyway). A re-encode of the same recording becomes a second song (`03` "Invariants"). Two simultaneous imports of the same file make one song; "Import anyway" makes a second.
   5. `POST /v1/songs`, `POST /v1/uploads`, then multipart upload to object storage by signed part URLs (3 in parallel, backoff retries, `refreshParts` for expired signatures, waits for `online`), `uploads.complete`, `POST /v1/analyses`. Offline at the click: `import.offline`, and the import starts when the connection returns.
   6. The waiting screen (`27` §3.7.3) follows the event stream (`04`).
 - **No part is asked for** (`29` §6): `instrument` is optional on `POST /v1/songs` and `import-url`; the default is `users.primary_instrument`, else guitar. Handedness is a profile setting.
@@ -56,12 +56,12 @@ ETA is the median stage time of recent runs (`GET` system stats, all users) for 
 - Practice sessions and attempts arrive as batches from the device outbox with client ids, so retries are idempotent.
 
 ## 6. URL import with local video (6a)
-1. `/import` → `POST /v1/songs/import-url { url, instrument?, download_video }`.
+1. Add song, Link tab → `POST /v1/songs/import-url { url, instrument?, download_video }`.
 2. The worker `url_import` stage downloads with `yt-dlp` (Deno + `yt-dlp-ejs`), stores `raw/` audio (plus `video.mp4` ≤ 720p if requested), then the normal pipeline runs. SSE shows "Downloading…" before "Analysing…".
 3. The practice screen plays a `<video muted playsinline>` from a signed URL (15 minutes; `video-url.ts`), slaved to the audio clock (`video-sync.ts`): `playbackRate` follows the engine, re-seek on loop wrap and when drift > 80 ms, rate nudged ±2 % for smaller drift. Notation may overlay the video.
 4. Failure (geo-blocked, private, extractor broken): plain message with "upload a file".
 
-The YouTube IFrame embed with syncpoints is not built and is not planned: its script needs `https://www.youtube.com` in `script-src`.
+There is no YouTube IFrame embed and none is planned: its script needs `https://www.youtube.com` in `script-src`. The contract's `putYoutube`, `deleteYoutube` and `putSyncPoints` are not routed.
 
 ## 7. Failure flows
 Copy lives in `27` §5.6. Detection and offers:

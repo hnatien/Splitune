@@ -7,28 +7,27 @@ Splitune is a web-first practice app for people learning an instrument: a song g
 |---|---|---|
 | [`status.md`](status.md) | Every step, its state, open owner checks | You want to know what exists |
 | [`specs/`](specs/README.md) | The build specs `00`–`29` | You build or change something |
-| [`steps/`](steps/README.md) | One prompt per **open** step | You start a step |
-| [`progress-log.md`](progress-log.md) | What each step built, decided and left open, from s49 on, newest at the bottom (search by heading, never read whole) | You need a step's details |
+| [`steps/`](steps/README.md) | A prompt for each step that is next, a paragraph for each later one | You start a step |
+| [`progress-log.md`](progress-log.md) | Decisions, pitfalls and open ends of finished work, oldest first | You touch an area it covers |
 | `design/s47-guidelines.md` | The design checklist `specs/28` §7.1 scores screens against | You review or score a screen |
-| `research/` | Only the research that code, specs or an open step still cites: decisions D1–D13 (`product/recommendations-and-decisions.md`), transcription and separation evidence, practice and notation patterns | A citation sends you there |
+| `research/` | Only research that code, specs or an open step still cites | A citation sends you there |
 
-**Removed docs.** Finished step prompts, the progress log before s49, the 2026-10-20 research (market, users, UX, legal, ML surveys), superseded eval reports and the redesign mockups were deleted as outdated. A path a doc cites that no longer exists is in git history: `git log --diff-filter=D --oneline -- <path>`, then `git show <commit>^:<path>`.
+**Removed docs** are in git history: `git log --diff-filter=D --oneline -- <path>`, then `git show <commit>^:<path>`. The full progress log up to 2026-12-22 is `git show 966c576:docs/progress-log.md`; entries before s49 are `git show f5d2fdc^:docs/progress-log-archive/2026-10.md` and `…/2026-11.md`; the redesign's report and mockups are `git show 5a0d2a2^:redesign/<path>`.
 
 ## Numbers and names
 | You see | It means | Lives in |
 |---|---|---|
 | `06 §4`, `doc 26 §5`, "spec 07" | Spec number and section | `specs/06-ml-pipeline-service.md` §4 |
 | `s18`, "step 18", branch `impl/18-…` | Implementation step | `steps/s18-…` while open; `status.md` |
-| A progress-log heading with no step number | Ad-hoc work | [`status.md`](status.md#ad-hoc-work) |
 | `D1`–`D13` | Product decisions | `research/product/recommendations-and-decisions.md` |
 | `D1`–`D21` in a redesign step | Redesign decisions | `steps/00-shared-context.md`, "Redesign steps" |
 | `P1`–`P7`, `P2g` | Prototypes and evaluations with gates | `specs/08`; results in `services/ml/eval/results/` |
 | `V1`–`V13` | v1 features | `specs/21-v1-features.md` |
 
-Spec numbers are stable: code cites them hundreds of times, so a spec is never renumbered. Paths in backticks starting with a repo folder (`docs/`, `apps/` …) are from the repo root; a bare file name is in the same folder; any other path is relative to `docs/`.
+Spec numbers are stable: code cites them hundreds of times, so a spec or a numbered section is never renumbered. Paths in backticks starting with a repo folder (`docs/`, `apps/` …) are from the repo root; a bare file name is in the same folder; any other path is relative to `docs/`.
 
 ## Keeping docs tidy
 - A spec changes in the same commit as the code that changes it.
-- A new step gets the next free `sNN-<name>.md` in `steps/` and a row in `steps/README.md`; both are deleted when the step is merged.
-- Each finished piece of work appends an entry to `progress-log.md` and updates its row in `status.md` (open items only).
+- A step's prompt is written when it starts, as the next free `sNN-<name>.md` in `steps/` with a row in `steps/README.md`; both are deleted when the step is merged or dropped. Until then it is a paragraph there.
+- Each finished piece of work appends its decisions, pitfalls and open ends to `progress-log.md` (no check results) and updates its row in `status.md` (open items only).
 - Delete what goes stale instead of marking it as history: git keeps it. Track no screenshots or mockup renders; keep only an asset a spec or code cites (`specs/assets/<step>/`).

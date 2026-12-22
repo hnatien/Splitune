@@ -4,16 +4,16 @@ title: Deployment and operations
 
 # Deployment and operations
 
-Personal mode (`25-personal-mode.md` §5–7) owns the topology, worker setup and `.env.worker` isolation. This doc keeps what 25 does not say. Cloudflare Workers, Modal, Inngest, staging and preview environments, OpenTofu, SLOs, on-call and a status page are the dormant hosted path and are not built.
+`25-personal-mode.md` §5–7 owns the topology, worker setup and `.env.worker` isolation; this doc keeps what 25 does not say. There is no staging or preview environment, on-call or status page.
 
 ## 1. Deploys
-- GitHub `hnatien/Splitune` branch `dev` autodeploys `app` when a watched path changes (`apps/web`, `apps/api`, `packages`, `infra/railway`, root manifests and lockfile); worker, ML, CI and docs changes do not redeploy.
+- GitHub `hnatien/Splitune` branch `dev` autodeploys `app` when a watched path changes (`apps/web`, `apps/api`, `packages`, `compliance/register/models`, `infra/railway`, root manifests and lockfile, `.browserslistrc`, `.dockerignore`); worker, ML, CI and docs changes do not redeploy.
 - Build: `infra/railway/Dockerfile` (fails if `dsp.wasm`'s hash differs or the server links a stylesheet the client build did not emit). Pre-deploy: `node packages/db/scripts/migrate.ts` (= `pnpm db:migrate`; no pnpm in the image). Health check `/internal/ready` (DB ping), 120 s. Serverless sleep on.
 - `pipeline_version` = the deploy's commit (`RAILWAY_GIT_COMMIT_SHA`).
 - **Migrations are forward-only: expand, migrate, contract.** No destructive change in the same release as the code that depends on it; undo with a new migration.
 - Infrastructure (the `Postgres` and `app` services) is declared in `infra/railway/railway.ts`; `railway config plan --file infra/railway/railway.ts` must say "already up to date" after any change. The TCP proxy and the generated domain are not IaC-managed (the SDK creates no proxy; generated domains must not be in source): `railway api tcpProxyCreate`, `railway domain --service app`.
 - Never report a deploy without `railway deployment list --service app --json` showing `SUCCESS` for that commit.
-- Variables: names and values for `app` are in `infra/railway/railway.ts` (literals, references) plus secrets set with `railway variable set <NAME> --stdin --service app` (kept by `preserve()`); the Mac's are in `.env.worker.example`. `ANALYTICS_SALT` has the same value on both. `ENABLE_DEV_CLOCK`, `GOOGLE_CLIENT_*`, `CORS_ORIGINS`, `PIPELINE_VERSION` and `EXAMPLES_MANIFEST` are unset in production. `.env.worker` is read only by the launchd agents, never by `pnpm dev`, `dev:all` or E2E.
+- Variables: names and values for `app` are in `infra/railway/railway.ts` (literals, references) plus secrets set with `railway variable set <NAME> --stdin --service app` (kept by `preserve()`); the workers' are in `.env.worker.example`. `ANALYTICS_SALT` has the same value on both. `ENABLE_DEV_CLOCK`, `GOOGLE_CLIENT_*`, `CORS_ORIGINS`, `PIPELINE_VERSION` and `EXAMPLES_MANIFEST` are unset in production. `.env.worker` is read only by the launchd agents and `pnpm workers:prod` (the PC, `25` §7), never by `pnpm dev`, `dev:all` or E2E.
 - Workers on the Mac: launchd agents `com.splitune.node-worker` / `com.splitune.ml-worker` (`pnpm workers install|restart|status|uninstall`, logs `~/Library/Logs/Splitune/`) under the owner's own account.
 
 ## 5. Runbooks

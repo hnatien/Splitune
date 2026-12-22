@@ -10,7 +10,7 @@ Controlled research on tab vs notation vs piano roll is sparse; most guidance is
 - Default displays: guitar and bass -> scrolling tab with rhythm; piano/keys -> falling-notes roll aligned to a keyboard strip, upgrade path to staff notation; drums -> drum-staff grid; vocals -> pitch contour; any instrument -> a chord strip. One primary representation at a time; others on demand.
 - The only direct evidence: novices learning piano did better with a piano roll aligned to the keys than with falling notes on a separate screen or sheet music, over 15 minutes and one week (Rogers et al., P.I.A.N.O., ITS 2014: n=56 and n=18, students, right hand only). Keep the keyboard strip adjacent to the notes; the "separate screen" penalty is unavoidable on phones.
 - No controlled study of guitar tab vs standard notation exists. Claim tab as the dominant practice convention and cheaper for beginners (inference), not as research-backed.
-- Transcription is imperfect, so the UI exposes confidence, allows edits and offers "report wrong note".
+- Transcription is imperfect, so the UI exposes confidence and allows edits.
 - Colour-coding referents reduces load (Kalyuga et al. 1999): use consistent string, finger or voice colours across views, and never colour alone (WCAG 1.4.1).
 
 ## Display types
@@ -35,7 +35,6 @@ Controlled research on tab vs notation vs piano roll is sparse; most guidance is
 ## Handling low-confidence transcription in the UI
 - Per-note and per-chord confidence maps to opacity or outline style (solid = confident, dashed = uncertain), never colour alone; legend and a toggle to hide shading.
 - Tap a note or chord to edit (fret/string, pitch, duration, chord quality), with "play this bar from the original" so the learner can decide by ear.
-- "Report wrong note" stores song id, bar, beat, stem and model version.
 - Where two candidates are close (voicing A vs B; F vs F/A), show the top one and offer "other likely options".
 - If overall confidence is low, default to chord strip + audio and hide note-level tab with a banner: never show precise-looking tab that may mislead.
 - Provenance label "Auto-transcribed - may contain errors" with a version stamp, not hidden in settings.

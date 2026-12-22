@@ -8,7 +8,7 @@ The in-house algorithms between raw model output and what the learner sees. They
 
 - Pure functions over the contracts in `05-analysis-schema.md`: no I/O, no DOM, deterministic; property-based and golden tests.
 - Entry point `buildTab(notes, beats, corrections, options)` (`src/build-tab.ts`). Order: corrections on beats/chords → bass octave correction on model notes → note corrections (user edits win) → playback transposition → quantize → level → fret DP → same-string duration clipping → alphaTex. Piano, drums and melody have `buildPianoScore`, `buildDrumScore`, `buildMelody` counterparts (`src/piano`, `src/drums`, `src/melody`).
-- Performance budget: full re-quantize + re-fret of a 4-minute guitar part ≤150 ms in a Worker (`test/build-tab.bench.ts`; CI fails above +20% over baseline).
+- Performance budget: full re-quantize + re-fret of a 4-minute guitar part ≤150 ms in a Worker (`test/build-tab.bench.ts`, run by hand with `pnpm --filter @splitune/music-core bench`; CI does not run it).
 - Golden files `packages/music-core/golden/*.json` (`{command, input, expected}`, language-neutral) are regenerated only by `pnpm --filter @splitune/music-core golden:update`. CLI: `node src/cli.ts <fret|quantize|build-tab|build-drums|key|sections>`; invalid input exits 2 with an ErrorEnvelope-shaped object on stderr.
 - Runtime dependency is `@splitune/contracts` only.
 
@@ -36,7 +36,7 @@ Bass trackers lock onto the second harmonic. Viterbi over each note's candidates
 - Smoothness: `w2·|candidate − previous|/12`.
 - Spectral: `low_band_energy` `e` (`05`) penalises `p` by `e` and `p−12` by `1 − e`.
 - Flip-flopping is prevented by a per-change cost (`change = 0.75`), not a margin.
-Weights `w1=1, w2=0.5, w3=1` are untuned (no labelled bass set).
+Weights `w1=1, w2=0.5, w3=1` are untuned.
 
 ## 4. Key estimation
 Duration-weighted chord-root and quality histogram (plus the note pitch-class histogram when available) correlated with Krumhansl-Kessler major/minor profiles over 24 keys. `confidence` = softmax(correlation / 0.05) margin between the two best keys; the UI says "likely" when the margin is small. Unbenchmarked.
@@ -53,7 +53,7 @@ Config and weights: `src/fret/config.ts` (`FretConfig`: `tuningMidi` high to low
 - **Unplayable:** a pitch out of the tuning's range moves by octaves into range with an "8va"/"8vb" marker; a note that fits no string/fret within the span has no string/fret and a "!" marker. An infeasible chord drops notes (bass and melody kept first); more notes than strings keep the extremes first. Never silent, never a dashed outline.
 - Capo changes re-run the DP only, not the quantizer.
 - Validation (P3, `services/ml/eval/results/p3/`): span compliance 100%; GuitarSet agreement 0.789 `as_played`, 0.596 `easiest`, lowest-fret baseline 0.454. **The ≥0.90 agreement gate is not met.** A key-based hand-position prior was tried and rejected (0.53).
-- Not shipped, measured: a learned fret assigner (Guitab's per-string posteriors as one DP term keep the playability limits, `alt_fingerings`, both modes and `unplayable`); a string classifier fused with Guitab (gains on IDMT, loses on Guitar-TECHS); leakage removal, fragment merging and onset snapping on Guitab's notes (−0.04 to +0.001 onset F1); strum handling; a second guitar part (oracle split bounds the gain at +0.07 `as_played`, −0.04 `easiest`).
+- Measured and not shipped: a learned fret assigner in place of the DP (Guitab's posteriors as one DP term keep the playability limits, `alt_fingerings`, both modes and `unplayable`); a string classifier fused with Guitab (gains on IDMT, loses on Guitar-TECHS); leakage removal, fragment merging and onset snapping on Guitab's notes (−0.04 to +0.001 onset F1); strum handling; a second guitar part (oracle split bounds the gain at +0.07 `as_played`, −0.04 `easiest`).
 
 ## 6. Level simplification (M11; V13)
 | Instrument | Level | Rule |

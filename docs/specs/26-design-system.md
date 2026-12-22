@@ -8,7 +8,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 
 ## TL;DR
 
-- **Calm workspace.** The music takes the ink and the interface recedes: navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and a screen docks at most one panel.
+- **Calm workspace.** The music takes the ink and the interface recedes: navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and no tool is docked beside the music.
 - **Black, white and the greys between them.** Two neutral ramps of twelve steps, each step named by its job. No accent colour. Colour means something (status, stems, the two hands, "unsure") and never carries that meaning alone.
 - **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. The one exception is the segmented bar (§12.1), whose chosen segment is a grey fill on a track.
 - **At most one filled control per view**, plus Play on the practice screen.
@@ -21,7 +21,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 ### 1.2 Principles (use them to settle design arguments)
 
 1. **The music leads.** In the default practice state the notation gets at least 70 % of a 1440×900 viewport and at least 55 % of a 375×812 one. Anything that would take that room is summoned, not docked.
-2. **At most one primary per view.** A page, a dialog, a sheet or a panel tab has at most one filled ink control, and none when no action leads: a healthy paid plan on Billing has none, since nothing there is the next step (27 §3.10). The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close. One exception, the owner's call: on Pricing every plan card's action is the same filled pill, so no plan is marked out by its button (27 §3.2).
+2. **At most one primary per view.** A page, a dialog or a sheet has at most one filled ink control, and none when no action leads: a healthy paid plan on Billing has none, since nothing there is the next step (27 §3.10). The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close. One exception, the owner's call: on Pricing every plan card's action is the same filled pill, so no plan is marked out by its button (27 §3.2).
 3. **State is shape.** Selection, confidence, status and focus are each readable with every hue removed.
 4. **One key, one press.** Every practice action is one key or one pedal press, the key is listed in the shortcuts overlay (the transport's tooltips name theirs too; none is printed on a control), and the HUD confirms it within 100 ms.
 5. **Nothing arriving moves what is in use.** The transport never moves; a layer that arrives is announced, not swapped in under the playhead.
@@ -29,7 +29,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 
 ### 1.3 Character
 
-Quiet, exact and unhurried: a desk the learner returns to every day, not a console. Sentence case, numerals with their units, no exclamation marks except for something the learner did.
+**The practice desk.** Quiet, exact and unhurried: a desk the learner returns to every day, not a console. The song, the waveform and the notation lie on it and take the ink; everything else stays away until asked for, and nothing new is docked beside the music. The public pages are the same desk seen from outside: a tall sheet of wide, quiet bands, each saying one thing in one large sentence and then showing the app doing it. Sentence case, numerals with their units, no exclamation marks except for something the learner did.
 
 ## 2. Appearance (theme) model
 
@@ -61,7 +61,7 @@ Zero chroma throughout. A step has one job in both themes; the two ramps are tun
 | Step | Job | Roles |
 |---|---|---|
 | 1 | page and notation paper | `--background`, `--paper`, `--primary-foreground` |
-| 2 | the one panel, wells, skeletons | `--panel` |
+| 2 | the transport bar, the Fix page's question, wells, skeletons | `--panel` |
 | 3 | popovers, menus, sheets, dialogs, toasts | `--raised` |
 | 4 | hover; the wash under a current bar or row | `--hover`, `--wash` |
 | 5 | pressed | `--pressed` |
@@ -96,11 +96,11 @@ Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`)
 
 ### 4.5 Usage rules
 
-- **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar, the playhead), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and increased contrast and forced colours draw the 1.5 px edge (`--segment-edge`).
+- **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar; the playhead is 3 px on the notation), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and increased contrast and forced colours draw the 1.5 px edge (`--segment-edge`).
 - **`--wash` never appears without an ink line.** It only makes the line's area easier to find.
 - **Hover is supplementary**: one step of the ramp (`--hover`), never the only cue.
 - **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
-- **No hue for emphasis.** Emphasis is size, weight, position and space.
+- **No hue for emphasis.** Emphasis is size, weight, position and space. There is no brand colour, and no amber, orange or yellow anywhere.
 
 ### 4.6 Verified contrast (WCAG 2.2)
 
@@ -114,13 +114,13 @@ Defined in `themes.css`; each reads a role, never a primitive, unless noted.
 - Beat readout: `--beat-now`, `--beat-done`, `--beat-slot`. Keyboard diagram: `--key-*` literals. Sustain tails and the sung note: `--fret-guitar`, `--fret-bass`, `--melody-vocals`.
 - Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (the segment's own colour until contrast is increased).
 - HUD: `--hud-bg`, `--hud-fg`. Modal: `--scrim`. Shadows: `--elevation-popover`, `--elevation-dialog` (§9).
-- Public pages: `--stage` (the black band Home's piano is lit on, the same in both themes, also the ground of the band a public page closes on, `27` §3.1) and `--piano-felt`. Every public page stands on the theme's own ground; `.ground-alt` swaps the page's two greys for a band on the other ground, so a card stays a grey away from it. `--plate-*` are the plates (§4.8).
+- Public pages: `--stage` (the black band Home's piano is lit on, the same in both themes, also the ground of the band a public page closes on, `27` §3.1) and `--piano-felt` (the strip of felt behind that piano's keys, nothing else). Every public page stands on the theme's own ground; `.ground-alt` swaps the page's two greys for a band on the other ground, so a card stays a grey away from it. `--plate-*` are the plates (§4.8).
 
 ### 4.8 Surfaces and status tints
 
 Status tints (`--success-surface`, `--destructive-surface`, `--unsure-surface`) are opaque and used only behind a banner or an inline message that also has its glyph and words. Text on them is ink at 4.5:1 or more.
 
-**Plates** (Home, `27` §3.1; Pricing's two kinds of analysis and How it works' five figures, `27` §3.2). A public page shows the product on a stage: a flat plate with the app's own UI on a sheet on top. The five plates (`--plate-teal`, `-violet`, `-lime`, `-sand`, `-sky`) are the stems' hues at a pastel lightness, the same in Dark and Light and Canvas under forced colours. They are the only colour on a public page that is not the product's own, and they stay inside the stages: a plate is never a button, a state or a text colour. What stands on a plate is always shown in Light (`data-appearance="light"` on the stage), so its ink reads at 11:1 or more on every plate; no text of the page's own theme is set on one. The staff lines across a plate are the ink at 15 %.
+**Plates** (Home, `27` §3.1; Pricing's two kinds of analysis and How it works' five figures, `27` §3.2). A public page shows the product on a stage: a flat plate with the app's own UI on a sheet on top. The five plates (`--plate-teal`, `-violet`, `-lime`, `-sand`, `-sky`) are the stems' hues at a pastel lightness, the same in Dark and Light and Canvas under forced colours. They are the only colour on a public page that is not the product's own, and they stay inside the stages: a plate is never a band's ground, a button, a state or a text colour. What stands on a plate is always shown in Light (`data-appearance="light"` on the stage), so its ink reads at 11:1 or more on every plate; no text of the page's own theme is set on one. The staff lines across a plate are the ink at 15 %.
 
 A plate's hue says what stands on it: teal the guitar part, violet the bass, lime the keys, sand the whole song or the band, sky a view whose subject is doubt. Two parts have no plate of their own: where a page gives each part a stage (Instruments, `27` §3.2), the drums stand on sand (the band's time) and the sung line on sky (the part scored lowest, with the most marked unsure). This is the one exception, not a sixth and seventh meaning.
 
@@ -150,7 +150,7 @@ Shape first, hue last. Every digit and chord name is ink in every state.
 
 ### 6.1 Families
 
-Figtree for everything, at weights 400 and 500; three older display steps (`text-tile`, `text-statement`, `text-headline`, §6.2) are set at 600, and nothing else is. JetBrains Mono for key caps (it has ⌘ ⇧ ⌥ ↵) and reading numbers; Atkinson Hyperlegible Next as the optional reading font. Each face has a metric-matched fallback so a font swap never reflows the transport. Lint fails on any other weight utility.
+Figtree for everything, at weights 400 and 500; three display steps (`text-tile`, `text-statement`, `text-headline`, §6.2) are set at 600, and nothing else is. JetBrains Mono only where characters must be literal or must not shift: key caps (it has ⌘ ⇧ ⌥ ↵) and reading numbers, never prices, counters or step numbers; Atkinson Hyperlegible Next as the optional reading font. Each face has a metric-matched fallback so a font swap never reflows the transport. Lint fails on any other weight utility.
 
 ### 6.2 Type by role (rem; root 16 px, so browser zoom and 200 % text work)
 
@@ -166,10 +166,10 @@ Sizes and line heights are in `theme.tailwind.css`. A text role is 400 with the 
 | `text-title`, `text-lead` | song and panel titles, readouts; long-form lead |
 | `text-heading`, `text-readout`, `text-display` | page and dialog headings; large readouts; marketing and empty-state heads |
 | `text-hero` | the waiting screen's title from 640 px (`practice/arrival-screen.tsx`) |
-| `text-deck` | the paragraph under a public page's title or a band's heading |
-| `text-scene`, `text-chapter`, `text-show` | a tab's or card's title; a band's heading; a public page's title (fluid) |
-| `text-intro` | the line under an onboarding heading |
-| `text-statement` (600) | onboarding's headings from 640 px |
+| `text-deck` | the paragraph under a public page's title or a band's heading, at most 50ch |
+| `text-scene`, `text-chapter`, `text-show` | a tab's or card's title; a band's heading, at most 20ch (also the sign-in page's promise); a public page's title (fluid) |
+| `text-intro` | the line under the heading of `/start/saved` |
+| `text-statement` (600) | the heading of `/start/saved` from 640 px |
 | `text-tile`, `text-headline` (600) | unused, kept: shared tokens are only added to |
 
 Nothing is set below 11 px. Tracking tightens with size. Every number that changes is `tabular-nums`. Sentence case; no uppercase or letter-spaced eyebrows.
@@ -182,10 +182,10 @@ Nothing is set below 11 px. Tracking tightens with size. Every number that chang
 
 - A 4 px grid; gutters of 16, 24 and 32 px.
 - **App shell** (library, settings): one column under a top bar at every width, no sidebar (27 §1 says why): 64 px from 1024 px, 48 px and a bottom navigation bar below that.
-- **Practice**: top bar 52 px (48 on phones), song map, the music edge to edge with a key row, the transport (80 px; on phones a status row over two rows). Loop and Mix are large dialogs (`12` §1.1), closed by default. The Fix page puts its question under the music at every width (beside it on a phone on its side; `27` §3.8). Nothing floats on the notation except the count-in and a URL import's video.
+- **Practice**: top bar 52 px (48 on phones), the music edge to edge with the chord line at its head, then one flat bar at the bottom: the song map over the transport (one 72 px row from 1280 px, more rows below that; `27` §3.7.1). Loop and Mix are large dialogs (`12` §1.1), closed by default. The Fix page puts its question under the music at every width (beside it on a phone on its side; `27` §3.8). Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
 - Content widths: library 1200, the Settings column 648, forms 400, reading 72ch, bare pages 480.
-- **Public pages** (`27` §3.1, `features/marketing/page-kit.tsx`): one column of 90 rem (`max-w-site`) with margins of 20 px on a phone, 32 from 640 px, 48 from 1024 px and 64 from 1280 px, shared by the 64 px bar, every band and the footer. A page is full-width bands with 96 / 128 / 160 px of air above and below (phone / 640 / 1024), alternating the page's two greys (on the other ground, `.ground-alt`, a card is the page's own grey in Light and the stage's black in Dark, so it stays a step away from what it stands on) and closing on black. A band opens with one head: a heading, at most one paragraph and at most one action. Four containers: the cell (under a hairline), the card (the other grey, 28 px radius), the plate (§4.8) and the sheet (the app's UI on a plate). A questions column is 704 px.
+- **Public pages** (`features/marketing/page-kit.tsx`): one column of 90 rem (`max-w-site`) shared by the 64 px bar, every band and the footer; full-width bands that alternate the page's two greys (`.ground-alt`) and close on black. Nothing invents its own width except the piano in Home's close and How it works' tape, which run the full width. Pages that persuade (Home, Pricing) centre their opening; pages of facts set it on the leading edge; the legal pages are one reading column. Space and the band's ground divide sections, a hairline divides rows, and a box is for something to compare or act on. The kit's parts: §12.4.
 - Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
 ## 8. Targets and hit areas (CSS px)
@@ -202,14 +202,14 @@ The target is the element's own border box. A control whose face is smaller than
 
 ## 9. Shape, borders and elevation
 
-- **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track and segment both `rounded-field`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); the panel, popovers, menus and toasts (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
+- **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track and segment both `rounded-field`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); popovers, menus, toasts and a block set apart inside a page (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.1). A child's radius never exceeds its parent's.
 - **Lines:** `--border` is decorative. `--border-strong` rings a control that also has a label or an icon. `--edge` is a control's only boundary (fields, steppers, checkboxes, switch and slider tracks) and is at least 3:1. One hairline per edge.
-- **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. The panel is docked, so it has a hairline and no shadow. A shadow is never the only boundary.
+- **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. A panel sits in the page, so it has a hairline and no shadow. A shadow is never the only boundary. On a public page the app's own UI standing on a plate also casts `shadow-popover`, since it is shown lifted off it; bands, cards and cells cast nothing.
 - **Focus:** a 2 px solid ink outline at a 2 px offset, 3 px under increased contrast, inside the edge on fields. `:focus-visible` only. Removing an outline without a replacement fails lint.
 
 ## 10. Motion
 
-Tokens (values in `themes.css`): `--duration-fast` (press, hover, toggles), `-base` (popovers, tabs), `-slow` (sheets, the panel), `-slower` (layout morphs only), `-glide` (something travelling to a new place), `--stagger` (lists entering). Four curves: `ease-standard`, `ease-enter` (decelerate), `ease-exit` (accelerate) and `ease-glide` (a spring with no bounce), which goes with `--duration-glide` for a song that travels to its new place or a waveform on its way to the song map (view transitions, `27` §3.5).
+Tokens (values in `themes.css`): `--duration-fast` (press, hover, toggles), `-base` (popovers, tabs), `-slow` (sheets), `-slower` (layout morphs only), `-glide` (something travelling to a new place), `--stagger` (lists entering). Four curves: `ease-standard`, `ease-enter` (decelerate), `ease-exit` (accelerate) and `ease-glide` (a spring with no bounce), which goes with `--duration-glide` for a song that travels to its new place or a waveform on its way to the song map (view transitions, `27` §3.5).
 
 Only `transform` and `opacity` animate, except a song's waveform drawing itself in (a clip), a cover taking its colour (a filter), the Play mark's `clip-path`, the loop wash's `background-color` and the indicator's `width` (each one small element). Press scales to 0.97. The playhead follows the audio clock by `transform`. Under reduced motion every duration is 0, pages turn and the playhead steps by beat. Nothing flashes more than three times a second. Every key, tap and pedal press is confirmed within 100 ms.
 
@@ -261,7 +261,7 @@ The mark is a disc split in two by one S-shaped cut: a song coming apart into pa
 
 ## 12. Components
 
-All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props and variants are in the code; the rules:
+All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are in the code; the rules:
 
 ### 12.1 Base
 
@@ -291,7 +291,8 @@ All in `apps/web/app/ui`, each with stories in both themes (doc 28 §2). Props a
 | **Transport** (`TransportButton`, `SpeedControl`, `VolumeControl`, `PassControl`) | Three groups (`27` §3.7.1): the tools (Loop, Mix, Count-in, Click), the position with Play, then speed and volume. Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. The speed steppers and readout share one capsule with a hairline edge; Loop is ink-edged while the loop is on. A control that holds a value shows it under its name (`TransportButton` `value`: `text-label-sm` over `text-caption`, the value in ink while pressed), and its accessible name joins the two ("Count-in: 1 bar"); `iconless` drops the glyph on phones, never the words. The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles **Mute** and **Solo** in words, a fader with a hairline tick at 0 dB and a plain-text readout in words directly after it. A container query sets the row: from 32 rem one line (rule · name · fader · readout · Mute · Solo); narrower, the fader and readout on a line of their own. Presets are one radio group of rows, each its name over its gloss with an edge at rest and a check when chosen. |
 | **ConfidenceLegendPopover** `action` | An optional action at the panel's foot under a hairline (Practice: "Fix n unsure", outline, pencil). |
-| **WaveformTimeline** | The song map: section chips over the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. |
+| **WaveformTimeline** | The song map: the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. It can carry section chips over the waveform; no song has them yet (`21` V3, open). |
+| **BeatPulse** | One dot per beat (14–26 px), the downbeat square, the current one filled with a ring (§4.7). On Home's player; Practice shows the beats as small pips beside the bar number, and a pulse there is open (`21` V9). |
 | **ChordChip, ConfidenceLegend** | §5. |
 | **PedalHud** | One quiet line naming the source and the action, on `--raised`, outside the music. |
 | **StageList, WorkerStatus, EmptyState, Skeleton, Progress, Banner, InlineError** | §13. |
@@ -310,6 +311,19 @@ The part switcher and the arrival screen (`27` §3.7.7, §3.7.3, §3.7.8; `featu
 | Disabled | faint text, a **dashed** `--edge` boundary on buttons and toggles (a solid ring means "on"), no fill, never opacity; "Unavailable" in the accessible name and the reason in words where there is room |
 | Loading | the label stays; a spinner after 300 ms |
 | Invalid | a `--destructive` edge, an icon and the message under the field |
+
+### 12.4 Public pages
+
+The kit is `features/marketing/page-kit.tsx`; what each page holds is `27` §3.1–§3.2.
+
+- **Every band opens with one `Head`,** and what follows sits in a cell, a card, a plate or a sheet (`27` §3.1). A cell is never filled or boxed; a card has no line and no shadow.
+- **The filled pill is always the same way in** (`WayIn`). A band's own way on is an `ARROW_LINK`, a quiet label with an arrow, never a second pill.
+- **`ExampleTag`** stands above every sheet that shows the example song, so no one takes it for their own.
+- **Questions** are native disclosures between hairlines, in one narrow column.
+- **The close** is the black band with the head and the way in alone, and at most one quiet line. Pricing and the legal pages have none.
+- **One clock:** every moving picture on a page reads one clock, pauses with the others and has a pause beside it (§10).
+- **The product is the picture.** No photography, stock illustration or icons used as pictures; the exceptions are Home's drawn piano and the sign-in page's photograph.
+- **Nothing is driven by the scroll,** and a height or width is never animated.
 
 ## 13. Feedback patterns
 

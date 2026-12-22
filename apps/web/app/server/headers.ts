@@ -1,5 +1,5 @@
-// Web security headers (17-security.md §5). No COOP/COEP: cross-origin isolation would break the
-// YouTube embed fallback in Safari and Firefox (24-browser-compatibility.md §5).
+// Web security headers (17-security.md §5). No COOP/COEP: nothing needs
+// cross-origin isolation (24-browser-compatibility.md §5).
 
 // The request header app/server.ts sets with each document's CSP nonce; the router reads it so
 // TanStack Start's inline hydration scripts and the display script carry the nonce.

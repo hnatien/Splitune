@@ -4,7 +4,7 @@
 //
 // The SVGs are generated: change this script and run it, never edit them by hand. GitHub shows
 // the SVG as an image, so it can't load fonts: Figtree is embedded from apps/web/public/fonts.
-// Colours are the DESIGN.md tokens, converted from oklch to hex for the viewers that lack
+// Colours are the tokens of packages/ui-tokens, converted from oklch to hex for the viewers that lack
 // oklch(). The playhead stops (and stays at 42 %) when the viewer asks for reduced motion.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'

@@ -14,7 +14,7 @@ What was measured per instrument, what shipped and what lost. Every figure is mi
 | Guitar | notes from the guitar-fl CRNN, strings from Guitab E25 (`stage_notes/guitab_fl.py`) | GuitarSet player 05 0.867 → 0.888 (33); Guitar-TECHS 0.503 → 0.600 (24); IDMT-SMT-Guitar 0.749 → 0.811 (20) |
 | Vocals | a note takes the curve's pitch when GAME sits between two semitones (`pitch: game_sure`) | solo singer 0.587 → 0.607 (20); real pop 0.641 → 0.643 (31) |
 
-Piano and drums keep their chains: no public candidate beat them.
+Piano and drums keep their chains: no public candidate beats them.
 
 ## Bass
 
@@ -22,7 +22,7 @@ Test set `eval/p2b.py`: `real-electric` (17 lines of IDMT-SMT-Bass-Single-Track,
 
 | Candidate (held out, onset F1) | real-electric (9) | real-upright (24) | BabySlakh (19) | Verdict |
 |---|---|---|---|---|
-| Basic Pitch, onset 0.7 / frame 0.5 (shipped before) | 0.631 | 0.719 | 0.811 | — |
+| Basic Pitch, onset 0.7 / frame 0.5 (baseline) | 0.631 | 0.719 | 0.811 | — |
 | **FiloBass CRNN (`kong`)** | **0.803**, +0.172 [+0.091, +0.263] | 0.908 (in-sample) | **0.953** | shipped |
 | Basic Pitch, refitted thresholds, one note at a time | 0.704, +0.073 | 0.737, n.s. | 0.863 | far behind |
 | Basic Pitch, refitted, polyphonic | 0.638 n.s. | 0.722 n.s. | — | no gain |
@@ -52,9 +52,9 @@ ROSVOT's published 65.9 `COnP` on MIR-ST500 could not be reproduced with its one
 
 ## Guitar
 
-Baseline (hard band, `eval/results/p2g/2026-12-17-acc-baseline.md`): GuitarSet player 05 0.867, Guitar-TECHS 0.503, IDMT-SMT-Guitar 0.749. Weak spots: palm-muted and vibrato playing on amped electric guitar.
+Guitab's own notes (hard band, chain `s27` in `eval/results/p2g/2026-12-18-guitar-fl.md`): GuitarSet player 05 0.867, Guitar-TECHS 0.503, IDMT-SMT-Guitar 0.749. Weak spots: palm-muted and vibrato playing on amped electric guitar.
 
-- Guitab's decoding thresholds on our stems (`eval/p2g_decode.py`, 112 combinations): best is +0.006 on the three-source mean. Shipped decoding stays.
+- Guitab's decoding thresholds on our stems (`eval/p2g_decode.py`, 112 combinations): best is +0.006 on the three-source mean. Not changed.
 - Riley's other CRNN checkpoints give notes without strings, and the tab needs a string per note. `guitar-gaps.pth` was clearly worse on GuitarSet (−0.038); `guitar-fl.pth` was equal on GuitarSet and IDMT and clearly better on Guitar-TECHS (+0.081).
 
 **Shipped: `guitar-fl` notes with strings from Guitab** (`eval/p2g_fl.py`, `eval/results/p2g/2026-12-18-guitar-fl.md`). Guitab E25 is asked for the string of a note it did not extract itself: its posterior for the fret that plays the note's pitch on each string, over the note's first frames; a note Guitab also found (same pitch, onsets within 50 ms) takes Guitab's own probabilities. music-core's fret DP uses that cue. The CRNN's onset threshold was raised 0.3 → 0.5 and frame threshold to 0.3 on the fit split (mean onset F1 0.739 → 0.763). Held out, shipped chain → new (every difference leaves zero out):
@@ -71,15 +71,15 @@ Not available: GOAT (request-only), Noise2Fret/TART and other 2025-26 tablature 
 
 ## Piano
 
-No candidate. Transkun V2 with the pop fine-tune stays the best public model (Aria-AMT, hFT, MuScriptor lost; PianoPoet has no weights). Shipped chain re-run (`eval/results/p2p/2026-12-17-acc-baseline.md`), onset F1: real-solo 0.931 (12), real-band 0.960 (8), pop-solo 0.957 (12), pop-band 0.877 (16).
+No candidate. Transkun V2 with the pop fine-tune stays the best public model (Aria-AMT, hFT, MuScriptor lost; PianoPoet has no weights). Shipped chain (`eval/results/p2p/2026-12-17-acc-baseline.md`), onset F1: real-solo 0.931 (12), real-band 0.960 (8), pop-solo 0.957 (12), pop-band 0.877 (16).
 
 ## Drums
 
-Test set rebuilt to 42 of 48 items (ENST-Drums is an open Zenodo download, IDMT-SMT-Drums, Groove MIDI, sfz kits, MUSDB18-HQ windows). The 6 `real-electronic` items are missing: RBMA13 audio is a paid Bandcamp album.
+42 of the 48 test items are built (ENST-Drums is an open Zenodo download, IDMT-SMT-Drums, Groove MIDI, sfz kits, MUSDB18-HQ windows). The 6 `real-electronic` items are missing: RBMA13 audio is a paid Bandcamp album.
 
 Baseline (`eval/results/p2d/2026-12-17-acc-baseline.md`, ADTOF on the stem, onset F1 at 50 ms): all 42 items 0.840; held out (21) 0.813: real-mdb 0.805 (4), real-enst 0.774 (4), solo-drums 0.956 (2), rendered-band 0.778 (9), drum-machine 0.923 (2). Brushes (0.68) and swing (0.67) are the weak labels.
 
-ADT_STR (`Pierfrancesco/adt-str`, CC-BY-SA-4.0, variant `setting-tau-0.8`) on the same stems: held out 0.693 against 0.813, −0.120 [−0.170, −0.070]. Lost. YourMT3+ lost in October.
+ADT_STR (`Pierfrancesco/adt-str`, CC-BY-SA-4.0, variant `setting-tau-0.8`) on the same stems: held out 0.693 against 0.813, −0.120 [−0.170, −0.070]. Lost. YourMT3+ lost too (`08` P2d).
 
 ## Third-party code
 

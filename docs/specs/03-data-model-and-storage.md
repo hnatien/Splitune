@@ -11,7 +11,7 @@ Postgres holds metadata, practice data, corrections, billing state and job state
 - RLS is defence in depth behind the API's ownership checks. `withUser()` sets `app.user_id` and `SET LOCAL ROLE app`, so policies apply even when the API connects as the owner. `WITH CHECK` also requires the parent row to be visible (FK checks ignore RLS). Tables without `user_id` (`sync_points`, `stage_runs`, `jobs`) are scoped through their parent. Policies that need to read their own table go through a `SECURITY DEFINER` function (`app_owns_analysis()`).
 - `songs unique (user_id, audio_hash)`: one song per audio per user, whatever part it is on (`29` §4). A second user with the same file gets their own song, analysis and artefacts.
 - A second song of the same audio (different file of one recording, "Import anyway", second URL import) keeps `audio_hash` null: decode's update violates the key and the ML worker leaves the row as is. It still plays and analyses.
-- `dmca_notices`, `dmca_actions` and `audit_log` survive user deletion (legal record) and hold no audio. DMCA tables are dormant in personal mode (`25`).
+- `dmca_notices`, `dmca_actions` and `audit_log` survive user deletion (legal record) and hold no audio. Nothing writes the DMCA tables in personal mode.
 - `analyses.requested_instrument` is null for a song-level analysis; `part_views` maps each part `summary.json` lists to its recommended view, and `recommended_view` is the first listed part's. The library reads `part_views[songs.instrument]`, falling back to `recommended_view`.
 - Versions are per song: a new run is `max(version) + 1` with the song row locked.
 - Song status follows the latest analysis: `importing` (URL download) → `analysing` → `ready` / `partial` / `failed`, set by the API at creation, `url_import` and finalize.
@@ -23,17 +23,17 @@ Postgres holds metadata, practice data, corrections, billing state and job state
 |---|---|---|
 | `audio_hash` | `sha256(PCM_f32le_44100_stereo)` computed server-side after ffmpeg decode. The client never reproduces it | Per-user dedupe; artefact header |
 | `uploads.file_sha256` | `sha256(original file bytes)`, computed in a Worker before upload | "You already have this song" for byte-identical files |
-| Stage cache key | ML worker: `sha256(scope \n audio_id \n stage \n sorted("model_id@version:weights_sha256") \n canonical_json(params))`. `scope` = `global` in personal mode (`cache_scope: global`), `user_id` in the commercial design (D7). `audio_id` = `audio_hash`, except `decode`, which produces it: there it is the sha256 of the source file. `params` are effective params (defaults filled in); decode includes the ffmpeg version | Skip a stage when identical inputs were processed |
+| Stage cache key | ML worker: `sha256(scope \n audio_id \n stage \n sorted("model_id@version:weights_sha256") \n canonical_json(params))`. `scope` = `global` (`CACHE_SCOPE`, personal mode); `user` keys by `user_id` instead (D7, `25` §8). `audio_id` = `audio_hash`, except `decode`, which produces it: there it is the sha256 of the source file. `params` are effective params (defaults filled in); decode includes the ffmpeg version | Skip a stage when identical inputs were processed |
 | Analysis idempotency key | Full: `sha256(user ‖ source ‖ full ‖ pipeline_version ‖ config_profile)` (no instrument: asking for another instrument returns the same run). Lite adds the instrument. `source` = `upload:<upload_id>` or `url:<import_id>` (`audio_hash` is unknown before decode). Reruns: `sha256(user ‖ rerun ‖ analysis ‖ Idempotency-Key header or random id)` | `POST /analyses` returns the existing run; a failed run is retried by rerun, not by a repeated POST |
 | Client op ids | UUIDv7 from the device | Offline-safe idempotent sync of corrections, attempts, sessions |
 
-- Song-level `separate`/`stem_post` have their own cache keys (`scope` instead of instrument, target, mix-minus mode); part-level keys are unchanged. A notes stage's key does not hold `required`, so a part's notes are shared across analyses.
+- Song-level `separate`/`stem_post` keys hold `scope` where part-level ones hold instrument, target and mix-minus mode. A notes stage's key does not hold `required`, so a part's notes are shared across analyses.
 - **Cache reuse:** a finished `stage_runs` row with the same key (this analysis first) whose artefact rows all exist and whose objects still match their sha256. Same analysis: no work. Another analysis: artefacts re-issued under its own keys with `analysis_id`/`user_id`/`artefact_version`/`created_at` rewritten.
 - `pipeline_version` is the deployed commit (`RAILWAY_GIT_COMMIT_SHA` or `PIPELINE_VERSION`); re-analysing an older song after a deploy is a re-run after a model upgrade and uses no allowance (`23` §2).
-- Decoded FLAC lives only on the worker Mac: `{ML_CACHE_DIR}/decoded/{audio_hash}.flac`. A missing file is re-decoded from `inputs.source` and checked against `audio_hash`.
+- Decoded FLAC lives only on the worker machine that decoded it (`06` §5): `{ML_CACHE_DIR}/decoded/{audio_hash}.flac`. A missing file is re-decoded from `inputs.source` and checked against `audio_hash`.
 
 ## Object storage layout
-Personal mode: one bucket, `splitune-media` (R2; SeaweedFS locally). Keys never contain titles or emails. Builders and path guards: `packages/storage/src/keys.ts` (`artefactKey`, `stemKey`, `renderKey`, `recordingKey`, `rawVideoKey`, `examplePrefix`, `assertWithin`); they reject anything that could leave `u/{user_id}/`.
+One bucket, `splitune-media` (R2; SeaweedFS locally). Keys never contain titles or emails. Builders and path guards: `packages/storage/src/keys.ts` (`artefactKey`, `stemKey`, `renderKey`, `recordingKey`, `rawVideoKey`, `examplePrefix`, `assertWithin`); they reject anything that could leave `u/{user_id}/`.
 ```
 u/{user_id}/raw/{upload_id}/source.{ext}      # only a sanitised extension of the file name survives
 u/{user_id}/raw/{import_id}/source.bin        # URL import; decode sniffs the container
@@ -43,7 +43,7 @@ u/{user_id}/rec/{recording_id}.webm
 assets/examples/{example_id}/{build}/...      # Splitune-owned example songs; build = UTC stamp, so a rebuild never overwrites cached files
 ```
 - Access is only through signed URLs issued after an ownership check (GET 15 min; PUT parts 1 h). No public buckets, no client listing. Encryption at rest is the provider default.
-- Personal mode sets no expiry rules on the bucket except R2's default 7-day abort of incomplete multipart uploads; the sweeper does all expiry.
+- The sweeper (`15` §3) does all expiry; the bucket has no expiry rules (`25` §1).
 - Local SeaweedFS gets the CORS rules of `infra/r2/cors.json` from `infra/seaweedfs/cors.json` (applied by `seaweedfs-init`).
 
 ## Examples
@@ -69,12 +69,11 @@ assets/examples/{example_id}/{build}/...      # Splitune-owned example songs; bu
 | Export bundles | 24 h |
 | YouTube titles | `youtube_refs.fetched_title` nulled after 30 days |
 | DB dumps | 14 |
-| DMCA takedown | Dormant in personal mode (`15`) |
 
 Sweeper and cascade jobs are idempotent and logged to `audit_log` (`15`).
 
 ## Song merge (migration `0018`)
-Per `(user_id, audio_hash)` group a practisable song (`ready`/`partial`) stays before one that is not, then the most recently opened; the others' `loop_clips` and `practice_sessions` move to it (a moved session gets `instrument` = the deleted song's part), the others are deleted with their uploads, analyses, artefacts and corrections, and their objects go through two `delete_prefix` jobs. A claimed example's analysis prefix is empty (shared objects stay). `player_state`, YouTube reference and corrections of deleted songs are not carried over. Songs without `audio_hash` are never merged. Test: `packages/db/test/song-merge.test.ts`.
+The migration that made one song per `(user_id, audio_hash)` merged the duplicates it found. Songs without `audio_hash` are never merged, and nothing merges songs after it. Rules and test: `packages/db/test/song-merge.test.ts`.
 
 ## Uploads
 Dedupe is by the file's bytes (`file_sha256`), never by `audio_hash` or instrument. `uploadsRepo.createUnlessDuplicate` checks and inserts under one advisory lock per user and file, and also counts another song's `pending` upload younger than one hour, so two imports of one file started together make one song.

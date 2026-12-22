@@ -4,11 +4,11 @@ title: Auth, billing and entitlements
 
 # Auth, billing and entitlements
 
-Billing complaints are the most frequent pain in the category, so billing hygiene (§4) is a feature, not plumbing. Plans and their rationale: `23-plans-free-and-paid.md`. Personal mode (`25-personal-mode.md` §2): payments are mocked; Stripe/Paddle (merchant of record) is the dormant path.
+Billing complaints are the most frequent pain in the category, so billing hygiene (§4) is a feature, not plumbing. Plans and their rationale: `23-plans-free-and-paid.md`. Payments are mocked (`25-personal-mode.md` §2).
 
 ## 1. Auth
 Better Auth in `apps/api/src/auth.ts`, the only module that imports it (a switch to a hosted provider stays contained). Pin the version; minor releases have broken things. Drizzle adapter on the app database; models map to `users`/`auth_sessions`/`auth_accounts`/`auth_verifications`; telemetry off; Better Auth's limiter off in favour of the API's Postgres limiter.
-- **Sign-in is username and password** (personal mode): `username` plugin (3–30 of `[A-Za-z0-9_.]`, lower-case in `users.username`, as typed in `users.display_username`); `emailAndPassword` 8–128 characters; sign-up signs in at once. Better Auth needs a unique email, so a before-hook on `/sign-up/email` always sets `<username>@users.splitune.invalid` (never deliverable, RFC 6761; the mailer skips `.invalid`), whatever the request says.
+- **Sign-in is username and password:** `username` plugin (3–30 of `[A-Za-z0-9_.]`, lower-case in `users.username`, as typed in `users.display_username`); `emailAndPassword` 8–128 characters; sign-up signs in at once. Better Auth needs a unique email, so a before-hook on `/sign-up/email` always sets `<username>@users.splitune.invalid` (never deliverable, RFC 6761; the mailer skips `.invalid`), whatever the request says.
 - Google only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set; accounts link by verified email.
 - Magic link, Apple and passkeys are not built. Apple (if ever): the client-secret JWT must be rotated at least every 6 months, the email claim arrives only on first authorisation (store it then), localhost is not accepted.
 - Sessions: HttpOnly secure cookies on web, 30 days rolling; bearer tokens for native.
@@ -27,7 +27,7 @@ Enforcement only; the split is in `23`. Ultra (`23` §7) has every Plus key, `an
 | `analysis.lite` | 5 / period | unlimited (fair use 200) |
 | `analysis.extra_instrument` | — | counts as 1 full |
 | `processing.priority` | — | ✓ |
-| `mic.scoring`, `midi.wait_mode`, `offline`, `export` (v1) | — | ✓ |
+| `midi.wait_mode`; `mic.scoring`, `offline`, `export` (features not built) | — | ✓ |
 | `embed.view` | ✓ always, never gated (`15` §1) | ✓ |
 
 - `entitlements({subscription, ledger, limits}, now)` in `apps/api/src/entitlements.ts` is a pure function; `GET /v1/me` returns it. `admit(ent, type, limits, {charged})` returns kind (welcome/full/lite), priority (`PRIORITY = { free: 100, plus: 50, ultra: 10 }`), `UsageCharge` and the 402 details.

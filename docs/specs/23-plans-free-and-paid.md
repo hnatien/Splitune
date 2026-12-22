@@ -4,12 +4,12 @@ title: Plans, free vs paid features
 
 # Plans: free vs paid features
 
-The packaging that `14-auth-billing-and-entitlements.md` enforces. Personal mode (`25-personal-mode.md`) is current: the split is implemented for real, purchasing is `MockBillingProvider`, and the metered unit is machine time on the owner's workers, so allowances protect that time and keep the paywall UX exercised. Prices and allowances are starting values in config (`apps/api/src/entitlements.ts` `DEFAULT_LIMITS`, remote flags in §6).
+The packaging that `14-auth-billing-and-entitlements.md` enforces. The split is implemented for real, purchasing is `MockBillingProvider` (`25-personal-mode.md` §2), and the metered unit is machine time on the owner's workers, so allowances protect that time and keep the paywall UX exercised. Prices and allowances are starting values in config (`apps/api/src/entitlements.ts` `DEFAULT_LIMITS`, remote flags in §6).
 
 - **Three plans: Free, Plus ($9.99/month or $79.99/year), Ultra ($19.99/month or $159.99/year).** Teacher and Family plans are not planned.
 - **Free is a real practice app.** Every practice tool works on example songs and on every song already analysed: loop, slow-down, count-in, metronome, mixer, chord strip, tab, edits, level toggle, pedal control.
 - **What Free limits is new analyses:** one Welcome analysis for life, then 5 Lite analyses a month.
-- **Plus pays for volume and depth:** 15 Full analyses a month, unlimited Lite (fair use), priority processing, mic scoring, MIDI wait mode, offline, export.
+- **Plus pays for volume and depth:** 15 Full analyses a month, unlimited Lite (fair use), priority processing, MIDI wait mode; mic scoring, offline and export when they are built.
 - **Ultra:** no monthly limit on Full or Lite (fair use), first in the queue, stems that never expire.
 
 ## 1. Rules
@@ -36,14 +36,14 @@ Allowances are monthly whatever the billing interval: a yearly plan's month is c
 | Re-analysis after a Splitune model upgrade | re-runs changed stages | free for the Welcome song | free, does not count | free, does not count |
 | Failed or fallback-only run | | never counts | never counts | never counts |
 
-Since doc 29 one Full analysis gives every part of the song, so an "extra instrument" costs nothing separately (the `analysis.extra_instrument` key and `extra_instrument` ledger kind remain).
+One Full analysis gives every part of the song (`29`), so an "extra instrument" costs nothing separately (the `analysis.extra_instrument` key and `extra_instrument` ledger kind remain).
 
 ## 3. Feature matrix
 Free ✓ and Plus ✓ = included in both; Ultra has everything Plus has.
 
 | Area | Feature | Free | Plus |
 |---|---|---|---|
-| Practice core | Loops, saved clips, pass counter; slow-down; count-in, metronome, half/double fix; stem mixer and presets on analysed songs; chord strip, tab, confidence shading, edits, report wrong; level toggle; pedals and accessibility | ✓ | ✓ |
+| Practice core | Loops, saved clips, pass counter; slow-down; count-in, metronome, half/double fix; stem mixer and presets on analysed songs; chord strip, tab, confidence shading, edits; level toggle; pedals and accessibility | ✓ | ✓ |
 | | Speed trainer (V1), transpose and capo (V2), tuner, record-and-compare (V8), visual/haptic metronome (V9), alternative fingerings and tuning (V12), level adaptation (V13) | ✓ | ✓ |
 | Content | Example songs; import a file or record; library and resume with no song limit; personal data export and account deletion | ✓ | ✓ |
 | Analysis | Welcome analysis | 1 lifetime | none |
@@ -51,7 +51,8 @@ Free ✓ and Plus ✓ = included in both; Ultra has everything Plus has.
 | | Lite analyses | 5 / month | no monthly limit (fair use) |
 | | Section detection (V3) | with Lite or Full | ✓ |
 | | Priority processing | none | ✓ |
-| Depth | Mic listen-and-score (V7), piano wait mode via MIDI (V5), offline practice (V10), export MusicXML / Guitar Pro / PDF (V11) | none | ✓ |
+| Depth | Piano wait mode via MIDI (V5) | none | ✓ |
+| | Mic listen-and-score (V7), offline practice (V10), export MusicXML / Guitar Pro / PDF (V11) | none | not built (s20) |
 | | Progress: tempo reached per clip, last 30 days | ✓ | ✓ |
 | | Progress insights: full history, trends, spaced-review queue | none | later |
 
@@ -84,7 +85,7 @@ Layouts (pricing, upgrade sheet, mock checkout and portal) and copy keys: `27` �
 
 Where this doc says "Plus" for a paid entitlement (depth features, re-analysis after a model upgrade, cancel rules), Ultra has it too.
 - **Fair use is published:** the pricing page's questions say "1,000 of each a month", and its footnote says Plus's 200 Lite too. Both numbers are served with the plans (`GET /v1/billing/plans`, `allowances.plus_lite_fair_use` and `.ultra_fair_use`), so the page follows the flag. It bounds one account's hold on the worker. `Me.usage.full.cap` and `.lite.cap` are null on Ultra.
-- **"Every instrument on a song"** is the owner's wording for the Ultra card. Since doc 29 every Full analysis gives every part on any plan, so nothing is gated by it; the Plus card still says "A second instrument on the same song". Revisit both lines together if part-level gating returns.
+- **"Every instrument on a song"** is the owner's wording for the Ultra card. Every Full analysis gives every part on any plan, so nothing is gated by it; the Plus card still says "A second instrument on the same song". Revisit both lines together if part-level gating returns.
 - **Moving between paid plans:** checkout sells only a plan above the current one. From Plus, Ultra starts at once on a new period (mock billing has no proration). No in-place move down: cancel Ultra, then buy Plus when it ends. The portal's Switch changes monthly ↔ yearly inside the plan.
 - **Stems on Ultra** are left out of the inactive-stems sweep (`stemsToSweep`) while the subscription is live. After Ultra ends the usual 180 days apply from the song's last opening. They count toward R2's 10 GB free tier (`25`).
 - **One filled control:** on Pricing the plan above the visitor's own carries it (Get Plus; Get Ultra once on Plus). The upgrade sheet sells that plan too, and from Free it links to Pricing to compare with Ultra.

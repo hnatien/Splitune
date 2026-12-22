@@ -7,7 +7,7 @@ title: Splitune specs (index)
 How Splitune is built and the rules the code keeps. Folder map, numbering and removed docs: `docs/README.md`; what is built: `docs/status.md`.
 
 ## Binding rules
-`25-personal-mode.md` is the current mode and overrides 00–24 where they differ; `29-song-level-analysis.md` overrides the specs it lists.
+Splitune runs in personal mode (`25-personal-mode.md`). Each spec states the current rule for its subject and no spec overrides another: if two disagree, one is out of date, so check the code and its tests, say so, and correct it in the same change.
 1. **No new paid services** beyond Railway Hobby (one `app` service + Postgres) and the Cloudflare R2 free tier; heavy ML runs on the owner's machines.
 2. **Mock payments only** (`MockBillingProvider`); plan features are real (`23`); no card data is ever collected.
 3. **Copyright and licensing are out of scope;** the licence register (`09`) is a provenance record, not a gate.
@@ -22,7 +22,7 @@ How Splitune is built and the rules the code keeps. Folder map, numbering and re
 | 01 | `01-system-architecture.md` | Components, trust boundaries, the analysis job end to end |
 | 02 | `02-repo-tooling-and-ci.md` | Monorepo, CI jobs and gates |
 | 03 | `03-data-model-and-storage.md` | Storage layout, cache and idempotency keys, retention, deletion |
-| 04 | `04-api-contract.md` | API conventions, errors, SSE events, internal callbacks |
+| 04 | `04-api-contract.md` | API conventions, errors, SSE events, internal routes |
 | 05 | `05-analysis-schema.md` | Confidence contract, corrections overlay, `recommended_view` |
 | 06 | `06-ml-pipeline-service.md` | ML stages, image islands, stem post-processing, fallbacks |
 | 07 | `07-music-algorithms.md` | music-core: beat grid, quantize, fret assignment, levels, transpose, exporters |
@@ -31,7 +31,7 @@ How Splitune is built and the rules the code keeps. Folder map, numbering and re
 | 10 | `10-web-app-architecture.md` | Routes, state, workers, PWA, i18n, budgets |
 | 11 | `11-audio-engine.md` | AudioWorklet + Signalsmith WASM, streaming, clock and latency |
 | 12 | `12-practice-screen-and-notation.md` | Practice behaviour: sync, confidence styling, editing, loops, mixer, pedals |
-| 13 | `13-import-onboarding-and-youtube-embed.md` | Import, first session, examples, embed |
+| 13 | `13-import-onboarding-and-youtube-embed.md` | Import, first session, examples, URL import |
 | 14 | `14-auth-billing-and-entitlements.md` | Sign-in, plans enforcement, mock billing |
 | 15 | `15-privacy-dmca-and-data-lifecycle.md` | Lifecycle jobs and privacy baseline |
 | 16 | `16-observability-analytics-experiments.md` | Logs, analytics events, alerts |

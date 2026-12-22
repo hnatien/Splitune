@@ -1,86 +1,43 @@
 # Step s41b — Section chips in the song map
 
-Redesign step of the "Night Rehearsal" plan (`redesign/report.md`), sixth in the practice lane (s35 → s37 → s38 → s39 → s40b → **s41b** → s42 → s43). Read `docs/steps/00-shared-context.md` first, including its "Redesign steps" section (frozen decisions, decisions D1–D21, environment, known failures, owner gates); this prompt holds what is specific to s41b.
-
-## Carried over from earlier steps (2026-11-08)
-- s41a's merge waits for the owner's G3. If it isn't merged yet, build against `packages/contracts/fixtures/sections.json` and story data (D15).
-- **Fallback ids (D19):** fallback segments have `label: "unknown"` and ids `part-<letter><n>` (`part-a1`, `part-b1`, `part-a2`…). Show "Part A" for an unknown segment whose id matches `^part-([a-z])\d+$`. `set_section` renames by id.
-- **From s41a's review, yours to fix:**
-  - **M1:** a failed `sections` job (fallback `sections_novelty`) makes the practice banner say "We couldn't analyse this song" on an analysis that finished `done` (`features/practice/banners.tsx:102`; `reasons.ts` has no copy for it). Since 2026-11-28 `sections` runs on CUDA workers only, so every Full analysis on the Mac worker ends this way (`cuda_required`): this is the normal case there, not a rare one. Suppress it or give it the right copy. `banners.tsx` is free once s35 has merged (D13).
-  - **L5:** `remainingSeconds()` in `apps/web/app/lib/stages.ts` returns no ETA while `sections` has no successful timing, so the ETA vanishes.
-  - `stages.ts` labels `sections` as "Other".
+Read `docs/steps/00-shared-context.md` first, including "Redesign steps" (decisions, gates, shared checks and stop points).
 
 | | |
 |---|---|
 | Branch | `impl/s41b-section-chips` from the latest `dev` |
-| Hard deps | s40b, s41a (merged, so after G3) |
-| Gates | G4 (practice-lane review, batched) |
-| Owned globs | practice song-map files |
-| "Practice song-map files", concretely | `apps/web/app/features/practice/practice-timeline.tsx`, the `SongMap` files s35 created, `model/data.ts` (loading `sections` with the other artefacts), new section files under `features/practice/` (chip row, section loop presets, rename), the Loop tab heading's section badge, the palette registration s35 wrote for practice actions (to add "Loop the next {section}"), the hot practice files, and `en.json` keys for sections in `practice.*` |
-| Ask the owner first | `apps/web/app/ui/waveform-timeline.tsx` and `ui/waveform-timeline.stories.tsx` (the "sections s41b" row of 26 §12.2) |
-| Effort | high |
+| Gates | G4 (batched with the practice steps) |
+| Owned | In `apps/web/app/features/practice/`: `practice-timeline.tsx` (the song map), `model/data.ts`, `banners.tsx`, `loop-dialog.tsx` (the section in its head), new section files; `apps/web/app/lib/stages.ts` and `reasons.ts` for the fixes below; the practice actions in the command palette; section keys in `en.json` `practice.*` |
+| Ask the owner first | `apps/web/app/ui/waveform-timeline.tsx` and its stories |
 
 ## Before you start
-- `docs/steps/00-shared-context.md`, `CLAUDE.md`, `docs/specs/25-personal-mode.md`.
-- `docs/specs/21-v1-features.md` **V3** (chips above the timeline, tap → loop preset, editable labels via `set_section`, boundaries on downbeats, the UI (redesign) paragraph), `docs/specs/12-practice-screen-and-notation.md` §5 (a section chip sets the loop exactly to a section; "Part A/B/C" when unnamed), §8 (keys), `docs/specs/05-analysis-schema.md` (sections, `set_section`).
-- `docs/specs/27-screens-flows-and-content.md` §3.7.1 (song map: chips, tap loops that section, current section on = amber wash, absent when there are no sections), §3.7.3 ("Sections appear when the chords are ready" only when the stage is scheduled), §3.7.4 Loop (heading badge "Chorus"), §3.12 ("Loop the next {section}"), §5.2 ("Section"; "Part A/B/C").
-- `docs/specs/26-design-system.md` §8 and §4.9 **V13** (chips: box 24 tall, min width 24, 2 px apart on fine pointers, the only use of the 24 px floor, every section also reachable by Tab/arrows, ⌘K and the Loop tab badge; 48 on coarse pointers), §12.2 `SongMap` (chips flex-grow by bar count), §4.5 (current section chip is amber).
-- `docs/specs/28-ui-quality-and-design-review.md` §3 (target-size exception), §5, §5.1; s41a's report (where the fallback runs and how `set_section` targets it).
-- Mockups: `Main.dc.html` (section chips row), `Practice-Mix.dc.html` (chord sheet with section names).
+- `docs/specs/21-v1-features.md` **V3**; `docs/specs/12-practice-screen-and-notation.md` §5 (loops), §8 (keys); `docs/specs/05-analysis-schema.md` (sections, `set_section`).
+- `docs/specs/27-screens-flows-and-content.md` §3.7.1 (song map: chips over the overview, a tap loops that section, the looped chip carries a 2 px ink line, absent when there are no sections), §3.7.4 (Loop dialog), §3.12 ("Loop the next {section}"), §5.2.
+- `docs/specs/26-design-system.md` §8 (`--target-min` 24 for chips on fine pointers only), `docs/specs/28-ui-quality-and-design-review.md` §3, §5.
 
-## What exists (verified at `0c3d5c3`; s35 and s41a will have changed it)
-- `ArtefactKind` includes `sections` (`packages/contracts/src/analysis/common.ts` line 60); `features/practice/model/data.ts` loads the latest artefact of each kind (for example `latestOf(entries, 'chords')`, line 86) but not `sections`.
-- `music-core/src/corrections/apply.ts` applies `set_section`; `en.json` has `history.set_section` "Renamed a section".
-- After s41a, analyses schedule `sections` (soft) and produce `sections.json` (allin1 or the novelty fallback, "Part A/B/C"), boundaries on downbeats; s35's song map has no chip row.
+## What exists
+- Analyses produce `sections.json` with boundaries on downbeats: allin1 on CUDA workers, otherwise finalize's fallback. Fallback segments have `label: "unknown"` and ids `part-<letter><n>` (`part-a1`, `part-b1`, `part-a2`…). No chords or a single part gives no artefact. Fixture: `packages/contracts/fixtures/sections.json`.
+- `ArtefactKind` includes `sections`, but `model/data.ts` doesn't load it. music-core's `corrections/apply.ts` applies `set_section` by id; `en.json` has `history.set_section` "Renamed a section".
+- The song map draws no chips.
+- **Faults to fix here:** a failed `sections` job (every Full analysis on the Mac: `cuda_required`, fallback `sections_novelty`) shows the practice banner "We couldn't analyse this song" on an analysis that finished `done`, because `reasons.ts` has no copy for it; `remainingSeconds()` in `stages.ts` gives no time left while `sections` has no successful timing; `stages.ts` labels `sections` with the generic "other" text.
 
 ## Goal
-When a song has sections, the song map shows chips sized by bar count; tapping one loops exactly that section, the current one is in the amber wash, labels can be renamed, and every section is reachable by keyboard, from ⌘K and from the Loop tab, with no chips drawn when a song has none.
-
-## Decisions that bind this step
-- **D6:** budget 320 KB gzip (current size: D6): the chip row is on the route's critical path, so free bytes first if it doesn't fit and keep rename lazy; report before/after bytes.
-- **D1:** compare `Main` at 1440 and 1180 only.
-- 21 V3: no fake chips; "Part A/B/C" only from the fallback's labels.
+When a song has sections, the song map shows chips sized by bar count; a tap loops exactly that section, labels can be renamed, and every section is reachable by keyboard and from ⌘K. A song without sections shows none.
 
 ## Deliverables
-1. **Data:** load `sections` with the other artefacts, apply corrections (`set_section`) through `applyCorrections`, map labels to display names ("Verse 1", "Chorus"; numbering repeated labels in order), handle no artefact and stale artefacts.
-2. **Chip row** (26 §12.2, V13): chips painted 22 inside a 24 px box (min width 24, 2 px apart) on fine pointers and 48 on coarse; flex-grow by bar count; long names truncate with the full name in the accessible name and a tooltip; the current section in the amber wash; a roving-tabindex row (Tab into the row, arrows move, Enter loops).
-3. **Loop presets:** a chip tap (or Enter) sets the loop exactly to the section's bars; the Loop tab heading shows the section badge; ⌘K "Loop the next {section}" through the palette registration; PedalHud "Loop · Chorus · bars 25–32".
-4. **Rename:** from the chip's menu or the Loop tab badge: an inline field, optimistic `set_section` with Undo toast and offline queue, history "Renamed a section".
-5. **While analysing:** "Sections appear when the chords are ready" in the song map only when the `sections` stage is scheduled for this analysis; quiet arrival that never re-lays out the notation under the playhead.
-6. **Stories:** no sections (row absent), allin1 labels, fallback "Part A/B/C", 20+ sections (narrow chips), long names, current section, renaming, coarse pointer (48 px), both themes and increased contrast; story `play` probes for the 24 / 48 boxes and keyboard order.
+1. **Data:** load `sections` with the other artefacts, apply `set_section` through `applyCorrections`, map labels to names ("Verse 1", "Chorus"; repeated labels numbered in order; "Part A" for an unknown segment whose id matches `/^part-([a-z]+)(\d+)$/`); handle a missing and a stale artefact.
+2. **Chip row:** width by bar count, min 24 × 24 with 2 px gaps on fine pointers, 48 on coarse; long names truncate, with the full name in the accessible name and a tooltip; the playing section and the looped one marked per 27 §3.7.1, never by colour alone; a roving-tabindex row (Tab in, arrows move, Enter loops).
+3. **Loop presets:** a chip tap or Enter sets the loop to the section's bars (pickup-aware); the Loop dialog's head names the section; ⌘K "Loop the next {section}"; PedalHud names the section and its bars.
+4. **Rename:** from the chip's menu: an inline field, optimistic `set_section` with Undo and the offline queue, history "Renamed a section". Load it lazily.
+5. **The three faults above.**
+6. **Stories:** no sections, named labels, fallback "Part A/B/C", 20+ sections, long names, playing and looped section, renaming, coarse pointer, increased contrast; `play` probes for the 24 / 48 boxes and the keyboard order.
 
-## Out of scope
-The sections stage itself (s41a), section-aware ladder or progress, the chord sheet's section names beyond showing what exists.
+Out of scope: the sections stage itself, a section-aware ladder or progress.
 
 ## Acceptance criteria
-- Unit tests: label mapping and numbering, correction application, loop-from-section bars (pickup-aware), no artefact.
-- Targets: chips ≥ 24 × 24 on fine pointers with 2 px gaps and no overlap, ≥ 48 on coarse (28 §3 probe; the only allowed exception to 44).
-- Keyboard: every section reachable by Tab/arrows on the chip row, by ⌘K and from the Loop tab (E2E or story `play`).
-- Fidelity: the chip row against `Main` at 1440 and 1180, both themes; remaining differences in tolerance or 26 §4.9 (V13); at most 6 iterations without improvement.
-- Stories for every state in both themes; axe clean in Chromium and WebKit; perf spec shows no song-map LoAF vs the s32 baseline; budget before/after reported, `budget --enforce` green.
-- Visual baselines: if your change shows in a story the visual matrix captures (the `practice`, `practice-tab-pending` and `practice-stems-expired` rows of `apps/web/e2e/visual/screens.spec.ts`), regenerate those rows with `pnpm --filter @splitune/web e2e:visual:update -g "practice"` (Docker) and list each intended difference; their PNGs are yours by the plan's rule for visual steps. Don't add rows (s45 owns the full matrix).
+- Unit tests: label mapping and numbering, correction application, loop from a section (pickup-aware), no artefact; the banner and the time left with a failed `sections` stage.
+- Targets as in 2, with no overlap (28 §3; the only exception to 44).
+- Every section reachable by Tab and arrows and by ⌘K (e2e or story `play`).
+- The perf recording shows no song-map long animation frame against the baseline.
 
-- Your area passes s33's extended `check-ui-tokens` rules (28 §3: no arbitrary colour, radius, font-size or shadow values, no style-prop colour literals), run on your paths with `--path`, even though the default scope stays `apps/web/app/ui/**` until s45.
-### Commands (prefix each with `cd "<worktree>" &&`)
-```bash
-pnpm --filter @splitune/web build && pnpm --filter @splitune/web budget                  # before, then after
-pnpm exec biome check . && node scripts/check-db-access.mjs && node scripts/check-ui-tokens.mjs
-node scripts/check-ui-tokens.mjs --path apps/web/app/features/practice   # s33's extended 28 §3 rules (arbitrary colour, radius, font-size, shadow, style-prop colours) on your area
-pnpm --filter @splitune/web typecheck && pnpm --filter @splitune/web test
-pnpm --filter @splitune/web test:stories
-pnpm --filter @splitune/web build && pnpm --filter @splitune/web budget --enforce && pnpm --filter @splitune/web css-floor
-cd apps/web && UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test -c playwright.perf.config.ts --project record
-cd apps/web && E2E_SMOKE=1 UV_PROJECT_ENVIRONMENT=<shared ML venv> UV_NO_SYNC=1 pnpm exec playwright test
-```
-Known pre-existing failures: WebKit practice/audio stories timing out at 15 s; first `test:stories` run failing in Vite optimisation (rerun once).
-
-## Stop points (stop, report with 2–3 options and a recommendation, wait)
-1. 21 V3, 27 §3.7.1, 26 V13 and the mockup disagree.
-2. The chip row doesn't fit the budget even after freeing bytes.
-3. A file outside the owned globs and the OK'd extras (contracts, `music-core`, the shell's palette code).
-4. `set_section` can't target the sections the user sees (for example browser-side fallback sections with no artefact) without a contract change.
-5. An existing e2e spec you don't own would break. One owner per existing spec file: `practice.spec.ts` → s35; `onboarding`, `account`, `billing`, `fallbacks`, `a11y` → s36; `journey` → s34; additive `helpers.ts` changes union-merge. A spec owned by an unmerged step becomes yours to change only after its owner has merged: then merge `dev` into your branch first and make the change. Until then don't edit it; record the exact edit you need (file, line, old → new, and the 27 §5.7 or 12 §8 reason) in your progress-log entry. New cases go into your own new spec files.
-
-## Git
-- Branch `impl/s41b-section-chips`; subject-only Conventional Commits (for example `feat(practice): add section chips to the song map so a chorus loops in one tap`); stage exact paths; gitleaks before each commit.
-- Don't push, merge or open a PR unless the owner asks. Append your progress-log entry and update your row in `docs/status.md` (`00-shared-context.md`, "Git and progress").
+## Also stop when
+`set_section` can't target the sections the user sees without a contract change, or a file in contracts or `music-core` has to change.

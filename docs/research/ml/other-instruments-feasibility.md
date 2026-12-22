@@ -4,12 +4,12 @@ title: Other instruments — separation and transcription feasibility
 
 # Other instruments: separation and transcription feasibility
 
-Evidence for instruments beyond the shipped learner set. Only the drum-kit pieces (step s30) are on an open step; the other families are research notes with no step. Shipped-instrument separation evidence is in `separation-improvements-2026-11.md`. Medium confidence for drum pieces, lead/backing vocals, violin, saxophone and keys; low for ukulele, banjo, mandolin, harmonica and hand percussion (no public annotated audio, so most statements are inference).
+Evidence for instruments beyond the shipped learner set. None of it is on a step. Shipped-instrument separation evidence is in `separation-improvements-2026-11.md`. Medium confidence for drum pieces, lead/backing vocals, violin, saxophone and keys; low for ukulele, banjo, mandolin, harmonica and hand percussion (no public annotated audio, so most statements are inference).
 
 ## TL;DR
 - Separation is the bottleneck for every new family; transcription mostly is not. BS-Roformer-SW has no stem for strings, winds, keys other than piano, or other plucked instruments. In our MoisesDB run it put synths and organs in `other` and output nothing in `piano` on 3 of 25 piano windows (`services/ml/eval/results/sep-robust/2026-11-07-moisesdb.md`).
 - Best open per-family separators are tier 2 only: bowed strings `gilliaan` BS-RoFormer v2 (4.69 dB on MVSep's strings set, CC BY-NC-SA), wind Mega 53-stem (8.63 dB). Real-mix peer-reviewed numbers are low (ACMID SCNet: strings 5.93 dB, wind/brass 4.24 dB on MoisesDB + MedleyDB).
-- Two variants of shipped instruments are close to ready: drum-kit pieces (DrumSep on the drums stem) and lead vs backing vocals (karaoke model on the vocals stem).
+- Two variants of shipped instruments have usable separators: drum-kit pieces (DrumSep on the drums stem; measured, not in the app, §3.14) and lead vs backing vocals (karaoke model on the vocals stem).
 - Mega 53 (MSST v1.0.21, 1.37 GB, author recommends at least 16 GB VRAM) exceeds our 12 GB card; a community mirror splits it into 77.6 MB per-stem heads. Its own per-stem table is on an unnamed set (strings 12.45 there, 0.20 on MVSep's public strings set), so treat it as a ranking hint and measure it.
 - Transcription: violin has specialists (MUSC, AGPL-3.0, URMP F1 84.6 with offsets; a Kong-style CRNN trained on MOSA 84.5). Monophonic winds and double bass do better with pitch tracking plus note segmentation than with Basic Pitch (CREPE Notes: 90 % onset F on FiloSax; GPL-3.0 with a non-commercial madmom dependency, so reimplement the method). Ukulele, banjo, mandolin, harmonica, cajón and congas have no public annotated audio.
 - Licences are a record, not a gate, in personal mode. Same red tier as today's chains for SW, DrumSep, Mega, becruily; worse for violin (AGPL code or restricted-data weights) and the CC BY-NC-SA strings separator. ChoraleBricks (13 winds, CC-BY-4.0) and Dagstuhl ChoirSet (CC-BY-4.0) are the only clean new evaluation sets found.
@@ -50,7 +50,7 @@ Datasets are described on MVSep's custom leaderboards page; track sources are no
 | Strings (bowed only) | 30 x ~1 min | MVSEP Strings BSRoformer (2025.09) 5.42 | `gilliaan_bsroformer_bowedstrings_v2` 4.69 (rank 6; 303 MB; CC BY-NC-SA 4.0) |
 | Wind (brass + woodwind) | 35 x ~1 min | MVSep Wind BS Roformer (2025.08) 9.82 | `bs_mega_53stem_wind_mvsep.ckpt` 8.63 (rank 2) |
 | Lead/Back vocals | 48 x 40 s | "Mel-RoFormer (Karaoke / Duet)" 11.08 lead / 7.14 back (availability unverified) | becruily MelBand Karaoke on extracted vocals 8.88 / 4.73 (no licence stated) |
-| Drums, 5 stems | 150 drum-only tracks | DrumSep Mel Band Roformer v2 (4 stems): kick 18.67, snare 13.56, toms 13.61, hh+cymbals 8.77 (download unverified) | MDX23C 5-stem: kick 16.66, snare 11.53, toms 12.32, hh 4.05, cymbals 6.36 (original host deleted, mirror only). The 6-stem MDX23C (aufr33 + jarredou) in our register: 14.55 / 9.79 / 10.64 / 3.20 / 6.08 |
+| Drums, 5 stems | 150 drum-only tracks | DrumSep Mel Band Roformer v2 (4 stems): kick 18.67, snare 13.56, toms 13.61, hh+cymbals 8.77 (download unverified) | MDX23C 5-stem: kick 16.66, snare 11.53, toms 12.32, hh 4.05, cymbals 6.36 (original host deleted, mirror only). 6-stem MDX23C (aufr33 + jarredou): 14.55 / 9.79 / 10.64 / 3.20 / 6.08. Both are in our register |
 | Guitar | 30 x ~1 min | - | SW 9.01; Mega 8.25 |
 | Piano (acoustic + electric) | 50 x ~1 min | - | SW 7.80; `bs_keys_xlancer` 7.78 (SW's own head) |
 
@@ -64,7 +64,7 @@ MVSep also sells service-only models with no published SDR: Plucked Strings (uku
 ### 3. Per-instrument findings
 
 #### 3.6 Keys: synth, organ, electric piano (S 3, T 3, L 3)
-- Separation: on 3 MoisesDB windows whose "piano" target is mostly `other_keys`, SW outputs -76 to -91 dB in piano and routes the keys to `other`. The routing fix (Mega-53 keys/synth heads when SW's piano is silent and the tagger hears keys) shipped in step 29 (`separation-improvements-2026-11.md` §5, Results #4). Mix-minus: SW `other` as the keys stem when there are no strings, winds or FX; MoisesDB can measure this (110 + 35 songs).
+- Separation: on 3 MoisesDB windows whose "piano" target is mostly `other_keys`, SW outputs -76 to -91 dB in piano and routes the keys to `other`. The shipped fallback (Mega-53 keys/synth heads when SW's piano is silent and the tagger hears keys) covers those (`separation-improvements-2026-11.md` §5, Results #4). Mix-minus: SW `other` as the keys stem when there are no strings, winds or FX; MoisesDB can measure this (110 + 35 songs).
 - Transcription: synthetic numbers only (YourMT3+ on Slakh: organ 73.48, synth lead 84.19, synth pad 45.57). Inference: organ has no hammer transient or decay, so piano models miss onsets (use Basic Pitch or YourMT3+); electric piano is struck and decaying, so Transkun is plausible (A/B it); mono synth leads take the f0 path.
 
 #### 3.7-3.12 Strings, winds, harmonica, hand percussion
@@ -79,13 +79,13 @@ MVSep also sells service-only models with no published SDR: Plucked Strings (uku
 - Transcription: only a cappella results (Cuesta & Gomez 2022: multi-pitch F 0.85 before voice assignment, 0.75-0.77 after). Nothing evaluates harmony transcription under a lead vocal and a band. Dagstuhl ChoirSet is CC-BY-4.0.
 
 #### 3.14 Drum-kit pieces (S 4, T 3, L 3)
+Not in the app and on no step. The measured, unmerged ML work is on branch `impl/30-drum-kit-pieces` (12f6823).
 - Separation:
   - Route: SW `drums` then DrumSep. "All models work only with the drum track" (MVSep algorithm 29).
   - Numbers are in §2.2. Hi-hat alone is 3.6-4.7 dB on the 5-stem models.
   - LarsNet (StemGMD Eval, nSDR): kick 27.19, snare 21.77, toms 9.10, hi-hat 6.43, cymbals 4.09. Weights CC BY-NC 4.0; StemGMD is CC-BY-4.0 and 1.13 TB.
-  - Our register holds `mdx23c-drumsep`, the 6-stem aufr33 + jarredou model (red tier). Step 25 could not load it because of the PC's rule on code from external sources (`services/ml/eval/results/p2d/2026-10-28-phases.md`).
-  - `separation-improvements-2026-11.md` §2 ranks the 5-stem MDX23C (+0.3 to +2.1 dB per piece, but no ride/crash split) as the better candidate.
-  - Mix-minus: `drums - piece` gives "drums minus snare" practice tracks directly.
+  - From SW's drum stem on 40 MoisesDB windows the 5-stem and 6-stem models are within 0.3 dB of each other: kick about 15.4 dB, snare 9.4, toms 8.8, hi-hat 2.7, cymbals 4.6 (`separation-improvements-2026-11.md` §2). Only the 6-stem splits ride from crash.
+  - Mix-minus: `drums - piece` gives "drums minus snare" tracks directly.
 - Transcription: the shipped ADTOF (5 classes) already gives per-piece hits. Riley & Dixon reach 7 classes via DrumSep: global F 0.84 on MDB vs 0.72 for an 8-class baseline (arXiv:2509.24853). STAR Drums at 18 classes: 0.67 / 0.66 / 0.50 on MDB / ENST / RBMA, no weights released.
 
 ### 4. Datasets and licences
@@ -100,8 +100,8 @@ MVSep also sells service-only models with no published SDR: Plucked Strings (uku
 | URMP | 44 chamber pieces | none stated | Unclear |
 
 ## Implications for Splitune
-- New instruments are mostly a separation problem. Before building a family, measure SW's existing stems as mix-minus proxies on MoisesDB (`other` for keys, `guitar` for the 7 other-plucked songs, `drums` then DrumSep for drum pieces, vocals then karaoke for backing vocals).
-- Cheapest additions with evidence: drum-kit pieces, lead/backing vocal stems, 5/6-string bass (config only).
+- New instruments are mostly a separation problem. Before building a family, measure SW's existing stems as mix-minus proxies on MoisesDB (`other` for keys, `guitar` for the 7 other-plucked songs, vocals then karaoke for backing vocals).
+- Cheapest additions with evidence: lead/backing vocal stems and 5/6-string bass (config only).
 - Prefer Mega 53's 77.6 MB per-stem heads or family-specific checkpoints (gilliaan strings, 303 MB) and confirm each runs on the RTX 3060.
 - Folk plucked instruments, harmonica and hand percussion have no public data; any work starts with a labelled set built from published tabs or scores and rendered audio.
 

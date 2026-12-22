@@ -4,15 +4,15 @@ title: Privacy, DMCA operations and data lifecycle
 
 # Privacy, DMCA operations and data lifecycle
 
-Personal mode (`25-personal-mode.md`): copyright and legal processes are out of scope, so no DMCA program, counsel parameters or launch checklist exist. If Splitune is ever opened to the public, that work starts from scratch. What runs: the lifecycle jobs (§3) as disk hygiene, and privacy self-service (§4).
+Copyright and legal processes are out of scope (`25-personal-mode.md`), so there is no DMCA program; a public version starts that work from scratch (`25` §8). What runs: the lifecycle jobs (§3) as disk hygiene, and privacy self-service (§4).
 
 ## 1. Lawful-input guardrails
-- Personal mode has no rights checkbox (`13`): `rights_warranty` is optional on upload and, when sent, is stored as `uploads.rights_warranty_at`.
-- A pasted URL is downloaded by the worker (`yt-dlp`, `13` §4, `25`); there is no YouTube embed.
+- There is no rights checkbox (`13`): `rights_warranty` is optional on upload and, when sent, is stored as `uploads.rights_warranty_at`.
+- A pasted URL is downloaded by the worker (`yt-dlp`, `13` §6, `25` §4); there is no YouTube embed.
 - No public sharing of stems, tabs or analyses; signed URLs are per request and expire.
 
 ## 3. Data lifecycle jobs
-Run by the Mac's node worker (`apps/node-worker`), logged in a second time as `maintenance` (`NODE_WORKER_MAINTENANCE_DATABASE_URL`; off without it). The scheduler (`src/scheduler.ts`) claims each run in `schedule_runs` by compare-and-set, so a job runs once per due time across workers and restarts, and a sleeping Mac catches up when it wakes. Jobs are idempotent and write `audit_log` (actor `lifecycle`).
+Run by a node worker (`apps/node-worker`), logged in a second time as `maintenance` (`NODE_WORKER_MAINTENANCE_DATABASE_URL`; off without it). The scheduler (`src/scheduler.ts`) claims each run in `schedule_runs` by compare-and-set, so a job runs once per due time across workers and restarts, and a sleeping machine catches up when it wakes. Jobs are idempotent and write `audit_log` (actor `lifecycle`).
 
 | Job | Schedule | Logic |
 |---|---|---|
@@ -22,7 +22,7 @@ Run by the Mac's node worker (`apps/node-worker`), logged in a second time as `m
 | `pg-dump` | nightly | `pg_dump --format=custom --no-owner` as maintenance, of every schema the role may use (others, such as the listening app's, are skipped and reported), into `PG_DUMP_DIR`, keeping `PG_DUMP_KEEP` (14). Restore into an empty database with `pg_restore --no-owner --dbname=<url> <file>` after `pnpm db:roles` (grants name the roles). |
 | `prune-retention` | nightly | Deletes in batches of 5,000 rows, each its own statement (no long snapshot); one `retention.pruned` audit entry with counts. See below. |
 | `expire-exports` | hourly | Deletes data-export bundles after `expires_at`. |
-| `expire-raw-uploads` | hourly, only with `LIFECYCLE_EXPIRE_RAW_UPLOADS=true` | `uploads.expires_at < now()` → delete object → `status='expired'`. Personal mode keeps raw uploads. |
+| `expire-raw-uploads` | hourly, only with `LIFECYCLE_EXPIRE_RAW_UPLOADS=true` | `uploads.expires_at < now()` → delete object → `status='expired'`. Off: raw uploads are kept. |
 | `daily-digest` | daily at `DIGEST_AT` | Digest email (`16`). |
 | `delete-song` | on demand | Cascade per `03`; enqueue object deletes by prefix. |
 | `delete-account` | on demand | See §4. |

@@ -6,7 +6,7 @@ title: Automatic drum transcription (ADT) — models, datasets, classes, notatio
 
 ## TL;DR
 - Five classes work (kick / snare / hi-hat / toms / cymbals: ~0.75–0.89 F on real recordings MDB and ENST, ~0.60 on produced music RBMA13). At 18 classes the best model drops to 0.50–0.67 (STAR Drums, TISMIR 2025).
-- Separation helps drums. Transcribe a separated drum stem, then optionally run a drum-kit separator (MDX23C DrumSep) to split crash vs ride and open vs closed hi-hat. Riley & Dixon (arXiv 2509.24853) got 7 classes out of a 5-class model this way and beat an 8-class baseline on MDB (0.84 vs 0.72) and ENST (0.76 vs 0.65).
+- Separation helps drums. The app transcribes 5 classes from the separated drum stem. A drum-kit separator (MDX23C DrumSep) can split crash vs ride and open vs closed hi-hat: Riley & Dixon (arXiv 2509.24853) got 7 classes that way and beat an 8-class baseline on MDB (0.84 vs 0.72) and ENST (0.76 vs 0.65). It is not in the app and on no step.
 - Velocity (ghost notes, accents) exists only in E-GMD-trained models (OaF-Drums, hFT, N2N), which are weaker on real music. Out of scope.
 - Internally map to General MIDI percussion numbers so rendering and playback reuse standard tooling.
 
@@ -35,14 +35,14 @@ YourMT3+: ENST DTM onset F1 87.27; MT3 70.31.
 ## 4. Mapping to drum notation
 - Internal representation: GM percussion keys (36 kick, 38 snare, 42 closed HH, 46 open HH, 49 crash, 51 ride) plus velocity. Groove MIDI uses Roland TD-11 mappings that differ from GM.
 - Notation: quantize onsets to the beat grid, assign staff positions and noteheads (x for cymbals and hi-hats), choose voices (hands up, feet down), write alphaTab drum tracks.
-- A 5-class output forces a choice for "cymbals" and "toms": default cymbals to crash on downbeats and ride otherwise, toms to a single tom line, unless kit separation runs. Flag these as approximate in the UI (`approximate` on `DrumHit`).
+- A 5-class output forces a choice for "cymbals" and "toms": the app takes cymbals as a crash on a downbeat after a gap and as ride otherwise, toms as a single tom line, and flags both `approximate` on `DrumHit`.
 - Hi-hat open/closed and crash/ride are unreliable: show them as suggestions. Beginners get their value from groove and timing, not cymbal identity.
 
 ## 5. Shipped and candidate transcribers (checked 2026-10-28)
 
 | candidate | notes | verdict |
 |---|---|---|
-| **ADTOF-pytorch** (`xavriley/ADTOF-pytorch`) | `adtof_frame_rnn_pytorch_weights.pth`, 3.6 MB, a conversion of `Frame_RNN_adtofAll_0` (all ADTOF sets combined). 5 classes (BD 35, SD 38, TT 47, HH 42, CY+RD 49); 44.1 kHz mono, 100 fps, 84-band log filterbank. MDBDrums++ F 88.51 vs 88.74 for TF. CLI only accepts cuda/cpu, so MPS goes through the Python API | **Shipped baseline** (config thresholds in `notes.personal.yaml`) |
+| **ADTOF-pytorch** (`xavriley/ADTOF-pytorch`) | `adtof_frame_rnn_pytorch_weights.pth`, 3.6 MB, a conversion of `Frame_RNN_adtofAll_0` (all ADTOF sets combined). 5 classes (BD 35, SD 38, TT 47, HH 42, CY+RD 49); 44.1 kHz mono, 100 fps, 84-band log filterbank. MDBDrums++ F 88.51 vs 88.74 for TF. CLI only accepts cuda/cpu, so MPS goes through the Python API | **Shipped** (config thresholds in `notes.personal.yaml`) |
 | ADT_STR (`Pierfrancesco/adt-str`) | 289 MB safetensors, CC-BY-SA-4.0, 26 GM-merged classes, velocity, drum stem only | Measured 2026-12-17: 0.693 vs 0.813 held out, lost |
 | YourMT3+ | drums as program 128; repo evaluates only kick/snare/hi-hat; in-sample on ENST and Slakh | Reference row; supplies kit-piece GM notes itself |
 | STAR Drums CRNN, N2N | no weights released (STAR is dataset only, 181 GB) | Out |
@@ -50,16 +50,15 @@ YourMT3+: ENST DTM onset F1 87.27; MT3 70.31.
 
 ## Kit separators (drum stem → kit pieces, for the 7-class expansion)
 
+Not in the app and on no step; evidence only. Separation numbers of the two MDX23C models: `separation-improvements-2026-11.md` §2.
+
 | checkpoint | stems | size | where |
 |---|---|---|---|
-| `MDX23C-DrumSep-aufr33-jarredou.ckpt` | kick, snare, toms, hh, ride, crash (SDR 14.5 / 9.8 / 10.6 / 3.2 / 6.1 cymbals) | 438 MB | python-audio-separator ≥ 0.47 model list (we pin 0.44.5; checkpoint and config download from its `model-configs` release either way) |
-| `drumsep_5stems_mdx23c_jarredou.ckpt` (2025) | kick, snare, toms, hh, cymbals (16.7 / 11.5 / 12.3 / 4.0 / 6.4) | 438 MB | HF mirror `xavriley/source_separation_mirror` |
+| `MDX23C-DrumSep-aufr33-jarredou.ckpt` | kick, snare, toms, hh, ride, crash | 438 MB | python-audio-separator's `model-configs` release |
+| `drumsep_5stems_mdx23c_jarredou.ckpt` (2025) | kick, snare, toms, hh, cymbals | 438 MB | HF mirror `xavriley/source_separation_mirror` |
 | `model_drumsep.th` (inagoy HDemucs) | kick, snare, cymbals, toms | 167 MB | MSST release v1.0.5 |
 
-Only the 6-stem MDX23C gives crash vs ride; open/closed hi-hat comes from post-processing the hh stem. jarredou's GitHub releases 404; MVSep's better drumsep models are service-only.
-
-## Drum stem from a mix
-Drums SDR (multisong / MUSDB): htdemucs_ft 11.13 / 10.0; BS-Roformer (ZFTurbo) 11.29 / 11.61; SCNet XL IHF 11.58 / 11.81 (214 MB, MSST release v1.0.15). BS-Roformer-SW (first in the shipped chain) has no published drums score.
+Only the 6-stem MDX23C gives crash vs ride; open/closed hi-hat comes from post-processing the hh stem. Measured on 8 MDB items (branch `impl/30-drum-kit-pieces`, 12f6823), right kit piece, held out, defaults → 6-stem: open/closed hi-hat 0.717 → 0.796 (113 hits), crash/ride 0.667 → 0.833 (6 hits), tom line unchanged. Too few items to change the defaults.
 
 ## Datasets for P2d (`services/ml/eval/p2d.py`)
 

@@ -4,23 +4,26 @@ title: v1 feature implementation notes (V1–V13)
 
 # v1 feature implementation notes
 
-Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in `22-native-apps.md`. Everything plugs into the MVP's contracts (`05`), `music-core` (`07`), the audio engine (`11`) and the stage graph (`06`). Each feature ships behind a flag with its own metric (`16`). Personal mode (`25`) is current: no counsel or licence gates, V6 uses pretrained ADTOF, V7 still waits for P5 (a quality gate), V14 is the PWA plus optional free sideloaded builds.
+Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in `22-native-apps.md`. Everything plugs into the MVP's contracts (`05`), `music-core` (`07`), the audio engine (`11`) and the stage graph (`06`). Each feature ships behind a flag with its own metric (`16`). Personal mode (`25`) is current: no counsel or licence gates, V6 uses pretrained ADTOF, V7 waits for P5 (a quality gate), V14 is the PWA plus optional free sideloaded builds.
+
+**Built:** V1, V4, V5, V6, V13, the pipeline half of V3 and parts of V2 and V12. **Open:** the rest of V2 and V12, V8 (s18), V7, V10 and V11 (s20), V3's section chips (s41b), V9 (s42).
 
 ## V1. Speed trainer (manual)
 - **Model:** `SpeedTrainer` on the loop clip (`loop_clips.trainer`): start, goal and step percentages, clean passes per step (`plays_per_step`), count-in on each pass, `drop_after_misses`, `on_goal` (keep looping or stop), and the learner's place (`current_pct`, `clean_count`, `miss_count`) so the state survives a reload.
 - **Engine:** the loop scheduler (`11`) emits `loopWrapped(passIndex)`; the trainer advances tempo at pass boundaries and re-schedules the count-in at the upcoming tempo. The seam rule is met from practice code, not the engine.
-- **UI (s37):** the Speed ladder card in the Loop tab (`27` §3.7.4): switch, rungs from start to goal (done, current, upcoming), the line "Up 5 % after 3 clean passes…" (3 is the default and a setting), chips Start, Goal, Step, clean passes and More; the dock's speed readout shows the goal ("72 BPM · → 100"); the loop badge reads "pass 2 of 3 at 75 %". Settings → Display & practice holds the default for new loops ("On for new loops"; the ladder is off by default). The phone Tools sheet has the switch. Defaults per `12` §5.
-- Flag `v1.speed_trainer` defaults on (kill switch). Clip rename (PATCH) and delete (DELETE) ship with it.
+- **UI:** the Speed ladder column of the Loop dialog (`27` §3.7.4): the switch, the rungs from start to goal (done, current, upcoming), a summary line, then every setting in place. The transport's speed readout shows the goal ("→ 100"); the loop's bracket on the music reads "pass 2 of 3 at 75 %". Settings → Display & practice holds the default for new loops ("On for new loops"; the ladder is off by default). Behaviour and defaults: `12` §5.
+- Flag `v1.speed_trainer` defaults on (kill switch).
 - **Accept:** tempo changes exactly at the loop seam, no audible glitch, state survives reload.
 
 ## V2. Transpose and capo suggestions
 - **Audio:** Signalsmith `setTransposeSemitones` on the single stretch node, with a tonality limit for vocals; ±12 semitones, with a warning beyond ±3 on vocal stems.
-- **Display:** `music-core/transpose` for chord labels and pitches; "playback key" and "shapes key/capo" are separate controls; the capo suggestion is in `07` §7.
+- **Display:** music-core's `transpose` for chord labels and pitches; "playback key" and "shapes key/capo" are separate controls; the capo suggestion is in `07` §7.
+- **State:** the capo is built (the view options, `27` §3.7.1). The engine can transpose (`setTranspose`), but no screen offers it: the playback key, the capo suggestion and their place on Practice are open (s18).
 - **Accept:** chords and tab stay consistent with what is heard; "sounds like original key" confirmation when only the capo changes.
 
 ## V3. Section navigation
 - **Pipeline:** `stage_sections` on the decoded mixture: allin1 (through all-in-one-infer in the legacy island), boundaries snapped to downbeats, a soft dependency of finalize. It runs on CUDA workers only and never in Lite. When it fails, on a worker without CUDA, and in Lite, finalize writes music-core's novelty fallback to the same `sections.json`: `label: unknown`, ids `part-a1`, `part-b1`, `part-a2`…, matching `/^part-([a-z]+)(\d+)$/`. No chords or a single part give no artefact, so no chips. `set_section` renames either kind by id.
-- **UI (s41b):** section chips in the song map (`27` §3.7.1): flex-grown by bar count, tap loops exactly that section (boundaries on downbeats), the current one in the amber wash, rename through `set_section`; the Loop tab's heading badge names the section; ⌘K "Loop the next chorus". No chips until a song has sections.
+- **UI (open, s41b):** section chips in the song map: flex-grown by bar count, a tap loops exactly that section (boundaries on downbeats), the current one marked by an ink line, rename through `set_section`; the section's name said with the loop; ⌘K "Loop the next chorus". No chips until a song has sections, never fake ones.
 - **Accept:** boundaries snap to downbeats; edits persist.
 
 ## V4. Piano notes, hand split, falling-notes roll
@@ -38,11 +41,12 @@ Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in
 - **Not built:** lighting the keys to press on the on-screen keyboard; no hardware keyboard was tried.
 
 ## V6. Drums: transcription and drum grid
-- Pretrained ADTOF on the separated drum stem; `notes.drums` behind `v1.drums` (on by default). Kit-piece split (kick, snare, toms, cymbals) is step s30 (`27`).
+- Pretrained ADTOF on the separated drum stem; `notes.drums` behind `v1.drums` (on by default). Drums are one stem with five hit classes; splitting the kit into pieces is not planned (measured, unmerged work: branch `impl/30-drum-kit-pieces`).
 - **Display:** drum grid with lane names and a kit legend; cymbal and hi-hat choices dashed as "approximate".
 - **Accept:** the GM mapping round-trips to MusicXML percussion and alphaTab drum tab.
 
 ## V7. Constrained mic listen-and-score and tuner
+Open (s20).
 - **Gate:** P5 pass (latency < 50 ms, RPA ≥ 90 % voice/guitar, bass E1 tracked) before the scoring ships.
 - **Client pipeline:** `getUserMedia` with echoCancellation, noiseSuppression and autoGainControl off → AudioWorklet ring buffer → Worker running SwiftF0 via ONNX Runtime Web (single-threaded WASM SIMD or WebGPU: the practice page is not cross-origin isolated, `10`) for voice and guitar; CREPE-tiny or a pYIN-style tracker with floor ≤ 30 Hz for bass.
 - **iOS caveat:** WebKit bug 326286 (crackling playback on iOS 26.2–27 while a mic stream with echo cancellation is open). Run the AudioContext at 48 kHz, recreate it after the first `getUserMedia`, keep echo cancellation off; native capture via a Capacitor plugin on iOS builds (`22`).
@@ -51,36 +55,41 @@ Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in
 - **Accept:** override rate < 5 % in the flagged cohort before widening scope.
 
 ## V8. Record-and-compare
-MediaRecorder (Opus) of the learner's take during a loop pass, aligned by the recorded output latency; playback alternates "reference stem" and "my take" or plays both panned L/R. Takes stay on the device; uploading is opt-in.
+Open (s18). MediaRecorder (Opus) of the learner's take during a loop pass, aligned by the recorded output latency; playback alternates "reference stem" and "my take" or plays both panned L/R. Takes stay on the device; uploading is opt-in.
 
 ## V9. Visual and haptic metronome
-- Visual pulse on the beat within WCAG 2.3.1 flash limits (≤ 3 flashes/s); the downbeat accent is by shape, not colour only. Haptics: `navigator.vibrate` where supported (not iOS Safari).
-- **UI (s42):** `BeatPulse` in the Now column, phone glance, Stand view and drum grid header (`26` §10, §12.2): one dot per beat of the bar, the downbeat square and the others round, the current beat filled amber with a glow, done beats faint, upcoming outlined; dot sizes 14 / 20 / 22 / 26 px; it changes shape and fill in a small area instead of flashing; above 3 beats a second (> 180 BPM, or subdivisions) only the downbeat is marked; reduced motion shows a static "Beat 3 of 4". **Vibrate on beat** is a tile in the phone Tools sheet, off by default, on the same schedule. A unit test checks the pulse schedule at high tempos (`28` §3).
-- s42 also ships the **sound delay** calibration ("Tap along with 8 clicks…", range −150 to +500 ms, wide enough for Bluetooth) and a wireless-output warning from `AudioContext.outputLatency` where available.
+Open (s42). Today the transport shows the bar and one pip per beat, and Settings → Display & practice has a **Sound delay** stepper (±150 ms, the engine's limit).
+- **Flash safety (WCAG 2.3.1):** never more than 3 changes a second at any tempo or subdivision; above 3 beats a second (> 180 BPM, or subdivisions) only the downbeat is marked; it changes shape and fill in a small area (a dot of 14–26 px) instead of flashing; never red. A unit test checks the pulse schedule at high tempos (`28` §3).
+- **The pulse** (`app/ui/beat-pulse.tsx`): one dot per beat of the bar, the downbeat square and the others round, so the accent is by shape and not colour alone; the current beat filled with a ring, done beats faint, upcoming ones outlined (`--beat-*`, `26` §4.7). Under reduced motion it is a static "Beat 3 of 4". Its place on the practice screen is to be designed.
+- **Vibrate on beat:** `navigator.vibrate` where supported (not iOS Safari), off by default, on the same schedule. Its place is to be designed.
+- **Sound delay calibration:** "Tap along with 8 clicks…", range −150 to +500 ms (wide enough for Bluetooth), and a wireless-output warning from `AudioContext.outputLatency` where available.
 
 ## V10. Offline practice
+Open (s20).
 - Service worker plus an OPFS store per song: stems (Opus/AAC), artefacts, alphaTex. Expiry when the server copy expires or the learner deletes the song (deletion must also clear local caches on the next sync). Practice logs and corrections queue offline and sync with idempotency keys.
-- **UI:** "Save offline" in the practice ⋯ menu and the song card menu; a "Saved offline" badge; the library dims unsaved songs with "Needs connection" when offline (`27` §4).
+- **UI:** "Save offline" in the song's menu and on Practice (its place there to be designed: ⋯ holds exactly four rows, `27` §3.7.1); a "Saved offline" badge. The library already greys songs that need the server with "Needs connection" (`27` §4).
 
 ## V11. Export (MusicXML, Guitar Pro, PDF)
-`music-core/export/musicxml.ts` on the effective view; Guitar Pro via the alphaTab exporter if the pinned version has it; PDF via alphaTab print layout. Every export carries an "auto-transcribed, for personal practice" footer and is logged. UI: "Export" in the practice ⋯ menu once built; Pricing says "Coming soon" until then.
+Open (s20). MusicXML from music-core on the effective view; Guitar Pro via the alphaTab exporter if the pinned version has it; PDF via alphaTab print layout. Every export carries an "auto-transcribed, for personal practice" footer and is logged. UI: an "Export" action whose place is to be designed; Pricing says "Coming soon" until then.
 
 ## V12. Alternative fingerings, tuning and capo input
-`alt_fingerings[]` per note (tap to cycle), a global "easiest / as played" switch, tuning presets (standard, half-step down, drop-D, full-step down; bass 4/5-string) and capo, all recomputed in the `music-core` Worker. UI: the Fix tab's note card shows "or play it as string 3, fret 7" chips (`27` §3.7.4, s38); Add song's Tuning button and a tuning row in the Level/Capo card carry the presets.
+`alt_fingerings[]` per note, a global "easiest / as played" switch, tuning presets (standard, half-step down, drop-D, full-step down; bass 4/5-string) and capo, all recomputed in the `music-core` Worker.
+- **Built:** the capo (view options), and the same note elsewhere on the neck under **Something else** on the Fix page (`27` §3.8).
+- **Open (s18):** the global switch and the tuning presets; their place is to be designed.
 
 ## V13. Richer level adaptation
-Rules live in `music-core/level/` with golden tests per level.
+Rules live in `packages/music-core/src/level` with golden tests per level.
 - **Piano** (`level/piano.ts` `pianoAtLevel`, used by `buildPianoScore` via `options.level`): "Simple" keeps the right hand's highest note on each beat as a quarter note (a half note when held two beats, with nothing starting on the beat after it and no bar line there); the left hand becomes root-position triads from the chord labels (root between G2 and F♯3), struck at each chord change, every two beats and each bar line. Without chord labels the left hand keeps its lowest note per beat. Generated notes are marked `generated` with ids `chord:<segment>@<beat>:<n>`; pedal marks and the off-grid flag are left out. Goldens: `build-piano.simplified`, `.simplified-pickup-three`, `.simplified-no-chords`. The falling notes, staff and chart read this one level, set in Piano options. `finalize` does not build the piano score.
 - **Drums:** "core groove" is kick, snare and hi-hat on the main pattern with fills removed (a fill is a bar whose pattern differs from the bar-pattern mode).
 
 ## Redesign scope that is not a V-feature
-| Feature | Step | State | UI |
-|---|---|---|---|
-| Multi-stem mixer | s40a, s40b | Built | Mix tab: every stem, presets incl. Rhythm only, Click and Hear the chords channels, Rough tags, phone mini-mixer (`27` §3.7.4) |
-| Progress | s39 | Built: `GET /v1/progress` has sessions, session ids, clip names and a `days` window | Progress tab, Library's Continue card, This week, Worth a revisit; no streaks |
-| Fix tab | s38 | Correction ops: `set_chord`, `split_chord`, `set_note`, `add_note`, `delete_note`, `shift_downbeat`, `tempo_octave`, `nudge_beat`, `set_section`, `mark_correct`, `report_wrong` | Queue by consequence, alternatives with frequency wording, audition over the loop, It's right, Your edits with Revert |
-| "Notify me when it's ready" | s44 (deferred) | Web Push does not exist | Button in the Getting ready card where Web Push exists; SW `push`/`notificationclick`, subscription contract and route, table and migration, sender on `analysis.done`; permission asked only on click; on iOS only when installed |
-| Stand view, phone Tools sheet, pedal wizard | s43 | Open | `27` §3.7.2, §3.9 |
+| Feature | State |
+|---|---|
+| Multi-stem mixer | Built: the Mix dialog (`27` §3.7.4, `12` §7) |
+| Progress | Built: `GET /v1/progress` (sessions, session ids, clip names, a `days` window), the Progress dialog, the Library's song on the stand, This week and Worth a revisit (`27` §3.5); no streaks |
+| Fixing the transcription | Built: the Fix page (`27` §3.8, `12` §4). Correction ops: `set_chord`, `split_chord`, `set_note`, `add_note`, `delete_note`, `shift_downbeat`, `tempo_octave`, `nudge_beat`, `set_section`, `mark_correct`, `report_wrong` |
+| "Notify me when it's ready" | Open (s44, deferred by the owner): Web Push does not exist. A button on the waiting screen (`27` §3.7.3) where Web Push exists; SW `push`/`notificationclick`, subscription contract and route, table and migration, sender on `analysis.done`; permission asked only on click; on iOS only when installed |
+| Stand view, one place for a phone's practice controls, pedal wizard | Open (s43): `12` §3 and §8, `26` §8; their layout on the current screen is to be designed |
 
 ## Open questions
 - Whether V8 should stand in for scoring in the MVP while the mic gate is open.
