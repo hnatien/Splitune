@@ -33,7 +33,8 @@ const meta = {
   title: 'Screens/Practice Transport',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
   beforeEach: () => {
-    usePracticeDefaults.getState().update({ volumePct: 100 })
+    // The defaults live in storage every story file shares (the onboarding's level sets a speed).
+    usePracticeDefaults.getState().update({ volumePct: 100, speedPct: 100 })
   },
 } satisfies Meta
 export default meta
