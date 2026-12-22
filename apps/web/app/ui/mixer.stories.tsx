@@ -234,7 +234,7 @@ export const SoloDimsTheRest: Story = {
 }
 /** Every level is reachable without a drag (WCAG 2.5.7): one press on the track sets the fader
  * where it lands, and the arrow keys move it a decibel at a time. Taken over from e2e's mixer spec
- * (docs/research/e2e-audit.md). */
+ * (18 §1). */
 export const GainWithoutDrag: Story = {
   render: () => <Mixer />,
   play: async ({ canvasElement }) => {

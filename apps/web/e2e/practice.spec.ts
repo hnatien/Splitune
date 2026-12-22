@@ -4,7 +4,7 @@ import { collectErrors, expectAccessible, passQuestion, signIn, wav } from './he
 // Step 12 acceptance (prompt 12): the practice screen with the mock-mode artefacts (the contracts'
 // 8-bar Am–F–C–G fixture at 100 BPM) and the real audio engine, on the desktop engines and the
 // iPad (touch). A window at a phone's width gets the phone layout (layout.ts),
-// so the glance view is checked there. Timings are `perf`'s (docs/research/e2e-audit.md).
+// so the glance view is checked there. Timings are `perf`'s (18 §1).
 
 test.describe.configure({ mode: 'serial' })
 

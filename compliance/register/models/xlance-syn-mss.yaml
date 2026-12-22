@@ -40,7 +40,7 @@ tier_reason: "MIT tag, but trained on non-commercial data (MoisesDB) from an SW 
 used_in: [eval]
 profiles: [personal]
 notes: >-
-  Step 29 keys-fallback candidate (research section 5). Per X-LANCE's train.py (checkpoint type
+  Step 29 keys-fallback candidate. Per X-LANCE's train.py (checkpoint type
   roformer_syn_frozenall, dummy training) it is BS-Roformer-SW's backbone with SW's 'other' mask
   estimator, unchanged; eval/weights_check.py compares the tensors. The YAML is ours (eval/model-
   configs/): X-LANCE's model params equal SW's except num_stems 1. ans.py also runs a denoise pre-

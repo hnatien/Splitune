@@ -2,8 +2,8 @@
 percussion numbers (05 `DrumHit`: `class5`, `gm_note`, `approximate`).
 
 A 5-class transcriber (ADTOF) can't tell open from closed hi-hat, crash from ride or one tom from
-another, so those choices follow the research defaults (`docs/research/ml/transcription-drums.md`
-§4) and are flagged `approximate`: hi-hat → closed, toms → one line, cymbals → crash on a bar's
+another, so those choices are fixed defaults,
+flagged `approximate`: hi-hat → closed, toms → one line, cymbals → crash on a bar's
 first beat after a cymbal gap, ride otherwise. A transcriber that names the kit piece itself
 (YourMT3+) keeps its GM note.
 """

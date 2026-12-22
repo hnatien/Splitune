@@ -26,7 +26,6 @@ profiles: [personal]
 notes: >-
   The files are the release zip's (sha256
   8a5480539fe7d995800dc0efe149b83a1cd4f4e4a36aa2a1f7665f1765dcac08), extracted by
-  services/ml/scripts/fetch_models.py. Measured against game-small on P2v on 2026-12-17
-  (docs/research/ml/transcription-vocals-melody.md).
+  services/ml/scripts/fetch_models.py. Measured against game-small on P2v on 2026-12-17.
 reviewer: owner
 reviewed: 2026-12-17

@@ -31,7 +31,7 @@ tier_reason: "community checkpoint, no weights licence, training data undisclose
 used_in: [eval]
 profiles: [personal]
 notes: >-
-  Step 29 vocals-head candidate (research separation-improvements-2026-11 section 1: MVSep Multisong
+  Step 29 vocals-head candidate (MVSep Multisong
   vocals 11.79 / bleedless 38.07 / fullness 18.14, tier 2). dim 256, depth 16, 66.8 M parameters.
   The YAML's inference.dim_t (1876) would chunk at 21.8 s in audio-separator 0.44.5, while MSST used
   audio.chunk_size 881,559: eval/separation.eval.yaml sets chunk 881,664 (the nearest 512-sample

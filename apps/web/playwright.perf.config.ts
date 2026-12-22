@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import { APP_URL } from './playwright.config.ts'
 
-// Timing on the built app, kept out of the e2e suite (docs/research/e2e-audit.md): a busy machine
+// Timing on the built app, kept out of the e2e suite (18 §1): a busy machine
 // slows a measurement, never a journey. The same global setup as e2e (built server, throwaway
 // database, mock workers, example song). Desktop Chromium only: Long Animation Frames, Event
 // Timing and CDP throttling are Chromium's.

@@ -61,7 +61,7 @@ function summary(settings: LadderSettings, view: LadderView, speedPct: number): 
 }
 
 // One of the ladder's numbers: its name over a stepper, in place (no popover: the Loop dialog has
-// the room, and nothing opens from a dialog, loop-mix-dialogs research §2).
+// the room, and nothing opens from a dialog, 26 §12.2).
 function Stepper({
   label,
   value,

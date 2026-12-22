@@ -3,7 +3,7 @@
 > Every step prompt sends you here first. The rules of `AGENTS.md` (commands, checks, generated files, git) apply and are not repeated.
 
 ## Current mode: personal (binding)
-Source: `docs/specs/25-personal-mode.md`. The other specs already describe this mode; research docs may not, and then the specs hold.
+Source: `docs/specs/25-personal-mode.md`. The other specs already describe this mode.
 - **Infrastructure:** Railway project `splitune` (Hobby workspace; project id `b54dcab4-7140-43f7-a8a4-67398ebe70b7`, environment `production` id `44e23f0b-d4b3-4397-9748-54683296894a`) hosts one `app` service (web + API) and Postgres. Audio and artefacts live in the **Cloudflare R2** bucket `splitune-media` (free tier; Cloudflare account `00423f5f54075f03f785f8c7675a0a6f`). Heavy work runs on the owner's **Mac (Apple Silicon, PyTorch MPS)** or **Windows PC (CUDA)**: a Python ML worker and a Node worker, connected to Railway Postgres through its TCP proxy. Local development uses Docker Compose (Postgres 18, SeaweedFS in place of R2; no mail server: sign-in is username + password).
 - **Money:** no new paid services beyond Railway Hobby and the R2 free tier. **Never create, scale or enable billable Railway or Cloudflare resources** (databases, buckets, services, replicas, volumes, containers) without asking the user first in chat. Read-only Railway and `cf` commands are fine. Use the `cf` CLI for Cloudflare (no Wrangler config in the repo). Never print API tokens or S3 secrets.
 - **Payments are mocked** (`MockBillingProvider`). Never render or collect card fields, even fake ones. Plan features are real (`docs/specs/23-plans-free-and-paid.md`).

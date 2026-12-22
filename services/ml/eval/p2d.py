@@ -26,7 +26,7 @@ which classes an item scores (3 = kick / snare / hi-hat). Every prediction runs 
 through the music-core CLI (`quantize-drums`) on the beats stage's grid for both sides.
 Conditions: `clean` (the drums alone: a ceiling), `stem` (separated), `mixture`, `chosen` (what an
 analysis feeds the stage: today always the stem). Datasets live under ~/datasets (licences in
-docs/research/ml/transcription-drums.md); nothing here is committed but the manifest.
+eval/sets/p2d.yaml); nothing here is committed but the manifest.
 """
 
 from __future__ import annotations

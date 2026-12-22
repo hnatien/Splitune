@@ -6,7 +6,7 @@ import { chordsInBar } from './model/view-model'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 
-// The bar map (Loop dialog; loop-mix-dialogs research §4.1): the song's bars as a grid, so a loop
+// The bar map (Loop dialog; 12 §1.1): the song's bars as a grid, so a loop
 // is chosen by tapping its first bar and its last without leaving the dialog, by the same rule as
 // a tap on the music (`tapBar`: while paused the first tap also takes the playhead there). Each
 // cell is a bar as the chord sheet draws it, its number over its chords, with an edge at rest; the

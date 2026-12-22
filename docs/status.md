@@ -56,5 +56,5 @@ Work without a step prompt, all on `dev`; only what is open.
 | Sign-in and sign-up | Google and device checks above |
 | Example-song flow (`/start`) | The loop starting by itself was not seen locally: the example audio is missing from the local bucket |
 | Ultra plan | Production needs migration 0020 |
-| E2E suite (8 specs, `docs/research/e2e-audit.md`) | Forced colours has no automated check |
+| E2E suite (8 specs, `docs/specs/18-testing-strategy.md` §1) | Forced colours has no automated check |
 | Practice controls, Loop and Mix dialogs, Fix page (2026-12-21/22) | Floor browsers (Chromium 111, WebKit 16.4, Firefox 128) pass `e2e:floor`; long animation frames on the screen and a slower fader step have no budget yet |

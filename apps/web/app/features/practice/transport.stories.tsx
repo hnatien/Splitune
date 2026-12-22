@@ -5,7 +5,7 @@ import { AppStory } from '../../../.storybook/app.tsx'
 import { PracticePage } from './practice-page'
 import { ALL, coarse, SONG_ID, seed, tone } from './practice-story-data'
 
-// The transport (27 §3.7.1–§3.7.2; docs/research/loop-mix-dialogs.md §3): Loop, Mix, Count-in and
+// The transport (27 §3.7.1–§3.7.2): Loop, Mix, Count-in and
 // Click on the left, the position with Play in the centre, Speed and Volume on the right. One row
 // from 1280 px with Play on the screen's centre line, two rows below, and on a phone five value
 // cells over the position, then the speed. At every width no word is clipped and nothing spills.

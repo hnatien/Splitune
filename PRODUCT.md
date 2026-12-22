@@ -60,7 +60,7 @@ Other products do one step each: stems, auto-tabs, practice players or fixed cur
 
 ## Evidence on Hand
 
-- **Decisions:** D1–D13 in `docs/research/product/recommendations-and-decisions.md`.
+- **Decisions:** D1–D13 in `docs/specs/README.md`.
 - **Model evaluations:** prototype and gate results in `services/ml/eval/results/`.
 - **Example songs:** MUSDB18-HQ excerpts listed in `apps/api/examples.json`.
 - **Absent, never to be invented:** customers, testimonials, press, user counts, usability-test results (the usability round and real-device checks are still open), validated pricing, and any accuracy claim beyond the measured eval numbers.

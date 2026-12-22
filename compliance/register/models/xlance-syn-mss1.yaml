@@ -40,7 +40,7 @@ tier_reason: "MIT tag, but trained on non-commercial data (MoisesDB) from an SW 
 used_in: [eval]
 profiles: [personal]
 notes: >-
-  Step 29 keys-fallback candidate (research section 5). Newly trained (checkpoint type roformer):
+  Step 29 keys-fallback candidate. Newly trained (checkpoint type roformer):
   SW's backbone with a fresh head, trained at 48 kHz on MoisesDB synth and RawStems Synth; ans.py
   runs it on syn_mss's output (the synth chain). Its config sets audio.sample_rate 48000 and
   eval/separation.eval.yaml sample_rate 48000. The YAML is ours (eval/model-configs/): X-LANCE's

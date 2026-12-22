@@ -26,7 +26,7 @@ References: `ref.keyoff.csv` (onset, key-release offset, pitch, velocity) and `r
 (`splitune_eval.local`); hands and quantization run the shipped `buildPianoScore` through the
 music-core CLI. Conditions: `clean` (the piano alone: a ceiling), `stem` (separated), `mixture`
 and `chosen` (the input the chain picks: today always the stem when the mixture has a band).
-Datasets live under ~/datasets (licences in docs/research/ml/transcription-piano.md); nothing here
+Datasets live under ~/datasets (licences in eval/sets/p2p.yaml); nothing here
 is committed but the manifest.
 """
 

@@ -170,7 +170,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           python: "true"
-          # Firefox only for the nightly matrix (docs/research/e2e-audit.md).
+          # Firefox only for the nightly matrix (doc 18 §1).
           browsers: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium firefox webkit' || 'chromium webkit' }}
           ffmpeg: "true"
           wasm: "true"

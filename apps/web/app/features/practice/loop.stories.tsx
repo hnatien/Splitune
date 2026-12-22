@@ -7,7 +7,7 @@ import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
 import { ALL, coarse, SONG_ID, seed, storyClip, tone } from './practice-story-data'
 
-// The Loop dialog (12 §1.1, 27 §3.7.4; docs/research/loop-mix-dialogs.md) on the contracts' 8-bar
+// The Loop dialog (12 §1.1, 27 §3.7.4) on the contracts' 8-bar
 // fixture with bars 5–6 looped, at 1280 × 800 (every control in view, nothing scrolls), at 768 and
 // on a 375 phone (the whole screen), in Dark and Light.
 const VIEWPORTS = {

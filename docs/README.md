@@ -9,17 +9,15 @@ Splitune is a web-first practice app for people learning an instrument: a song g
 | [`specs/`](specs/README.md) | The build specs `00`–`29` | You build or change something |
 | [`steps/`](steps/README.md) | A prompt for each step that is next, a paragraph for each later one | You start a step |
 | [`progress-log.md`](progress-log.md) | Decisions, pitfalls and open ends of finished work, oldest first | You touch an area it covers |
-| `design/s47-guidelines.md` | The design checklist `specs/28` §7.1 scores screens against | You review or score a screen |
-| `research/` | Only research that code, specs or an open step still cites | A citation sends you there |
 
-**Removed docs** are in git history: `git log --diff-filter=D --oneline -- <path>`, then `git show <commit>^:<path>`. The full progress log up to 2026-12-22 is `git show 966c576:docs/progress-log.md`; entries before s49 are `git show f5d2fdc^:docs/progress-log-archive/2026-10.md` and `…/2026-11.md`; the redesign's report and mockups are `git show 5a0d2a2^:redesign/<path>`.
+**Removed docs** are in git history: `git log --diff-filter=D --oneline -- <path>`, then `git show <commit>^:<path>`. The full progress log up to 2026-12-22 is `git show 966c576:docs/progress-log.md`; entries before s49 are `git show f5d2fdc^:docs/progress-log-archive/2026-10.md` and `…/2026-11.md`; the research docs are `git show ad1f7581:docs/research/<path>`; the redesign's report and mockups are `git show 5a0d2a2^:redesign/<path>`.
 
 ## Numbers and names
 | You see | It means | Lives in |
 |---|---|---|
 | `06 §4`, `doc 26 §5`, "spec 07" | Spec number and section | `specs/06-ml-pipeline-service.md` §4 |
 | `s18`, "step 18", branch `impl/18-…` | Implementation step | `steps/s18-…` while open; `status.md` |
-| `D1`–`D13` | Product decisions | `research/product/recommendations-and-decisions.md` |
+| `D1`–`D13` | Product decisions | `specs/README.md`, "Product decisions" |
 | `D1`–`D21` in a redesign step | Redesign decisions | `steps/00-shared-context.md`, "Redesign steps" |
 | `P1`–`P7`, `P2g` | Prototypes and evaluations with gates | `specs/08`; results in `services/ml/eval/results/` |
 | `V1`–`V13` | v1 features | `specs/21-v1-features.md` |

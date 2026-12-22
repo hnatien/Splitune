@@ -17,7 +17,7 @@ import {
   tone,
 } from './practice-story-data'
 
-// The Mix dialog (12 §1.1, 27 §3.7.4; docs/research/loop-mix-dialogs.md) with every stem: at
+// The Mix dialog (12 §1.1, 27 §3.7.4) with every stem: at
 // 1280 × 800 every control in view and nothing scrolls, at 768 and on a phone (the whole screen),
 // in Dark and Light and with increased contrast.
 const VIEWPORTS = {

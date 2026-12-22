@@ -12,7 +12,7 @@ import {
 // way from Home to a loop, its passes, speed, mute, an own loop and the mixer by keyboard and pedal
 // keys alone (real focus order across routes), and 200 % text on the library and practice screens.
 // axe in every appearance is the stories' (every story runs axe, in Chromium and WebKit), and
-// reduced motion is the `ReducedMotionPlaying` story (docs/research/e2e-audit.md).
+// reduced motion is the `ReducedMotionPlaying` story (18 §1).
 
 const PHONE_WIDTH = 640
 

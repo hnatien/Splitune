@@ -39,7 +39,7 @@ used_in: [separate, eval]
 profiles: [personal]
 notes: >-
   Piano's fallback when BS-Roformer-SW hears no piano (step 29: its keys + synth heads; map entry
-  mega53_keys, eval/results/sep-improve/2026-11-08-keys.md). Research section 5: organ 10.37, keys
+  mega53_keys, eval/results/sep-improve/2026-11-08-keys.md). Published: organ 10.37, keys
   9.30, synth 2.05, digital piano 7.96 SDR on MVSep's unnamed validation set, tier 2. The upstream
   53-stem fp16 checkpoint (source_files; MVSep recommends at least 16 GB of VRAM) is cut by
   scripts/fetch_models.py mega53-keys to its backbone and mask estimators 31, 25, 38, 33, 12,

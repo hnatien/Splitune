@@ -40,7 +40,7 @@ tier_reason: "MIT tag, but trained on non-commercial data (MoisesDB) from an SW 
 used_in: [eval]
 profiles: [personal]
 notes: >-
-  Step 29 keys-fallback candidate (research section 5). Per X-LANCE's train.py
+  Step 29 keys-fallback candidate. Per X-LANCE's train.py
   (roformer_key_frozenall) it is SW's backbone with SW's piano mask estimator, unchanged;
   eval/weights_check.py compares the tensors (MVSep-Piano 7.7772 vs SW 7.7770 agrees). The YAML is
   ours (eval/model-configs/): X-LANCE's model params equal SW's except num_stems 1. ans.py also runs

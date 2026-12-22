@@ -1494,7 +1494,7 @@ export const PianoNotesSimple: Story = {
   },
 }
 
-// Chromium has no virtual MIDI device to drive (docs/research/web-midi-wait-mode.md), so the
+// Chromium has no virtual MIDI device to drive, so the
 // browser's own `requestMIDIAccess` is replaced.
 function storyKeyboard() {
   const input = Object.assign(new EventTarget(), { name: 'Story keys', state: 'connected' })
@@ -2824,7 +2824,7 @@ export const ReducedMotion: Story = {
 
 /** Reduced motion while the loop plays and the mixer is open: every CSS animation and transition
  * ends at once (26 §10); the cursor moves by script, not CSS. Taken over from e2e's a11y spec
- * (docs/research/e2e-audit.md). */
+ * (18 §1). */
 export const ReducedMotionPlaying: Story = {
   beforeEach: () => {
     useDisplay.getState().update({ motion: 'reduce' })

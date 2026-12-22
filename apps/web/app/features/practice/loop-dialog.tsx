@@ -33,7 +33,7 @@ import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
 import { ToolDialog } from './tool-dialog'
 
-// The Loop dialog (27 §3.7.4, 12 §1.1, §5; design in docs/research/loop-mix-dialogs.md §2). Every
+// The Loop dialog (27 §3.7.4, 12 §1.1, §5). Every
 // loop control in one view, no tabs and nothing folded away: the bars (the bar map, From and To,
 // the length, Move, Clear) in the widest column; each repeat and the saved clips beside it; the
 // speed ladder in a column of its own when `v1.speed_trainer` is on. At 1280 × 800 all of it is in

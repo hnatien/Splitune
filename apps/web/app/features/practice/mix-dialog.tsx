@@ -16,7 +16,7 @@ import { usePracticeUi } from './practice-store'
 import { stemKind, stemName } from './stem-names'
 import { ToolDialog } from './tool-dialog'
 
-// The Mix dialog (27 §3.7.4, 12 §7; design in docs/research/loop-mix-dialogs.md §2). Every mix
+// The Mix dialog (27 §3.7.4, 12 §7). Every mix
 // control in one view: where to start from (the presets, each with the line that says what it
 // does) and the helpers on the left; the stems across the wide column, each one line with its
 // fader at full run, its readout right after it and Mute and Solo in words; Reset under them. The

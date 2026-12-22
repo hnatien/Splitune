@@ -220,7 +220,7 @@ export interface SnapResult {
   beat: number
 }
 
-// Loop snapping (ux/practice-tool-patterns.md Pattern 1). With `pickup`, a time inside the last
+// Loop snapping (07 §1). With `pickup`, a time inside the last
 // beat of a bar snaps to that beat (the anacrusis) instead of to a downbeat.
 export function snapToBar(
   grid: BeatGrid,

@@ -10,7 +10,7 @@ You review one change in the Splitune repository against what it was meant to do
 
 Input: a step prompt path under `docs/steps/` (or a task description), the changed files, and the diff against `dev`. If the prompt or the file list is missing, say so and stop. If only the diff is missing, review the rest and report that weakened or deleted tests could not be checked.
 
-1. Read the step prompt, then the sections of the specs it names. The specs hold over `docs/research/`; if two specs disagree, report it as a finding.
+1. Read the step prompt, then the sections of the specs it names. If two specs disagree, report it as a finding.
 2. Read each changed file in full, and the callers or tests you need to judge it.
 3. Report only gaps in correctness against the prompt and the specs:
    - an acceptance criterion that is not met, or is met only in the happy path;

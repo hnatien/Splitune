@@ -1,6 +1,6 @@
 // Web MIDI for piano wait mode (21 V5): the keys of every connected MIDI keyboard, as note-on and
-// note-off calls. Chromium and Firefox desktop have Web MIDI; Safari and every iOS browser do not
-// (docs/research/web-midi-wait-mode.md), so callers feature-detect `requestMIDIAccess` first.
+// note-off calls. Chromium and Firefox desktop have Web MIDI; Safari and every iOS browser do not,
+// so callers feature-detect `requestMIDIAccess` first.
 
 export interface MidiKeys {
   noteOn(pitch: number, receivedAt: number): void

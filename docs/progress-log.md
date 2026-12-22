@@ -70,7 +70,7 @@ Decisions in `docs/specs/23-plans-free-and-paid.md` §7. Checkout sells only a p
 - `apps/web/scripts/real-songs.mjs` puts real files through the app's own Add song dialog.
 
 ## 2026-12-17/18 — Accuracy pass
-Every number and rejected candidate: `docs/research/ml/2026-12-17-transcription-candidates.md`.
+Every number: `services/ml/eval/results/`.
 - Shipped: bass from the FiloBass CRNN (`kong-bass`), guitar notes from `guitar-fl` with strings from Guitab (`kong-guitar`), vocals `game_sure`. Everything else lost to what was shipped.
 - Figures are note F1, held out, per test set; never quote one number for a part. Piano's older quoted means covered both splits.
 - Guitar trade-offs: GuitarSet recall −0.03, two palm-muted excerpts get no notes.
@@ -85,7 +85,7 @@ Every number and rejected candidate: `docs/research/ml/2026-12-17-transcription-
 ## 2026-12-20 — Sign-in, example flow, e2e suite, Billing
 - `auth-client.ts` looks `fetch` up per call only so that a story can answer for the API.
 - `/start` primes an AudioContext in the learner's press (`audio-unlock.ts`), so the example's loop can start by itself.
-- E2E keeps only what needs the built app in a real browser: `docs/research/e2e-audit.md` says what covers the rest. Forced colours has no automated check.
+- E2E keeps only what needs the built app in a real browser (spec 18 §1); stories cover the rest. Forced colours has no automated check.
 - jest-dom reads opacity 0 as hidden, so a story that checks visibility on the first frame of an entry animation is flaky: use `appears` from `app/ui/story-kit.tsx`.
 - Billing has at most one filled control, and none on a healthy or past-due plan. Failed payments and refunds exist only as signed webhook events.
 
@@ -99,7 +99,7 @@ The panel and Fix mode of this pass were replaced a day later (below).
 - `e2e:floor` fails on Chromium 111 (a view-transition name) and WebKit 16.4 (no `Intl.ListFormat`).
 
 ## 2026-12-22 — Practice controls, Loop and Mix dialogs, the Fix page
-Specs 12 §1.1–§1.2 and §4, 27 §3.7–§3.8; research in `docs/research/loop-mix-dialogs.md` and `fix-page-one-question.md`.
+Specs 12 §1.1–§1.2 and §4, 27 §3.7–§3.8.
 - Loop and Mix are large dialogs so that every control is in view at 1280 × 800; drawers were tried first.
 - Practice ↔ Fix runs no view transition: the router commits Practice's cached match twice, and the second transition cut off the first.
 - A request in a store (`fixRequest`, `leaveRequest`) acts only if it was made after the screen mounted; otherwise a remount fires it again.

@@ -70,7 +70,7 @@ instruments:
     # +0.006..+0.032) and on real pop 0.645 -> 0.645 (-0.003..+0.004). GAME samples noise inside
     # its graph, so two runs of one stem differ: a tier mean moves by about 0.006 (1 sd) run to
     # run. GAME medium and large, a language hint, boundaries voted over draws and YourMT3+ on
-    # the stem do not beat this chain (docs/research/ml/2026-12-17-transcription-candidates.md).
+    # the stem do not beat this chain.
     transcriber: sung
     params: {notes: game, pitch: game_sure, pitch_margin: 0.4, shift_ms: -20, voicing_on: 0.5, voicing_off: 0.3}
   drums:

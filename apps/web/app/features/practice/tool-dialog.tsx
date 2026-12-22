@@ -10,8 +10,8 @@ import { usePractice } from './practice-context'
 import { closeTool, openTool, type Tool, usePracticeUi } from './practice-store'
 import { Position } from './transport'
 
-// Loop and Mix are each one large dialog (12 §1.1, owner's decision of 2026-12-22; design in
-// docs/research/loop-mix-dialogs.md). It appears and leaves at once (26 §10). The head says what is
+// Loop and Mix are each one large dialog (12 §1.1, owner's decision of 2026-12-22). It appears
+// and leaves at once (26 §10). The head says what is
 // set now; the body runs in columns across the width; the foot is for listening: Play (the
 // dialog's one filled control) with the place in the song, and Done. The popup carries
 // data-practice-keys, so Space, the arrows, the loop and speed keys and the pedal act while it is

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end journeys against the production build (`pnpm --filter @splitune/web build`) with the
 // mock-mode workers (e2e/global-setup.ts), kept to what only a real browser on the built app can
-// catch (18 §1, docs/research/e2e-audit.md). Projects run one after another: they share one
+// catch (18 §1). Projects run one after another: they share one
 // server, one worker pair and the per-IP sign-in limit.
 // Nightly: Chromium, Firefox and WebKit on desktop, and the practice screen on an iPad (24 §6).
 // E2E_SMOKE=1 (`e2e:smoke`, every push and PR): the tests tagged @smoke on Chromium and WebKit.

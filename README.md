@@ -219,7 +219,7 @@ A pnpm + Turborepo monorepo (`apps/`, `packages/`) with a Python uv workspace in
 
 <br>
 
-- [`docs/README.md`](docs/README.md): the map of the docs (specs, steps, research)
+- [`docs/README.md`](docs/README.md): the map of the docs (specs, steps)
 - [`docs/status.md`](docs/status.md): what is built, partial or not started
 - [`PRODUCT.md`](PRODUCT.md): who it is for and what it promises
 - [`docs/specs/26-design-system.md`](docs/specs/26-design-system.md): the black-and-white design system

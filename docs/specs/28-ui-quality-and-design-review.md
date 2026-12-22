@@ -156,7 +156,15 @@ Also ask: "From where you're sitting, read me bar 6." and "What does Splitune th
 ## 7. Review rubric for "beautiful and professional"
 
 ### 7.1 Screen score
-A screen is scored 1–5 against the checklist of `docs/design/s47-guidelines.md` and five questions: is the music the hero; can a learner start practising in the fewest steps; is every practice action one key or one pedal press away; is the hierarchy clear without colour; are hit targets and contrast within the numbers. **5** meets the checklist with only polish left; **4** is sound with minor issues; **3** works but has several medium issues or one serious one; **2** has serious problems in hierarchy, flow or accessibility; **1** is broken. Issues are critical (blocks a task or fails WCAG AA), high, medium or low. A screen ships at 4 or more with no critical issue.
+A screen is scored 1–5 against `26` (§4–§13), the checklist of §5, the points below and five questions: is the music the hero; can a learner start practising in the fewest steps; is every practice action one key or one pedal press away; is the hierarchy clear without colour; are hit targets and contrast within the numbers. **5** meets the checklist with only polish left; **4** is sound with minor issues; **3** works but has several medium issues or one serious one; **2** has serious problems in hierarchy, flow or accessibility; **1** is broken. Issues are critical (blocks a task or fails WCAG AA), high, medium or low. A screen ships at 4 or more with no critical issue.
+
+What `26` and §5 don't say:
+- **Type:** Figtree 400 at 13 px or less doesn't halate on Dark in the music-stand test (§6); if it does, it goes to 500.
+- **Contrast:** ratios are never rounded (2.999 fails); placeholders and hover text count; large text (3:1) starts at 24 px, since Figtree is 400 or 500. APCA is an extra check at most.
+- **States:** hover, active and focus have more contrast than rest, and hover never weakens another indicator.
+- **Keyboard:** modals trap focus and return it on close; Esc closes every dialog and popover; sticky bars set `scroll-padding`. Navigation is real `<a>` links, and state lives in the URL.
+- **Forms:** clicking a label focuses its control; a checkbox or radio shares one target with its label. Validate on blur or submit, and move focus to the first error. Submit is disabled only while the request runs. Never block paste; set `autocomplete`, `type` and `inputmode`.
+- **Loading:** a skeleton or spinner, once shown, stays at least 300 ms.
 
 ### 7.2 Craft
 Each item 1–3; a screen ships at ≥ 2 on every item.

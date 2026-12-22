@@ -50,5 +50,23 @@ Splitune runs in personal mode (`25-personal-mode.md`). Each spec states the cur
 
 ## Conventions
 - A spec states current behaviour and its reasons; the code holds the details (schemas, token values, versions), so point to it instead of copying it.
-- Change a spec in the same commit as the code; when a decision changes, update its D# entry in `docs/research/product/recommendations-and-decisions.md` too.
+- Change a spec in the same commit as the code; when a product decision changes, update its row below too.
 - Never renumber a section: code cites `NN §x.y`.
+
+## Product decisions
+Code and specs cite these as "D#" (a redesign step's D# are in `docs/steps/00-shared-context.md`).
+| # | Decision | Spec |
+|---|---|---|
+| D1 | Input is the user's own files and recordings, and pasted links downloaded by `yt-dlp`; no YouTube embed | `13`, `25` §4 |
+| D2 | Separation sits behind a provider interface with fallback chains; if it fails, the analysis comes back without stems | `06`, `29` |
+| D3 | One specialist transcriber per part on its separated stem; frets by our own assignment, `easiest` by default; quantisation stays a separate, re-runnable stage | `06`, `07` |
+| D4 | Beat This! for beats; chords are an editable draft with alternatives | `06`, `08` |
+| D5 | Signalsmith Stretch: mix the stems, then run one stretcher | `11` |
+| D6 | Playback, DSP and rendering run on the device; all analysis runs on the server as a job | `01` §4 |
+| D7 | Per-user private data; deletion cascades to everything derived; corrections are versioned apart from model output; no training on user data without opt-in | `03`, `15`, `25` |
+| D8 | Every model and library has a provenance record; not a gate in personal mode | `09` |
+| D9 | Responsive web app first; native later | `10`, `22` |
+| D10 | Freemium with published monthly caps; no credits, no billing surprises; failed analyses never use an allowance | `23` |
+| D11 | The practice player works for any instrument; notation is claimed only for parts we transcribe | `21`, `29` |
+| D12 | Mic scoring is deferred: passes are self-assessed, and a mic verdict never blocks progress | `21` V7 |
+| D13 | alphaTab for notation, over a renderer-agnostic note model; a default view per instrument; low confidence never shown by colour alone | `05`, `12` |

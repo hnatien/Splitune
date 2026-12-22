@@ -4,7 +4,7 @@ import { collectErrors, expectAccessible, expectNoHorizontalScroll, signIn, wav 
 // The owner's way in (step 10, 27 §3.6): sign up → add a short audio file → the analysis runs →
 // practice opens and the song is on the library's stand; delete works; an upload survives a reload
 // mid-transfer; no console error from the sign-in page on (CORS and hydration included). Landing,
-// the empty library and a link import's waiting screen are stories (docs/research/e2e-audit.md).
+// the empty library and a link import's waiting screen are stories (18 §1).
 
 test.describe.configure({ mode: 'serial' })
 

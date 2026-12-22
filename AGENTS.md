@@ -3,7 +3,7 @@
 Practice app for instrument learners: a song goes in; the learner's part comes out as stems, tab and practice tools. pnpm + Turborepo monorepo (`apps/`, `packages/`) with a Python uv workspace (`services/ml`).
 
 ## Context
-- `docs/specs/` states the current rules (index: `docs/specs/README.md`; limits on money and services: `25-personal-mode.md`); `docs/research/` is background. If two specs disagree, say so and correct the outdated one. In code, "doc 06 §4" means `docs/specs/06-*.md` §4.
+- `docs/specs/` states the current rules (index: `docs/specs/README.md`; limits on money and services: `25-personal-mode.md`). If two specs disagree, say so and correct the outdated one. In code, "doc 06 §4" means `docs/specs/06-*.md` §4.
 - Running a step (`docs/steps/sNN-*.md`): read `docs/steps/00-shared-context.md` first. Search `docs/progress-log.md` by heading; it is too long to read whole.
 - Ask before creating, scaling or enabling a billable Railway or Cloudflare resource.
 - Never connect to a production database or bucket (`.env.worker` is production).

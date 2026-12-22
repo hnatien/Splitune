@@ -9,7 +9,7 @@ import {
 import type { ChordSegment } from '../types.ts'
 
 // Playback key (pitch shift of the audio, in semitones) and shapes key (capo) are separate
-// (07-music-algorithms.md §7, Pattern 4 in ux/practice-tool-patterns.md).
+// (07-music-algorithms.md §7).
 
 export function transposeSegments(
   segments: readonly ChordSegment[],

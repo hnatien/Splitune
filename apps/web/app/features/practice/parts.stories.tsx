@@ -506,7 +506,7 @@ export const WaitingListening: Story = {
 
 // A song added by a link: the download is its first step, and the step says where the audio
 // comes from (27 §3.7.3). Taken over from e2e's journey, where the mock workers' second-long
-// download left the step on screen for moments (docs/research/e2e-audit.md).
+// download left the step on screen for moments (18 §1).
 const DOWNLOADING: NonNullable<Patch['songLevel']> = {
   ...LISTENING,
   url_import: { status: 'running' },

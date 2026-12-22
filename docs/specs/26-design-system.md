@@ -4,7 +4,7 @@ title: Design system and visual language
 
 # Design system and visual language
 
-Source of truth for how Splitune looks and behaves at the component level. Token values live in `packages/ui-tokens/src` (`primitives.css`, `themes.css`, `index.ts`), components in `apps/web/app/ui` with stories; this document holds the rules and the reasons. The checklist is `docs/design/s47-guidelines.md`; screens and flows are doc 27; how the system is checked is doc 28. Code cites this document by section ("26 §4.6"); numbers are stable.
+Source of truth for how Splitune looks and behaves at the component level. Token values live in `packages/ui-tokens/src` (`primitives.css`, `themes.css`, `index.ts`), components in `apps/web/app/ui` with stories; this document holds the rules and the reasons. The review checklist is doc 28 §5 and §7.1; screens and flows are doc 27; how the system is checked is doc 28. Code cites this document by section ("26 §4.6"); numbers are stable.
 
 ## TL;DR
 

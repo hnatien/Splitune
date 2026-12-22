@@ -9,7 +9,7 @@ import { WithTooltip } from '@/ui/tooltip'
 // Doc 26 §4.4, §12.2: one row per stem. Colour is never the only cue: the name is always there. A
 // stem that isn't heard dims its name and readout to faint text, never by opacity. A tap on the
 // fader's track sets it and its thumb takes the arrow keys, so nothing needs a drag (WCAG 2.5.7).
-// Mute and Solo say their word (loop-mix-dialogs research §2). Where the row has the width (a
+// Mute and Solo say their word (26 §12.2). Where the row has the width (a
 // container of 32rem, the Mix dialog) it is one line: name, the long fader with its 0 dB mark,
 // the readout right after it, then Mute and Solo drawn smaller than the fader's run with their
 // 48 px hit area kept.
