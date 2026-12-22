@@ -88,6 +88,8 @@ export interface AlphaTabViewProps {
   loopLabel?: string | undefined
   /** First bar tapped, waiting for the second (dashed shading). */
   armedBar?: number | null
+  /** bars = practising; notes = fixing: the page places the bar it asks about (12 §4), so the view
+   * itself moves only to a playing bar that is out of sight. */
   interaction: 'bars' | 'notes'
   selectedNoteId?: string | null
   barLabel: (bar: number) => string
@@ -236,6 +238,7 @@ export function AlphaTabView({
     smoothScroll,
     stepped,
     playhead,
+    interaction,
     numberPx: theme.chordPx ?? theme.tabPx * 0.75,
     loopEnd: -1,
   })
@@ -249,6 +252,7 @@ export function AlphaTabView({
     smoothScroll,
     stepped,
     playhead,
+    interaction,
     numberPx: theme.chordPx ?? theme.tabPx * 0.75,
     loopEnd: loop ? loop.endBar - timeline.firstBar : -1,
   }
@@ -400,7 +404,7 @@ export function AlphaTabView({
       view.height = box.height
       // A panel that takes room from below (the practice sheet) must not hide the bar that is
       // playing: one scroll, on the learner's own action, brings its row back into view.
-      if (shrank && lastAt && !scroll) {
+      if (shrank && lastAt && !scroll && latest.current.interaction === 'bars') {
         const hidden = lastAt.y < view.top || lastAt.y + lastAt.h > view.top + view.height
         if (hidden) element.scrollTo({ top: Math.max(0, lastAt.y - SYSTEM_TOP_PX) })
       }
@@ -501,11 +505,11 @@ export function AlphaTabView({
       // place resumed): one jump brings that bar into view. Nothing moves on its own (WCAG 2.2.2),
       // and a redraw (an edit, a resize) does not pull the view back to a bar already shown.
       if (!playing) {
+        if (latest.current.interaction === 'notes') return
         if (at.index === shownBar || !lookup.isFinished || view.height === 0) return
         shownBar = at.index
         if (scroll) {
-          // On one line a bar can be wider than the view: any part of it in view is enough, so
-          // the note Fix brought into view is not scrolled away again.
+          // On one line a bar can be wider than the view: any part of it in view is enough.
           const found = barBoxes(lookup).find((b) => b.index === at.index)
           const start = found?.x ?? at.x
           const end = found ? found.x + found.w : at.x
@@ -531,7 +535,9 @@ export function AlphaTabView({
           view.left = left
         }
       } else if (turned) {
-        const top = pageTop(view, lookup, at)
+        // A spot's last bar goes back to its first, so the row after it isn't needed.
+        const { interaction: mode, loopEnd } = latest.current
+        const top = pageTop(view, lookup, at, mode === 'notes' && at.index === loopEnd)
         if (top !== null) {
           scrollAfterFrame({ top, behavior: latest.current.smoothScroll ? 'smooth' : 'auto' })
         }
@@ -864,13 +870,14 @@ function pageTop(
   view: { top: number; height: number },
   lookup: alphaTab.rendering.BoundsLookup,
   at: { index: number; x: number; y: number; h: number },
+  last: boolean,
 ): number | null {
   const system = lookup.staffSystems.find((s) => s.bars.some((b) => b.index === at.index))
   if (!system) return null
   const bottom = view.top + view.height
   const lastOfSystem = system.bars.at(-1)?.index === at.index
   const next = lookup.staffSystems[system.index + 1]
-  const needed = lastOfSystem && next ? next.realBounds.y + next.realBounds.h : at.y + at.h
+  const needed = lastOfSystem && next && !last ? next.realBounds.y + next.realBounds.h : at.y + at.h
   if (at.y >= view.top && needed <= bottom) return null
   // The system's own top room (its loop bracket and badge) stays in view.
   return Math.max(0, at.y - SYSTEM_TOP_PX)
