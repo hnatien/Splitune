@@ -191,12 +191,10 @@ export function Transport({ className }: { className?: string }) {
         value={clock.speed}
         bpm={BPM}
         onValueChange={clock.setSpeed}
-        inlinePresets={false}
         labels={{
           speed: m['practice.speed'](),
           decrease: m['shortcuts.slower'](),
           increase: m['shortcuts.faster'](),
-          presets: m['practice.speed_presets'](),
         }}
       />
     </div>

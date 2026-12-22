@@ -732,7 +732,7 @@ export const Done: Story = {
     await press('j')
     const { canvas, dock } = await fixing(canvasElement)
     await userEvent.click(dock.getByRole('button', { name: /^Slower/ }))
-    await expect(dock.getByRole('button', { name: /^Speed: 75/ })).toBeVisible()
+    await expect(dock.getByRole('img', { name: /^Speed: 75/ })).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: m['fix.done']() }))
     // The Mix dialog comes back open, as it was left: the screen behind it is hidden from roles.
     const back = await within(canvasElement.ownerDocument.body).findByRole(
@@ -750,7 +750,7 @@ export const Done: Story = {
     ).toBeInTheDocument()
     // The readout counts back up to the practice speed.
     await waitFor(() =>
-      expect(transport.getByRole('button', { name: /^Speed: 80/, hidden: true })).toHaveTextContent(
+      expect(transport.getByRole('img', { name: /^Speed: 80/, hidden: true })).toHaveTextContent(
         /80\s%/,
       ),
     )

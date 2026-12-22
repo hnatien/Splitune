@@ -192,10 +192,6 @@ export function useInputMapper({
           showHud(on ? m['practice.hud_click_on']() : m['practice.hud_click_off']())
           return
         }
-        case 'speed':
-          usePracticeUi.setState({ speedOpen: true })
-          showHud(m['shortcuts.speed']())
-          return
         case 'tools': {
           const closing = usePracticeUi.getState().tool === 'mix'
           toggleTool('mix')
@@ -333,8 +329,6 @@ export function actionLabel(action: Action): string {
       return m['shortcuts.count_in']()
     case 'click':
       return m['shortcuts.click']()
-    case 'speed':
-      return m['shortcuts.speed']()
     case 'tools':
       return m['shortcuts.tools']()
     case 'view':

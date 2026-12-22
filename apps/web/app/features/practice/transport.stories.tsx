@@ -8,7 +8,7 @@ import { ALL, coarse, SONG_ID, seed, tone } from './practice-story-data'
 // The transport (27 §3.7.1–§3.7.2; docs/research/loop-mix-dialogs.md §3): Loop, Mix, Count-in and
 // Click on the left, the position with Play in the centre, Speed and Volume on the right. One row
 // from 1280 px with Play on the screen's centre line, two rows below, and on a phone five value
-// cells over the position and the speed. At every width no word is clipped and nothing spills.
+// cells over the position, then the speed. At every width no word is clipped and nothing spills.
 const VIEWPORTS = {
   desktop1440: {
     name: 'Desktop 1440',
@@ -93,7 +93,7 @@ const named = (transport: HTMLElement) => {
     countIn: t.getByRole('button', { name: /^Count-in: / }),
     click: t.getByRole('button', { name: /^Click: / }),
     play: t.getByRole('button', { name: 'Play' }),
-    speed: t.getByRole('button', { name: /^Speed: / }),
+    speed: t.getByRole('img', { name: /^Speed: / }),
     volume: t.getByRole('button', { name: /^Volume: / }),
   }
 }
@@ -186,7 +186,7 @@ export const Tablet768Light: Story = {
 }
 
 /** A 375 phone: five equal cells in words (Loop 5–6, Mix Part loud, Count-in, Click, Volume),
- * each a 44 px target, over Restart, Previous, Play, Next and the speed. */
+ * each a 44 px target, over Restart, Previous, Play and Next, then − speed +. */
 const phoneRows = async (context: { canvasElement: HTMLElement }) => {
   const { transport, c } = await inOrder(context)
   expect(transport).toHaveAttribute('data-layout', 'phone')
@@ -200,15 +200,13 @@ const phoneRows = async (context: { canvasElement: HTMLElement }) => {
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
   // The default mix (your part at 0, the rest at −6) matches no preset.
   await expect(c.mix).toHaveAccessibleName('Mix: Your mix')
-  // The speed is its readout alone; − and + are in its popover, with the presets.
-  expect(within(transport).queryByRole('button', { name: /^Slower/ })).toBeNull()
-  await userEvent.click(c.speed)
-  const panel = within(
-    await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: /Speed/ }),
-  )
-  await userEvent.click(panel.getByRole('button', { name: /^Slower/ }))
-  // The popover steps by 1 %.
-  await waitFor(() => expect(c.speed).toHaveAccessibleName(/^Speed: 99\s%/))
+  // The speed, with its − and +, is a row of its own under Play.
+  const slower = within(transport).getByRole('button', { name: /^Slower/ })
+  const step = slower.getBoundingClientRect()
+  expect(step.top).toBeGreaterThanOrEqual(c.play.getBoundingClientRect().bottom)
+  expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44)
+  await userEvent.click(slower)
+  await waitFor(() => expect(c.speed).toHaveAccessibleName(/^Speed: 95\s%/))
 }
 
 export const Phone375: Story = {

@@ -28,7 +28,7 @@ const GROUPS: { title: () => string; actions: Action[] }[] = [
     title: () => m['shortcuts.group_loop'](),
     actions: ['toggleLoop', 'loopBack', 'loopForward', 'countIn', 'click'],
   },
-  { title: () => m['shortcuts.group_speed'](), actions: ['slower', 'faster', 'speed'] },
+  { title: () => m['shortcuts.group_speed'](), actions: ['slower', 'faster'] },
   { title: () => m['shortcuts.group_pass'](), actions: ['clean', 'notYet'] },
   {
     title: () => m['shortcuts.group_view'](),

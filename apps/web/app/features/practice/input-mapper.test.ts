@@ -250,19 +250,6 @@ describe('input mapper: a loop and a speed in one key each', () => {
     practice.layers.beats = true
   })
 
-  it('S opens the speed panel, says so, and is inert with single keys off', () => {
-    const event = press('s')
-    expect(event.preventDefault).toHaveBeenCalled()
-    expect(usePracticeUi.getState().speedOpen).toBe(true)
-    expect(usePracticeUi.getState().hud).toMatchObject({ message: 'Type a speed', source: 'Key S' })
-    expect(practice.setSpeed).not.toHaveBeenCalled()
-
-    usePracticeUi.setState(INITIAL_UI)
-    keys.singleKeys = false
-    press('s')
-    expect(usePracticeUi.getState().speedOpen).toBe(false)
-  })
-
   it('leaves the digits inert with single keys off', () => {
     keys.singleKeys = false
     const event = press('4')

@@ -384,7 +384,6 @@ function useQuiet(playing: boolean) {
     (s) =>
       s.tool !== null ||
       s.inspectorOpen ||
-      s.speedOpen ||
       s.shortcutsOpen ||
       s.fixing ||
       s.editor !== null ||

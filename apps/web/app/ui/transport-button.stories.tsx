@@ -28,7 +28,7 @@ const meta = { title: 'Kit/TransportButton' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
-const SPEED_LABELS = { speed: 'Speed', decrease: 'Slower', increase: 'Faster', presets: 'Presets' }
+const SPEED_LABELS = { speed: 'Speed', decrease: 'Slower', increase: 'Faster' }
 
 function Speed({ initial = 75 }: { initial?: number }) {
   const [value, setValue] = useState(initial)
@@ -37,7 +37,6 @@ function Speed({ initial = 75 }: { initial?: number }) {
       value={value}
       onValueChange={setValue}
       bpm={96}
-      inlinePresets={false}
       labels={SPEED_LABELS}
       shortcuts={{ decrease: ',', increase: '.' }}
     />
@@ -122,7 +121,6 @@ export const Default: Story = {
       const play = canvas.getByRole('button', { name: 'Play' }).getBoundingClientRect()
       await expect([Math.round(play.width), Math.round(play.height)]).toEqual([64, 64])
       const others = OTHERS.map((name) => canvas.getByRole('button', { name }))
-      others.push(canvas.getByRole('button', { name: /^Speed: / }))
       others.push(canvas.getByRole('button', { name: 'Metronome' }))
       others.push(canvas.getByRole('button', { name: /^Mix/ }))
       await expectTargets(others, 48)
@@ -287,7 +285,7 @@ export const SpeedStates: Story = {
       const [slower] = canvas.getAllByRole('button', { name: 'Slower' }).slice(1)
       await expect(slower).toBeDisabled()
       const widths = canvas
-        .getAllByRole('button', { name: /^Speed: / })
+        .getAllByRole('img', { name: /^Speed: / })
         .map((readout) => readout.getBoundingClientRect().width)
       await expect(new Set(widths).size).toBe(1)
     }
@@ -299,8 +297,8 @@ export const SpeedKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
-    await expect(canvas.getByRole('button', { name: /^Speed: 80/ })).toBeInTheDocument()
-    const readout = canvas.getByRole('button', { name: /^Speed: / })
+    await expect(canvas.getByRole('img', { name: /^Speed: 80/ })).toBeInTheDocument()
+    const readout = canvas.getByRole('img', { name: /^Speed: / })
     const number = readout.querySelector('[aria-hidden] > span') as HTMLElement
     // The number counts up to the new speed; the accessibility check waits for it to settle.
     await waitFor(() => expect(number).toHaveTextContent(/^80/))

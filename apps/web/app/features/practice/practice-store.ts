@@ -61,8 +61,6 @@ export interface PracticeUi {
   progressOpen: boolean
   /** The phone's Part and view sheet (27 §3.7.7). */
   partSheetOpen: boolean
-  /** The transport's speed panel (opened by its readout or by S, on its typed field). */
-  speedOpen: boolean
   /** The pass whose "Felt clean / Not yet" is being asked (0 = none). */
   promptPass: number
   hud: Hud
@@ -108,7 +106,6 @@ export const INITIAL_UI: PracticeUi = {
   displayOpen: false,
   progressOpen: false,
   partSheetOpen: false,
-  speedOpen: false,
   promptPass: 0,
   hud: { message: null, sequence: 0 },
   view: null,
@@ -150,7 +147,7 @@ export function pressedWith(source: string, run: () => void) {
  * Fix page has no tools. */
 export function openTool(tool: Tool) {
   if (usePracticeUi.getState().fixing) return
-  usePracticeUi.setState({ tool, displayOpen: false, progressOpen: false, speedOpen: false })
+  usePracticeUi.setState({ tool, displayOpen: false, progressOpen: false })
 }
 
 /** Closes the tool dialog; a loop being chosen in it is let go too. */

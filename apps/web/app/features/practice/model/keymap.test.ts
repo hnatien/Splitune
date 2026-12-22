@@ -56,8 +56,6 @@ describe('key map', () => {
     expect(actionFor('i', {})).toBe('countIn')
     expect(actionFor('t', {})).toBe('click')
     expect(actionFor('x', {})).toBe('tools')
-    expect(actionFor('s', {})).toBe('speed')
-    expect(actionFor('S', {})).toBe('speed')
     expect(actionFor('v', {})).toBe('view')
     expect(actionFor('u', {})).toBe('marks')
     expect(actionFor('Shift+ArrowLeft', {})).toBe('loopBack')

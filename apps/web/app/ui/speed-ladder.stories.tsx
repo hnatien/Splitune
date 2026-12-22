@@ -153,19 +153,17 @@ export const SpeedReadoutWithGoal: Story = {
       onValueChange={() => undefined}
       bpm={96}
       goal={{ text: '→ 100', label: 'ladder goal 100 %' }}
-      inlinePresets={false}
       labels={{
         speed: 'Speed',
         decrease: 'Slower by 5 %',
         increase: 'Faster by 5 %',
-        presets: 'Speed presets',
       }}
     />
   ),
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement)) {
       const canvas = within(frame)
-      const readout = canvas.getByRole('button', {
+      const readout = canvas.getByRole('img', {
         name: /^Speed: 75\s% · 72\sBPM · → 100, ladder goal 100\s%$/,
       })
       await expect(readout).toHaveAttribute('data-ladder')

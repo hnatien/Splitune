@@ -2051,12 +2051,6 @@ export const LoopOptionsPhone: Story = {
   },
 }
 
-/** Speed panel from the readout: slider and presets (27 §3.7.4). */
-export const SpeedPanel: Story = {
-  render: screen(ALL),
-  play: opens(/^Speed:/, /^70\s%$/),
-}
-
 /** ⋯ More: Keyboard shortcuts, Video (when the song has one) and Fix, nothing else (12 §1.1). */
 export const MorePanel: Story = {
   render: screen(ALL),
@@ -3121,7 +3115,7 @@ export const SpeedKeys: Story = {
   render: screen(ALL, {}, { speed: 70 }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    const readout = () => canvas.getByRole('button', { name: /^Speed:/ })
+    const readout = () => canvas.getByRole('img', { name: /^Speed:/ })
     const hud = () => canvasElement.ownerDocument.querySelector('[data-slot=pedal-hud]')
     ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
     await userEvent.keyboard('{ArrowUp}')
@@ -3151,9 +3145,7 @@ export const SingleKeysOff: Story = {
     const canvas = await playable(canvasElement)
     ;(canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur()
     await userEvent.keyboard('..')
-    await expect(canvas.getByRole('button', { name: /^Speed:/ })).toHaveAccessibleName(
-      /^Speed: 70\s%/,
-    )
+    await expect(canvas.getByRole('img', { name: /^Speed:/ })).toHaveAccessibleName(/^Speed: 70\s%/)
     await userEvent.keyboard(' ')
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Pause' })).toBeVisible())
     await userEvent.keyboard(' ')
@@ -3374,7 +3366,7 @@ const ladderCard = async (canvasElement: HTMLElement) => {
   /** The dock's readout once its number has counted to the new speed (26 §10). */
   const speedIs = (pct: number) =>
     waitFor(() =>
-      expect(shownSpeed(canvas.getByRole('button', { name: /^Speed: / }))).toHaveTextContent(
+      expect(shownSpeed(canvas.getByRole('img', { name: /^Speed: / }))).toHaveTextContent(
         new RegExp(`^${pct}\\s%`),
       ),
     )
@@ -3394,7 +3386,7 @@ export const LadderOff: Story = {
     await userEvent.click(toggle)
     await appears(await card.findByRole('img', { name: '80 percent now, 85 percent next' }))
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
-    await appears(await canvas.findByRole('button', { name: /^Speed: 80\s%.*→ 100/ }))
+    await appears(await canvas.findByRole('img', { name: /^Speed: 80\s%.*→ 100/ }))
     await speedIs(80)
   },
 }
@@ -3411,7 +3403,7 @@ export const LadderOnForNewLoops: Story = {
     const { canvas, card, hud, speedIs } = await ladderCard(canvasElement)
     await appears(await card.findByRole('img', { name: '70 percent now, 75 percent next' }))
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 70\s% · ladder/))
-    await appears(await canvas.findByRole('button', { name: /^Speed: 70\s%.*→ 100/ }))
+    await appears(await canvas.findByRole('img', { name: /^Speed: 70\s%.*→ 100/ }))
     await speedIs(70)
   },
 }
@@ -3423,7 +3415,7 @@ export const LadderOffForNewLoops: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, card } = await ladderCard(canvasElement)
     await expect(card.getByRole('switch', { name: m['ladder.title']() })).not.toBeChecked()
-    await expect(canvas.getByRole('button', { name: /^Speed: 100\s%/ })).toBeVisible()
+    await expect(canvas.getByRole('img', { name: /^Speed: 100\s%/ })).toBeVisible()
     await expect(canvas.queryByRole('button', { name: /→ 100/ })).toBeNull()
   },
 }
@@ -3449,7 +3441,7 @@ export const LadderAtStart: Story = {
       { timeout: 10_000 },
     )
     await appears(
-      await canvas.findByRole('button', {
+      await canvas.findByRole('img', {
         name: /^Speed: 70\s% · 70\sBPM · → 100, ladder goal 100\s%$/,
       }),
     )
@@ -3483,7 +3475,7 @@ export const LadderClimbing: Story = {
       }),
     )
     await waitFor(() => expect(hud()).toHaveTextContent(/Speed 80\s% · ladder/))
-    await appears(await canvas.findByRole('button', { name: /^Speed: 80\s%/ }))
+    await appears(await canvas.findByRole('img', { name: /^Speed: 80\s%/ }))
     await speedIs(80)
   },
 }
@@ -3520,7 +3512,7 @@ export const LadderAtGoalKeep: Story = {
       card.getByText(/You're at the goal: the loop keeps going at 100\s%\.$/),
     ).toBeVisible()
     await userEvent.keyboard('c')
-    await appears(await canvas.findByRole('button', { name: /^Speed: 100\s%/ }))
+    await appears(await canvas.findByRole('img', { name: /^Speed: 100\s%/ }))
     await speedIs(100)
   },
 }
@@ -3556,7 +3548,7 @@ export const LadderLongValues: Story = {
     await expect(card.getByRole('textbox', { name: m['ladder.goal']() })).toHaveValue('110')
     await expect(card.getByRole('textbox', { name: m['ladder.step']() })).toHaveValue('1')
     await expect(card.getByRole('textbox', { name: m['ladder.passes']() })).toHaveValue('12')
-    await expect(canvas.getByRole('button', { name: /→ 110/ })).toBeInTheDocument()
+    await expect(canvas.getByRole('img', { name: /→ 110/ })).toBeInTheDocument()
     await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
     await speedIs(78)
   },

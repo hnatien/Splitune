@@ -19,7 +19,7 @@ const loopArmed = () => page.locator('[data-slot=loop-range]')
 // The loop's badge on the music names its bars, "Loop · bars 3–4" (27 §3.7.1); the transport's
 // Loop says only whether it is on.
 const loopRange = () => page.locator('[data-slot=loop-badge]').first()
-const speedReadout = () => page.getByRole('button', { name: /^Speed: / })
+const speedReadout = () => page.getByRole('img', { name: /^Speed: / })
 // The transport's Mix button opens the Mix dialog (12 §1.1); Esc or Done closes it. Its name carries the
 // mix it holds ("Mix: Your part loud"), or "Mix" alone before the stems are in.
 const mixControl = () => transport().getByRole('button', { name: /^Mix(: |$)/ })

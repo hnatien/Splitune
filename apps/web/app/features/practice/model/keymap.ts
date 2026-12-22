@@ -19,7 +19,6 @@ export const ACTIONS = [
   'fromTop',
   'slower',
   'faster',
-  'speed',
   'clean',
   'notYet',
   'toggleLoop',
@@ -53,8 +52,6 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   fromTop: ['r', 'Home'],
   slower: [','],
   faster: ['.'],
-  // Opens the speed panel on its typed field: S, a number, Enter.
-  speed: ['s'],
   clean: ['c'],
   notYet: ['n'],
   toggleLoop: ['l'],

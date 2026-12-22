@@ -67,7 +67,7 @@ English only; **Paraglide JS 2** (`@inlang/paraglide-js`, compiled and tree-shak
 | Main-thread long tasks during playback | none > 50 ms |
 
 Keeping the route under budget (`12` §10 lists what loads lazily):
-- Load on demand: the alphaTab view (`@splitune/notation/view`), chord sheet, every popover body, tooltip popups, speed panel, audio-engine module, waveform canvas, glance and video views, editor contents. Anything new on this route needs the same treatment.
+- Load on demand: the alphaTab view (`@splitune/notation/view`), chord sheet, every popover body, tooltip popups, audio-engine module, waveform canvas, glance and video views, editor contents. Anything new on this route needs the same treatment.
 - Contract modules every screen imports must not share a module with page-specific schemas (`plan.ts` vs `billing.ts`); `@splitune/contracts` has `"sideEffects": false`.
 - Route `loader`s and non-component route options sit in the entry chunk (pricing's loader imports the billing client dynamically); a `useQuery` in shell code merges the API client's chunk into the entry, so the shell reads `me` from route context and callers refresh it with `reloadMe()` + `router.invalidate()`.
 - Analytics events go through a static queue (`lib/track.ts`); the sender loads with the service worker after first render (`lib/after-render.ts`). A new lazy-import site costs 0.8 KB (Vite's preload helper).

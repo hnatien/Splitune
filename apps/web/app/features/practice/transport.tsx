@@ -437,7 +437,7 @@ const PHONE_TARGETS =
 
 export function Transport({ layout }: { layout: PracticeLayout }) {
   const practice = usePractice()
-  const { player, state, layers, grid, audioStatus, ladder, best } = practice
+  const { player, state, layers, grid, audioStatus, ladder } = practice
   const playing = PLAYING.has(state)
   const loopActive = player.loop !== null
   const ready = audioStatus === 'ready' && state !== 'loading'
@@ -447,7 +447,6 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const roomy = useMediaQuery('(min-width: 1024px)', true)
   const iconless = phone || (stacked && !roomy)
   const pass = usePass()
-  const speedOpen = usePracticeUi((s) => s.speedOpen)
   const armed = usePracticeUi((s) => s.selection.kind === 'armed')
   // Fix mode (27 §3.7.4): the same transport on the selected bars. "Listen to" stands where the
   // tools were, the tools leave, and back and next step the selection.
@@ -554,7 +553,6 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const speed = (
     <SpeedControl
       compact={phone || (stacked && !roomy)}
-      steppers={!phone}
       value={player.speedPct}
       onValueChange={(value) => practice.setSpeed(value)}
       bpm={grid?.bpm}
@@ -566,25 +564,12 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
             }
           : undefined
       }
-      inlinePresets={false}
-      best={
-        best !== null && !ladder
-          ? {
-              value: best,
-              text: m['practice.best_tempo']({ pct: String(best) }),
-              action: m['practice.speed_use_best']({ speed: formatPercent(best) }),
-            }
-          : undefined
-      }
       labels={{
         speed: m['practice.speed'](),
         decrease: m['shortcuts.slower'](),
         increase: m['shortcuts.faster'](),
-        presets: m['practice.speed_presets'](),
       }}
-      shortcuts={{ decrease: ',', increase: '.', open: 'S' }}
-      open={speedOpen}
-      onOpenChange={(open) => usePracticeUi.setState({ speedOpen: open })}
+      shortcuts={{ decrease: ',', increase: '.' }}
       className="shrink-0"
     />
   )
@@ -622,8 +607,9 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
 
   if (phone) {
     // Row one: the five value controls as equal cells, words only. Row two: the position with
-    // Play, and the speed. While a loop is chosen on the music its line takes the cells' place;
-    // after a looped pass the question does. On the Fix page only Volume stays in row one.
+    // Play. The speed is row three, or beside Play where the width allows. While a loop is chosen
+    // on the music its line takes the cells' place; after a looped pass the question does. On the
+    // Fix page the speed and Volume are row one.
     const cell = 'w-full min-w-0'
     return (
       <div
@@ -640,7 +626,10 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
             <LoopArmed className="flex-1" />
           </div>
         ) : fixing ? (
-          <div className="flex justify-end">{volume}</div>
+          <div className="flex items-center justify-between">
+            {speed}
+            {volume}
+          </div>
         ) : (
           <fieldset
             aria-label={m['practice.group_tools']()}
@@ -654,9 +643,9 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
             <div className={cell}>{volume}</div>
           </fieldset>
         )}
-        <div className="flex items-center justify-between gap-0.5">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {position}
-          {speed}
+          {!fixing && speed}
         </div>
         {wait && <div className="flex justify-center">{wait}</div>}
         {announce}

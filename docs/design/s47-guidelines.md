@@ -95,7 +95,7 @@ The checklist `specs/28` §7.1 scores screens against. Numbers and tokens: `26`;
 ## Media and player UI
 - [ ] Loops can be made by tapping two bars, a section chip or "Loop this bar" (≤ 2 actions). Edges snap to bars, with sixteenth-note nudges and steppers. Never drag-only.
 - [ ] Loop context (pass count, rest, count-in) stays visible; notation outside the loop may be de-emphasised by a wash, never by colour alone.
-- [ ] Speed uses −/+ (5 %, Shift 1 %), presets, and a readout that opens a typed or stepper value. Pitch is preserved. % comes first, then BPM.
+- [ ] Speed uses −/+ (5 %, Shift 1 %) around a plain readout, on every screen size; Shift 5–0 jump to 50–100 %. Pitch is preserved. % comes first, then BPM.
 - [ ] Speed ladder/training: start, goal, step and passes per step, plus an optional count-in before each pass. Its active state is visible on the speed control.
 - [ ] Count-in: 1–2 bars, at the start or before each repeat, taking the upcoming tempo.
 - [ ] Mixer: one row per stem with a name, solo/mute as filled vs outlined, and "solo"/"muted" in the readout and accessible name. Soloing de-emphasises the others by more than hue.

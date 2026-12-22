@@ -111,7 +111,7 @@ const expectWords = async (canvasElement: HTMLElement) => {
   // transport's beat pulse is an image of its own, inside the controls.)
   const pictures = main
     .getAllByRole('img')
-    .filter((image) => !image.closest('[data-slot=beat-pulse]'))
+    .filter((image) => !image.closest('[data-slot=beat-pulse], [data-slot=speed-readout]'))
   await expect(pictures).toHaveLength(5)
   await expectReadableTab(canvasElement)
   await noSidewaysScroll(canvasElement)
@@ -209,7 +209,7 @@ const playHowItWorks: Play = async ({ canvasElement }) => {
   }
   // The last step is slowed to begin with, and the speed is the real control.
   await userEvent.click(practise.getByRole('button', { name: /^Slower by 5/ }))
-  await expect(practise.getByRole('button', { name: /^Speed: 65/ })).toBeVisible()
+  await expect(practise.getByRole('img', { name: /^Speed: 65/ })).toBeVisible()
   // No figure for accuracy is claimed here: the count of unsure notes is each song's own
   // (27 §5.3), so the page says what is marked and that the song tells you how often.
   await expect(main.getByText(/^No transcription is perfect/)).toBeVisible()

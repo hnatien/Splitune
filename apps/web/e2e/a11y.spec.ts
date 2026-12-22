@@ -94,7 +94,7 @@ test.describe('keyboard and pedal only', () => {
     await page.keyboard.press('n')
     // Faster is '.' (12 §8): ↑/↓ are the pedal's keys and never change speed.
     await page.keyboard.press('.')
-    await expect(page.getByRole('button', { name: /^Speed: / })).toHaveAccessibleName(/75\s%/)
+    await expect(page.getByRole('img', { name: /^Speed: / })).toHaveAccessibleName(/75\s%/)
     await page.keyboard.press('m')
     await expect(page.getByText('Your part muted').first()).toBeVisible()
     await page.keyboard.press('PageUp')
@@ -172,7 +172,7 @@ test.describe('200 % text', () => {
     await pause.click()
     for (const control of [
       practice.getByRole('button', { name: 'Play', exact: true }),
-      practice.getByRole('button', { name: /^Speed: / }),
+      practice.getByRole('img', { name: /^Speed: / }),
       practice.getByRole('toolbar', { name: 'Playback' }).getByRole('button', { name: /^Loop: / }),
     ]) {
       await control.scrollIntoViewIfNeeded()

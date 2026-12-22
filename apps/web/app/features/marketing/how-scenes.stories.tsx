@@ -168,7 +168,7 @@ const playPractise: Play = async ({ canvasElement }) => {
   await expect(region.getByText('Bar 7')).toBeVisible()
   await expect(canvasElement.querySelector('[data-slot=kbd]')).toBeNull()
   await userEvent.click(region.getByRole('button', { name: /^Slower by 5/ }))
-  await expect(region.getByRole('button', { name: /^Speed: 65/ })).toBeVisible()
+  await expect(region.getByRole('img', { name: /^Speed: 65/ })).toBeVisible()
 }
 export const Practise: Story = {
   render: held(PractiseFigure),

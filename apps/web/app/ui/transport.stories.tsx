@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
-import { Button } from './button.tsx'
 import {
   COPY,
   contrastRatio,
@@ -44,16 +43,13 @@ const VIEWPORTS = {
   },
 }
 const PHONE = { viewport: { value: 'phone', isRotated: false }, pointer: 'coarse' } as const
-// Inline presets show from 2xl (1536 px), wider than any of the addon's own viewports.
+
 const WIDE = { viewport: { value: 'wide', isRotated: false } } as const
-const TABLET = { viewport: { value: 'tablet', isRotated: false } } as const
 
 const SPEED_LABELS = {
   speed: 'Speed',
   decrease: 'Slower',
   increase: 'Faster',
-  presets: 'Speed presets',
-  field: 'Speed in percent',
 }
 
 type TransportProps = {
@@ -155,9 +151,8 @@ function Transport({ prompting = false, stems = true, onClean = fn() }: Transpor
           onValueChange={setSpeed}
           bpm={100}
           compact
-          inlinePresets={false}
           labels={SPEED_LABELS}
-          shortcuts={{ decrease: ',', increase: '.', open: 'S' }}
+          shortcuts={{ decrease: ',', increase: '.' }}
         />
         <TransportButton
           icon={<SlidersVerticalIcon aria-hidden />}
@@ -178,7 +173,7 @@ function Transport({ prompting = false, stems = true, onClean = fn() }: Transpor
 /** The readout's printed number ("70 %"), without its spoken name. */
 const shownSpeed = (canvasElement: HTMLElement) =>
   within(canvasElement)
-    .getByRole('button', { name: /^Speed: / })
+    .getByRole('img', { name: /^Speed: / })
     .querySelector('[aria-hidden]')?.textContent ?? ''
 
 /** A transport control's printed label, beside its icon. */
@@ -235,7 +230,6 @@ export const KeysNamedNotPrinted: Story = {
       'L',
       'I',
       ',',
-      'S',
       '.',
       'X',
     ])
@@ -304,7 +298,7 @@ export const NumbersHoldTheirWidth: Story = {
   globals: { motion: 'reduce' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const readout = canvas.getByRole('button', { name: /^Speed: / })
+    const readout = canvas.getByRole('img', { name: /^Speed: / })
     const widths = new Set<number>()
     const press = async (name: string, times: number) => {
       for (let i = 0; i < times; i++) {
@@ -325,43 +319,15 @@ export const NumbersHoldTheirWidth: Story = {
   },
 }
 
-/** The readout opens the speed panel: presets with the current one edged, and a typed field. */
-export const SpeedPanelTyped: Story = {
-  render: () => <Transport />,
-  globals: { motion: 'reduce' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: /^Speed: 70/ }))
-    const body = within(canvasElement.ownerDocument.body)
-    const panel = await body.findByRole('dialog', { name: 'Speed' })
-    const presets = within(panel).getByRole('group', { name: 'Speed presets' })
-    const seventy = within(presets).getByRole('button', { name: /^70/ })
-    await expect(seventy).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(inkEdgeOf(seventy).width).toBe(1.5))
-    // The field has focus on open, so a number and Enter set the speed.
-    const field = within(panel).getByRole('textbox', { name: 'Speed in percent' })
-    await waitFor(() => expect(field).toHaveFocus())
-    await userEvent.clear(field)
-    await userEvent.type(field, '65{Enter}')
-    await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^65/))
-    // Enter closes the panel; a preset sets the speed from it as well.
-    await waitFor(() => expect(body.queryByRole('dialog', { name: 'Speed' })).toBeNull())
-    await userEvent.click(canvas.getByRole('button', { name: /^Speed: 65/ }))
-    const again = await body.findByRole('dialog', { name: 'Speed' })
-    await userEvent.click(within(again).getByRole('button', { name: /^80/ }))
-    await expect(canvas.getByRole('button', { name: /^Speed: 80/ })).toBeInTheDocument()
-  },
-}
-
 export const KeyboardSpeed: Story = {
   render: () => <Transport />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
-    await expect(canvas.getByRole('button', { name: /^Speed: 75/ })).toBeInTheDocument()
+    await expect(canvas.getByRole('img', { name: /^Speed: 75/ })).toBeInTheDocument()
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
     fireEvent.click(canvas.getByRole('button', { name: 'Slower' }), { shiftKey: true })
-    await expect(canvas.getByRole('button', { name: /^Speed: 79/ })).toBeInTheDocument()
+    await expect(canvas.getByRole('img', { name: /^Speed: 79/ })).toBeInTheDocument()
     // The number counts up to it; the accessibility check waits for it to settle.
     await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^79/))
   },
@@ -374,7 +340,7 @@ export const SpeedTween: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Faster' }))
-    await expect(canvas.getByRole('button', { name: /^Speed: 75/ })).toBeInTheDocument()
+    await expect(canvas.getByRole('img', { name: /^Speed: 75/ })).toBeInTheDocument()
     await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^75/))
   },
 }
@@ -402,7 +368,7 @@ export const Groups: Story = {
     }
     await expect(canvas.getByRole('button', { name: /^Bars 5–8 · 70\s%/ })).toBeVisible()
     const helpers = canvas.getByRole('group', { name: 'Practice helpers' })
-    await expect(within(helpers).getAllByRole('button')).toHaveLength(5)
+    await expect(within(helpers).getAllByRole('button')).toHaveLength(4)
   },
 }
 
@@ -531,100 +497,6 @@ export const PhonePassPrompt: Story = {
 export const PhonePassPromptDark: Story = {
   ...PhonePassPrompt,
   globals: { ...PHONE, appearance: 'dark' },
-}
-
-const onSpeed = fn()
-const onSpeedOpen = fn()
-
-/** The `S` key opens the panel by its `open` prop: the typed field has focus with its text
- * selected, so "70" and Enter set the speed and close the panel. */
-function SpeedByKey() {
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState(85)
-  return (
-    <div className="flex items-center gap-3">
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Press S
-      </Button>
-      <SpeedControl
-        value={value}
-        onValueChange={(next) => {
-          onSpeed(next)
-          setValue(next)
-        }}
-        open={open}
-        onOpenChange={(next) => {
-          onSpeedOpen(next)
-          setOpen(next)
-        }}
-        bpm={100}
-        inlinePresets={false}
-        labels={SPEED_LABELS}
-        shortcuts={{ decrease: ',', increase: '.', open: 'S' }}
-      />
-    </div>
-  )
-}
-export const SpeedOpenedByKey: Story = {
-  render: () => <SpeedByKey />,
-  globals: { motion: 'reduce' },
-  play: async ({ canvasElement }) => {
-    onSpeed.mockClear()
-    onSpeedOpen.mockClear()
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Press S' }))
-    const body = within(canvasElement.ownerDocument.body)
-    const panel = await body.findByRole('dialog', { name: 'Speed' })
-    const field = within(panel).getByRole('textbox', {
-      name: 'Speed in percent',
-    }) as HTMLInputElement
-    await waitFor(() => expect(field).toHaveFocus())
-    await waitFor(() => {
-      expect(field.selectionStart).toBe(0)
-      expect(field.selectionEnd).toBe(field.value.length)
-    })
-    await expect(field.value).toBe('85')
-    await userEvent.keyboard('70{Enter}')
-    await expect(onSpeed).toHaveBeenLastCalledWith(70)
-    await waitFor(() => expect(body.queryByRole('dialog', { name: 'Speed' })).toBeNull())
-    await expect(onSpeedOpen).toHaveBeenLastCalledWith(false)
-    await waitFor(() => expect(shownSpeed(canvasElement)).toMatch(/^70/))
-  },
-}
-
-/** From `2xl` the presets sit inline, the current speed edged; the readout keeps the panel. */
-export const InlinePresets: Story = {
-  render: () => (
-    <SpeedControl
-      value={70}
-      onValueChange={fn()}
-      bpm={100}
-      labels={SPEED_LABELS}
-      shortcuts={{ decrease: ',', increase: '.' }}
-    />
-  ),
-  globals: WIDE,
-  parameters: VIEWPORTS,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const presets = await canvas.findByRole('group', { name: 'Speed presets' }, { timeout: 10_000 })
-    const seventy = within(presets).getByRole('button', { name: /^70/ })
-    await expect(seventy).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(inkEdgeOf(seventy).width).toBe(1.5))
-    await expect(within(presets).getByRole('button', { name: /^80/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
-  },
-}
-
-/** Below `2xl` there are no inline presets: the readout's panel has them. */
-export const NoInlinePresetsOnTablets: Story = {
-  render: () => <SpeedControl value={70} onValueChange={fn()} bpm={100} labels={SPEED_LABELS} />,
-  globals: TABLET,
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('group', { name: 'Speed presets' })).toBeNull()
-  },
 }
 
 /** The readout is the same height before the tempo is known as after, so the transport never
