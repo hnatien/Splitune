@@ -83,9 +83,8 @@ function useOpened(open: boolean): boolean {
 // The practice screen is one structure for every layout around one provider and three regions. The page is exactly the viewport. The top bar says where you are and what you are
 // looking at. The music runs from edge to edge under it, with the chords as type at its head. The
 // transport is one flat bar at the bottom edge, set off by a hairline: the song map with the
-// position's readouts, and the controls under it, which nothing arriving ever moves (27 §3.7.3).
-// The tool drawer (Loop or Mix) is closed until asked for; at every width it rises between the
-// music and the transport, full width and non-modal, and the music gives up its height (12 §1.1).
+// position's readouts, and the controls under it, which nothing arriving ever moves (27 §3.7.1).
+// Loop and Mix are large modal dialogs, closed until asked for (tool-dialog.tsx, 12 §1.1).
 // Display is the Aa popover, Progress a dialog, Fix a page of its own (fix-page.tsx). Nothing floats on the notation except the count-in and a URL
 // import's video: the pass question lives in the transport. While the song plays and nothing is
 // touched, everything but the music and the controls used all session goes quiet (styles.css,
@@ -114,7 +113,9 @@ export function PracticePage({
   const arrive = useCallback(() => {
     // The practice screen takes the picker's place through the page's cross-fade.
     if (typeof document.startViewTransition !== 'function') return setArrived(true)
-    document.startViewTransition(() => flushSync(() => setArrived(true)))
+    const transition = document.startViewTransition(() => flushSync(() => setArrived(true)))
+    // Skipped (a hidden tab, or another transition): the screen still arrived, only without the fade.
+    transition.ready.catch(() => undefined)
   }, [])
   if (song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
   if (song.isError) return <SongError song={song} guest={guest} />

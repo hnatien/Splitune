@@ -7,6 +7,9 @@
 @import "@splitune/ui-tokens/fonts.css";
 @import "@splitune/ui-tokens/theme.tailwind.css";
 @source "../../../packages/notation/src";
+/* shadcn's text shimmer uses relative colours, above the CSS floor (24 §2). Nothing uses it, but the
+   word in the source is enough for Tailwind to build it. */
+@source not inline("shimmer");
 
 /* Sticky shell bars (56 px in the app, 64 px on the public pages, + the safe area) never cover
    the focused element or a scrolled-to anchor (26 §7, WCAG 2.4.11), with room for the focus
