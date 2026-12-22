@@ -1,15 +1,15 @@
 // Floor check (24 §6), run by e2e/floor.spec.ts inside an old Playwright image with that image's
 // playwright-core (NODE_PATH): Chromium 111 and WebKit 16.4 (v1.31), Firefox 128 (v1.46). The
-// app is the E2E server on the host; ports 3000 and 8333 are forwarded so the page stays on
+// app is the E2E server on the host; ports 3100 and 8333 are forwarded so the page stays on
 // http://localhost (a secure context: AudioWorklet needs one). Prints one JSON line.
 const net = require('node:net')
 const playwright = require('playwright-core')
 
 const engine = process.argv[2]
 const HOST = 'host.docker.internal'
-const APP = 'http://localhost:3000'
+const APP = 'http://localhost:3100'
 
-for (const port of [3000, 8333]) {
+for (const port of [3100, 8333]) {
   net
     .createServer((client) => {
       const upstream = net.connect(port, HOST)

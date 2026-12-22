@@ -6,7 +6,9 @@ import { defineConfig, devices } from '@playwright/test'
 // server, one worker pair and the per-IP sign-in limit.
 // Nightly: Chromium, Firefox and WebKit on desktop, and the practice screen on an iPad (24 §6).
 // E2E_SMOKE=1 (`e2e:smoke`, every push and PR): the tests tagged @smoke on Chromium and WebKit.
-export const APP_URL = 'http://localhost:3000'
+// Its own port, so the tests run while `pnpm dev:web` holds 3000. The local bucket's CORS allows both
+// (infra/seaweedfs/cors.json).
+export const APP_URL = 'http://localhost:3100'
 // Firefox doesn't start on macOS 27, and Playwright's WebKit for Windows has no Web Audio:
 // PW_FIREFOX_WS_ENDPOINT and PW_WEBKIT_WS_ENDPOINT run them in the Linux Playwright image (as the
 // audio engine's suite does), with loopback traffic tunnelled back to this machine. `e2e:linux`

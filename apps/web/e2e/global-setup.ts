@@ -11,8 +11,8 @@ import { APP_URL } from '../playwright.config.ts'
 import { wav } from './helpers.ts'
 
 // A throwaway database on the compose Postgres, the Mac workers in ML_MODE=mock, an example song
-// built through `pnpm examples:build` (onboarding, 13 §1) and the built app server on :3000 (the
-// origin the local bucket CORS allows) serving that example's manifest, all torn down afterwards.
+// built through `pnpm examples:build` (onboarding, 13 §1) and the built app server on APP_URL's
+// port (an origin the local bucket's CORS allows) serving that example's manifest, all torn down afterwards.
 export const E2E_EXAMPLE = { id: 'e2e-riff', title: 'E2E riff' }
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = join(WEB, '../..')
@@ -89,7 +89,7 @@ export default async function setup() {
   const cacheDir = mkdtempSync(join(tmpdir(), 'splitune-e2e-'))
   const env = { ...process.env, DATABASE_URL: databaseUrl }
   const workers: ChildProcess[] = [
-    spawn('uv', ['run', '--frozen', 'splitune-ml-worker'], {
+    spawn('uv', ['run', '--no-sync', '--frozen', 'splitune-ml-worker'], {
       cwd: join(REPO, 'services/ml'),
       env: {
         ...env,
@@ -149,9 +149,10 @@ export default async function setup() {
     env: {
       ...env,
       NODE_ENV: 'test',
-      PORT: '3000',
+      PORT: new URL(APP_URL).port,
       APP_URL,
       BETTER_AUTH_URL: APP_URL,
+      CORS_ORIGINS: APP_URL,
       LOG_LEVEL: 'warn',
       EXAMPLES_MANIFEST: examplesManifest,
     },

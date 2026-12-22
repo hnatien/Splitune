@@ -45,7 +45,7 @@ services:
     restart: unless-stopped
 
   # One-shot job: creates the media bucket if it does not exist yet, applies the browser CORS rules
-  # (local copy of infra/r2/cors.json for the local app origin; put-bucket-cors replaces them, so
+  # (local copy of infra/r2/cors.json for the local app's and the e2e suite's origins; put-bucket-cors replaces them, so
   # reruns are idempotent), then exits.
   seaweedfs-init:
     image: amazon/aws-cli:2.38.2

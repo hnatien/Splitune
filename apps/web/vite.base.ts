@@ -9,16 +9,25 @@ import { defineConfig } from 'vite'
 
 // Shared by the app, Storybook and Vitest; vite.config.ts adds TanStack Start, Nitro and the
 // React Compiler.
+//
+// Builds get a messages folder of their own: production writes one file per message (3,570) where dev
+// writes 15, and a build that swapped them under a running dev server hung it for over a minute.
+const MESSAGES = process.env['NODE_ENV'] === 'production' ? './.paraglide' : './app/paraglide'
+
 const paraglide = () =>
   paraglideVitePlugin({
     project: './project.inlang',
-    outdir: './app/paraglide',
+    outdir: MESSAGES,
     // English only for now (10 §8): no URL or cookie locale detection.
     strategy: ['baseLocale'],
     emitTsDeclarations: true,
   })
 
-export const alias = { '@': fileURLToPath(new URL('./app', import.meta.url)) }
+export const alias = {
+  // Before `@`: the first match wins.
+  '@/paraglide': fileURLToPath(new URL(MESSAGES, import.meta.url)),
+  '@': fileURLToPath(new URL('./app', import.meta.url)),
+}
 
 // alphaTab's render worker (12 §3). Its fonts are not copied: Bravura is imported as an asset by
 // @splitune/notation, and the SoundFont is unused (the synth is off in external-media mode).

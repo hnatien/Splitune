@@ -92,7 +92,7 @@ export async function signIn(page: Page, label: string): Promise<string> {
 // stories' (parts.stories.tsx).
 const partPicker = (page: Page) => page.locator('[data-slot=part-picker]')
 
-// WebKit logs a fetch to the app's own origin that a navigation cancels as "/localhost:3000/v1/…
+// WebKit logs a fetch to the app's own origin that a navigation cancels as "/localhost:3100/v1/…
 // due to access control checks": the API, and on a slower link the DSP's wasm and the page's own
 // blob URLs too. Same-origin requests can't fail CORS, so only those are dropped; cross-origin
 // ones (the bucket's presigned uploads) still count.
@@ -108,6 +108,11 @@ const CANCELLED_SAME_ORIGIN = new RegExp(
 const FONT_DOWNLOAD_ABORTED = /downloadable font: download failed .* status=2152398850 /
 const ALPHATAB_FONT_FAILED = /^\[AlphaTab\]\[Font\] .*Loading Failed/
 
+// Playwright's own script for a Firefox worker, cancelled because the page (and its worker) went away
+// while it loaded: no line of the app is in it.
+const JUGGLER_ABORTED =
+  /^\[JavaScript Error: "NS_BINDING_ABORTED: " \{file: "chrome:\/\/juggler\/content\/content\/WorkerMain\.js"/
+
 /** Console errors and uncaught exceptions on the page (CORS failures show up here). */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -120,6 +125,7 @@ export function collectErrors(page: Page): string[] {
       return
     }
     if (fontAborted && ALPHATAB_FONT_FAILED.test(text)) return
+    if (JUGGLER_ABORTED.test(text)) return
     if (!CANCELLED_SAME_ORIGIN.test(text)) errors.push(text)
   })
   // An unhandled rejection of such a fetch arrives as a page error with the same text.

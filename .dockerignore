@@ -11,6 +11,7 @@
 **/coverage
 **/.venv
 apps/web/app/paraglide
+apps/web/.paraglide
 apps/web/app/routeTree.gen.ts
 .env
 .env.*

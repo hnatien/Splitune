@@ -26,7 +26,16 @@ export default defineConfig(({ command, mode }) => {
   // changed file needs a new name: browsers keep these for a year without revalidating.
   const immutable = { headers: { 'cache-control': 'public, max-age=31536000, immutable' } }
   return {
-    server: { port: 3000, strictPort: true },
+    server: {
+      port: 3000,
+      strictPort: true,
+      // What builds and tests write, so they can run beside the dev server.
+      watch: {
+        ignored: ['.paraglide', '.output', '.lighthouseci', 'storybook-static', 'shots'].map(
+          (dir) => `**/apps/web/${dir}/**`,
+        ),
+      },
+    },
     resolve: { alias },
     define: buildDefines({ build: command === 'build' }),
     // Left to automatic splitting, each change to which lazy chunks share a module splits that set off

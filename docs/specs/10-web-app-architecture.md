@@ -6,13 +6,13 @@ title: Web app architecture
 
 Structure of `apps/web`: routing and rendering modes, state, data fetching, workers, PWA/offline, i18n and performance. Audio is in `11`; the practice screen in `12`; import/onboarding in `13`; design system in `26`; screens and copy in `27`.
 
-Personal mode (`25`): TanStack Start/Nitro **node** preset as the Railway service `app`, with the Hono API mounted inside it (`apps/web/app/server/api.ts`); the standalone `apps/api/src/server.ts` is dev only.
+The app runs on Nitro's **node** preset as the Railway service `app` (`25`), with the Hono API mounted inside it (`apps/web/app/server/api.ts`); the standalone `apps/api/src/server.ts` is dev only.
 
 ## TL;DR
-- **TanStack Start on Vite with React and the React Compiler.** Marketing, legal, auth, `/start` and 404 SSR; `/library` and `/settings/*` `data-only` SSR; `/import`, `/songs/$songId/practice`, `/songs/$songId/edit` and `/unsupported` `ssr: false` (client-only audio app).
+- **TanStack Start on Vite with React and the React Compiler.** Marketing, legal, auth, `/start` and 404 SSR; `/library` and `/settings/*` `data-only` SSR; `/songs/$songId/practice`, `/songs/$songId/edit`, `/start/saved` and `/unsupported` `ssr: false`.
 - **State split:** server state in TanStack Query over the oRPC client; player state in an XState v5 actor; ephemeral UI state in Zustand; typed URL search params for shareable view state.
 - **Heavy work off the main thread:** decode/stream Workers, the `music-core` Worker, the alphaTab Worker, the AudioWorklet.
-- **Not cross-origin isolated** (COEP would break the YouTube embed in Safari/Firefox), so no `SharedArrayBuffer`.
+- **Not cross-origin isolated** (`24` §5), so no `SharedArrayBuffer`.
 - **PWA with Serwist:** app-shell precache and runtime caching; IndexedDB for corrections, sessions and attempts.
 
 ## 1. Routes
@@ -21,13 +21,14 @@ Personal mode (`25`): TanStack Start/Nitro **node** preset as the Railway servic
 | `/`, `/pricing`, `/how-it-works`, `/instruments`, `/benchmarks`, `/help`, `/legal/*` | SSR + static cache | Public pages (`27` §3.1–3.2) |
 | `/start` | SSR shell, client onboarding | Instrument + level picker, example song |
 | `/library` | `data-only` SSR | Songs list, usage meter; the first page is prefetched on the server and dehydrated |
-| `/import` | client | File picker, record yourself, YouTube link |
-| `/songs/$songId/practice` | `ssr: false` | Practice screen (search params `bar`, `loop`, `tab`, `view`, `level`, `guide`) |
-| `/songs/$songId/edit` | `ssr: false` | Desktop editor (touch devices redirect to practice) |
-| `/settings/*` | `data-only` SSR | Profile, keyboard, billing, privacy |
-| `/auth/*` | SSR | Better Auth flows |
+| `/import` | redirect | Goes to `/library?add=file`, `record` or `link`, which opens Add song over the library |
+| `/songs/$songId/practice` | `ssr: false` | Practice screen (typed search params in the route file: `view`, `loop`, `speed`, `mix`, `level`, `tab`, `at`; `example`, `instrument`, `played` for an example song) |
+| `/songs/$songId/edit` | `ssr: false` | The Fix page, at every width (`27` §3.8); `practice?tab=fix` redirects here |
+| `/settings/*` | `data-only` SSR | Account (profile and privacy are sections of it), billing, usage, display, keyboard, about |
+| `/auth/*` | SSR | Sign-in and sign-up |
+| `/billing/mock-checkout` | SSR | Mock checkout (`25` §2) |
 
-Pathless layouts `_marketing`, `_app` (signed in), `_focus`, `_bare` are the four shells of `27` §1. Generated and git-ignored: `app/paraglide/` and `app/routeTree.gen.ts` (`pnpm --filter @splitune/web generate`, run by `typecheck`, `test`, `test:stories`, `storybook:build`).
+Pathless layouts `_marketing`, `_app` (signed in), `_focus`, `_bare` are the four shells of `27` §1. Generated and git-ignored: `app/paraglide/` and `app/routeTree.gen.ts` (`pnpm --filter @splitune/web generate`, run by `typecheck`, `test`, `test:stories`, `storybook:build`). Production builds compile the messages into `.paraglide/` instead, so a build can run beside the dev server.
 
 ## 3. State management
 | State | Tool | Persistence |
@@ -61,7 +62,7 @@ English only; **Paraglide JS 2** (`@inlang/paraglide-js`, compiled and tree-shak
 | Metric | Budget |
 |---|---|
 | Landing LCP (4G, mid-range phone) | ≤ 2.5 s (Lighthouse uses `throttlingMethod: devtools`: Lantern's simulated LCP counts module scripts as LCP dependencies and overstates it) |
-| **Practice route JS** (alphaTab and WASM excluded) | **≤ 360 KB gzip**, enforced in CI (`pnpm --filter @splitune/web budget -- --enforce`); raising it needs the owner. The owner raised it from 320 KB to 360 KB on 2026-12-21, after the Practice and Fix mode redesign measured 316.1 KB |
+| **Practice route JS** (alphaTab and WASM excluded) | **≤ 360 KB gzip**, enforced in CI (`pnpm --filter @splitune/web budget --enforce`); raising it needs the owner |
 | alphaTab, fonts, `dsp.wasm` | lazy, cached by the SW after first load |
 | Practice route open to playable (cached song) | ≤ 1.5 s |
 | Main-thread long tasks during playback | none > 50 ms |
@@ -74,4 +75,4 @@ Keeping the route under budget (`12` §10 lists what loads lazily):
 - Build output varies by checkout path: only same-path builds compare.
 
 ## 10. Security headers
-CSP (`frame-src` YouTube, `worker-src 'self' blob:`, `script-src 'self' 'wasm-unsafe-eval'`), no COEP/COOP, `Permissions-Policy` allowing `microphone=(self)` only where needed: `app/server/headers.ts`, details in `17`. Static files get `nosniff` and the referrer policy from a Nitro route rule (`BASE_HEADERS`).
+Set in `app/server/headers.ts`; policy and reasons in `17` §5.
