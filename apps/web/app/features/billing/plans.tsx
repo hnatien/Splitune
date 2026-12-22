@@ -98,10 +98,12 @@ export type PortalAction = z.infer<typeof MockPortalAction>
 export const sessionOf = (url: string) =>
   new URL(url, 'http://splitune.internal').searchParams.get('session') ?? ''
 
-/** One portal action without visiting the portal: Settings' one-tap cancel and resume (14 §4.4). */
-export async function portalAction(action: PortalAction) {
+/**
+ * One portal action without visiting the portal (14 §4.4): `plan` is the one a downgrade moves to.
+ */
+export async function portalAction(action: PortalAction, plan?: PaidPlanName) {
   const { url } = await billingClient.billing.portal()
-  await billingClient.billing.mockPortal({ session: sessionOf(url), action })
+  await billingClient.billing.mockPortal({ session: sessionOf(url), action, plan })
 }
 
 /**
@@ -112,7 +114,7 @@ export function periodLine(me: MeData, timeZone?: string): string | undefined {
   const subscription = me.subscription
   if (me.plan === 'free' || !subscription?.current_period_end) return undefined
   const date = formatDate(new Date(subscription.current_period_end), undefined, timeZone)
-  return subscription.cancel_at_period_end
+  return subscription.cancel_at_period_end || subscription.next_plan
     ? m['billing.ends_on']({ date })
     : m['billing.renews_on']({ date })
 }

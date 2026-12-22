@@ -14,6 +14,7 @@ export interface BillingHistoryEntry {
     | 'started'
     | 'renewed'
     | 'switched'
+    | 'downgraded'
     | 'cancelled'
     | 'resumed'
     | 'payment_failed'
@@ -27,8 +28,8 @@ export interface BillingHistoryEntry {
 const HISTORY_LIMIT = 24
 
 /**
- * The applied events as what happened to the plan, newest first. An update is a switch, a cancel or
- * a resume by what it changed against the event before it; one that changed nothing is left out.
+ * The applied events as what happened to the plan, newest first. An update is a switch, a downgrade
+ * to come, a cancel or a resume by what it changed against the event before it; one that changed nothing is left out.
  * Dates come from the event where it has one (the billing clock), else from when it was applied.
  */
 export function historyOf(
@@ -37,6 +38,7 @@ export function historyOf(
   const entries: BillingHistoryEntry[] = []
   let plan: PaidPlanName | null = null
   let cancelling = false
+  let next: PaidPlanName | null = null
   for (const row of rows) {
     const parsed = BillingEvent.safeParse(row.payload)
     if (!parsed.success) continue
@@ -46,23 +48,35 @@ export function historyOf(
       entries.push({ id: row.id, kind, at, plan: about })
     switch (event.type) {
       case 'subscription.activated':
-      case 'subscription.renewed':
+      case 'subscription.renewed': {
+        const kind =
+          event.type === 'subscription.activated'
+            ? 'started'
+            : plan !== null && event.plan !== plan
+              ? 'switched'
+              : 'renewed'
         plan = event.plan
         cancelling = event.cancel_at_period_end
-        push(event.type === 'subscription.activated' ? 'started' : 'renewed', event.period_start)
+        next = event.next_plan ?? null
+        push(kind, event.period_start)
         break
+      }
       case 'subscription.updated': {
+        const to = event.next_plan ?? null
         const kind =
           plan !== null && event.plan !== plan
             ? 'switched'
             : event.cancel_at_period_end && !cancelling
               ? 'cancelled'
-              : !event.cancel_at_period_end && cancelling
-                ? 'resumed'
-                : undefined
+              : to !== null && to !== next
+                ? 'downgraded'
+                : !event.cancel_at_period_end && (cancelling || next !== null) && to === null
+                  ? 'resumed'
+                  : undefined
         plan = event.plan
         cancelling = event.cancel_at_period_end
-        if (kind) push(kind, received)
+        next = to
+        if (kind) push(kind, received, kind === 'downgraded' ? to : plan)
         break
       }
       case 'payment.failed':
@@ -75,6 +89,7 @@ export function historyOf(
       case 'subscription.expired':
         push('ended', event.at)
         cancelling = false
+        next = null
         break
     }
   }
@@ -127,6 +142,7 @@ export function billingRepo(db: Database) {
               currentPeriodStart: new Date(event.period_start),
               currentPeriodEnd: new Date(event.period_end),
               cancelAtPeriodEnd: event.cancel_at_period_end,
+              nextPlan: event.next_plan ?? null,
               updatedAt,
             }
             // An update keeps the status (e.g. past due); activation and renewal mean paid.
@@ -153,7 +169,12 @@ export function billingRepo(db: Database) {
             } as const
             ;[after] = await tx
               .update(subscriptions)
-              .set({ status: status[event.type], updatedAt })
+              .set({
+                status: status[event.type],
+                // A plan that ended has no renewal for a downgrade to start at.
+                ...(event.type === 'payment.failed' ? {} : { nextPlan: null }),
+                updatedAt,
+              })
               .where(eq(subscriptions.userId, userId))
               .returning()
             break
@@ -241,7 +262,8 @@ export async function dueSubscriptions(
         or(
           lte(subscriptions.currentPeriodEnd, now),
           and(
-            inArray(subscriptions.plan, YEARLY_PLANS),
+            // What renews, not what runs now: a downgrade can change the interval.
+            inArray(sql`coalesce(${subscriptions.nextPlan}, ${subscriptions.plan})`, YEARLY_PLANS),
             eq(subscriptions.cancelAtPeriodEnd, false),
             lte(subscriptions.currentPeriodEnd, remindFrom),
             or(

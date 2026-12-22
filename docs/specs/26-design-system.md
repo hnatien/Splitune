@@ -10,7 +10,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 
 - **Calm workspace.** The music takes the ink and the interface recedes: navigation and tools are muted text with no fill at rest, separators are few, lists are hairline rows, and no tool is docked beside the music.
 - **Black, white and the greys between them.** Two neutral ramps of twelve steps, each step named by its job. No accent colour. Colour means something (status, stems, the two hands, "unsure") and never carries that meaning alone.
-- **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. The one exception is the segmented bar (§12.1), whose chosen segment is a grey fill on a track.
+- **Selection is ink.** Selected, current and "on" are an ink edge, an ink line, a check or an inversion. The one exception is the segmented bar (§12.1), whose chosen segment is a lighter fill on a track.
 - **At most one filled control per view**, plus Play on the practice screen.
 - **Figtree at 400 and 500**, sized by role. Controls are pills, except the segmented bar. Only floating layers cast a shadow.
 - **Every practice action has a key**, and a two-button pedal runs a session.
@@ -96,7 +96,7 @@ Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`)
 
 ### 4.5 Usage rules
 
-- **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar; the playhead is 3 px on the notation), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and increased contrast and forced colours draw the 1.5 px edge (`--segment-edge`).
+- **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar; the playhead is 3 px on the notation), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and its 1.5 px edge (`--segment-edge`), a quiet grey, becomes the ink in increased contrast and the highlight in forced colours.
 - **`--wash` never appears without an ink line.** It only makes the line's area easier to find.
 - **Hover is supplementary**: one step of the ramp (`--hover`), never the only cue.
 - **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
@@ -112,7 +112,7 @@ Defined in `themes.css`; each reads a role, never a primitive, unless noted.
 
 - Song map and score: `--bar-current` (the `--wash` under a 2 px ink underline), `--score-loop-fill`/`--loop-fill`, `--loop-edge`/`--playhead`/`--now-line` (`--signal`), `--staff`, `--waveform-*`, `--hatch` (the unsure hatch).
 - Beat readout: `--beat-now`, `--beat-done`, `--beat-slot`. Keyboard diagram: `--key-*` literals. Sustain tails and the sung note: `--fret-guitar`, `--fret-bass`, `--melody-vocals`.
-- Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (the segment's own colour until contrast is increased).
+- Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (a quiet grey line around the segment; the ink once contrast is increased). The segment is lighter than its track in both themes: white on light grey in Light, mid grey on dark grey in Dark.
 - HUD: `--hud-bg`, `--hud-fg`. Modal: `--scrim`. Shadows: `--elevation-popover`, `--elevation-dialog` (§9).
 - Public pages: `--stage` (the black band Home's piano is lit on, the same in both themes, also the ground of the band a public page closes on, `27` §3.1) and `--piano-felt` (the strip of felt behind that piano's keys, nothing else). Every public page stands on the theme's own ground; `.ground-alt` swaps the page's two greys for a band on the other ground, so a card stays a grey away from it. `--plate-*` are the plates (§4.8).
 

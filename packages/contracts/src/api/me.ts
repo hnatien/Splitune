@@ -35,6 +35,8 @@ export const Subscription = z.object({
   status: z.enum(['active', 'trialing', 'past_due', 'cancelled', 'expired']),
   current_period_end: z.iso.datetime().nullable(),
   cancel_at_period_end: z.boolean(),
+  // The lower plan that starts at the period end (23 §7); null = the same plan renews.
+  next_plan: PaidPlan.nullable(),
 })
 
 export const Level = z.enum(['just_started', 'few_songs', 'returning'])

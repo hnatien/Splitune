@@ -33,6 +33,7 @@ interface Me {
     status: string
     current_period_end: string | null
     cancel_at_period_end: boolean
+    next_plan: string | null
   } | null
   usage: {
     welcome_available: boolean
@@ -106,10 +107,14 @@ async function subscribe(user: User, plan: PaidPlanName = 'paid_monthly') {
   return session
 }
 
-async function portal(user: User, action: string) {
+async function portal(user: User, action: string, plan?: PaidPlanName) {
   const { url } = await json<{ url: string }>(await user.call.request('POST', '/v1/billing/portal'))
   const session = new URL(url, 'http://localhost').searchParams.get('session')
-  return user.call.request('POST', '/v1/billing/mock/portal', { session, action })
+  return user.call.request('POST', '/v1/billing/mock/portal', {
+    session,
+    action,
+    ...(plan ? { plan } : {}),
+  })
 }
 
 async function advance(on: TestApi, user: User, days: number) {
@@ -550,7 +555,55 @@ describe('checkout and Plus', () => {
     }
   })
 
-  it('switches interval inside the tier, and offers no portal action beyond cancel, resume and switch', async () => {
+  it('moves Ultra down to Plus at the renewal, keeps Ultra until then, and can be undone', async () => {
+    const clocked = createTestApi({ ENABLE_DEV_CLOCK: 'true' })
+    try {
+      const user = await signedIn(clocked)
+      await subscribe(user, 'ultra_monthly')
+      // Only down, and only with a plan named.
+      for (const plan of [undefined, 'ultra_yearly'] as const) {
+        expect((await portal(user, 'downgrade', plan)).status).toBe(409)
+      }
+      expect((await portal(user, 'downgrade', 'paid_monthly')).status).toBe(200)
+      expect(await me(user)).toMatchObject({
+        plan: 'ultra_monthly',
+        subscription: { cancel_at_period_end: false, next_plan: 'paid_monthly' },
+        usage: { full: { cap: null } },
+      })
+      expect((await portal(user, 'downgrade', 'paid_monthly')).status).toBe(409)
+      expect((await portal(user, 'switch')).status).toBe(409)
+      expect((await portal(user, 'resume')).status).toBe(200)
+      expect((await me(user)).subscription?.next_plan).toBeNull()
+      // It takes back a cancellation too.
+      expect((await portal(user, 'cancel')).status).toBe(200)
+      expect((await portal(user, 'downgrade', 'paid_yearly')).status).toBe(200)
+      expect((await me(user)).subscription).toMatchObject({
+        cancel_at_period_end: false,
+        next_plan: 'paid_yearly',
+      })
+
+      await advance(clocked, user, 32)
+      expect(await me(user)).toMatchObject({
+        plan: 'paid_yearly',
+        subscription: { status: 'active', next_plan: null },
+        usage: { full: { cap: 15 } },
+      })
+      expect((await history(user)).map((e) => [e.kind, e.plan])).toEqual([
+        ['switched', 'paid_yearly'],
+        ['downgraded', 'paid_yearly'],
+        ['cancelled', 'ultra_monthly'],
+        ['resumed', 'ultra_monthly'],
+        ['downgraded', 'paid_monthly'],
+        ['started', 'ultra_monthly'],
+      ])
+      // Nothing is lower than Plus but Free, which is cancelling.
+      expect((await portal(user, 'downgrade', 'paid_monthly')).status).toBe(409)
+    } finally {
+      await clocked.close()
+    }
+  })
+
+  it('switches interval inside the tier, and offers no action that rehearses a failure', async () => {
     const user = await signedIn()
     await subscribe(user)
     expect((await portal(user, 'switch')).status).toBe(200)

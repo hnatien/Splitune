@@ -24,6 +24,7 @@ const subscription = (patch: Partial<Subscription> = {}): Subscription => ({
   currentPeriodStart: new Date('2026-10-05T00:00:00Z'),
   currentPeriodEnd: new Date('2026-11-05T00:00:00Z'),
   cancelAtPeriodEnd: false,
+  nextPlan: null,
   renewalReminderFor: null,
   updatedAt: now,
   ...patch,

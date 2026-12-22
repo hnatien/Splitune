@@ -31,6 +31,7 @@ import {
   ME_PLUS_PAST_DUE,
   ME_PLUS_YEARLY,
   ME_ULTRA,
+  ME_ULTRA_MOVING,
   PLANS,
 } from '../story-fixtures'
 import { SettingsLayout } from './settings-layout'
@@ -98,7 +99,7 @@ const filledInMain = (canvasElement: HTMLElement) =>
 const following = (a: Element, b: Element) =>
   a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
 
-/** Free: the plan, what it includes, See Plus as the page's one filled control, no history. */
+/** Free: the plan, what it includes, See Plans as the page's one filled control, no history. */
 const playFree: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   await appears(await canvas.findByRole('heading', { level: 1, name: 'Billing' }))
@@ -107,7 +108,8 @@ const playFree: Play = async ({ canvasElement }) => {
   await expect(canvas.getByText('Your Welcome analysis is still unused.')).toBeVisible()
   const filled = filledInMain(canvasElement)
   await expect(filled).toHaveLength(1)
-  await expect(filled[0]).toHaveAccessibleName('See Plus')
+  await expect(filled[0]).toHaveAccessibleName('See Plans')
+  await expect(filled[0]).toHaveAttribute('href', '/plans')
   // Usage owns the figures; nothing here repeats them.
   await expect(canvas.queryByRole('meter')).toBeNull()
   await expect(canvasElement.querySelector('[data-slot=stat]')).toBeNull()
@@ -152,8 +154,8 @@ export const CheckoutCancelled: Story = {
 }
 
 /**
- * Plus, monthly, back from checkout: the success line, the plan with its price and renewal, the
- * interval switch and Ultra as outlines, the history, and Cancel last and quiet. Nothing filled.
+ * Plus, monthly, back from checkout: the success line, the plan with its price and renewal, Adjust
+ * plan as an outline, the history, and Cancel last and quiet. Nothing filled.
  */
 const playPlus: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
@@ -162,21 +164,16 @@ const playPlus: Play = async ({ canvasElement }) => {
     canvas.getByRole('heading', { level: 2, name: 'Splitune Plus, monthly' }),
   ).toBeVisible()
   await expect(canvas.getByText('Renews on 22 Nov · $9.99 a month')).toBeVisible()
-  await expect(canvas.getByText('Billed monthly')).toBeVisible()
-  await expect(
-    canvas.getByText('Yearly: $79.99 a year, starting at your next renewal on 22 Nov.'),
-  ).toBeVisible()
+  await expect(canvas.queryByRole('heading', { name: 'Change plan' })).toBeNull()
   await expect(filledInMain(canvasElement)).toHaveLength(0)
-  const switcher = canvas.getByRole('button', { name: 'Switch to yearly' })
-  const ultra = canvas.getByRole('button', { name: 'See Ultra' })
+  const adjust = canvas.getByRole('link', { name: 'Adjust plan' })
   const cancel = canvas.getByRole('button', { name: 'Cancel Plus' })
-  await expect(switcher).toHaveAttribute('data-variant', 'outline')
-  await expect(ultra).toHaveAttribute('data-variant', 'outline')
+  await expect(adjust).toHaveAttribute('href', '/plans')
   // Outlined in the destructive ink: findable, never filled.
   await expect(cancel).toHaveAttribute('data-variant', 'destructive')
   // Changing comes first, the history next, and cancelling last in the page and in Tab order.
   const history = canvas.getByRole('heading', { name: 'History' })
-  await expect(following(switcher, history)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  await expect(following(adjust, history)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   await expect(following(history, cancel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   await expect(canvas.getByText('Started Splitune Plus, monthly')).toBeVisible()
   await expect(canvas.getByText('22 Sept')).toBeVisible()
@@ -187,13 +184,11 @@ export const PlusMonthly: Story = {
   globals: DESKTOP,
   play: playPlus,
 }
-/** Plus, yearly: the yearly price, and the switch goes the other way. */
+/** Plus, yearly: the yearly price. */
 const playYearly: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   await appears(await canvas.findByRole('heading', { level: 2, name: 'Splitune Plus, yearly' }))
   await expect(canvas.getByText('Renews on 22 Oct 2027 · $79.99 a year')).toBeVisible()
-  await expect(canvas.getByText('Billed yearly')).toBeVisible()
-  await expect(canvas.getByRole('button', { name: 'Switch to monthly' })).toBeVisible()
   await expect(filledInMain(canvasElement)).toHaveLength(0)
   await honest(canvasElement)
 }
@@ -203,7 +198,7 @@ export const PlusYearly: Story = {
   play: playYearly,
 }
 
-/** Ultra: Ultra named on its plan and its cancel, no tier above to sell, a long history folded. */
+/** Ultra: Ultra named on its plan and its cancel, a long history folded. */
 const playUltra: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
   await appears(await canvas.findByText("You're on Ultra."))
@@ -212,7 +207,7 @@ const playUltra: Play = async ({ canvasElement }) => {
   ).toBeVisible()
   await expect(canvas.getByText('Renews on 22 Nov · $19.99 a month')).toBeVisible()
   await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
-  await expect(canvas.queryByRole('button', { name: /^See / })).toBeNull()
+  await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
   // Five entries, then the rest behind Show all.
   const rows = () => canvasElement.querySelectorAll('#history-rows > li')
   await expect(rows()).toHaveLength(5)
@@ -260,6 +255,26 @@ export const Cancelling: Story = {
   play: playCancelling,
 }
 
+/** Ultra moving to Plus at the period end: what comes next, and Keep as the one filled control. */
+export const Moving: Story = {
+  render: billing(ME_ULTRA_MOVING, { history: HISTORY_LONG }),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = main(canvasElement)
+    await appears(
+      await canvas.findByText(
+        'Ultra stays active until 22 Nov. Then you move to Splitune Plus, monthly.',
+      ),
+    )
+    const filled = filledInMain(canvasElement)
+    await expect(filled).toHaveLength(1)
+    await expect(filled[0]).toHaveAccessibleName('Keep Ultra')
+    await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
+    await honest(canvasElement)
+  },
+}
+
 /**
  * Past due: a failed glyph and words beside the plan (never the success check), what happens
  * next, and no filled control: there is no card to update, so nothing is pressed into service.
@@ -277,9 +292,7 @@ const playPastDue: Play = async ({ canvasElement }) => {
   await expect(status).toHaveTextContent('Payment failed')
   await expect(filledInMain(canvasElement)).toHaveLength(0)
   await expect(canvas.getByText("A payment didn't go through")).toBeVisible()
-  // The renewal may not happen, so no switch is offered; Ultra and Cancel stay.
-  await expect(canvas.queryByRole('button', { name: /^Switch to/ })).toBeNull()
-  await expect(canvas.getByRole('button', { name: 'See Ultra' })).toBeVisible()
+  await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
   await expect(canvas.getByRole('button', { name: 'Cancel Plus' })).toBeVisible()
   await honest(canvasElement)
 }
@@ -305,7 +318,7 @@ export const Refunded: Story = {
   play: playRefunded,
 }
 
-/** Plus ran out: Free again with See Plus, and the history of the plan that ended. */
+/** Plus ran out: Free again with See Plans, and the history of the plan that ended. */
 export const Lapsed: Story = {
   render: billing(ME_LAPSED, { history: HISTORY_LAPSED }),
   globals: DESKTOP,
@@ -315,7 +328,7 @@ export const Lapsed: Story = {
     await expect(canvas.getByRole('heading', { level: 2, name: 'Free' })).toBeVisible()
     const filled = filledInMain(canvasElement)
     await expect(filled).toHaveLength(1)
-    await expect(filled[0]).toHaveAccessibleName('See Plus')
+    await expect(filled[0]).toHaveAccessibleName('See Plans')
     await expect(canvas.queryByRole('heading', { name: 'Cancellation' })).toBeNull()
     await honest(canvasElement)
   },
@@ -324,7 +337,7 @@ export const Lapsed: Story = {
 /**
  * Prices and history that fail to load (both left unseeded: Storybook's server answers): the plan
  * still reads from /me, the price says it couldn't load with Try again, and the history offers
- * Try again in its place. The switch still works without a price.
+ * Try again in its place.
  */
 const playFailed: Play = async ({ canvasElement }) => {
   const canvas = main(canvasElement)
@@ -337,9 +350,7 @@ const playFailed: Play = async ({ canvasElement }) => {
     }),
   )
   await expect(canvas.getByText('Renews on 22 Nov')).toBeVisible()
-  await expect(canvas.getByText('A switch starts at your next renewal on 22 Nov.')).toBeVisible()
   await expect(canvas.getAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-  await expect(canvas.getByRole('button', { name: 'Switch to yearly' })).toBeEnabled()
   await honest(canvasElement)
 }
 export const PricesFailed: Story = {
@@ -386,13 +397,13 @@ export const ActionFailed: Story = {
   globals: TABLET,
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
-    await appears(await canvas.findByRole('button', { name: 'Switch to yearly' }))
-    await userEvent.click(canvas.getByRole('button', { name: 'Switch to yearly' }))
+    await appears(await canvas.findByRole('button', { name: 'Cancel Plus' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel Plus' }))
     const outcome = await canvas.findByRole('alert', undefined, { timeout: 10_000 })
     await expect(outcome).toHaveTextContent("That didn't work. Try again.")
     await waitFor(() => expect(outcome.parentElement).toHaveFocus())
     // The plan did not change.
-    await expect(canvas.getByText('Billed monthly')).toBeVisible()
+    await expect(canvas.getByText('Renews on 22 Nov · $9.99 a month')).toBeVisible()
   },
 }
 
@@ -402,13 +413,13 @@ export const KeyboardOrder: Story = {
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = main(canvasElement)
-    await appears(await canvas.findByRole('button', { name: 'Switch to yearly' }))
+    await appears(await canvas.findByRole('link', { name: 'Adjust plan' }))
     const sections = canvas.getByRole('navigation', { name: 'Settings sections' })
     within(sections).getAllByRole('link').at(-1)?.focus()
-    for (const name of ['Switch to yearly', 'See Ultra', 'Cancel Plus']) {
-      await userEvent.tab()
-      await expect(canvas.getByRole('button', { name })).toHaveFocus()
-    }
+    await userEvent.tab()
+    await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toHaveFocus()
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Cancel Plus' })).toHaveFocus()
     // Nothing in the page comes after Cancel.
     await userEvent.tab()
     await expect(canvasElement.querySelector('main')).not.toContainElement(

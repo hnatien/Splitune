@@ -7,7 +7,7 @@
 export const SEGMENT_TRACK =
   'relative isolate before:pointer-events-none before:absolute before:inset-x-0 before:inset-y-[calc((var(--box)-2rem)/2)] before:-z-10 before:rounded-field before:bg-segment-track'
 
-/** The chosen segment as an element. Its edge is the fill's own colour until contrast is increased (§4.5). */
+/** The chosen segment as an element. Its edge is a quiet grey line, and the ink once contrast is increased (§4.5). */
 export const SEGMENT = 'bg-segment inset-ring-[1.5px] inset-ring-segment-edge'
 
 /** One choice: the box is the whole target, its face (and focus outline) the segment inside it. */

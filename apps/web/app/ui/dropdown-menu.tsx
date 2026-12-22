@@ -243,7 +243,7 @@ function DropdownMenuSegment({
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-segment"
       className={cn(
-        "grid size-8 shrink-0 cursor-default place-items-center rounded-field text-muted-foreground select-none transition-[color,background-color,box-shadow] duration-(--duration-fast) ease-standard data-checked:bg-segment data-checked:text-foreground data-checked:inset-ring-[1.5px] data-checked:inset-ring-segment-edge focus:text-foreground focus:inset-ring-[1.5px] focus:inset-ring-edge [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
+        "grid size-8 shrink-0 cursor-default place-items-center rounded-field text-muted-foreground select-none transition-[color,background-color,box-shadow] duration-(--duration-fast) ease-standard data-checked:bg-segment data-checked:text-foreground data-checked:inset-ring-[1.5px] data-checked:inset-ring-segment-edge focus:text-foreground focus:inset-ring-[1.5px] focus:inset-ring-faint-foreground [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
         className,
       )}
       {...props}

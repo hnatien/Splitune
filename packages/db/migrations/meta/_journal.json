@@ -148,6 +148,13 @@
       "when": 1797233179303,
       "tag": "0020_ultra_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797962389594,
+      "tag": "0021_scheduled_downgrade",
+      "breakpoints": true
     }
   ]
 }

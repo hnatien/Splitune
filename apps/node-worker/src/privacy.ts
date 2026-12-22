@@ -93,6 +93,7 @@ export async function buildBundle(
           current_period_start: iso(subscription.currentPeriodStart),
           current_period_end: iso(subscription.currentPeriodEnd),
           cancel_at_period_end: subscription.cancelAtPeriodEnd,
+          next_plan: subscription.nextPlan,
         }
       : null,
     usage: rows.usage.map((u) => ({

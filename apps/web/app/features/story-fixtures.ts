@@ -65,6 +65,7 @@ export const ME_PLUS: MeData = {
     status: 'active',
     current_period_end: '2026-11-22T10:00:00Z',
     cancel_at_period_end: false,
+    next_plan: null,
   },
   usage: {
     welcome_available: false,
@@ -79,6 +80,7 @@ export const ME_PLUS_CANCELLING: MeData = {
   subscription: {
     ...(ME_PLUS.subscription as NonNullable<MeData['subscription']>),
     cancel_at_period_end: true,
+    next_plan: null,
   },
 }
 
@@ -90,6 +92,7 @@ export const ME_PLUS_PAST_DUE: MeData = {
     status: 'past_due',
     current_period_end: '2027-10-22T10:00:00Z',
     cancel_at_period_end: false,
+    next_plan: null,
   },
 }
 
@@ -106,11 +109,21 @@ export const ME_ULTRA: MeData = {
     status: 'active',
     current_period_end: '2026-11-22T10:00:00Z',
     cancel_at_period_end: false,
+    next_plan: null,
   },
   usage: {
     welcome_available: false,
     full: { used: 41, cap: null, resets_at: '2026-11-22T10:00:00Z' },
     lite: { used: 12, cap: null, resets_at: '2026-11-22T10:00:00Z' },
+  },
+}
+
+/** Ultra until its period ends, then Plus (23 §7). */
+export const ME_ULTRA_MOVING: MeData = {
+  ...ME_ULTRA,
+  subscription: {
+    ...(ME_ULTRA.subscription as NonNullable<MeData['subscription']>),
+    next_plan: 'paid_monthly',
   },
 }
 
@@ -122,6 +135,7 @@ export const ME_PLUS_YEARLY: MeData = {
     status: 'active',
     current_period_end: '2027-10-22T10:00:00Z',
     cancel_at_period_end: false,
+    next_plan: null,
   },
 }
 
@@ -133,6 +147,7 @@ export const ME_LAPSED: MeData = {
     status: 'expired',
     current_period_end: '2026-10-22T10:00:00Z',
     cancel_at_period_end: true,
+    next_plan: null,
   },
 }
 

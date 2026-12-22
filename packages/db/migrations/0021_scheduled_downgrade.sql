@@ -1,0 +1,2 @@
+ALTER TABLE "subscriptions" ADD COLUMN "next_plan" text;--> statement-breakpoint
+ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_next_plan_check" CHECK ("subscriptions"."next_plan" in ('paid_monthly', 'paid_yearly', 'ultra_monthly', 'ultra_yearly'));

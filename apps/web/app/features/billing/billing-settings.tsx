@@ -1,12 +1,12 @@
-import { intervalOf } from '@splitune/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { type MeData, meQuery } from '@/lib/session'
 import { useHydrated } from '@/lib/use-hydrated'
 import { useOnline } from '@/lib/use-online'
-import { Button } from '@/ui/button'
+import { Button, buttonVariants } from '@/ui/button'
 import { Skeleton } from '@/ui/skeleton'
 import { Status } from '@/ui/status'
 import { InlineError, type StatusTone } from '@/ui/status-message'
@@ -25,11 +25,10 @@ import {
   useRefreshMe,
 } from './plans'
 import { TierMark } from './tier-mark'
-import { UpgradeSheet } from './upgrade-sheet'
 
 // Settings → Billing (27 §3.9, §3.10): the plan first (its mark, name, what it includes and what
-// happens next, with the one action this state is for), the line that no card is charged, then
-// changing the plan (the interval, the tier above), the history of what happened to it, and
+// happens next, with the way to the plans page, where it changes), the line that no card is
+// charged, then the history of what happened to it, and
 // cancelling last and quiet (14 §4.4: one tap, never a retention maze). The mock portal's actions
 // happen here; checkout returns here. Usage owns the figures; this page links to none of them.
 
@@ -51,6 +50,7 @@ export function billingState(me: MeData, latest?: HistoryEntry) {
   if (!subscription) return 'free' as const
   if (subscription.status === 'past_due') return 'past_due' as const
   if (subscription.cancel_at_period_end) return 'cancelling' as const
+  if (subscription.next_plan) return 'moving' as const
   if (latest?.kind === 'refunded') return 'refunded' as const
   return 'active' as const
 }
@@ -71,6 +71,8 @@ function historyText(entry: HistoryEntry) {
       return m['billing.history_renewed']({ plan })
     case 'switched':
       return m['billing.history_switched']({ plan })
+    case 'downgraded':
+      return m['billing.history_downgraded']({ plan })
     case 'cancelled':
       return m['billing.history_cancelled']({ plan })
     case 'resumed':
@@ -102,7 +104,6 @@ export function BillingSettings({
   const online = useOnline()
   // Server-rendered: dates in UTC until hydrated (formatDate).
   const zone = useHydrated() ? undefined : 'UTC'
-  const [upgrading, setUpgrading] = useState<'plus' | 'ultra' | undefined>()
   const [pending, setPending] = useState<PortalAction | undefined>()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
   const [showAll, setShowAll] = useState(false)
@@ -119,11 +120,14 @@ export function BillingSettings({
   const plan = tier === 'free' ? '' : tierName(tier)
   const end = dateOf(subscription?.current_period_end, zone)
   const own: Plan | undefined = plans.data?.plans.find((p) => p.plan === subscription?.plan)
-  const other: Plan | undefined = subscription
-    ? plans.data?.plans.find((p) => p.tier === tier && p.interval !== intervalOf(subscription.plan))
-    : undefined
 
-  const run = async (action: PortalAction) => {
+  const failed = () => {
+    // Offline already has its standing line above the page; focus that instead of repeating it.
+    if (navigator.onLine) setOutcome({ tone: 'error', text: m['billing.action_failed']() })
+    else offlineLine.current?.focus()
+  }
+
+  const run = async (action: 'cancel' | 'resume') => {
     setPending(action)
     setOutcome(undefined)
     try {
@@ -137,20 +141,16 @@ export function BillingSettings({
       setOutcome(
         action === 'cancel'
           ? { tone: 'info', text: m['billing.cancelled']({ plan, date }) }
-          : action === 'resume'
-            ? { tone: 'success', text: m['billing.resumed']({ plan, date }) }
-            : {
-                tone: 'success',
-                text: m['billing.switched']({
-                  plan: planName(fresh.subscription?.plan ?? 'paid_monthly'),
-                  date,
-                }),
-              },
+          : {
+              tone: 'success',
+              text:
+                state === 'moving'
+                  ? m['plan.kept']({ plan, date })
+                  : m['billing.resumed']({ plan, date }),
+            },
       )
     } catch {
-      // Offline already has its standing line above the page; focus that instead of repeating it.
-      if (navigator.onLine) setOutcome({ tone: 'error', text: m['billing.action_failed']() })
-      else offlineLine.current?.focus()
+      failed()
     } finally {
       setPending(undefined)
     }
@@ -165,14 +165,14 @@ export function BillingSettings({
         : m['billing.welcome_used']()
       : state === 'cancelling'
         ? m['billing.cancelled_at_period_end']({ plan, date: end })
-        : state === 'past_due'
-          ? m['billing.past_due_line']({ plan, date: end })
-          : own
-            ? m['billing.renews_price']({ date: end, price: planPrice(own) })
-            : m['billing.renews_on']({ date: end })
+        : state === 'moving' && subscription?.next_plan
+          ? m['billing.moving_line']({ plan, date: end, next: planName(subscription.next_plan) })
+          : state === 'past_due'
+            ? m['billing.past_due_line']({ plan, date: end })
+            : own
+              ? m['billing.renews_price']({ date: end, price: planPrice(own) })
+              : m['billing.renews_on']({ date: end })
 
-  // Past due: the next renewal may not happen (the plan ends instead), so no switch is offered.
-  const switchable = state !== 'past_due'
   const shown = showAll ? entries : entries.slice(0, HISTORY_SHOWN)
   const live = state !== 'free'
 
@@ -213,7 +213,7 @@ export function BillingSettings({
                 {state === 'past_due' && (
                   <Status kind="failed">{m['billing.status_failed']()}</Status>
                 )}
-                {state === 'cancelling' && (
+                {(state === 'cancelling' || state === 'moving') && (
                   <Status kind="expired">{m['billing.status_ending']()}</Status>
                 )}
               </div>
@@ -239,74 +239,26 @@ export function BillingSettings({
               )}
             </div>
           </div>
-          {state === 'free' && (
-            <Button variant="primary" className="max-sm:ms-16" onClick={() => setUpgrading('plus')}>
-              {m['plan.see_plus']()}
-            </Button>
-          )}
-          {state === 'cancelling' && (
-            <Button
-              variant="primary"
-              className="max-sm:ms-16"
-              loading={pending === 'resume'}
-              disabled={busy}
-              onClick={() => run('resume')}
-            >
-              {m['billing.resume_plan']({ plan })}
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-3 max-sm:ms-16">
+            {(state === 'cancelling' || state === 'moving') && (
+              <Button
+                variant="primary"
+                loading={pending === 'resume'}
+                disabled={busy}
+                onClick={() => run('resume')}
+              >
+                {state === 'moving' ? m['plan.keep']({ plan }) : m['billing.resume_plan']({ plan })}
+              </Button>
+            )}
+            <Link to="/plans" className={buttonVariants({ variant: live ? 'outline' : 'primary' })}>
+              {live ? m['plan.adjust']() : m['plan.see_plans']()}
+            </Link>
+          </div>
         </div>
         <p className="border-t border-border pt-3 text-body-sm text-muted-foreground">
           {m['billing.no_charge']()}
         </p>
       </section>
-
-      {live && state !== 'cancelling' && subscription && (switchable || tier === 'plus') && (
-        <SettingSection id="change" title={m['billing.change_title']()}>
-          <SettingRows>
-            {switchable && (
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="flex min-w-0 grow basis-60 flex-col gap-0.5">
-                  <span className="text-label">
-                    {intervalOf(subscription.plan) === 'year'
-                      ? m['billing.billed_yearly']()
-                      : m['billing.billed_monthly']()}
-                  </span>
-                  <span className="text-body-sm text-muted-foreground tabular-nums">
-                    {!other
-                      ? m['billing.switch_hint_no_price']({ date: end })
-                      : other.interval === 'year'
-                        ? m['billing.switch_hint_yearly']({ price: planPrice(other), date: end })
-                        : m['billing.switch_hint_monthly']({ price: planPrice(other), date: end })}
-                  </span>
-                </div>
-                <Button
-                  loading={pending === 'switch'}
-                  disabled={busy}
-                  onClick={() => run('switch')}
-                >
-                  {intervalOf(subscription.plan) === 'year'
-                    ? m['billing.switch_monthly']()
-                    : m['billing.switch_yearly']()}
-                </Button>
-              </div>
-            )}
-            {tier === 'plus' && (
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="flex min-w-0 grow basis-60 flex-col gap-0.5">
-                  <span className="text-label">{m['billing.ultra_label']()}</span>
-                  <span className="text-body-sm text-muted-foreground">
-                    {m['billing.ultra_hint']()}
-                  </span>
-                </div>
-                <Button disabled={busy} onClick={() => setUpgrading('ultra')}>
-                  {m['plan.see_ultra']()}
-                </Button>
-              </div>
-            )}
-          </SettingRows>
-        </SettingSection>
-      )}
 
       {historyOn && (history.isPending || history.isError || entries.length > 0) && (
         <SettingSection
@@ -387,14 +339,6 @@ export function BillingSettings({
           </SettingRows>
         </SettingSection>
       )}
-
-      <UpgradeSheet
-        open={upgrading !== undefined}
-        onClose={() => setUpgrading(undefined)}
-        trigger="settings"
-        tier={upgrading ?? 'plus'}
-        returnPath={CANCELLED_PATH}
-      />
     </SettingsPage>
   )
 }

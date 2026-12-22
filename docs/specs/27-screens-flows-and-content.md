@@ -34,7 +34,7 @@ flowchart LR
     AU[/auth/sign-in · sign-up]
   end
   subgraph Bare[Bare shell]
-    MC[/billing/$view] --- SYS[unsupported · account-deleted · 404 · error]
+    PL[/plans] --- MC[/billing/$view] --- SYS[unsupported · account-deleted · 404 · error]
   end
   H -->|Try an example song| ST
   H -->|Sign in| AU
@@ -48,7 +48,7 @@ flowchart LR
 | App | From 1024 px: 64 px bar on the Library's grid, no rule: wordmark (→ Library; in Settings **‹ Back to library**) · an upload, while there is one · "Processing machine offline", only while it is · Search · **Add song** (outlined) · account. Below 1024 px: 48 px with wordmark, search, account. Pages are `max-w-library` (1200) | From 1024 px none: Settings is in the account menu and palette. Below: bottom bar **Library · Add song · Settings** |
 | Focus | Practice: 52 px bar (48 on phones), no rule (§3.7.1). Onboarding: the same bar with Exit (‹ Library signed in), no step dots | None; ⌘K works when signed in |
 | Auth | The wordmark alone, no links; once the form has scrolled away, Get started leads back to it. From 1024 px a photograph of someone practising stands beside the form (decoration, lazy-loaded). Under the first screen: the plans (Pricing's cards, every action back to the form), the questions an account raises, the site footer | — |
-| Bare | Wordmark top left; one column that reads from the top; a system page is a plain message with one action, no card | — |
+| Bare | Wordmark top left (‹ Back to Billing on `/plans`, which is as wide as a page); one column that reads from the top; a system page is a plain message with one action, no card | — |
 
 - **No sidebar:** sidebars are for many areas or a hierarchy; the app has one home and Settings. Bring one back only with more places to go.
 - Every top bar is sticky. The app shell accepts a file dropped anywhere: the "Drop to add" overlay covers the window with a 2 px ink edge and opens Add song with the file.
@@ -63,6 +63,7 @@ flowchart LR
 | `/songs/$id/practice` | `?tab=loop\|mix\|progress\|fix`, `?view`, `?loop`, `?speed` (50–100, `11` §4), `?mix`, `?level`, `?at={seconds}` |
 | `/songs/$id/edit` | The Fix page (§3.8); `/songs/$id/practice?tab=fix` redirects here |
 | `/settings` → `/settings/account` | `/settings/profile` and `/settings/privacy` redirect to `/settings/account#profile`, `#privacy` (`?confirm=delete` kept); `/settings/plan` redirects to `/settings/billing`, and `?checkout=success\|cancelled` on any of them lands on Billing with the query kept; also `/settings/billing`, `/settings/usage`, `/settings/display`, `/settings/keyboard`, `/settings/about` |
+| `/plans` | Signed in only; opened from Billing (§3.10); `?checkout=cancelled` |
 | `/start`, `/start/saved`, `/auth/*`, `/billing/$view`, `/unsupported`, `/account-deleted`, 404, error | `/start` is one page: `?instrument`, `?level`, `?song`; `?step=` lands on it |
 
 ## 2. Key flows (happy paths and where they branch)
@@ -404,13 +405,16 @@ The section list is three groups set apart by a short hairline, no group names: 
 
 ### 3.10 Billing (`/settings/billing`; the checkout in the bare shell; personal mode `25` §2)
 Billing is also the mock provider's portal: its actions go through the portal session and the webhook, so nothing leaves Settings to change a plan.
-- **Order:** the outcome line (after an action, or `?checkout=`), then the plan block, the no-charge line, **Change plan**, **History**, **Cancellation** last. Usage's figures are not repeated here.
-- **Plan block:** the plan's name (its h2), one line of what it includes (allowances from `/me`), then what happens next: the Welcome line on Free, "Renews on {date} · {price}" (the date alone, with Try again, if the price fails), "{plan} stays active until {date}…" when cancelling, the past-due line, or the refund's date when the latest history entry is a refund. A `Status` only when something needs attention: Payment failed or Ending. The state's one action: **See Plus** (primary) on Free, **Resume {plan}** (primary) when cancelling; nothing on a healthy paid plan or when past due (there is no card to update).
-- **Change plan** (a paid plan that isn't cancelling): Billed monthly / yearly with what the switch costs and when it starts, left out when past due, since that renewal may not happen; on Plus, **See Ultra**, which opens the upgrade sheet for Ultra.
+- **Order:** the outcome line (after an action, or `?checkout=`), then the plan block, the no-charge line, **History**, **Cancellation** last. Usage's figures are not repeated here.
+- **Plan block:** the plan's name (its h2), one line of what it includes (allowances from `/me`), then what happens next: the Welcome line on Free, "Renews on {date} · {price}" (the date alone, with Try again, if the price fails), "{plan} stays active until {date}…" when cancelling, the past-due line, or the refund's date when the latest history entry is a refund. A `Status` only when something needs attention: Payment failed or Ending. A plan that moves down says when and to which. The way to the plans page: **See Plans** (primary) on Free, **Adjust plan** (outline) on a paid plan. Before it, **Resume {plan}** when cancelling or **Keep {plan}** when moving down (primary).
+- **Plans page** (`/plans`, `features/billing/plans-page.tsx`; bare shell at the page's width, **‹ Back to Billing** in place of the wordmark): Plus and Ultra side by side (stacked below 640 px) under one Monthly / Yearly switch. There is no card for Free: moving down to Free is Billing's Cancellation. The whole page fits a 900 px tall desktop window without scrolling (shorter windows and phones scroll). The switch starts on the account's own period, else monthly. Each card: mark, name ("Your plan" on its own), who it is for, price, its one action with the line that says what follows, then what it adds to the plan below.
+  - **Up:** Get Plus / Get Ultra, to checkout; a cancelled checkout comes back here. The next plan up is the page's one primary.
+  - **Down:** Downgrade to Plus, an outline: one tap, starts when the paid period ends (`23` §7). Then that card says "Starts on {date}" and **Keep {plan}** (primary) undoes it. Not offered when past due. A cancelled plan's card offers Keep too.
+  - **Own plan:** its renewal date, or **Switch to yearly / monthly** when the other period is chosen (not when past due).
 - **History** (any account that ever subscribed): `GET /v1/billing/history`, newest first, what happened and its date. No amounts, no invoices, no receipts. Five rows, then "Show all {count}". Failure offers Try again.
 - **Cancellation** (a paid plan that isn't cancelling): what cancelling does and **Cancel {plan}**, the `destructive` outline: last in the page and in Tab order, never filled (`14` §4.4: one tap, then Resume undoes it).
 - **After an action** the outcome line at the top takes focus. Offline: one line above the plan says changes need a connection, and an action tried offline moves focus to it rather than repeating it. Back from checkout: "You're on Plus." or "Checkout cancelled. Your plan hasn't changed." (not focused).
-- **States:** Free, checkout cancelled, Plus monthly and yearly, Ultra, cancelling, past due, refunded, lapsed, prices and history failed, offline, a failed action (`features/settings/billing-settings.stories.tsx`).
+- **States:** Free, checkout cancelled, Plus monthly and yearly, Ultra, cancelling, moving down, past due, refunded, lapsed, prices and history failed, offline, a failed action (`features/settings/billing-settings.stories.tsx`); the plans page's in `features/billing/plans-page.stories.tsx`.
 - **Upgrade sheet:** what the plan gives, Monthly / Yearly as `ChoiceRow`s, "Cancel anytime in one tap.", **Continue to checkout** before Not now. It sells the plan above the account's own: from Free, Plus, with a link to compare with Ultra; from Plus, Ultra's prices and that it starts today in place of Plus. If prices fail the benefits stay and Continue says why it is unavailable.
 - **Mock checkout** (`/billing/mock-checkout`): the plan's name, its price and the renewal note, then **Start {plan}** (primary) and Cancel (quiet), then the no-charge line. No card fields and no outcomes to rehearse: a failed payment or a refund reaches the webhook only as a signed event (`25` §2). A failed Start leaves both buttons usable; prices that fail offer Try again. An expired link tells a signed-out visitor to sign in first, and a signed-in one to start again from Settings → Billing.
 

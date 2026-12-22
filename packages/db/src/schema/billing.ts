@@ -1,4 +1,4 @@
-import { Plan, Subscription } from '@splitune/contracts'
+import { PaidPlan, Plan, Subscription } from '@splitune/contracts'
 import {
   bigint,
   boolean,
@@ -41,12 +41,15 @@ export const subscriptions = pgTable(
     currentPeriodStart: timestamptz('current_period_start'),
     currentPeriodEnd: timestamptz('current_period_end'),
     cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
+    // The lower plan the next renewal starts (23 §7); null = the same plan renews.
+    nextPlan: text('next_plan', { enum: values(PaidPlan) }),
     // The period end the annual renewal reminder was sent for (14 §4.3: once per renewal).
     renewalReminderFor: timestamptz('renewal_reminder_for'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [
     check('subscriptions_plan_check', oneOf(t.plan, values(Plan))),
+    check('subscriptions_next_plan_check', oneOf(t.nextPlan, values(PaidPlan))),
     check('subscriptions_status_check', oneOf(t.status, values(SubscriptionStatus))),
   ],
 )

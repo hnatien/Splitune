@@ -61,6 +61,8 @@ export interface MockBillingProvider extends BillingProvider {
     session: MockSessionData,
     action: PortalAction,
     subscription: Subscription,
+    // The plan a downgrade moves to.
+    nextPlan?: PaidPlanName,
   ): NormalisedEvent
   // Renewal or expiry events for a subscription whose period ended by `now`.
   due(subscription: Subscription, now: Date): NormalisedEvent[]
@@ -90,7 +92,14 @@ export function createMockProvider({
   const periodEvent = (
     type: 'subscription.activated' | 'subscription.renewed' | 'subscription.updated',
     id: string,
-    sub: { userId: string; plan: PaidPlanName; start: Date; end: Date; cancel: boolean },
+    sub: {
+      userId: string
+      plan: PaidPlanName
+      start: Date
+      end: Date
+      cancel: boolean
+      next?: PaidPlanName | null | undefined
+    },
   ): NormalisedEvent => ({
     type,
     id,
@@ -99,6 +108,7 @@ export function createMockProvider({
     period_start: iso(sub.start),
     period_end: iso(sub.end),
     cancel_at_period_end: sub.cancel,
+    ...(sub.next ? { next_plan: sub.next } : {}),
   })
 
   const paidPlan = (subscription: Subscription): PaidPlanName =>
@@ -178,7 +188,7 @@ export function createMockProvider({
       })
     },
 
-    portal(session, action, subscription) {
+    portal(session, action, subscription, nextPlan) {
       const id = `evt_${randomUUID()}`
       const userId = session.userId
       const plan = paidPlan(subscription)
@@ -194,6 +204,13 @@ export function createMockProvider({
           return periodEvent('subscription.updated', id, { ...period, cancel: true })
         case 'resume':
           return periodEvent('subscription.updated', id, { ...period, cancel: false })
+        // A lower tier from the next renewal; this period keeps the plan it was paid for (23 §7).
+        case 'downgrade':
+          return periodEvent('subscription.updated', id, {
+            ...period,
+            cancel: false,
+            next: nextPlan,
+          })
         // The same tier on the other interval, from the next renewal; this period keeps its dates.
         case 'switch':
           return periodEvent('subscription.updated', id, {
@@ -218,7 +235,7 @@ export function createMockProvider({
           },
         ]
       }
-      const plan = paidPlan(subscription)
+      const plan = subscription.nextPlan ?? paidPlan(subscription)
       const events: NormalisedEvent[] = []
       let start = end
       while (start <= now && events.length < MAX_RENEWALS) {

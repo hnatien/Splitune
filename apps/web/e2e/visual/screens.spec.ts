@@ -99,6 +99,12 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
       viewports: ALL,
     },
     {
+      name: 'plans-free',
+      story: 'screens-plans--free',
+      appearances: ['light', 'dark'],
+      viewports: ALL,
+    },
+    {
       name: 'billing-plus',
       story: 'screens-settings-billing--plus-monthly',
       appearances: ['light', 'dark'],

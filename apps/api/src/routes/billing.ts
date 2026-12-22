@@ -120,11 +120,21 @@ export const billing = {
     const live = planOf(subscription, deps.billing.clock.now()) !== 'free'
     const pointless =
       (input.action === 'cancel' && subscription?.cancelAtPeriodEnd) ||
-      (input.action === 'resume' && !subscription?.cancelAtPeriodEnd)
+      (input.action === 'resume' && !subscription?.cancelAtPeriodEnd && !subscription?.nextPlan) ||
+      (input.action === 'switch' && subscription?.nextPlan) ||
+      // Only to a lower paid tier, once, and only when a renewal is coming (past due ends instead).
+      (input.action === 'downgrade' &&
+        (!input.plan ||
+          !subscription ||
+          tierRank(input.plan) >= tierRank(subscription.plan) ||
+          subscription.nextPlan === input.plan ||
+          subscription.status === 'past_due'))
     if (!subscription || !live || pointless) {
       throw apiError('conflict', { details: { reason: 'subscription_state' } })
     }
-    await deps.billing.emit(deps.billing.provider.portal(session, input.action, subscription))
+    await deps.billing.emit(
+      deps.billing.provider.portal(session, input.action, subscription, input.plan),
+    )
     return { action: input.action }
   }),
 }

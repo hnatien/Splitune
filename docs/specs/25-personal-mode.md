@@ -34,7 +34,7 @@ title: Personal mode (Railway Hobby + R2 + Mac worker, mock billing, no copyrigh
 ## 2. Mock billing
 - `apps/api/src/billing/mock.ts` implements the `BillingProvider` interface from `14-auth-billing-and-entitlements.md` §3; `BILLING_PROVIDER=mock` is the only option.
 - **Checkout:** `createCheckout` returns `/billing/mock-checkout?session=…`: plan and price from config, one plain confirm (*Start Plus*) and *Cancel*, and a line saying no card is charged. Confirm posts a normalised `subscription.activated` event to `/internal/billing/webhook`, HMAC-signed with a local secret, so the **real webhook handler and entitlement code run unchanged**.
-- **Portal:** `createPortal` returns `/settings/billing`, where Billing (`27` §3.10) offers cancel at period end, resume and switch monthly ↔ yearly.
+- **Portal:** `createPortal` returns `/settings/billing`, where Billing (`27` §3.10) offers cancel at period end and resume, and the plans page switch monthly ↔ yearly and downgrade.
 - **No simulate controls** anywhere in the UI or the mock's actions. A failed payment (`past_due`) and a refund exist only as signed events posted straight to `/internal/billing/webhook` (the API tests do this, and so can a local script with `BILLING_WEBHOOK_SECRET`); Billing shows them from `billing_events` through `GET /v1/billing/history`.
 - **Dev clock:** `POST /internal/dev/clock { advance_days }` (dev/admin only, `ENABLE_DEV_CLOCK`; never set in production) moves "now" for billing logic to exercise renewals, expiry, reminders and allowance resets.
 - The billing hygiene rules of `14` §4 hold.

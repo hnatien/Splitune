@@ -1,16 +1,14 @@
-import { type BillingPlansOutput, planFor } from '@splitune/contracts'
+import { planFor } from '@splitune/contracts'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CheckIcon, MinusIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useEffect, useId, useState } from 'react'
-import type { z } from 'zod'
 import { analytics } from '@/lib/analytics'
 import { m } from '@/lib/i18n'
 import type { MeData } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/ui/button'
 import { ChordChip } from '@/ui/chord-chip'
-import { SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 import { Status } from '@/ui/status'
 import { InlineError } from '@/ui/status-message'
 import {
@@ -34,14 +32,17 @@ import { Reveal } from '../marketing/reveal'
 import { chordOf, chordUnsure } from '../marketing/riff'
 import { ExampleLink } from '../onboarding/example-link'
 import {
-  checkoutUrl,
-  DEFAULT_INTERVAL,
-  type Interval,
-  type PaidTierName,
-  plansOf,
-  tierOfMe,
-} from './plans'
-import { formatPrice } from './price'
+  COUNT,
+  fairUseOf,
+  IntervalSwitch,
+  type Plans,
+  perOf,
+  planPoints,
+  priceOf,
+  TIER_NAME,
+  type Tier,
+} from './plan-parts'
+import { checkoutUrl, DEFAULT_INTERVAL, type Interval, type PaidTierName, tierOfMe } from './plans'
 import { TierMark } from './tier-mark'
 
 // Pricing (27 §3.2; 23 §3 and §5), in the bands of the public pages (27 §3.1): it reads like
@@ -75,17 +76,7 @@ const NARROW = 'md:max-lg:px-3'
 /** A card's action: the same filled pill on every card. */
 const ACTION = cn(buttonVariants({ variant: 'primary', size: 'lg', block: true }), NARROW)
 
-type Plans = z.infer<typeof BillingPlansOutput>
-
-type Tier = 'free' | PaidTierName
-
 const RANK = { free: 0, plus: 1, ultra: 2 } as const
-
-const TIER_NAME: Record<Tier, () => string> = {
-  free: () => m['pricing.free_name'](),
-  plus: () => m['pricing.plus_name'](),
-  ultra: () => m['pricing.ultra_name'](),
-}
 
 /** A row of the comparison: a feature and what Free, Plus and Ultra give of it. */
 type Row = [string, string, string, string]
@@ -269,45 +260,6 @@ export function PricingUnavailable({
         )}
       </div>
     </Page>
-  )
-}
-
-/**
- * Monthly or yearly, as one choice of two (radio buttons) on the segmented bar (26 §12.1).
- */
-function IntervalSwitch({
-  value,
-  onChange,
-  className,
-}: {
-  value: Interval
-  onChange: (interval: Interval) => void
-  className?: string
-}) {
-  const name = useId()
-  return (
-    <fieldset className={cn('flex w-fit [--box:var(--control-size)]', SEGMENT_TRACK, className)}>
-      <legend className="sr-only">{m['plan.interval']()}</legend>
-      {(['month', 'year'] as const).map((interval) => (
-        <label
-          key={interval}
-          className={cn(
-            SEGMENT_BOX,
-            'inline-flex cursor-pointer items-center px-4 text-label text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground has-checked:text-foreground has-checked:before:bg-segment has-checked:before:inset-ring-[1.5px] has-checked:before:inset-ring-segment-edge has-focus-visible:before:outline-(length:--focus-width) has-focus-visible:before:outline-ring has-focus-visible:before:outline-solid',
-          )}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={interval}
-            checked={interval === value}
-            onChange={() => onChange(interval)}
-            className="sr-only"
-          />
-          {interval === 'year' ? m['plan.yearly']() : m['plan.monthly']()}
-        </label>
-      ))}
-    </fieldset>
   )
 }
 
@@ -521,8 +473,6 @@ function Cell({ value }: { value: string }) {
   return <>{value}</>
 }
 
-const COUNT = new Intl.NumberFormat('en-US')
-
 /** The questions before paying; the fair-use bound is the plans' own (23 §7). */
 const faq = ({ allowances }: Plans) => [
   { q: m['pricing.faq_demo_q'](), a: m['pricing.faq_demo_a']() },
@@ -536,21 +486,6 @@ const faq = ({ allowances }: Plans) => [
   { q: m['pricing.faq_cancel_q'](), a: m['pricing.faq_cancel_a']() },
   { q: m['pricing.faq_free_q'](), a: m['pricing.faq_free_a']() },
 ]
-
-/** A paid plan's price for the period, as the provider sets it. */
-function priceOf(plans: Plans, tier: PaidTierName, interval: Interval): string {
-  const plan = plansOf(plans.plans, tier).find((p) => p.interval === interval)
-  return plan ? formatPrice(plan.price_minor, plan.currency) : ''
-}
-
-const perOf = (interval: Interval) =>
-  interval === 'year' ? m['pricing.per_year_suffix']() : m['pricing.per_month_suffix']()
-
-const fairUseOf = ({ allowances }: Plans) =>
-  m['pricing.fair_use']({
-    plus: COUNT.format(allowances.plus_lite_fair_use),
-    ultra: COUNT.format(allowances.ultra_fair_use),
-  })
 
 /**
  * The period switch, the three cards and the lines under them: the pricing page's opening, and
@@ -592,11 +527,7 @@ export function PlanChoice({
           price={m['pricing.free_price']()}
           note={m['pricing.free_price_note']()}
           lead={m['pricing.free_lead']()}
-          points={[
-            m['pricing.free_point_welcome']({ count: String(plans.allowances.welcome) }),
-            m['pricing.free_point_lite']({ count: String(plans.allowances.free_lite_per_month) }),
-            m['pricing.free_point_tools'](),
-          ]}
+          points={planPoints(plans, 'free')}
           action={
             choose ??
             (mine && mine !== 'free' ? (
@@ -620,14 +551,7 @@ export function PlanChoice({
           note={paidNote(me, 'plus')}
           lead={m['pricing.plus_lead']()}
           builds="free"
-          points={[
-            m['pricing.plus_point_full']({
-              count: String(plans.allowances.plus_full_per_period),
-            }),
-            m['pricing.plus_point_lite'](),
-            m['pricing.plus_point_extra'](),
-            m['pricing.plus_point_priority'](),
-          ]}
+          points={planPoints(plans, 'plus')}
           action={choose ?? <PaidAction me={me} tier="plus" interval={interval} />}
         />
         <PlanCard
@@ -640,12 +564,7 @@ export function PlanChoice({
           note={paidNote(me, 'ultra')}
           lead={m['pricing.ultra_lead']()}
           builds="plus"
-          points={[
-            m['pricing.ultra_point_unlimited'](),
-            m['pricing.ultra_point_instruments'](),
-            m['pricing.ultra_point_priority'](),
-            m['pricing.ultra_point_stems'](),
-          ]}
+          points={planPoints(plans, 'ultra')}
           action={choose ?? <PaidAction me={me} tier="ultra" interval={interval} />}
         />
       </div>

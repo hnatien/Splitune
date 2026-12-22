@@ -48,6 +48,7 @@ async function readMe(deps: ApiDeps, userId: string): Promise<Me> {
             status: subscription.status,
             current_period_end: iso(subscription.currentPeriodEnd),
             cancel_at_period_end: subscription.cancelAtPeriodEnd,
+            next_plan: subscription.nextPlan,
           }
         : null,
     usage: ent.usage,

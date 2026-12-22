@@ -46,6 +46,8 @@ const PeriodEvent = z.object({
   period_start: z.iso.datetime(),
   period_end: z.iso.datetime(),
   cancel_at_period_end: z.boolean(),
+  // The lower plan the next renewal starts (23 §7); absent or null = the same plan renews.
+  next_plan: PaidPlan.nullable().optional(),
 })
 
 export const BillingEvent = z.discriminatedUnion('type', [
@@ -91,10 +93,15 @@ export const MockCheckoutOutput = z.object({
   url: z.string().min(1),
 })
 
-// What Settings → Billing changes through the portal session (14 §4.4).
-export const MockPortalAction = z.enum(['cancel', 'resume', 'switch'])
+// What Billing and the plans page change through the portal session (14 §4.4). `resume` undoes a
+// cancel or a downgrade that hasn't started.
+export const MockPortalAction = z.enum(['cancel', 'resume', 'switch', 'downgrade'])
 
-export const MockPortalInput = MockSessionInput.extend({ action: MockPortalAction })
+export const MockPortalInput = MockSessionInput.extend({
+  action: MockPortalAction,
+  // The lower paid plan to move to (downgrade only).
+  plan: PaidPlan.optional(),
+})
 
 export const MockPortalOutput = z.object({ action: MockPortalAction })
 
@@ -104,6 +111,7 @@ export const BillingHistoryKind = z.enum([
   'started',
   'renewed',
   'switched',
+  'downgraded',
   'cancelled',
   'resumed',
   'payment_failed',

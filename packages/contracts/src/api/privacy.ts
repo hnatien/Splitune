@@ -51,6 +51,7 @@ export const DataExport = z.object({
       current_period_start: Instant.nullable(),
       current_period_end: Instant.nullable(),
       cancel_at_period_end: z.boolean(),
+      next_plan: Plan.nullable(),
     })
     .nullable(),
   usage: z.array(z.object({ kind: z.string().min(1), period_start: z.iso.date(), at: Instant })),

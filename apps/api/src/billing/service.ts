@@ -131,7 +131,8 @@ export function createBilling({
       for (const subscription of due) {
         for (const event of provider.due(subscription, now)) await emit(event)
         const end = subscription.currentPeriodEnd
-        const plan = paidPlan(subscription)
+        // The plan that renews: a downgrade starts then.
+        const plan = subscription.nextPlan ?? paidPlan(subscription)
         if (
           intervalOf(plan) === 'year' &&
           !subscription.cancelAtPeriodEnd &&
