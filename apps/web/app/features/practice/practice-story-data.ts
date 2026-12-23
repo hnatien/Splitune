@@ -11,7 +11,7 @@ import { orpc } from '@/lib/api'
 import { type MeData, meQuery } from '@/lib/session'
 import { statsQuery, workerStatusQuery } from '../library/queries'
 import { analysis, detail, ME, STATS, WORKER_ONLINE } from '../story-fixtures'
-import type { FetchAudio } from './practice-context'
+import type { FetchAudio } from './practice-sound'
 
 // Story data for the practice screen (Screens/Practice, Screens/Onboarding). Nothing reaches the
 // network.

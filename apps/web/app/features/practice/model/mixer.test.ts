@@ -5,9 +5,9 @@ import type { z } from 'zod'
 import {
   bandLevel,
   defaultMix,
+  engineMix,
   guideLevel,
   hasRhythm,
-  limitToUnity,
   type Mix,
   type MixChannel,
   mixChannels,
@@ -235,12 +235,14 @@ describe('presets', () => {
   it('never lets a preset push a stem above unity once limited (12 §7)', () => {
     for (const preset of presetsFor(all)) {
       const mix = presetMix(all, preset)
-      const limited = limitToUnity(
-        all.map((c) =>
-          mix[c.stemId]?.muted ? Number.NEGATIVE_INFINITY : (mix[c.stemId]?.gain_db ?? 0),
-        ),
+      const played = engineMix(
+        all,
+        mix,
+        all.map((c) => c.stemId),
       )
-      expect(Math.max(...limited)).toBeLessThanOrEqual(0)
+      expect(Math.max(...played.filter((c) => !c.muted).map((c) => c.gainDb))).toBeLessThanOrEqual(
+        0,
+      )
     }
   })
 })
@@ -324,11 +326,49 @@ describe('guide vocal', () => {
   })
 })
 
-describe('the limiter rule (12 §7)', () => {
+describe('what the engine plays (12 §7)', () => {
+  const channels = mixChannels(doc(['guitar', 'bass', 'drums']), 'bass')
+  const at = (gain_db: number, patch: Partial<Mix[string]> = {}) => ({
+    gain_db,
+    muted: false,
+    solo: false,
+    ...patch,
+  })
+  const gains = (mix: Mix, ids = ['guitar', 'bass', 'drums']) =>
+    engineMix(channels, mix, ids).map((c) => c.gainDb)
+
   it('keeps the master at or below unity and the balance as set', () => {
-    expect(limitToUnity([6, -6])).toEqual([0, -12])
-    expect(limitToUnity([0, -6])).toEqual([0, -6])
-    expect(limitToUnity([-3, -9])).toEqual([-3, -9])
-    expect(limitToUnity([])).toEqual([])
+    expect(gains({ guitar: at(6), bass: at(-6), drums: at(0) })).toEqual([0, -12, -6])
+    expect(gains({ guitar: at(0), bass: at(-6), drums: at(-6) })).toEqual([0, -6, -6])
+    expect(gains({ guitar: at(-3), bass: at(-9), drums: at(-9) })).toEqual([-3, -9, -9])
+    expect(engineMix([], {}, [])).toEqual([])
+  })
+
+  it('does not lower the others for a stem that is muted', () => {
+    expect(gains({ guitar: at(6, { muted: true }), bass: at(-6), drums: at(0) })).toEqual([
+      6, -6, 0,
+    ])
+  })
+
+  it('follows the order the stems were decoded in, not the mixer’s', () => {
+    expect(channels.map((c) => c.stemId)).toEqual(['bass', 'guitar', 'drums'])
+    const mix = { guitar: at(-1), bass: at(-2, { muted: true }), drums: at(-3, { solo: true }) }
+    const played = engineMix(channels, mix, ['drums', 'guitar', 'bass'])
+    expect(played.map((c) => [c.gainDb, c.muted, c.soloed])).toEqual([
+      [-3, false, true],
+      [-1, false, false],
+      [-2, true, false],
+    ])
+    expect(played.map((c) => c.soloGainDb)).toEqual(
+      ['drums', 'guitar', 'bass'].map((id) => channels.find((c) => c.stemId === id)?.soloGainDb),
+    )
+  })
+
+  it('leaves out a stem that did not arrive, and still limits for it', () => {
+    expect(gains({ guitar: at(6), bass: at(0), drums: at(0) }, ['bass', 'drums'])).toEqual([-6, -6])
+  })
+
+  it('plays a stem the mixer has no channel for as it is', () => {
+    expect(engineMix(channels, {}, ['piano'])).toEqual([{ gainDb: 0, muted: false, soloed: false }])
   })
 })

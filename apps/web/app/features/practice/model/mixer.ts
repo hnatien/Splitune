@@ -1,5 +1,6 @@
 import type { Instrument, Stems } from '@splitune/contracts'
 import type { z } from 'zod'
+import type { ChannelMix } from './practice-audio'
 
 // The mixer model (12 §7). A Full analysis since s40a lists every stem its separation run made
 // (stem_post leaves out the empty ones) plus, until song-level analysis (29), the mix-minus of the
@@ -238,12 +239,30 @@ export function withGuide(channels: readonly MixChannel[], mix: Mix, level: Guid
 }
 
 /**
- * The limiter rule (12 §7, WHO H.870 safe listening): no mix pushes the master above unity. Gains
- * above 0 dB lower every stem by the same amount, so the balance stays and the loudest stem plays
- * at unity ("Your part loud" plays your part at 0 dB and the band at −12 dB). The engine's peak
- * limiter at 0 dBFS catches what a balance can't (stems summing over full scale, solo gains).
+ * What the engine plays for a mix: one channel per decoded stem (`stemIds`, in the engine's order;
+ * the mixer's order, "Your part" first, changes with the part). The limiter rule (12 §7, WHO H.870
+ * safe listening): no mix pushes the master above unity. Gains above 0 dB lower every stem by the
+ * same amount, so the balance stays and the loudest audible stem plays at unity ("Your part loud"
+ * plays your part at 0 dB and the band at −12 dB). The engine's peak limiter at 0 dBFS catches what
+ * a balance can't (stems summing over full scale, solo gains).
  */
-export function limitToUnity(gainsDb: readonly number[]): number[] {
-  const loudest = Math.max(0, ...gainsDb)
-  return gainsDb.map((gain) => gain - loudest)
+export function engineMix(
+  channels: readonly MixChannel[],
+  mix: Mix,
+  stemIds: readonly string[],
+): ChannelMix[] {
+  const stateOf = (id: string): StemMix => mix[id] ?? { gain_db: 0, muted: false, solo: false }
+  const audible = channels.map((c) => stateOf(c.stemId)).filter((state) => !state.muted)
+  const loudest = Math.max(0, ...audible.map((state) => state.gain_db))
+  return stemIds.map((id) => {
+    const channel = channels.find((c) => c.stemId === id)
+    if (!channel) return { gainDb: 0, muted: false, soloed: false }
+    const { gain_db, muted, solo } = stateOf(id)
+    return {
+      gainDb: muted ? gain_db : gain_db - loudest,
+      muted,
+      soloed: solo,
+      soloGainDb: channel.soloGainDb,
+    }
+  })
 }

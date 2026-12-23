@@ -10,8 +10,8 @@ import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { type UploadItem, useUploads } from '../import/upload-store'
-import type { AudioRequest, FetchAudio } from './practice-context'
 import { PracticePage } from './practice-page'
+import type { AudioRequest, FetchAudio } from './practice-sound'
 import {
   ALL,
   BAND_KINDS,

@@ -47,8 +47,8 @@ import { artefactDocQuery, isWaiting, latestOf, type SongAnalysis } from './mode
 import { oneIn } from './model/frequency'
 import { type WaitingRow, waitingRows } from './model/getting-ready'
 import { partList } from './model/parts'
-import type { FetchAudio } from './practice-context'
 import { PracticeLoading } from './practice-loading'
+import type { FetchAudio } from './practice-sound'
 
 // The uploader loads only when an upload needs the learner.
 const ResumeFilePrompt = lazy(() =>

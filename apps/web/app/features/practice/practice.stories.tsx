@@ -17,9 +17,10 @@ import { FixPage, type FixSearch } from './fix-page'
 import { GlanceView } from './glance-view'
 import { useKeys } from './keys-store'
 import { ACTIONS } from './model/keymap'
-import { type FetchAudio, PracticeProvider, type PracticeSearch } from './practice-context'
+import { PracticeProvider, type PracticeSearch } from './practice-context'
 import { PracticeError, PracticeLoading } from './practice-loading'
 import { PracticePage } from './practice-page'
+import type { FetchAudio } from './practice-sound'
 import { usePracticeUi } from './practice-store'
 import {
   ALL,

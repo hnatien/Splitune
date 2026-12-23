@@ -20,10 +20,6 @@ import { apiErrorMessage } from '@/lib/reasons'
 import { track, trackCorrection } from '@/lib/track'
 import { uuidv7 } from '@/lib/uuid'
 import { toast } from '@/ui/toast'
-import { localFile } from '../import/local-files'
-import { presetName } from './mix-copy'
-import { useMixerPrefs } from './mixer-prefs'
-import { audioSourceKey } from './model/audio-source'
 import type { Clip } from './model/clip-saver'
 import { confirmedEntities } from './model/confirmed'
 import {
@@ -40,35 +36,20 @@ import {
   type ArtefactEntry,
   type PracticeData,
   type SongAnalysis,
-  sourceBytes,
-  stemBytes,
   usePracticeData,
   useSongAnalysis,
 } from './model/data'
 import type { Edit } from './model/edits'
-import { soundMix } from './model/fix-listen'
 import { clearReturn, readReturn } from './model/fix-return'
 import { type PracticeGrid, practiceGrid } from './model/grid'
-import { type LadderSettings, type LadderView } from './model/ladder'
-import { loadStems } from './model/load-stems'
+import type { LadderSettings, LadderView } from './model/ladder'
 import { barRange, type LoopRange, tapBar } from './model/loops'
-import {
-  defaultMix,
-  limitToUnity,
-  type Mix,
-  type MixChannel,
-  type MixPreset,
-  mixChannels,
-  presetMix,
-  resolveMix,
-  sameMix,
-  toDefault,
-} from './model/mixer'
+import { type Mix, type MixChannel, type MixPreset, presetMix } from './model/mixer'
 import type { MusicInput, MusicOptions, MusicOutput } from './model/music'
 import { nextPart, type PartList } from './model/parts'
 import { type PlayerContext, type PlayerState, playerMachine } from './model/player-machine'
 import { createResumeWriter, type ResumeState } from './model/player-state'
-import { type AudioInput, type Lane, PracticeAudio } from './model/practice-audio'
+import { type Lane, PracticeAudio } from './model/practice-audio'
 import { endSession, flushPractice, noteInput, startSession } from './model/practice-sync'
 import {
   type PracticeSearch,
@@ -82,8 +63,8 @@ import type { Layers } from './model/screen'
 import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
 import { buildViewModel, type Confirmed, type ViewModel } from './model/view-model'
-import { waveformSummary } from './model/waveform-summary'
 import { usePracticeLoop } from './practice-loop'
+import { type AudioStatus, type FetchAudio, usePracticeSound } from './practice-sound'
 import { INITIAL_UI, showHud, usePracticeUi } from './practice-store'
 
 // PracticeProvider (12 §2): the player machine, the audio adapter, the effective music from the
@@ -91,8 +72,6 @@ import { INITIAL_UI, showHud, usePracticeUi } from './practice-store'
 // it through usePractice() and send intents; only the machine talks to the engine.
 
 export type { PracticeSearch } from './model/resume'
-
-export type AudioStatus = 'none' | 'loading' | 'ready' | 'failed'
 
 export interface PracticeValue {
   songId: string
@@ -252,27 +231,12 @@ function hudText(hud: Hud): string {
   }
 }
 
-/** Where audio bytes come from: a stem's file, this page's own file or the song's audio. */
-export type AudioRequest =
-  | { kind: 'stem'; artefactId: string; stemId: string }
-  | { kind: 'local'; file: File }
-  | { kind: 'source'; songId: string }
-
-export type FetchAudio = (request: AudioRequest, signal: AbortSignal) => Promise<ArrayBuffer>
-
-const fetchFromApi: FetchAudio = (request, signal) =>
-  request.kind === 'stem'
-    ? stemBytes(request.artefactId, request.stemId, signal)
-    : request.kind === 'local'
-      ? request.file.arrayBuffer()
-      : sourceBytes(request.songId, signal)
-
 interface ProviderProps {
   songId: string
   search: PracticeSearch
   guest?: boolean
   /** The API by default; stories pass generated audio. */
-  fetchAudio?: FetchAudio
+  fetchAudio?: FetchAudio | undefined
   /** The Fix page (27 §3.8): it plays spots, not the song, so nothing of it is a practice session
    * (no session, no resume state written) and `part` is the part being fixed. */
   fix?: { part?: InstrumentName | undefined } | undefined
@@ -291,7 +255,7 @@ export function PracticeSession({
   songId,
   search,
   guest = false,
-  fetchAudio = fetchFromApi,
+  fetchAudio,
   fix,
   source,
   children,
@@ -366,11 +330,19 @@ export function PracticeSession({
     }
   }, [songId, audio, queryClient])
 
-  const soundDelayMs = defaults.soundDelayMs
-  useEffect(() => audio.setDisplayOffset(soundDelayMs / 1000), [audio, soundDelayMs])
-  // Squared so the slider's travel follows loudness rather than linear amplitude.
-  const volumePct = defaults.volumePct
-  useEffect(() => audio.setVolume((volumePct / 100) ** 2), [audio, volumePct])
+  const busy = BUSY.includes(state)
+  const fixing = fix !== undefined
+  const sound = usePracticeSound({
+    songId,
+    data,
+    audio,
+    actor,
+    busy,
+    guest,
+    fixing,
+    fetchAudio,
+  })
+  const { channels } = sound
 
   // Effective music: recomputed in the Worker when an input it depends on changes.
   const beatsDoc = data.beats.data
@@ -511,11 +483,6 @@ export function PracticeSession({
   }, [aheadPlan.paper, aheadMusic, aheadNoteOps, showsTab, beatsDoc, showOriginal, chordOps])
   /** How many tab views are on screen: each counts itself in. */
   const tabViews = useRef(0)
-  const channels = useMemo(
-    () => (data.stems.data ? mixChannels(data.stems.data, instrument) : []),
-    [data.stems.data, instrument],
-  )
-
   // The first load is in (27 §4): the song, its analysis, every artefact it has and the music
   // made from them, so the screen opens complete. It stays true: a part's notes fetched after a
   // switch arrive as a layer.
@@ -535,47 +502,9 @@ export function PracticeSession({
   const [settled, setSettled] = useState(firstLoadIn)
   if (firstLoadIn && !settled) setSettled(true)
 
-  const local = localFile(songId)
-  // The load in flight (or done) and its key: a re-render never cancels it, a new source does.
-  const loading = useRef<{ key: string; abort: AbortController } | null>(null)
-  // Stems that are loaded stay loaded whatever the part on screen (29 §6): a part switch never
-  // changes the audio, also on a song whose stems don't include that part.
-  const stemsId = data.entry.stems?.id
-  const stemsLoadedKey = stemsId !== undefined && loading.current?.key === `stems:${stemsId}`
-  const targetKey = audioSourceKey({
-    stemsId: channels.length > 0 || stemsLoadedKey ? stemsId : undefined,
-    local: local !== undefined,
-    sourceKind: data.song.data?.source_kind,
-    download: data.analysis.data?.stages['url_import']?.status,
-    analysed: Boolean(data.song.data?.latest_analysis || data.upload?.analysisId),
-  })
-  const [audioStatus, setAudioStatus] = useState<AudioStatus>('none')
-  const [missingIds, setMissingIds] = useState<readonly string[]>([])
-  const [reloads, setReloads] = useState(0)
-  const reloadAudio = () => {
-    actor.send({ type: 'UNLOADED' })
-    // The new audio opens where this one stopped.
-    audio.seek(audio.position())
-    loading.current?.abort.abort()
-    loading.current = null
-    setReloads((count) => count + 1)
-  }
-  // The audio is decoded once for every part (29 §6): a lane's role follows the part on screen.
-  const [decoded, setLanes] = useState<Lane[]>([])
-  const lanes = useMemo(
-    () =>
-      decoded.map((lane) => {
-        const role = channels.find((c) => c.stemId === lane.id)?.role
-        return role && role !== lane.role ? { ...lane, role } : lane
-      }),
-    [decoded, channels],
-  )
-  // One of a song's stems that arrived alone is still a stem: it has the mixer's channel.
-  const stemsLoaded = lanes.some((lane) => lane.role !== 'mix')
   const layers: Layers = {
     beats: grid !== undefined,
-    // Once the stems are decoded and playing through the mixer, not just listed.
-    stems: stemsLoaded,
+    stems: sound.stemsLoaded,
     chords: (view?.chords.length ?? 0) > 0,
     tab: music?.tab !== undefined,
     roll: (music?.piano?.notes.length ?? 0) > 0,
@@ -583,158 +512,16 @@ export function PracticeSession({
     melody: (music?.melody?.sung ?? 0) > 0,
     drums: (music?.drums?.hits.length ?? 0) > 0,
   }
-  const busy = BUSY.includes(state)
   useEffect(() => {
     usePlaybackActive.setState({ active: busy })
   }, [busy])
   useEffect(() => () => usePlaybackActive.setState({ active: false }), [])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloads asks for the same source again
-  useEffect(() => {
-    // Never swap audio under the learner's hands: a new source waits until playback stops.
-    if (!targetKey || loading.current?.key === targetKey || busy) return
-    const replacing = loading.current !== null
-    loading.current?.abort.abort()
-    const abort = new AbortController()
-    loading.current = { key: targetKey, abort }
-    if (replacing) actor.send({ type: 'UNLOADED' })
-    setAudioStatus('loading')
-    void (async () => {
-      let inputs: AudioInput[]
-      let duration: number | undefined
-      const stems = data.entry.stems
-      if (targetKey.startsWith('stems:') && stems && data.stems.data) {
-        inputs = await loadStems(
-          channels,
-          (stemId) => fetchAudio({ kind: 'stem', artefactId: stems.id, stemId }, abort.signal),
-          abort.signal,
-        )
-        duration = data.stems.data.duration_s
-      } else if (targetKey === 'local' && local) {
-        inputs = [
-          {
-            id: 'mix',
-            role: 'mix',
-            bytes: await fetchAudio({ kind: 'local', file: local }, abort.signal),
-          },
-        ]
-      } else {
-        inputs = [
-          {
-            id: 'mix',
-            role: 'mix',
-            bytes: await fetchAudio({ kind: 'source', songId }, abort.signal),
-          },
-        ]
-      }
-      const prepared = await audio.prepare(inputs, duration)
-      if (abort.signal.aborted) return
-      setLanes(prepared)
-      const arrived = new Set(prepared.map((lane) => lane.id))
-      setMissingIds(
-        targetKey.startsWith('stems:')
-          ? channels.map((c) => c.stemId).filter((id) => !arrived.has(id))
-          : [],
-      )
-      setAudioStatus('ready')
-      actor.send({ type: 'LOADED' })
-    })().catch(() => {
-      if (abort.signal.aborted) return
-      // The source may not be in storage yet (upload in another tab): try again on a change.
-      loading.current = null
-      setAudioStatus('failed')
-    })
-  }, [
-    targetKey,
-    busy,
-    actor,
-    audio,
-    channels,
-    data.entry.stems,
-    data.stems.data,
-    local,
-    songId,
-    fetchAudio,
-    reloads,
-  ])
-  useEffect(() => () => loading.current?.abort.abort(), [])
-
-  useEffect(() => {
-    if (data.song.data) audio.setTitle(data.song.data.title)
-  }, [audio, data.song.data])
-
   // Beat grid → engine (count-in, metronome, beat events) and machine.
   useEffect(() => {
     if (!effectiveBeats) return
     audio.setBeats(effectiveBeats.beats.map((b) => ({ time: b.t, downbeat: b.is_downbeat })))
     actor.send({ type: 'SET_BEATS', hasBeats: true })
   }, [effectiveBeats, audio, actor])
-
-  // The mix: saved per stem in player_state; the engine gets linear gains.
-  const [savedMix, setSavedMix] = useState<Mix | undefined>(undefined)
-  const deviceDefault = useMixerPrefs((s) => s.defaults[instrument])
-  const baseMix = useMemo(() => defaultMix(channels, deviceDefault), [channels, deviceDefault])
-  const mix = useMemo(() => resolveMix(channels, savedMix, baseMix), [channels, savedMix, baseMix])
-  const clickDb = useMixerPrefs((s) => s.clickDb)
-  useEffect(() => audio.setClickLevel(clickDb), [audio, clickDb])
-  // The library's miniature of the song (27 §3.5): your part once its stem is decoded, the song
-  // before that. A visitor's example song stays on the device and has no library.
-  const mapLane = lanes.find((lane) => lane.role === 'part') ?? lanes[0]
-  // Its waveform is read once the song is playable; the map fills in when it arrives.
-  const unread = mapLane?.rms.length === 0 ? mapLane : undefined
-  const unreadId = unread?.id
-  const unreadPeaks = unread?.peaks
-  useEffect(() => {
-    if (unreadId === undefined) return
-    audio
-      .levels(unreadId)
-      .then((levels) =>
-        // The same lane of the same audio: another source's lane can have the same id.
-        setLanes((lanes) =>
-          lanes.map((lane) => (lane.peaks === unreadPeaks ? { ...lane, ...levels } : lane)),
-        ),
-      )
-      .catch(() => undefined)
-  }, [audio, unreadId, unreadPeaks])
-  useEffect(() => {
-    const waveform = mapLane && !guest ? waveformSummary(mapLane.rms) : null
-    // Not saved: the next visit sends it again.
-    if (waveform) void client.songs.update({ id: songId, waveform }).catch(() => undefined)
-  }, [mapLane, guest, songId])
-  // The Fix page plays the recording as its question needs it (model/fix-listen.ts), never the
-  // learner's mix.
-  const fixing = fix !== undefined
-  const fixSound = usePracticeUi((s) => s.fixSound)
-  const heard = useMemo(
-    () => (fixing ? soundMix(channels, fixSound) : mix),
-    [channels, fixing, fixSound, mix],
-  )
-  // Before the stems exist the one lane is the song itself.
-  const songMuted = fixing && fixSound === 'silent'
-  useEffect(() => {
-    const states = channels.map((c) => heard[c.stemId] ?? { gain_db: 0, muted: false, solo: false })
-    // The limiter rule (12 §7): the loudest audible stem plays at unity, the balance kept.
-    const limited = limitToUnity(
-      states.map((s) => (s.muted ? Number.NEGATIVE_INFINITY : s.gain_db)),
-    )
-    // The engine's channels are the lanes as they were decoded; the mixer's order ("Your part"
-    // first) changes with the part.
-    audio.setMixer(
-      stemsLoaded
-        ? lanes.map((lane) => {
-            const i = channels.findIndex((c) => c.stemId === lane.id)
-            const s = states[i] ?? { gain_db: 0, muted: false, solo: false }
-            const gainDb = s.muted ? s.gain_db : (limited[i] ?? s.gain_db)
-            const soloGainDb = channels[i]?.soloGainDb
-            return {
-              gainDb,
-              muted: s.muted,
-              soloed: s.solo,
-              ...(soloGainDb === undefined ? {} : { soloGainDb }),
-            }
-          })
-        : [{ gainDb: 0, muted: songMuted, soloed: false }],
-    )
-  }, [audio, channels, lanes, heard, stemsLoaded, songMuted])
 
   const loop = usePracticeLoop({ songId, actor, player, grid })
 
@@ -758,7 +545,7 @@ export function PracticeSession({
     const view = savedView(ui.view, ui.forceTab)
     remembered.current[from] = {
       ...(view ? { view } : {}),
-      ...(savedMix ? { mix: savedMix } : {}),
+      ...(sound.chosenMix ? { mix: sound.chosenMix } : {}),
       options,
     }
     const next = remembered.current[to] ?? partSaved(data.song.data?.player_state ?? {}, to, false)
@@ -768,7 +555,7 @@ export function PracticeSession({
       forceTab: next.view === 'tab',
       selection: INITIAL_UI.selection,
     })
-    setSavedMix(next.mix as Mix | undefined)
+    sound.setMix(next.mix as Mix | undefined)
     setOptionsState(optionsFor(to))
     setPrepared(aheadMusic ? { key: aheadKey, music: aheadMusic } : undefined)
     data.setAhead(null)
@@ -915,7 +702,7 @@ export function PracticeSession({
     }
     const speed = handBack?.speedPct ?? plan.speed
     if (speed !== undefined) actor.send({ type: 'SET_SPEED', pct: speed })
-    setSavedMix(
+    sound.setMix(
       left
         ? left.mix
         : 'preset' in plan.mix
@@ -950,7 +737,7 @@ export function PracticeSession({
   const resumeView = usePracticeUi((s) => savedView(s.view, s.forceTab))
   const own = {
     ...(resumeView ? { view: resumeView } : {}),
-    ...(channels.length > 0 ? { mix } : {}),
+    ...(channels.length > 0 ? { mix: sound.mix } : {}),
   }
   // The view and the mix are kept per part (29 §5); the top-level pair is the part on screen. The
   // tuning and the fingering are the part's alone.
@@ -1046,19 +833,6 @@ export function PracticeSession({
     })
   }, [audio, actor, fixing])
 
-  const setMix = (next: Mix) => setSavedMix(next)
-  const applyPreset = (preset: MixPreset) => {
-    setSavedMix(presetMix(channels, preset))
-    // The analytics enum predates Rhythm only (a contracts change); its use isn't counted yet.
-    if (preset !== 'rhythm') {
-      track('mix_preset_applied', {
-        preset:
-          preset === 'part-loud' ? 'part_loud' : preset === 'minus-one' ? 'minus_one' : 'original',
-      })
-    }
-    showHud(presetName(preset))
-  }
-
   const togglePlay = () => {
     actor.send({ type: 'TOGGLE' })
   }
@@ -1108,11 +882,11 @@ export function PracticeSession({
     data,
     settled,
     audio,
-    audioStatus,
-    missingStems: channels.filter((c) => missingIds.includes(c.stemId)),
-    reloadAudio,
+    audioStatus: sound.status,
+    missingStems: sound.missing,
+    reloadAudio: sound.reload,
     resumed: isResumed,
-    lanes,
+    lanes: sound.lanes,
     state,
     player,
     send: actor.send,
@@ -1131,15 +905,12 @@ export function PracticeSession({
     tabViews,
     paperDrawn,
     channels,
-    mix,
-    setMix,
-    applyPreset,
-    mixChanged: channels.length > 0 && !sameMix(channels, mix, baseMix),
-    resetMix: () => setSavedMix(baseMix),
-    saveDefaultMix: () => {
-      useMixerPrefs.getState().setDefault(instrument, toDefault(channels, mix))
-      showHud(m['mixer.default_saved']({ part: instrumentLabel(instrument).toLowerCase() }))
-    },
+    mix: sound.mix,
+    setMix: sound.setMix,
+    applyPreset: sound.applyPreset,
+    mixChanged: sound.mixChanged,
+    resetMix: sound.resetMix,
+    saveDefaultMix: sound.saveDefaultMix,
     options,
     setOptions: (patch) => setOptionsState((current) => ({ ...current, ...patch })),
     clips: loop.clips,

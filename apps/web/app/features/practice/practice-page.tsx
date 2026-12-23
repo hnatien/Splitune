@@ -18,13 +18,9 @@ import { hasSwitcher } from './model/parts'
 import type { ViewLabel } from './model/screen'
 import { NotationPane, useScreen } from './notation-pane'
 import { PLAYING } from './play-mark'
-import {
-  type FetchAudio,
-  type PracticeSearch,
-  PracticeSession,
-  usePractice,
-} from './practice-context'
+import { type PracticeSearch, PracticeSession, usePractice } from './practice-context'
 import { PracticeLoading } from './practice-loading'
+import type { FetchAudio } from './practice-sound'
 import { enterFix, openProgress, setDisplayOpen, usePracticeUi } from './practice-store'
 import { PracticeTimeline } from './practice-timeline'
 import { preloadable, whenIdle } from './preloadable'
