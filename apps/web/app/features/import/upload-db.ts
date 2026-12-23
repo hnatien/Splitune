@@ -15,6 +15,12 @@ export type PendingUpload = {
   parts: { n: number; etag: string }[]
   file?: File | undefined
   createdAt: number
+  /** The server has the whole file: what is left is asking for the analysis. */
+  completed?: boolean | undefined
+  /** The learner cancelled it while the server could not be reached: its song still has to go. */
+  cancelled?: boolean | undefined
+  /** Past the 7 days the server keeps the parts (13 §2): only its song is still of use. */
+  expired?: boolean | undefined
 }
 
 const DB_NAME = 'splitune'

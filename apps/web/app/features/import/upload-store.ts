@@ -6,6 +6,10 @@ import { create } from 'zustand'
 export type UploadPhase =
   /** The page reloaded and this browser couldn't keep the file: the learner picks it again. */
   | 'needs_file'
+  /** Started more than 7 days ago: the file is picked again and sent from the start. */
+  | 'expired'
+  /** Another tab of this browser is sending it. */
+  | 'elsewhere'
   | 'waiting_online'
   | 'uploading'
   | 'completing'
@@ -60,9 +64,12 @@ export const useUploads = create<UploadStore>()((set) => ({
     }),
 }))
 
-/** Whether this browser is still sending the song's file (not finished, failed or waiting for it). */
+// Not on its way from here: finished, stopped, waiting for the file, or in another tab's hands.
+const RESTING = new Set<UploadPhase>(['done', 'failed', 'needs_file', 'expired', 'elsewhere'])
+
+/** Whether this page is still sending the song's file. */
 export function isUploading(item: UploadItem | undefined): boolean {
-  return item !== undefined && !['done', 'failed', 'needs_file'].includes(item.phase)
+  return item !== undefined && !RESTING.has(item.phase)
 }
 
 export function uploadPercent(item: UploadItem): number {

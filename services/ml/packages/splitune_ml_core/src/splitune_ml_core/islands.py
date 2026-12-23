@@ -128,7 +128,7 @@ class IslandProcess:
             proc.stdin.write(json.dumps({"id": request_id, "method": method, "params": params}))
             proc.stdin.write("\n")
             proc.stdin.flush()
-        except BrokenPipeError as exc:
+        except OSError as exc:  # Windows raises EINVAL, not BrokenPipeError, on a dead pipe
             self.kill()
             raise StageError("island_crashed") from exc
         while True:
@@ -162,7 +162,7 @@ class IslandProcess:
         if proc is None:
             return
         if proc.stdin is not None:
-            with contextlib.suppress(BrokenPipeError):
+            with contextlib.suppress(OSError):
                 proc.stdin.close()
         try:
             proc.wait(timeout=timeout_s)

@@ -59,7 +59,7 @@ export const jobs = pgTable(
   ],
 )
 
-// Feeds the SSE stream of GET /v1/analyses/{id}/events (04-api-contract.md).
+// The history of each analysis, for the owner: the app polls the analysis itself (01).
 export const jobEvents = pgTable(
   'job_events',
   {
@@ -84,6 +84,8 @@ export const workerHeartbeats = pgTable(
     runner: text('runner', { enum: JOB_RUNNERS }).notNull(),
     hostname: text('hostname'),
     version: text('version'),
+    // PIPELINE_PROTOCOL of the running code: the queue gives a worker no newer jobs than it knows.
+    protocol: integer('protocol').notNull().default(1),
     startedAt: timestamptz('started_at').notNull().defaultNow(),
     heartbeatAt: timestamptz('heartbeat_at').notNull().defaultNow(),
   },

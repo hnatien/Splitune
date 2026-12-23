@@ -42,7 +42,7 @@ profiles: [personal]
 notes: >-
   Step 29 keys-fallback candidate. Per X-LANCE's train.py
   (roformer_key_frozenall) it is SW's backbone with SW's piano mask estimator, unchanged;
-  eval/weights_check.py compares the tensors (MVSep-Piano 7.7772 vs SW 7.7770 agrees). The YAML is
+  weights_check.py, in git until 2026-12-23, compares the tensors (MVSep-Piano 7.7772 vs SW 7.7770 agrees). The YAML is
   ours (eval/model-configs/): X-LANCE's model params equal SW's except num_stems 1. ans.py also runs
   a denoise pre-pass and a whole-track fp16 pass; step 29 runs it windowed like SW without the
   denoise pass (owner's default, 2026-11-07). In-sample for moisesdb-p1.

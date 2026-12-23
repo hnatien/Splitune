@@ -11,7 +11,7 @@ import { type PaletteAction, parseLoopQuery, usePaletteActions } from '../shell/
 import { ChordStrip } from './chord-strip'
 import { useInputMapper } from './input-mapper'
 import { isPhone, type PracticeLayout, usePracticeLayout, useTransportStacked } from './layout'
-import { awaitsPart, isWaiting, useSongAnalysis } from './model/data'
+import { awaitsPart, isWaiting, songFailed, useSongAnalysis } from './model/data'
 import { saveReturn } from './model/fix-return'
 import { barRange } from './model/loops'
 import { hasSwitcher } from './model/parts'
@@ -118,7 +118,7 @@ export function PracticePage({
     transition.ready.catch(() => undefined)
   }, [])
   if (song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
-  if (song.isError) return <SongError song={song} guest={guest} />
+  if (songFailed(source)) return <SongError song={song} guest={guest} />
   // One element for both, so the lanes watched while waiting are the parts chosen from.
   if (isWaiting(source) || (!arrived && !guest && awaitsPart(source))) {
     return (
@@ -224,6 +224,8 @@ function useOpenFix() {
       forceTab: ui.forceTab,
       level: options.level,
       capo: options.capo,
+      tuningMidi: options.tuningMidi,
+      fingeringMode: options.fingeringMode,
       tool: ui.tool ?? 'loop',
       toolOpen: ui.tool !== null,
     })

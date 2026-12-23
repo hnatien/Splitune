@@ -47,7 +47,14 @@ export function usePickedFile() {
             status: 'ready',
             sha256,
             audio,
-            issues: preflight(file.size, audio.kind === 'decoded' ? audio.stats : undefined),
+            issues:
+              audio.kind === 'decoded'
+                ? preflight(file.size, audio.stats)
+                : preflight(
+                    file.size,
+                    undefined,
+                    audio.kind === 'needs_upload' ? audio.durationS : undefined,
+                  ),
             duplicateOf: duplicate.song_id ?? undefined,
             unreadable: !sha256 || audio.kind === 'unreadable',
           }

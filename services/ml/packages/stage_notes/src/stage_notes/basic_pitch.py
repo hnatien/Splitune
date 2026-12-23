@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -206,7 +207,12 @@ def min_note_frames(ms: float) -> int:
     return round(ms / 1000 * (AUDIO_SAMPLE_RATE / FFT_HOP))
 
 
-def session_options(threads: int) -> Any:
+# On the RTX 3060 PC (12 logical CPUs) guitar took 17.1 s with 6 threads against 26.0 with 2, the
+# same notes; a machine with fewer keeps half of them for the stages running beside.
+THREADS = max(2, min(6, (os.cpu_count() or 4) // 2))
+
+
+def session_options(threads: int = THREADS) -> Any:
     options = ort.SessionOptions()  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     options.intra_op_num_threads = threads
     return options  # pyright: ignore[reportUnknownVariableType]

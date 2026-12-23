@@ -46,7 +46,7 @@ export function ChordStrip({
   compact?: boolean
   className?: string
 }) {
-  const { view, audio, layers, data, options } = usePractice()
+  const { view, audio, layers, data } = usePractice()
   // Phones in portrait show the glance view instead, so the desktop default stands for the rest.
   const { shown, pianoOptions } = useScreen('desktop')
   const melody = layers.melody && shown === 'tab'
@@ -146,12 +146,7 @@ export function ChordStrip({
                 // The diagram's box is held while its code loads, so the row never grows under the
                 // learner's eye when Notes opens.
                 <Suspense fallback={<span aria-hidden className={SHAPE_BOX} />}>
-                  <ChordShape
-                    className={SHAPE_BOX}
-                    label={current.label}
-                    name={current.name}
-                    capo={options.capo}
-                  />
+                  <ChordShape className={SHAPE_BOX} label={current.label} name={current.name} />
                 </Suspense>
               )}
               <ArrowRightIcon aria-hidden className="size-6 shrink-0 text-staff" />

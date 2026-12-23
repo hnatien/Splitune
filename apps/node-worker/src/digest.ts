@@ -67,6 +67,11 @@ export function renderDigest(
   const before = (key: keyof Sizes) => previous?.[key]
   const lines: string[] = []
   const offline = facts.workers.filter((w) => w.heartbeat_age_s > OFFLINE_AFTER_S)
+  // Two checkouts at work: one of them was not updated, and its results differ.
+  const versions = new Set(
+    facts.workers.filter((w) => w.heartbeat_age_s <= OFFLINE_AFTER_S).map((w) => w.version),
+  )
+  const mixedCode = versions.size > 1
   const stalled = facts.backlog.filter((row) => row.oldestS > BACKLOG_STALE_S)
   const failed = facts.failedJobs.reduce((sum, row) => sum + row.count, 0)
   const bucketPct = (100 * sizes.bucket_bytes) / R2_FREE_BYTES
@@ -76,6 +81,7 @@ export function renderDigest(
     ...(failed > 0 ? [`${failed} failed jobs`] : []),
     ...facts.failedSchedules.map((row) => `${row.name} failed: ${row.errorCode ?? 'no code'}`),
     ...offline.map((w) => `${w.worker_id} offline ${hoursOrMinutes(w.heartbeat_age_s)}`),
+    ...(mixedCode ? ['workers run different code versions'] : []),
     ...stalled.map((row) => `${row.runner} backlog waiting ${hoursOrMinutes(row.oldestS)}`),
     ...(dumpStale
       ? [
@@ -90,6 +96,7 @@ export function renderDigest(
     failed +
     facts.failedSchedules.length +
     offline.length +
+    (mixedCode ? 1 : 0) +
     stalled.length +
     (dumpStale ? 1 : 0) +
     (bucketPct >= 80 ? 1 : 0)
@@ -120,9 +127,10 @@ export function renderDigest(
   for (const w of facts.workers) {
     const state = w.heartbeat_age_s > OFFLINE_AFTER_S ? 'OFFLINE' : 'online'
     lines.push(
-      `  ${w.worker_id} (${w.runner}): ${state}, last heartbeat ${Math.round(w.heartbeat_age_s / 60)} min ago`,
+      `  ${w.worker_id} (${w.runner}): ${state}, last heartbeat ${Math.round(w.heartbeat_age_s / 60)} min ago, code ${w.version ?? 'unknown'}`,
     )
   }
+  if (mixedCode) lines.push('  WARNING: the online workers run different code versions')
   lines.push(`  Analyses that waited for an offline worker: ${facts.waitingEvents}`)
   lines.push('', 'Database backup (nightly pg-dump on the worker with PG_DUMP_DIR)')
   if (facts.lastDump === null) {

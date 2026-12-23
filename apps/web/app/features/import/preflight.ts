@@ -17,12 +17,18 @@ const QUIET_DB = -35
 const CLIPPED_MAX = 0.001
 const SILENT_MAX = 0.5
 
-export function preflight(bytes: number, stats: AudioStats | undefined): PreflightIssue[] {
+/** `durationS` also comes from the container of a file this browser can't decode, and from the
+ * clock of a recording: a song that is too long is refused before it is sent, not after. */
+export function preflight(
+  bytes: number,
+  stats: AudioStats | undefined,
+  durationS: number | undefined = stats?.durationS,
+): PreflightIssue[] {
   const issues: PreflightIssue[] = []
   if (bytes > MAX_BYTES) issues.push({ kind: 'too_large' })
+  if (durationS !== undefined && durationS > MAX_DURATION_S)
+    issues.push({ kind: 'too_long', durationS })
   if (!stats) return issues
-  if (stats.durationS > MAX_DURATION_S)
-    issues.push({ kind: 'too_long', durationS: stats.durationS })
   if (stats.silentFraction > SILENT_MAX) issues.push({ kind: 'mostly_silent' })
   else if (stats.rmsDb < QUIET_DB) issues.push({ kind: 'quiet' })
   if (stats.clippedFraction > CLIPPED_MAX) issues.push({ kind: 'clipping' })

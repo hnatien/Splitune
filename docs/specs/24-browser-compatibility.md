@@ -43,6 +43,8 @@ Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade laye
 | WebGPU | Chrome 113+, Safari/iOS 26+, Firefox limited | v1 mic models, not built | single-threaded WASM SIMD |
 | WASM threads / `SharedArrayBuffer` | needs cross-origin isolation, **not used** | | PCM moves by transfer |
 | Web MIDI | Chrome/Edge, Firefox desktop 108+; **not Safari/iOS** | Piano wait mode | hidden where `requestMIDIAccess` is missing; native iPad app is `22` |
+| Cache Storage (service worker) | Everywhere but some private windows and embedded browsers | The learner's own stems kept for offline (`10` §6) | loaded again each time |
+| Web Locks | Chrome 69+, Safari/iOS 15.4+, Firefox 96+ | One tab sends an upload (`13` §2) | each tab sends its own missing parts; `complete` is idempotent |
 | OPFS, Background Fetch, `navigator.vibrate`, Web Share Target | partial | v1 offline and haptics, not built | none |
 | `getUserMedia` + MediaRecorder | All Tier 1 (WebM/Opus in Chromium/Firefox, MP4/AAC in Safari) | Record yourself | first supported MIME via `isTypeSupported`; no `MediaRecorder` → the Record tab says so |
 

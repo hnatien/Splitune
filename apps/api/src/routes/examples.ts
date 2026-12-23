@@ -6,6 +6,7 @@ import { apiError } from '../errors.ts'
 import { CONFIG_PROFILE } from '../pipeline.ts'
 import { type ApiDeps, authed, ipRateLimit, pub } from '../procedures.ts'
 import { signArtefact } from './artefacts.ts'
+import { checkOps } from './corrections.ts'
 
 // Example songs (13 §1, 03 "Example songs"), from the manifest `pnpm examples:build` writes.
 // Visitors list and play them without an account; a signed-in user claims one, with the progress
@@ -169,11 +170,7 @@ export const examples = {
     for (const batch of input.corrections) {
       const artefactId = claimed.artefactIds.get(batch.kind)
       if (artefactId === undefined) continue
-      await deps.repos.corrections.append(
-        userId,
-        artefactId,
-        batch.ops.map((o) => ({ clientOpId: o.client_op_id, op: o.op })),
-      )
+      await deps.repos.corrections.append(userId, artefactId, checkOps(batch.ops).accepted)
     }
     // Onboarding's instrument and level become the profile's, unless it has its own already.
     const profile = await deps.repos.users.get(userId)

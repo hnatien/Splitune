@@ -155,6 +155,13 @@
       "when": 1797962389594,
       "tag": "0021_scheduled_downgrade",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798006134309,
+      "tag": "0022_nifty_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

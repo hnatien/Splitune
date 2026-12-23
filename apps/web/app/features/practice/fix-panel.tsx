@@ -164,9 +164,11 @@ function SpotsButton({ session }: { session: FixSession }) {
                     <span className="text-muted-foreground"> · {m['fix.skipped']()}</span>
                   )}
                 </span>
-                <span className="shrink-0 text-muted-foreground">
-                  {m['fix.wrong_one_in']({ n: String(oneIn(spot.wrong)) })}
-                </span>
+                {spot.kind !== 'chord' && (
+                  <span className="shrink-0 text-muted-foreground">
+                    {m['fix.wrong_one_in']({ n: String(oneIn(spot.wrong)) })}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -242,7 +244,7 @@ function questionOf(subject: Subject | undefined): { title: string; text: string
         ? { title: m['fix.q_change_chord'](), text: m['fix.wrote_chord']({ name, where }) }
         : {
             title: m['fix.q_chord'](),
-            text: m['fix.wrote_chord_unsure']({ name, where, n: n ?? '' }),
+            text: m['fix.wrote_chord_unsure']({ name, where }),
           }
     }
     case 'note': {

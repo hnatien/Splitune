@@ -28,9 +28,11 @@ from .stage import (
     skipped,
     solo,
     source_stem,
+    warmer,
 )
 
 INSTRUMENT = "drums"
+warm = warmer(INSTRUMENT)
 
 
 def drum_transcriber(source: str) -> tuple[transcribers.DrumTranscriber, dict[str, Any]]:
@@ -66,9 +68,9 @@ def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> St
             **effective,
             "calibration": calibration.describe(table),
             "source": stem.sha256 if stem is not None else MIXTURE,
-            "alignment_offset_samples": read_offset(inputs),
+            "alignment_offset_samples": read_offset(separation),
             # The crash/ride default reads the downbeats, so they are part of the key.
-            "downbeats": "beats" in (inputs or {}),
+            "downbeats": read_downbeats(inputs),
         },
     )
 

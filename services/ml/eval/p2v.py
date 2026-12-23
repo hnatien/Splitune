@@ -96,13 +96,6 @@ CHAINS: dict[str, dict[str, Any]] = {
         "separator": KIM,
         "notes": {"transcriber": "basic_pitch", "params": {"min_freq_hz": 65, "max_freq_hz": 1400}},
     },
-    "bp-mono": {
-        "separator": KIM,
-        "notes": {
-            "transcriber": "basic_pitch_mono",
-            "params": {"min_freq_hz": 65, "max_freq_hz": 1400},
-        },
-    },
     "curve": {"separator": KIM, "notes": {"transcriber": "sung", "params": {"notes": "curve"}}},
     "game": {"separator": KIM, "notes": SUNG},
     "game-own": {"separator": KIM, "notes": {"transcriber": "sung", "params": {"pitch": "game"}}},
@@ -344,15 +337,15 @@ def stem_dir(item: dict[str, Any], separator: str) -> Path:
 
 
 def cmd_separate(args: argparse.Namespace) -> int:
-    from stage_separation import config, models  # torch + audio-separator: only here
+    from splitune_eval import sepmap
+    from stage_separation import models  # torch + audio-separator: only here
 
-    cfg = config.load()
     for item in built(load_items(args.tier)):
         out = stem_dir(item, args.separator)
         if (out / "vocals.wav").is_file():
             continue
         result = models.separate(
-            args.separator, cfg.models[args.separator], Path(item["dir"]) / "mixture.wav", out
+            args.separator, sepmap.spec(args.separator), Path(item["dir"]) / "mixture.wav", out
         )
         audio_s = float(sf.info(str(Path(item["dir"]) / "mixture.wav")).duration)
         write_json(out / "timing.json", {"seconds": result.seconds, "audio_s": audio_s})

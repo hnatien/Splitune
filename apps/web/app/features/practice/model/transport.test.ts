@@ -51,6 +51,7 @@ const music: MusicOutput = {
   displayChords: [],
   melody,
   bands: { high: 0.7, medium: 0.4 },
+  chordBands: { high: 0.7, medium: 0.4 },
   noteNames: ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'],
 }
 

@@ -132,7 +132,8 @@ export class PracticeAudio implements PlayerEngine {
     return this.#wakeLock.acquire()
   }
 
-  /** Opens new audio at the engine's rate; it replaces what's loaded on the next play. */
+  /** Opens new audio at the engine's rate; it replaces what's loaded on the next play. A file that
+   * can't be decoded is left out of the lanes; rejects when none can. */
   async prepare(inputs: AudioInput[], durationSeconds?: number): Promise<Lane[]> {
     const { CONTEXT_SAMPLE_RATE, PEAK_BLOCK, openStem } = await loadEngine()
     const opened = await Promise.allSettled(
@@ -143,18 +144,17 @@ export class PracticeAudio implements PlayerEngine {
         }),
       ),
     )
-    const streams = opened.flatMap((result) =>
-      result.status === 'fulfilled' ? [result.value] : [],
-    )
+    const readable = inputs.flatMap((input, i) => {
+      const result = opened[i]
+      return result?.status === 'fulfilled' ? [{ input, stream: result.value }] : []
+    })
     const failed = opened.find((result) => result.status === 'rejected')
-    if (failed) {
-      for (const stream of streams) stream.close()
-      throw failed.reason
-    }
+    if (readable.length === 0 && failed) throw failed.reason
+    const streams = readable.map(({ stream }) => stream)
     this.#duration = (streams[0]?.frames ?? 0) / CONTEXT_SAMPLE_RATE
-    this.lanes = streams.map((_, i) => ({
-      id: inputs[i]?.id ?? String(i),
-      role: inputs[i]?.role ?? 'mix',
+    this.lanes = readable.map(({ input }) => ({
+      id: input.id,
+      role: input.role,
       peaks: new Float32Array(0),
       rms: new Float32Array(0),
       blockSeconds: PEAK_BLOCK / CONTEXT_SAMPLE_RATE,

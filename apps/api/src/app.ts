@@ -20,14 +20,12 @@ import { createClock } from './clock.ts'
 import type { ApiConfig } from './config.ts'
 import { parseCspReports } from './csp-report.ts'
 import { apiError, envelopeResponse, toEnvelope } from './errors.ts'
-import { EventHub } from './events.ts'
 import { createFlags } from './flags.ts'
 import { createLogger, type Logger, userHasher } from './logger.ts'
 import { createSmtpMailer, type Mailer } from './mailer.ts'
 import { generateOpenApi } from './openapi.ts'
 import { type ApiDeps, RATE_LIMITS, type RequestContext } from './procedures.ts'
 import { router } from './router.ts'
-import { HEARTBEAT_MS } from './routes/analyses.ts'
 
 export interface CreateApiOptions {
   db: Database
@@ -58,7 +56,6 @@ const SETTLE_INTERVAL_MS = 10 * 60_000
 export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
   const log = createLogger(config.logLevel)
   const hashUser = userHasher(config.authSecret)
-  const events = new EventHub(db.$client.options.connectionString ?? '', log)
   const mail = mailer ?? createSmtpMailer(config.smtp)
   const repos = createRepositories(db)
   const analyticsHash = analyticsHasher(config.analyticsSalt)
@@ -85,7 +82,7 @@ export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
       }),
   })
   const flags = createFlags(() => repos.flags.list())
-  const deps: ApiDeps = { db, repos, storage, config, events, billing, flags, analyticsHash }
+  const deps: ApiDeps = { db, repos, storage, config, billing, flags, analyticsHash }
   const auth = createAuth(db, config)
 
   const handler = new OpenAPIHandler(router, {
@@ -107,8 +104,6 @@ export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
       },
     ],
     customErrorResponseBodyEncoder: toEnvelope,
-    // SSE keep-alive comments (04: 15 s heartbeats; Railway closes streams idle for 5 min).
-    eventIteratorKeepAliveInterval: HEARTBEAT_MS,
   })
 
   let openApi: Promise<unknown> | undefined
@@ -256,7 +251,7 @@ export function createApi({ db, storage, config, mailer }: CreateApiOptions) {
       origin: config.corsOrigins,
       credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowHeaders: ['content-type', CSRF_HEADER, 'idempotency-key', 'last-event-id'],
+      allowHeaders: ['content-type', CSRF_HEADER, 'idempotency-key'],
       exposeHeaders: ['x-request-id', 'retry-after'],
       maxAge: 600,
     }),

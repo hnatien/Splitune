@@ -20,6 +20,6 @@ used_in: [eval]
 profiles: [personal]
 notes: >-
   Splits a drum stem into kick, snare, toms, hh, ride and crash (self-reported SDR 14.5 / 9.8 /
-  10.6 / 3.2 / 6.1 cymbals). Step 25 Phase 3 kit-split candidate (eval/p2d_tune.py kitsep).
+  10.6 / 3.2 / 6.1 cymbals). Step 25 Phase 3 kit-split candidate (p2d_tune.py kitsep, in git until 2026-12-23).
 reviewer: owner
 reviewed: 2026-10-28

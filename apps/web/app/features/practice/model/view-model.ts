@@ -74,8 +74,7 @@ export function buildViewModel(
   grid: PracticeGrid,
   confirmed: Confirmed = NONE,
 ): ViewModel {
-  const bands: BandThresholds = music.bands
-  const confidence = (c: number) => confidenceBand(c, bands)
+  const confidence = (c: number, bands: BandThresholds = music.bands) => confidenceBand(c, bands)
   // Spelled for the song's key: E♭maj7 in E♭ major, not the model's D#maj7.
   const names = music.noteNames
   const chords: ChordModel[] = music.displayChords.flatMap((segment: ChordSegment) => {
@@ -88,7 +87,9 @@ export function buildViewModel(
         name: chordDisplayName(segment.label, segment.bass, names),
         label: segment.label,
         bass: segment.bass,
-        confidence: confirmed.chords.has(segment.id) ? 'high' : confidence(segment.confidence),
+        confidence: confirmed.chords.has(segment.id)
+          ? 'high'
+          : confidence(segment.confidence, music.chordBands),
         t0: segment.t0,
         t1: segment.t1,
         bar: at.bar,

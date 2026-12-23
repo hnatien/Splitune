@@ -1,5 +1,5 @@
 import { INSTRUMENTS, type InstrumentName } from '@/lib/instruments'
-import { currentStage, family, finished } from './getting-ready'
+import { currentStage, family, finished } from '@/lib/stage-times'
 import { MIXER_ORDER } from './mixer'
 import type { PartList } from './parts'
 
@@ -68,14 +68,13 @@ export function lanes(analysis: ArrivalAnalysis | undefined): Lane[] {
 export const isMerged = (list: readonly Lane[]) =>
   list.length === 0 || list.every((lane) => lane.state === 'merged')
 
-/** The four things the analysis does, in the learner's words (the ten stages fold into them). */
+/** The four things the analysis does, in the learner's words (the stages fold into them). */
 export type Phase = 'fetch' | 'listen' | 'separate' | 'write'
 
 const PHASE: Record<string, Phase> = {
   url_import: 'fetch',
   decode: 'fetch',
   beats: 'listen',
-  tag: 'listen',
   separate: 'separate',
   stem_post: 'separate',
 }

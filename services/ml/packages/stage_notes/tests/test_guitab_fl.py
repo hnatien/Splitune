@@ -31,7 +31,7 @@ def test_a_note_guitab_missed_takes_its_string_from_the_posterior_at_its_onset()
     start = round(1.0 * guitab.FPS)
     sound(tab, start, 2, 7, 0.6)  # A3 on the D string (column 2), 7th fret
     sound(tab, start, 3, 2, 0.2)  # and, weaker, on the G string, 2nd fret
-    (note,) = guitab_fl.with_strings([heard(1.0, 57)], [], tab, 1.0, 0, 3, 0.05)
+    (note,) = guitab_fl.with_strings([heard(1.0, 57)], [], tab, 1.0, 3, 0.05)
     assert note.string_probs == pytest.approx((0.0, 0.0, 0.25, 0.75, 0.0, 0.0))
     assert (note.onset_s, note.pitch_midi, note.confidence_raw) == (1.0, 57, 0.9)
 
@@ -41,23 +41,22 @@ def test_a_note_guitab_also_found_takes_guitabs_own_string_probabilities() -> No
     far = NoteEvent(1.2, 1.5, 57, 90, 0.8, string_probs=(0.0, 0.0, 0.0, 1.0, 0.0, 0.0))
     other = NoteEvent(1.0, 1.4, 59, 90, 0.8, string_probs=(0.0, 1.0, 0.0, 0.0, 0.0, 0.0))
     (note,) = guitab_fl.with_strings(
-        [heard(1.0, 57)], [far, other, own], posterior(200), 1.0, 0, 3, 0.05
+        [heard(1.0, 57)], [far, other, own], posterior(200), 1.0, 3, 0.05
     )
     assert note.string_probs == own.string_probs
 
 
 def test_a_note_guitab_hears_on_no_string_gets_no_cue() -> None:
-    (note,) = guitab_fl.with_strings([heard(1.0, 57)], [], posterior(200), 1.0, 0, 3, 0.05)
+    (note,) = guitab_fl.with_strings([heard(1.0, 57)], [], posterior(200), 1.0, 3, 0.05)
     assert note.string_probs is None
 
 
-def test_a_down_tuned_recording_is_read_where_guitab_heard_it() -> None:
-    # The recording is a semitone down and E25 heard it raised by one (shift 1) and stretched:
-    # the note's real pitch G#3 (56) is A3 (57) in the posterior, and its frame moves with time.
+def test_a_recording_off_a440_is_read_where_guitab_heard_it() -> None:
+    # E25 heard the recording retuned, so slower: the note's frame moves with time.
     tab = posterior(400)
     stretch = 1.5
     sound(tab, round(1.0 * guitab.FPS * stretch), 2, 7, 0.6)
-    (note,) = guitab_fl.with_strings([heard(1.0, 56)], [], tab, stretch, 1, 3, 0.05)
+    (note,) = guitab_fl.with_strings([heard(1.0, 57)], [], tab, stretch, 3, 0.05)
     assert note.string_probs == pytest.approx((0.0, 0.0, 0.0, 1.0, 0.0, 0.0))
 
 

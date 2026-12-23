@@ -1,4 +1,4 @@
-"""Artefact writer: temp key → copy to the final key → `artefacts` row with sha256.
+"""Artefact writer: the object, then its `artefacts` row with sha256.
 
 Re-running a stage writes the same final keys and upserts the same (analysis_id, kind, version)
 row, so retries and crash recovery never leave duplicate rows.
@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -113,22 +112,10 @@ class Written:
     bytes: int
 
 
-def put_atomic(storage: Storage, key: str, path: Path, content_type: str) -> None:
-    """Uploads `path` to a temp key next to `key`, then copies it into place. Readers never see a
-    partial object at the final key."""
-    directory, _, name = key.rpartition("/")
-    temp_key = f"{directory}/.tmp/{uuid.uuid4().hex}-{name}"
-    storage.put_file(temp_key, path, content_type)
-    try:
-        storage.copy(temp_key, key)
-    finally:
-        storage.delete(temp_key)
-
-
 def upload(storage: Storage, key: str, path: Path, kind: str, version: int) -> Written:
     data = path.read_bytes()
     validate_artefact(kind, data)
-    put_atomic(storage, key, path, "application/json")
+    storage.put_file(key, path, "application/json")
     return Written(
         kind=kind,
         version=version,

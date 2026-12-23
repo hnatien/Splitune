@@ -8,9 +8,11 @@ runs. Its output is never logged: it carries the URL and site messages.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -58,15 +60,17 @@ AUDIO_FORMAT = "bestaudio[ext=m4a]/bestaudio/best"
 VIDEO_FORMAT = "bv*[height<=720][ext=mp4][vcodec^=avc1]/bv*[height<=720][ext=mp4]"
 
 UNSUPPORTED = ("unsupported url", "is not a valid url", "no suitable extractor")
+# YouTube refuses a machine it takes for a robot; the learner can wait or upload the file (25 §4).
+BOT_CHECK = ("not a bot", "sign in to confirm you\u2019re", "sign in to confirm you're", "captcha")
 # Errors that another attempt won't fix (private, removed, region-locked, sign-in walls).
 PERMANENT = (
+    "confirm your age",
     "private video",
     "video unavailable",
     "this video is unavailable",
     "not available in your country",
     "geo restrict",
     "members-only",
-    "confirm your age",
     "has been removed",
     "http error 404",
     "http error 410",
@@ -100,6 +104,8 @@ def classify(stderr: str) -> StageError:
     text = stderr.lower()
     if any(marker in text for marker in UNSUPPORTED):
         return StageError("url_unsupported", retry=False)
+    if any(marker in text for marker in BOT_CHECK):
+        return StageError("url_bot_check", retry=False)
     if any(marker in text for marker in PERMANENT):
         return StageError("url_download_failed", retry=False)
     if "larger than max-filesize" in text:
@@ -108,20 +114,36 @@ def classify(stderr: str) -> StageError:
     return StageError("url_download_failed")
 
 
-def _yt_dlp(args: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:
-    try:
-        result = subprocess.run(
-            [*YT_DLP, *COMMON, *_tools(), *args],
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
+def _kill_tree(process: subprocess.Popen[str]) -> None:
+    """yt-dlp and the ffmpeg or Deno it started: on Windows they outlive a killed parent."""
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False
         )
-    except subprocess.TimeoutExpired as exc:
-        raise StageError("url_download_failed") from exc
-    if result.returncode != 0:
-        raise classify(result.stderr)
-    return result
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+    process.kill()
+
+
+def _yt_dlp(args: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:
+    command = [*YT_DLP, *COMMON, *_tools(), *args]
+    with subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=sys.platform != "win32",
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired as exc:
+            _kill_tree(process)
+            process.communicate()
+            raise StageError("url_download_failed") from exc
+    if process.returncode != 0:
+        raise classify(stderr)
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def metadata(url: str, info_path: Path) -> dict[str, Any]:
@@ -156,6 +178,9 @@ def download(info_path: Path, fmt: str, out: Path, max_mb: int, timeout_s: float
         p for p in out.parent.glob(f"{out.name}.*") if p.suffix not in {".part", ".ytdl"}
     )
     if found:
+        # --max-filesize only works for formats that announce their size up front.
+        if found[0].stat().st_size > max_mb * 1024 * 1024:
+            raise StageError("file_too_large", retry=False)
         return found[0]
     if "larger than max-filesize" in (result.stdout + result.stderr).lower():
         raise StageError("file_too_large", retry=False)

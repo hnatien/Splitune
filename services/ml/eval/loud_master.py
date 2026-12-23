@@ -154,7 +154,7 @@ def measure(
     write(source, mixture)
     decoded = run.decode(source)
     before = len(rescales.events)
-    out = run.run("separate", {"source": str(source)}, decoded, {"instrument": TARGET})
+    out = run.run("separate", {"source": str(source)}, decoded, {"scope": "song"})
     separation = contracts.Separation.model_validate_json(
         Path(out.files["separation"]).read_text(encoding="utf-8")
     )
@@ -168,7 +168,7 @@ def measure(
     total = np.zeros_like(fed)
     for audio in outputs:
         total[: min(frames, len(audio))] += audio[:frames]
-    target = stored[next(s.name for s in separation.stems if s.role == "target")]
+    target = stored[next(s.name for s in separation.stems if s.instrument == TARGET)]
     lag = dsp.alignment_lag(fed.astype(np.float32), target.astype(np.float32))
     mix_minus = fed - dsp.shift(target.astype(np.float32), lag).astype(np.float64)
     accompaniment = np.sum([v for k, v in refs.items() if k != TARGET], axis=0)

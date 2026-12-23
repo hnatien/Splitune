@@ -29,8 +29,13 @@ from .test_worker import artefact_rows, enqueue_chain, events, stage_runs, wait_
 WORKER = Path(sys.executable).parent / "splitune-ml-worker"
 
 
+PASSED_ON = {"PATH", "HOME", "TMPDIR", "LANG"}
+if sys.platform == "win32":  # Python and torch don't start without these
+    PASSED_ON |= {"SYSTEMROOT", "USERPROFILE", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA"}
+
+
 def worker_env(settings: Settings, database: ScratchDatabase) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k in {"PATH", "HOME", "TMPDIR", "LANG"}}
+    env = {k: v for k, v in os.environ.items() if k.upper() in PASSED_ON}
     env.update(
         {
             "ML_DATABASE_URL": database.worker_url,
@@ -59,6 +64,14 @@ def worker_env(settings: Settings, database: ScratchDatabase) -> dict[str, str]:
 def spawn(env: dict[str, str], cwd: Path) -> subprocess.Popen[bytes]:
     # Own process group, so the kill takes the worker and its islands down like a power cut.
     return subprocess.Popen([str(WORKER)], env=env, cwd=cwd, start_new_session=True)
+
+
+def cut_power(process: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        kill = ["taskkill", "/T", "/F", "/PID", str(process.pid)]
+        subprocess.run(kill, capture_output=True, check=True)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
 
 
 @pytest.mark.models
@@ -99,7 +112,7 @@ def test_killed_worker_job_is_requeued_and_completes_once(
             assert row["status"] in {"queued", "running"}, f"beats finished too soon: {row}"
             assert time.monotonic() < deadline
             time.sleep(0.02)
-        os.killpg(first.pid, signal.SIGKILL)
+        cut_power(first)
     finally:
         first.wait(10)
     killed = owner.execute("select status, attempts from jobs where id = %s", [beats_id]).fetchone()
@@ -110,9 +123,14 @@ def test_killed_worker_job_is_requeued_and_completes_once(
     try:
         jobs = wait_for(owner, [decode_id, beats_id], timeout_s=300)
     finally:
-        second.send_signal(signal.SIGTERM)
+        # Windows has no SIGTERM: the signal ends the worker at once, and islands outlive it.
+        if sys.platform == "win32":
+            cut_power(second)
+        else:
+            second.send_signal(signal.SIGTERM)
         second.wait(60)
-    assert second.returncode == 0
+    if sys.platform != "win32":
+        assert second.returncode == 0
     assert jobs[beats_id]["status"] == "done"
     assert jobs[beats_id]["attempts"] == 2
     assert jobs[beats_id]["error_code"] is None
@@ -189,7 +207,7 @@ def test_sigterm_finishes_the_running_job_then_exits(
         assert proc.wait(120) == 0
     finally:
         if proc.poll() is None:
-            os.killpg(proc.pid, signal.SIGKILL)
+            cut_power(proc)
     jobs = wait_for(owner, [decode_id, beats_id], timeout_s=5)
     assert jobs[beats_id]["status"] == "done"
     assert jobs[beats_id]["attempts"] == 1

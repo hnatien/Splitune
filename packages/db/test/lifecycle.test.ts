@@ -340,7 +340,7 @@ describe('superseded stems sweeper', () => {
 })
 
 describe('retention', () => {
-  it('prunes old events of ended analyses only, keeping stage.failed for the replay', async () => {
+  it('prunes old events of ended analyses only, keeping stage.failed', async () => {
     const user = await createUser(db)
     const { analysis: ended } = await songWithStems(user, {
       lastOpened: null,
@@ -382,9 +382,6 @@ describe('retention', () => {
       'progress',
     ])
     expect(left.filter((e) => e.analysisId === running.id)).toHaveLength(1)
-    // The SSE replay of the ended analysis still has its failure.
-    const replay = await repos.analyses.events(user, ended.id, 0, 100)
-    expect(replay?.rows.map((r) => r.event.type)).toEqual(['stage.failed', 'progress'])
     expect(await lifecycle.pruneJobEvents(maintenance, { before: daysAgo(30) })).toBe(0)
   })
 

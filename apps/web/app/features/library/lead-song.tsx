@@ -105,7 +105,13 @@ export function LeadSong({
             </p>
           )}
         </div>
-        <SongMenu song={song} status={state.status} area={area} className="-mt-1.5 -mr-2" />
+        <SongMenu
+          song={song}
+          status={state.status}
+          canAnalyse={state.canAnalyse}
+          area={area}
+          className="-mt-1.5 -mr-2"
+        />
       </div>
 
       {song.waveform && song.duration_s ? (

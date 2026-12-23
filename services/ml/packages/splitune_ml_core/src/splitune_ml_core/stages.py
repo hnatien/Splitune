@@ -41,6 +41,12 @@ class StageSpec:
     # Outputs are raw objects under the user's raw/ prefix (no artefact rows, no stage cache):
     # url_import's downloaded audio and video.
     raw_outputs: bool = False
+    # Raise it when the stage's code changes what it writes for the same models and params: it is
+    # part of the cache key, so results of the old code are not reused.
+    revision: int = 1
+    # GPU stages that need little of the card: they run in a slot of their own beside the heavy
+    # ones (Settings.light_slots).
+    light: bool = False
 
 
 STAGES: dict[str, StageSpec] = {
@@ -73,7 +79,11 @@ STAGES: dict[str, StageSpec] = {
         outputs={"beats": "beats"},
         primary="beats",
         needs_audio=True,
+        reuse_fallback=False,
+        light=True,
     ),
+    # Not planned since 2026-12-23 (`separate` asks the tagger itself, 06 §2); kept for jobs an
+    # older API planned.
     "tag": StageSpec(
         name="tag",
         module="stage_tagger.stage",
@@ -83,6 +93,7 @@ STAGES: dict[str, StageSpec] = {
         outputs={"tags": "tags"},
         primary="tags",
         needs_audio=True,
+        reuse_fallback=False,
         failure_fallback="tagger_unavailable",
     ),
     "separate": StageSpec(
@@ -93,7 +104,6 @@ STAGES: dict[str, StageSpec] = {
         timeout_s=1500,  # 600 s per model (06 §2) for up to two chain entries + model loads
         outputs={"separation": "separation"},
         primary="separation",
-        optional_downloads=("tags",),
         needs_audio=True,
         reuse_fallback=False,
         failure_fallback="stems_unavailable",
@@ -107,7 +117,6 @@ STAGES: dict[str, StageSpec] = {
         outputs={"stems": "stems", "presence": "presence"},
         primary="stems",
         downloads=("separation",),
-        optional_downloads=("tags",),
         needs_audio=True,
         failure_fallback="stems_unavailable",
     ),
@@ -120,10 +129,12 @@ STAGES: dict[str, StageSpec] = {
         outputs={"chords": "chords"},
         primary="chords",
         downloads=("beats",),
-        optional_downloads=("separation", "stems"),
+        optional_downloads=("separation",),
         needs_audio=True,
+        light=True,
         failure_fallback="chords_unavailable",
     ),
+    # Not planned until the app shows sections (step s41b).
     # allin1 on the decoded mixture (its own htdemucs split); boundaries snap to beats.json. CUDA
     # only: on a worker without it (the Mac) the stage fails at once and finalize's fallback runs.
     "sections": StageSpec(
@@ -152,15 +163,20 @@ TRANSCRIBER_ISLANDS: dict[str, tuple[Island, Slot]] = {
     "transkun_pop": ("torch", "gpu"),
     "adtof": ("torch", "gpu"),
     "sung": ("torch", "gpu"),
-    "basic_pitch_mono": ("onnx-cpu", "cpu"),
 }
+# The large sequence models; the CRNNs (guitar, drums) and the pitch curve (vocals) are small.
+HEAVY_TRANSCRIBERS = {"transkun", "transkun_pop", "yourmt3", "kong"}
 
 
-def notes_placement(instrument: str) -> tuple[Island, Slot]:
+def notes_config(instrument: str) -> dict[str, Any]:
     raw = os.environ.get("ML_NOTES_CONFIG")
     path = Path(raw).expanduser() if raw else NOTES_CONFIG
     config = cast(dict[str, Any], yaml.safe_load(path.read_text(encoding="utf-8")))
-    spec = cast(dict[str, Any], config["instruments"][instrument])
+    return cast(dict[str, Any], config["instruments"][instrument])
+
+
+def notes_placement(instrument: str) -> tuple[Island, Slot]:
+    spec = notes_config(instrument)
     placement = TRANSCRIBER_ISLANDS[str(spec["transcriber"])]
     # The stage runs in one island, so a mixture or solo transcriber must live in the same one.
     for source in ("mixture", "solo"):
@@ -183,6 +199,8 @@ def notes_spec(instrument: str, reads: tuple[str, ...]) -> StageSpec:
         optional_downloads=reads,
         needs_audio=True,
         failure_fallback="notes_unavailable",
+        light=slot == "gpu"
+        and str(notes_config(instrument)["transcriber"]) not in HEAVY_TRANSCRIBERS,
     )
 
 
@@ -202,5 +220,10 @@ for _instrument, _reads in notes_stages().items():
 DESCRIBE_TIMEOUT_S = 600.0  # first describe may download model weights
 
 
-def kinds_for(slot: Slot) -> list[str]:
-    return sorted(name for name, spec in STAGES.items() if spec.slot == slot)
+def kinds_for(slot: Slot, light: bool | None = None) -> list[str]:
+    """The kinds a slot claims; `light` keeps only the light (True) or the heavy (False) ones."""
+    return sorted(
+        name
+        for name, spec in STAGES.items()
+        if spec.slot == slot and (light is None or spec.light == light)
+    )

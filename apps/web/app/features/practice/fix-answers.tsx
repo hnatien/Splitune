@@ -17,7 +17,6 @@ import { ChordShape } from './chord-shape'
 import { type FixSession, OWN, type Subject } from './fix-session'
 import type { NoteAnswerId, Place } from './model/answers'
 import { parseChordInput } from './model/chord-input'
-import { oneIn } from './model/frequency'
 import { usePractice } from './practice-context'
 
 // The answers (12 §4, 26 §12.2 AnswerTile): what the spot could be, one tile each. Choosing one
@@ -115,12 +114,11 @@ function ChordAnswers({
   subject: Subject & { kind: 'chord' }
   shapes: boolean
 }) {
-  const { data, music } = usePractice()
+  const { data } = usePractice()
   const { answering } = session
   const guitar = data.instrument === 'guitar' && shapes
-  const capo = music?.tab?.capo ?? 0
   const shape = (label: string, name: string) =>
-    guitar && <ChordShape label={label} name={name} capo={capo} className="mt-1 h-20 self-center" />
+    guitar && <ChordShape label={label} name={name} className="mt-1 h-20 self-center" />
   const own = answering.draft.chord
   const changing = answering.chosen !== 'now' && !(answering.chosen === OWN && !own)
   return (
@@ -128,9 +126,7 @@ function ChordAnswers({
       <Tiles session={session} label={m['fix.answers_chord']()}>
         {subject.answers.map((answer, index) => {
           const caption =
-            answer.prob === undefined
-              ? m['fix.written_now']()
-              : m['fix.about_one_in']({ n: String(oneIn(answer.prob)) })
+            answer.prob === undefined ? m['fix.written_now']() : m['fix.another_guess']()
           return (
             <Tile
               key={answer.id}

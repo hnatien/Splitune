@@ -108,3 +108,16 @@ Specs 12 §1.1–§1.2 and §4, 27 §3.7–§3.8.
 - The notation's follower stops while a spot is being fixed; it used to scroll away from the bar just centred.
 - "Report wrong" is gone; old reports still load.
 - Not checked here: real phones and tablets, a music stand, pedal hardware, the sound.
+
+## 2026-12-23 — Analysis flow: faster, steadier, and failures that end
+From an audit of the whole chain (`06`, `29`, `packages/db/README.md`).
+- The graph lost `tag` (it runs inside the piano rescue) and `sections` (nothing shows them until s41b); `stem_post` runs beside the notes. Separation is song-level only; the part-level models moved to `eval/separation.eval.yaml`.
+- Light GPU stages have their own slot on CUDA. Notes stages use six threads: more made guitar slower.
+- Beats: beat_this alone jumped to half tempo and wrote odd bars; madmom's DBN keeps one tempo. Songs analysed before keep their old grid until analysed again.
+- Guitars were "retuned" by a few stray low notes. The three down-tuning passes are gone; the learner picks a tuning.
+- Not built, because it was measured first: let-ring marks (0–17 % of notes, scattered) and an automatic 6/8 flag (onsets don't separate 6/8 from a shuffle).
+- The chords' bass rule, untested until now, neither helps nor hurts on 24 band songs. Nothing labelled covers sus, dim and slash chords, which still print as plain ones.
+- Chord scores are not calibrated, so nothing says "wrong about 1 time in N" for chords.
+- The regression suite now covers beats, chords and every instrument. Two traps: a CUDA run beside other heavy work can exhaust system memory and die with a segfault, and `separate` needs `scope: song` in every eval script.
+- Drum thresholds were tuned on all 42 clips; the public Benchmarks page now says so.
+- One failed re-read of a loaded song replaced the practice screen, and its music, with the error card; a story that failed only in full runs gave it away. `songFailed` (`model/data.ts`) is now the only test for that card.

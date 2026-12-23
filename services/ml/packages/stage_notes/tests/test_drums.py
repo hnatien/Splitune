@@ -106,7 +106,7 @@ def test_drums_stage_spec_runs_in_the_torch_island_and_reads_beats() -> None:
     assert spec.module == "stage_notes.drums"
     assert (spec.island, spec.slot) == ("torch", "gpu")
     assert spec.outputs == {"notes": "notes.drums"}
-    assert spec.optional_downloads == ("separation", "stems", "beats")
+    assert spec.optional_downloads == ("separation", "beats")
 
 
 def write_stereo(path: Path, mono: np.ndarray[Any, Any]) -> Path:

@@ -4,7 +4,7 @@ import type { ChordSegment, Note } from '../types.ts'
 // Bass trackers lock onto the second harmonic (ml/transcription-guitar-and-bass-tabs.md §6).
 // Viterbi over each note's octave candidates {p−12, p, p+12} (07-music-algorithms.md §3).
 
-export interface OctaveWeights {
+interface OctaveWeights {
   chordRoot: number // w1 × semitones outside [root, root + 12] in the bass register / 12
   smooth: number // w2 × |candidate − previous note| / 12
   spectral: number // w3 × penalty from low_band_energy
@@ -14,25 +14,22 @@ export interface OctaveWeights {
 export interface OctaveOptions {
   lowestMidi?: number // instrument range; 4-string E1 = 28 (5-string B0 = 23)
   highestMidi?: number // G4 = 67
-  minChordConfidence?: number // chord prior applies from the medium band up
-  weights?: Partial<OctaveWeights>
-  // Per note id: share of stem energy around the f0 of the octave below (p−12), in [0, 1],
-  // computed server-side. High energy there means p is probably a harmonic of p−12.
-  lowBandEnergy?: Readonly<Record<string, number>>
 }
 
-export const DEFAULT_OCTAVE_WEIGHTS: OctaveWeights = {
+const WEIGHTS: OctaveWeights = {
   chordRoot: 1,
   smooth: 0.5,
   spectral: 1,
   change: 0.75,
 }
 
+// The chord prior applies from the medium band up.
+const MIN_CHORD_CONFIDENCE = 0.4
 // Chord roots are referenced in E1 (28) … D#2 (39); notes up to an octave above that are free.
 const ROOT_REGISTER_LOW = 28
 
-function rootReference(segment: ChordSegment | undefined, minConfidence: number): number | null {
-  if (segment === undefined || segment.confidence < minConfidence) return null
+function rootReference(segment: ChordSegment | undefined): number | null {
+  if (segment === undefined || segment.confidence < MIN_CHORD_CONFIDENCE) return null
   const parsed = parseChord(segment.label)
   if (parsed === null || parsed.kind !== 'chord') return null
   const pc = parsed.bassPc ?? parsed.root
@@ -43,6 +40,8 @@ function segmentAt(segments: readonly ChordSegment[], t: number): ChordSegment |
   return segments.find((s) => s.t0 <= t && t < s.t1)
 }
 
+// `low_band_energy` on a note (the notes stage's share of stem energy around the f0 an octave below,
+// 0–1) says how likely the pitch is a harmonic of that lower octave.
 // Returns notes in the input order; unchanged notes keep their object identity.
 export function correctBassOctaves(
   notes: readonly Note[],
@@ -51,8 +50,7 @@ export function correctBassOctaves(
 ): Note[] {
   const lowest = options.lowestMidi ?? 28
   const highest = options.highestMidi ?? 67
-  const minConfidence = options.minChordConfidence ?? 0.4
-  const w = { ...DEFAULT_OCTAVE_WEIGHTS, ...options.weights }
+  const w = WEIGHTS
   const order = notes
     .map((_, i) => i)
     .sort((a, b) => (notes[a] as Note).onset_s - (notes[b] as Note).onset_s || a - b)
@@ -60,8 +58,8 @@ export function correctBassOctaves(
   const states = order.map((i) => {
     const note = notes[i] as Note
     const p = note.pitch_midi
-    const ref = rootReference(segmentAt(segments, note.onset_s), minConfidence)
-    const energy = options.lowBandEnergy?.[note.id]
+    const ref = rootReference(segmentAt(segments, note.onset_s))
+    const energy = note.low_band_energy
     return [p - 12, p, p + 12]
       .filter((c) => c === p || (c >= lowest && c <= highest && c >= 21 && c <= 108))
       .map((c) => {

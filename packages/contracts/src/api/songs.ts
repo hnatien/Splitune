@@ -28,10 +28,14 @@ export const StemMix = z.object({
 
 const Mix = z.record(z.string(), StemMix) // key = stem_id
 
-// What is remembered for one part of a song (29 §5): its view and its mix.
+// What is remembered for one part of a song (29 §5): its view and its mix, and for guitar and bass
+// the open strings (string 1 first) and the fingering the learner picked (07 §6.1). No tuning means
+// the learner made no choice, so the tab follows the analysis.
 export const PartState = z.object({
   view: RecommendedView.optional(),
   mix: Mix.optional(),
+  tuning_midi: z.array(z.number().int().min(0).max(127)).min(4).max(7).optional(),
+  fingering: z.enum(['easiest', 'as_played']).optional(),
 })
 
 // Resume state (13-import-onboarding-and-youtube-embed.md §5); the client debounces PATCHes. The
@@ -56,6 +60,8 @@ export const Song = z.object({
   source_url: z.url().nullable(),
   duration_s: z.number().nonnegative().nullable(),
   status: SongStatus,
+  // Its first upload is under way (started within the last hour), on this device or another one.
+  uploading: z.boolean().optional(),
   player_state: PlayerState,
   last_opened_at: z.iso.datetime().nullable(),
   created_at: z.iso.datetime(),
@@ -154,10 +160,16 @@ export const ImportUrlInput = z.object({
   instrument: Instrument.optional(), // as in CreateSongInput
   type: AnalysisType,
   download_video: z.boolean().optional(),
+  // "Add anyway" after the duplicate notice, as for a file (CreateUploadInput).
+  allow_duplicate: z.boolean().optional(),
 })
 
-// Download progress and errors (url_unsupported, url_download_failed) arrive on the analysis SSE stream.
-export const ImportUrlOutput = AnalysisAccepted.extend({ song_id: z.uuid() })
+// Download progress and errors (url_unsupported, url_download_failed, url_bot_check) are on the
+// analysis' url_import stage. A link one of the learner's songs came from starts nothing.
+export const ImportUrlOutput = z.union([
+  AnalysisAccepted.extend({ song_id: z.uuid() }),
+  z.object({ duplicate_of_song_id: z.uuid() }),
+])
 
 export const PutYoutubeInput = z.object({ id: z.uuid(), video_id: YoutubeVideoId })
 

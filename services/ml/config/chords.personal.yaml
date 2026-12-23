@@ -6,10 +6,9 @@ version: 1
 # P6 (eval/results/p6): BTC sevenths on the no-drums stem. majmin WCSR 0.770 vs madmom's 0.787
 # (paired difference 0.018, SE 0.016, n 60), but it also decodes sevenths; music-core's key over
 # its chords scores 0.880 vs 0.715 for madmom's key CNN.
-recognizer: btc  # consonance_ace | btc | madmom_cnn
-vocabulary: sevenths  # sevenths | majmin (madmom_cnn: majmin only); music-core simplifies for display
-key: music_core  # madmom_cnn | music_core
+recognizer: btc
+vocabulary: sevenths  # sevenths | majmin; music-core simplifies for display
 
-inputs: [no_drums]  # P6: better alone than fused with the mixture, for every recognizer
-bass_root_weight: 0.5  # 0 disables the bass-root prior; not evaluated (P6 material has no bass)
+inputs: [no_drums]  # P6: better alone than fused with the mixture
+bass_root_weight: 0.5  # 0 disables the bass-root prior; no gain or loss on 24 band songs (P6)
 change_penalty: 3.0  # log-penalty per chord change in the beat Viterbi

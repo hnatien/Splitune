@@ -1,23 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  currentStage,
-  etaMinutes,
-  oneInBand,
-  overallProgress,
-  remaining,
-  waitingRows,
-} from './getting-ready'
-
-const timings = [
-  { stage: 'decode', median_s: 10 },
-  { stage: 'beats', median_s: 20 },
-  { stage: 'tag', median_s: 10 },
-  { stage: 'separate', median_s: 120 },
-  { stage: 'stem_post', median_s: 15 },
-  { stage: 'chords', median_s: 30 },
-  { stage: 'notes.guitar', median_s: 60 },
-  { stage: 'finalize', median_s: 10 },
-]
+import { oneInBand, waitingRows } from './getting-ready'
 
 const analysis = (statuses: Record<string, string>) => ({
   status: 'running',
@@ -26,83 +8,33 @@ const analysis = (statuses: Record<string, string>) => ({
   ),
 })
 
-// Four stages done, separation running, three waiting.
+// Two stages done, separation running, four waiting.
 const midway = analysis({
   finalize: 'pending',
   'notes.guitar': 'pending',
   chords: 'pending',
   stem_post: 'pending',
   separate: 'running',
-  tag: 'done',
   beats: 'done',
   decode: 'done',
 })
 
 describe('The waiting screen (27 §3.7.3)', () => {
-  it('counts every unfinished stage at its typical time, so the ETA moves only when one finishes', () => {
-    expect(remaining(midway, timings)).toBe(120 + 15 + 30 + 60 + 10)
-    // Up to a stage: what unlocks the mixer.
-    expect(remaining(midway, timings, 'stem_post')).toBe(135)
-    // Finished stages need nothing more.
-    expect(remaining(midway, timings, 'beats')).toBe(0)
-  })
-
-  it('hides the ETA while a remaining stage has no timing yet', () => {
-    expect(
-      remaining(
-        midway,
-        timings.filter((t) => t.stage !== 'chords'),
-      ),
-    ).toBeUndefined()
-    // Stages before it can still be estimated.
-    expect(
-      remaining(
-        midway,
-        timings.filter((t) => t.stage !== 'chords'),
-        'stem_post',
-      ),
-    ).toBe(135)
-  })
-
-  it('says one number for short waits and a padded range for longer ones', () => {
-    expect(etaMinutes(undefined)).toBeUndefined()
-    expect(etaMinutes(0)).toBeUndefined()
-    expect(etaMinutes(40)).toBe('1')
-    expect(etaMinutes(130)).toBe('3')
-    expect(etaMinutes(235)).toBe('3–5')
-  })
-
-  it('weights progress by typical times and never shows 100 before the end', () => {
-    // 40 s of 275 s done.
-    expect(overallProgress(midway, timings)).toBe(14)
-    const almost = analysis({
-      ...Object.fromEntries(timings.map((t) => [t.stage, 'done'])),
-      finalize: 'running',
-    })
-    expect(overallProgress(almost, timings)).toBe(96)
-    const done = analysis(Object.fromEntries(timings.map((t) => [t.stage, 'done'])))
-    expect(overallProgress(done, timings)).toBe(100)
-    // A huge last stage still can't read 100 % until it finishes.
-    expect(
-      overallProgress(almost, [...timings, { stage: 'finalize', median_s: 0.001 }]),
-    ).toBeLessThan(100)
-  })
-
-  it('names the stage being worked on', () => {
-    expect(currentStage(midway)).toBe('separate')
-  })
-
   it('lists the steps in order, a part-level run stage by stage', () => {
     expect(waitingRows(midway).map((row) => [row.id, row.status])).toEqual([
       ['decode', 'done'],
       ['beats', 'done'],
-      ['tag', 'done'],
       ['separate', 'running'],
       ['stem_post', 'queued'],
       ['chords', 'queued'],
       ['notes', 'queued'],
       ['finalize', 'queued'],
     ])
+  })
+
+  it('leaves out the stages the pipeline no longer plans', () => {
+    const older = analysis({ decode: 'done', tag: 'done', sections: 'failed', finalize: 'done' })
+    expect(waitingRows(older).map((row) => row.id)).toEqual(['decode', 'finalize'])
   })
 
   it("shows every part's transcription as one row, running until the last has finished", () => {

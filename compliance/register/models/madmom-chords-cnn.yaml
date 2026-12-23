@@ -17,7 +17,7 @@ training_data:
   - { name: "Isophonics, RWC, Billboard, Robbie Williams", licence: "research / commercial audio", commercial_ok: false }
 tier: red
 tier_reason: "non-commercial model licence"
-used_in: [chords]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Installed with madmom from git (models submodule); files verified inside the installed madmom/models directory.

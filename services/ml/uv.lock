@@ -21,7 +21,6 @@ members = [
     "stage-beats",
     "stage-chords",
     "stage-decode",
-    "stage-lyrics",
     "stage-notes",
     "stage-sections",
     "stage-separation",
@@ -2178,7 +2177,6 @@ dependencies = [
     { name = "stage-beats" },
     { name = "stage-chords", extra = ["models"] },
     { name = "stage-decode" },
-    { name = "stage-lyrics" },
     { name = "stage-notes", extra = ["transkun", "yourmt3"] },
     { name = "stage-sections" },
     { name = "stage-separation", extra = ["models"] },
@@ -2217,7 +2215,6 @@ requires-dist = [
     { name = "stage-beats", editable = "packages/stage_beats" },
     { name = "stage-chords", extras = ["models"], editable = "packages/stage_chords" },
     { name = "stage-decode", editable = "packages/stage_decode" },
-    { name = "stage-lyrics", editable = "packages/stage_lyrics" },
     { name = "stage-notes", extras = ["yourmt3", "transkun"], editable = "packages/stage_notes" },
     { name = "stage-sections", editable = "packages/stage_sections" },
     { name = "stage-separation", extras = ["models"], editable = "packages/stage_separation" },
@@ -2273,6 +2270,7 @@ version = "0.0.0"
 source = { editable = "packages/stage_beats" }
 dependencies = [
     { name = "beat-this" },
+    { name = "madmom" },
     { name = "numpy" },
     { name = "soundfile" },
     { name = "splitune-ml-core" },
@@ -2287,6 +2285,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "beat-this", specifier = "==1.1.0" },
+    { name = "madmom", git = "https://github.com/CPJKU/madmom?rev=27f032e8947204902c675e5e341a3faf5dc86dae" },
     { name = "numpy", specifier = "==2.5.4" },
     { name = "soundfile", specifier = "==0.14.0" },
     { name = "splitune-ml-core", editable = "packages/splitune_ml_core" },
@@ -2310,7 +2309,6 @@ dependencies = [
 [package.optional-dependencies]
 models = [
     { name = "librosa" },
-    { name = "madmom" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin' or (extra != 'extra-11-splitune-ml-cpu' and extra != 'extra-11-splitune-ml-cuda') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-11-splitune-ml-cpu') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
     { name = "torch", version = "2.14.1+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "(sys_platform != 'darwin' and extra == 'extra-11-splitune-ml-cuda') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
@@ -2322,7 +2320,6 @@ models = [
 [package.metadata]
 requires-dist = [
     { name = "librosa", marker = "extra == 'models'", specifier = "==0.11.0" },
-    { name = "madmom", marker = "extra == 'models'", git = "https://github.com/CPJKU/madmom?rev=27f032e8947204902c675e5e341a3faf5dc86dae" },
     { name = "numpy", specifier = "==2.5.4" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "scipy", specifier = "==1.18.1" },
@@ -2350,11 +2347,6 @@ requires-dist = [
     { name = "pyloudnorm", specifier = "==0.2.0" },
     { name = "splitune-ml-core", editable = "packages/splitune_ml_core" },
 ]
-
-[[package]]
-name = "stage-lyrics"
-version = "0.0.0"
-source = { editable = "packages/stage_lyrics" }
 
 [[package]]
 name = "stage-notes"
@@ -2457,6 +2449,7 @@ models = [
     { name = "audio-separator", extra = ["cpu"] },
     { name = "audioread" },
     { name = "librosa" },
+    { name = "onnxruntime" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin' or (extra != 'extra-11-splitune-ml-cpu' and extra != 'extra-11-splitune-ml-cuda') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-11-splitune-ml-cpu') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
     { name = "torch", version = "2.14.1+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "(sys_platform != 'darwin' and extra == 'extra-11-splitune-ml-cuda') or (extra == 'extra-11-splitune-ml-cpu' and extra == 'extra-11-splitune-ml-cuda')" },
@@ -2468,6 +2461,7 @@ requires-dist = [
     { name = "audioread", marker = "extra == 'models'", specifier = "==3.1.0" },
     { name = "librosa", marker = "extra == 'models'", specifier = "==0.11.0" },
     { name = "numpy", specifier = "==2.5.4" },
+    { name = "onnxruntime", marker = "extra == 'models'", specifier = "==1.31.0" },
     { name = "pyloudnorm", specifier = "==0.2.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "scipy", specifier = "==1.18.1" },

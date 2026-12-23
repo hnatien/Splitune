@@ -4,7 +4,7 @@ sets    [--check]                              list (and validate) the test-set 
 codec   IN OUT --codec {aac,opus} [--bitrate]  YouTube-style round-trip, loudness normalised
 predict --task beats --set ID --out DIR        run the shipped stages on a set
 score   --task T --set ID [--pred DIR]         score estimates; prints and writes a report
-regress [--update-baseline] [--smoke]          separation regression suite (eval/regression.yaml)
+regress [--update-baseline] [--smoke] [--only PART ...]    regression suite (eval/regression.yaml)
 """
 
 from __future__ import annotations
@@ -101,7 +101,8 @@ def cmd_score(args: argparse.Namespace) -> int:
 def cmd_regress(args: argparse.Namespace) -> int:
     from . import regress  # torch + audio-separator: only here
 
-    return regress.run(args.update_baseline, args.smoke, Path(args.report) if args.report else None)
+    report_path = Path(args.report) if args.report else None
+    return regress.run(args.update_baseline, args.smoke, report_path, args.only)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -145,9 +146,10 @@ def parser() -> argparse.ArgumentParser:
     sc.add_argument("--note", action="append", help="extra line for the report header")
     sc.set_defaults(fn=cmd_score)
 
-    rg = sub.add_parser("regress", help="separation regression suite; exit 1 on a breach")
+    rg = sub.add_parser("regress", help="regression suite; exit 1 on a breach")
     rg.add_argument("--update-baseline", action="store_true", help="store this run as baseline")
     rg.add_argument("--smoke", action="store_true", help="one short clip, htdemucs_6s, CPU")
+    rg.add_argument("--only", nargs="+", metavar="PART", help="e.g. beats chords notes/guitar")
     rg.add_argument("--report", help="Markdown path (default eval/results/regression/<date>.md)")
     rg.set_defaults(fn=cmd_regress)
     return p

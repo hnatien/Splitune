@@ -166,6 +166,9 @@ class Adtof:
                 self._model = model.eval().to(torch_device())
             return self._model
 
+    def warm(self) -> None:
+        self._load()
+
     def activations(self, mono: NDArray[np.float32]) -> NDArray[np.float32]:
         """[frames, 5] class activations at 100 fps."""
         import torch

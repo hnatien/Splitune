@@ -46,6 +46,6 @@ notes: >-
   renumbered 0-4, saved through a buffer so every cut has the same bytes (the step 29 runs used an
   earlier cut, e6db84e8..., whose archive was named after its file: the same tensors, other bytes).
   Each head equals the noblebarkrr mirror's single-head file tensor for tensor
-  (eval/weights_check.py). mlp_expansion_factor 2; MSST chunk 882,000 with num_overlap 2.
+  (weights_check.py, in git until 2026-12-23). mlp_expansion_factor 2; MSST chunk 882,000 with num_overlap 2.
 reviewer: owner
 reviewed: 2026-11-08

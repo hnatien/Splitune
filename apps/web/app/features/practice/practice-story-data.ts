@@ -1,4 +1,4 @@
-import type { Analysis, CorrectionOp, LoopClip, SongDetail } from '@splitune/contracts'
+import type { Analysis, CorrectionOp, LoopClip, PlayerState, SongDetail } from '@splitune/contracts'
 import beats from '@splitune/contracts/fixtures/beats.json'
 import chords from '@splitune/contracts/fixtures/chords.json'
 import notes from '@splitune/contracts/fixtures/notes.guitar.json'
@@ -21,27 +21,17 @@ export type Kind =
   | 'stems'
   | 'chords'
   | 'notes.guitar'
-  | 'tab.guitar'
   | 'summary'
   | 'notes.piano'
   | 'notes.bass'
-  | 'tab.bass'
   | 'notes.vocals'
   | 'notes.drums'
   | 'presence'
 /** Every artefact of the guitar song. */
-export const ALL: Kind[] = ['beats', 'stems', 'chords', 'notes.guitar', 'tab.guitar', 'summary']
+export const ALL: Kind[] = ['beats', 'stems', 'chords', 'notes.guitar', 'summary']
 /** Every artefact of the song as a bass part. */
-export const ALL_BASS: Kind[] = ['beats', 'stems', 'chords', 'notes.bass', 'tab.bass', 'summary']
-const IDS: Kind[] = [
-  ...ALL,
-  'notes.piano',
-  'notes.bass',
-  'tab.bass',
-  'notes.vocals',
-  'notes.drums',
-  'presence',
-]
+export const ALL_BASS: Kind[] = ['beats', 'stems', 'chords', 'notes.bass', 'summary']
+const IDS: Kind[] = [...ALL, 'notes.piano', 'notes.bass', 'notes.vocals', 'notes.drums', 'presence']
 export const artefactId = (kind: Kind) =>
   `00000000-0000-4000-9000-${String(IDS.indexOf(kind) + 1).padStart(12, '0')}`
 
@@ -49,6 +39,8 @@ export type Patch = {
   summary?: unknown
   chords?: unknown
   running?: boolean
+  /** A running analysis whose stages last moved this many minutes ago (13 §4). */
+  quietMinutes?: number
   /** The sweeper removed the stems' audio (15 §3). */
   stemsPurged?: boolean
   /** A stage that failed and fell back (27 §3.7.3 "Failed stage"). */
@@ -67,6 +59,8 @@ export type Patch = {
   leftHanded?: boolean
   /** The view saved on the last visit (resume, 13 §5). */
   savedView?: 'tab' | 'chords_only'
+  /** What each part was left on (29 §5): its view, tuning and fingering. */
+  savedParts?: z.infer<typeof PlayerState>['parts']
   /** A newer analysis is running while this finished one is practised (29 §6). */
   finding?: boolean
   /** Documents by kind over the fixtures' (a song with several parts' notes). */
@@ -392,6 +386,22 @@ export function touchingDigits(score: Element): string[] {
   return touching
 }
 
+/** The fixture's riff with its lowest notes on a low D: the analysis suggests drop D, on evidence
+ * too weak to apply by itself (07 §6.1). */
+export const DROP_D_NOTES = {
+  ...notes,
+  tuning: {
+    a4_cents: 0,
+    a4_strength: 0.9,
+    suggested: { name: 'drop_d', tuning_midi: [64, 59, 55, 50, 45, 38], confidence: 0.4 },
+  },
+  notes: notes.notes.map((note, i) =>
+    i % 8 === 0
+      ? { ...note, pitch_midi: 38, offset_s: Math.max(note.offset_s, note.onset_s + 0.2) }
+      : note,
+  ),
+}
+
 export const BASS_LINE = partNotes(
   'bass',
   [33, 33, 29, 29, 36, 36, 31, 31].flatMap((root, bar): Part[] => [
@@ -653,9 +663,7 @@ export const BAND_KINDS: Kind[] = [
   'stems',
   'chords',
   'notes.guitar',
-  'tab.guitar',
   'notes.bass',
-  'tab.bass',
   'notes.vocals',
   'summary',
 ]
@@ -791,11 +799,39 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
         }
       : base
     const failed = patch.failedStage
-      ? { ...done, stages: { ...done.stages, [patch.failedStage]: { status: 'failed' as const } } }
+      ? {
+          ...done,
+          stages: {
+            ...done.stages,
+            [patch.failedStage]: {
+              status: 'failed' as const,
+              fallback_reason:
+                patch.failedStage === 'separate'
+                  ? 'stems_unavailable'
+                  : `${patch.failedStage}_none`,
+            },
+          },
+        }
       : done
     const whole = patch.songLevel
       ? { ...failed, requested_instrument: null, stages: { ...failed.stages, ...patch.songLevel } }
       : failed
+    const since = new Date(Date.now() - (patch.quietMinutes ?? 0) * 60_000).toISOString()
+    const quiet = patch.quietMinutes
+      ? {
+          created_at: since,
+          stages: Object.fromEntries(
+            Object.entries(whole.stages).map(([stage, state]) => [
+              stage,
+              {
+                ...state,
+                ...('started_at' in state ? { started_at: since } : {}),
+                ...('finished_at' in state ? { finished_at: since } : {}),
+              },
+            ]),
+          ),
+        }
+      : {}
     const run = patch.video
       ? { ...whole, stages: { ...whole.stages, url_import: { status: 'done' as const } } }
       : whole
@@ -808,7 +844,7 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       created_at: '2026-10-22T10:00:00Z',
       purged_at: kind === 'stems' && patch.stemsPurged ? '2026-10-01T03:30:00Z' : null,
     }))
-    const withArtefacts: z.infer<typeof Analysis> = { ...run, artefacts: entries }
+    const withArtefacts: z.infer<typeof Analysis> = { ...run, ...quiet, artefacts: entries }
     const song: z.infer<typeof SongDetail> = {
       ...detail(1, withArtefacts),
       ...(patch.video ? { source_kind: 'url' as const } : {}),
@@ -816,6 +852,7 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       // A song that has been practised before, unless the story is about its first opening.
       player_state: patch.fresh ? {} : { position_s: 0 },
       ...(patch.savedView ? { player_state: { view: patch.savedView } } : {}),
+      ...(patch.savedParts ? { player_state: { parts: patch.savedParts } } : {}),
       ...(patch.clips?.[0] ? { player_state: { selected_loop_id: patch.clips[0].id } } : {}),
       duration_s: 20.5,
       artefacts: entries,

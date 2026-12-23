@@ -199,6 +199,9 @@ class Kong:
                 self._model = model.eval().to(torch_device())
             return self._model
 
+    def warm(self) -> None:
+        self._load()
+
     def posteriors(self, mono: NDArray[np.float32], batch: int) -> NDArray[np.float32]:
         """[frames, 4, keys] at 100 fps over the whole input."""
         import torch

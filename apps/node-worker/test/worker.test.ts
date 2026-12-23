@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { Beats, Chords, Sections, Summary, Tab } from '@splitune/contracts'
+import { hostname } from 'node:os'
+import { Beats, Chords, Sections, Summary } from '@splitune/contracts'
 import { createDb, createRepositories, type Database, queue } from '@splitune/db'
 import {
   artefactKey,
@@ -13,8 +14,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import type { WorkerConfig } from '../src/config.ts'
 import { createLogger } from '../src/log.ts'
 import { loadViews } from '../src/views.ts'
-import { NodeWorker } from '../src/worker.ts'
-import { beats, chords, drumNotes, guitarNotes, parseAlphaTex, stems } from './fixtures.ts'
+import { NodeWorker, WORKER_VERSION } from '../src/worker.ts'
+import { beats, chords, drumNotes, guitarNotes, stems } from './fixtures.ts'
 
 // The worker connects as node_worker (grants of migration 0002) to a throwaway database; the
 // owner connection seeds users and reads results back.
@@ -132,8 +133,6 @@ function request(
     stage: 'finalize',
     inputs,
     outputs: outputs ?? {
-      'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
-      'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
       summary: artefactKey(userId, analysisId, 1, 'summary.json'),
     },
     params,
@@ -219,7 +218,7 @@ function sectionSong() {
 }
 
 describe('node worker finalize', () => {
-  it('claims a finalize job on NOTIFY and writes tab, alphaTex, summary and bookkeeping', async () => {
+  it('claims a finalize job on NOTIFY and writes the summary and bookkeeping', async () => {
     const analysisId = await seedAnalysis()
     const inputs = {
       beats: await upload(analysisId, 'beats.json', beats()),
@@ -233,9 +232,6 @@ describe('node worker finalize', () => {
     // Done within waitForJob's 10 s, long before the worker's next poll: NOTIFY woke it.
     expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
 
-    const tab = Tab.parse(JSON.parse(await text(payload.outputs['tab.guitar'] as string)))
-    expect(tab.analysis_id).toBe(analysisId)
-    expect(parseAlphaTex(await text(payload.outputs['render.guitar'] as string)).errors).toEqual([])
     const summary = Summary.parse(JSON.parse(await text(summaryKey(payload))))
     expect(summary.per_instrument[0]?.recommended_view).toBe('tab')
 
@@ -243,16 +239,8 @@ describe('node worker finalize', () => {
       'select kind, object_key from artefacts where analysis_id = $1 order by kind',
       [analysisId],
     )
-    // The inputs' rows (recorded by the test) plus finalize's three outputs.
-    expect(arts.map((r) => r.kind)).toEqual([
-      'beats',
-      'chords',
-      'notes.guitar',
-      'render.guitar',
-      'stems',
-      'summary',
-      'tab.guitar',
-    ])
+    // The inputs' rows (recorded by the test) plus finalize's one output.
+    expect(arts.map((r) => r.kind)).toEqual(['beats', 'chords', 'notes.guitar', 'stems', 'summary'])
     const { rows: analysis } = await owner.query(
       `select status, progress, finished_at, recommended_view, part_views from analyses
        where id = $1`,
@@ -263,6 +251,17 @@ describe('node worker finalize', () => {
       progress: 1,
       recommended_view: 'tab',
       part_views: { guitar: 'tab' },
+    })
+    const { rows: runs } = await owner.query(
+      "select metrics from stage_runs where analysis_id = $1 and stage = 'finalize'",
+      [analysisId],
+    )
+    expect(runs[0]?.metrics).toEqual({
+      wall_s: expect.any(Number),
+      audio_s: beats().duration_s,
+      cache_hit: false,
+      host: hostname(),
+      version: WORKER_VERSION,
     })
     const { rows: song } = await owner.query(
       'select s.status from songs s join analyses a on a.song_id = s.id where a.id = $1',
@@ -354,7 +353,8 @@ describe('node worker finalize', () => {
       "select kind from artefacts where analysis_id = $1 and kind like any(array['tab.%', 'render.%']) order by kind",
       [analysisId],
     )
-    expect(arts.map((r) => r.kind)).toEqual(['render.guitar', 'tab.guitar']) // no bass, no bass tab
+    // Queued before finalize stopped building tabs: accepted, and nothing is written there.
+    expect(arts).toEqual([])
     // Telemetry has no instrument for an analysis of every part.
     expect(await waitForAnalysisDone(seen)).toMatchObject({
       status: 'done',
@@ -383,6 +383,41 @@ describe('node worker finalize', () => {
     expect(rows[0]).toEqual({ status: 'partial', recommended_view: 'chords_only' })
   })
 
+  it('finishes with the parts it can read when an artefact of another part is broken', async () => {
+    const analysisId = await seedAnalysis(null)
+    const broken = await record(analysisId, 'notes.bass.json')
+    await storage.putBytes(broken, '{"artefact":"notes.bass"', 'application/json')
+    const payload = request(
+      analysisId,
+      {
+        beats: await upload(analysisId, 'beats.json', beats()),
+        chords: await upload(analysisId, 'chords.json', { ...chords(), schema_version: '2.0.0' }),
+        stems: await upload(analysisId, 'stems.json', stems()),
+        'notes.guitar': await upload(analysisId, 'notes.guitar.json', guitarNotes()),
+        'notes.bass': broken,
+        'notes.drums': await upload(analysisId, 'notes.drums.json', drumNotes()),
+      },
+      undefined,
+      { instruments: ['guitar', 'bass', 'drums'], profile: 'full', scope: 'song' },
+    )
+    const job = await queue.enqueue(ownerDb, 'finalize', 'node', payload, { analysisId })
+    expect(await waitForJob(job.id)).toEqual({ status: 'done', error_code: null })
+    const summary = Summary.parse(JSON.parse(await text(summaryKey(payload))))
+    expect(summary.per_instrument.map((p) => [p.instrument, p.reasons])).toEqual([
+      ['guitar', []],
+      ['bass', ['notes_unavailable']],
+      ['drums', []],
+    ])
+    expect(summary.chords_confidence_mean).toBe(0)
+    const { rows } = await owner.query('select status, part_views from analyses where id = $1', [
+      analysisId,
+    ])
+    expect(rows[0]).toMatchObject({
+      status: 'partial',
+      part_views: { guitar: 'tab', bass: 'chords_only' },
+    })
+  })
+
   it('finishes a Lite analysis with beats and chords as done', async () => {
     const analysisId = await seedAnalysis()
     const payload = request(
@@ -404,8 +439,6 @@ describe('node worker finalize', () => {
     const song = sectionSong()
     const lite = { instruments: ['guitar'], profile: 'lite' }
     const outputs = (analysisId: string) => ({
-      'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
-      'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
       summary: artefactKey(userId, analysisId, 1, 'summary.json'),
       sections: artefactKey(userId, analysisId, 1, 'sections.json'),
     })
@@ -475,8 +508,6 @@ describe('node worker finalize', () => {
         sections: sectionsKey,
       },
       {
-        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
-        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
         summary: artefactKey(userId, analysisId, 1, 'summary.json'),
         sections: sectionsKey,
       },
@@ -509,8 +540,6 @@ describe('node worker finalize', () => {
         sections: sectionsKey,
       },
       {
-        'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
-        'render.guitar': renderKey(userId, analysisId, 1, 'guitar'),
         summary: artefactKey(userId, analysisId, 1, 'summary.json'),
         sections: sectionsKey,
       },
@@ -586,9 +615,8 @@ describe('node worker finalize', () => {
         other,
         { beats: await upload(other, 'beats.json', beats()) },
         {
-          'tab.guitar': artefactKey(userId, analysisId, 1, 'tab.guitar.json'),
-          'render.guitar': renderKey(userId, other, 1, 'guitar'),
           summary: artefactKey(userId, other, 1, 'summary.json'),
+          sections: artefactKey(userId, analysisId, 1, 'sections.json'),
         },
       ),
       { analysisId: other },

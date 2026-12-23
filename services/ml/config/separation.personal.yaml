@@ -1,9 +1,8 @@
 # Separation model map, personal mode (06-ml-pipeline-service.md §0, 25-personal-mode.md §3).
-# Each learner instrument has an ordered fallback chain: `separate` runs the first model whose
-# weights verify against compliance/register and that finishes; total failure = stems_unavailable.
-# The chains, mix-minus modes and quality defaults are set from Prototype 1
-# (services/ml/eval/results/p1/). Changing anything here changes the stage cache keys.
-version: 1
+# `separate` runs the first model of `chain` whose weights verify against compliance/register and that
+# finishes; total failure = stems_unavailable. Chosen in Prototype 1 (services/ml/eval/results/p1/).
+# Changing anything here changes the stage cache keys.
+version: 2
 
 models:
   # `outputs` maps the model's stem names to instruments; null = a complement ("everything else").
@@ -35,37 +34,6 @@ models:
     arch: demucs
     inference: {shifts: 1}
     outputs: {bass: bass, drums: drums, guitar: guitar, piano: piano, vocals: vocals, other: other}
-  htdemucs_ft:
-    record: htdemucs-ft
-    filename: htdemucs_ft.yaml
-    provider: htdemucs_ft
-    arch: demucs
-    inference: {shifts: 1}
-    outputs: {bass: bass, drums: drums, vocals: vocals, other: other}
-  bs_roformer_viperx_1297:
-    record: bs-roformer-viperx-1297
-    filename: model_bs_roformer_ep_317_sdr_12.9755.ckpt
-    provider: "bs_roformer:viperx-1297"
-    arch: mdxc
-    inference: {overlap: 8, autocast: true}
-    outputs: {vocals: vocals, instrumental: null}
-  # Guitar-only 2-stem model (step 22 Phase 1 candidate, eval/results/p2g); outside
-  # audio-separator's catalogue, loaded from `config`.
-  mel_roformer_guitar_becruily:
-    record: mel-roformer-guitar-becruily
-    filename: mel_band_roformer_guitar_becruily.ckpt
-    config: mel_band_roformer_guitar_becruily.yaml
-    provider: "mel_roformer:guitar-becruily"
-    arch: mdxc
-    inference: {overlap: 8, autocast: true}
-    outputs: {guitar: guitar, other: null}
-  mel_roformer_kim_vocals:
-    record: mel-roformer-kim-vocals
-    filename: vocals_mel_band_roformer.ckpt
-    provider: "mel_roformer:kim-vocals"
-    arch: mdxc
-    inference: {overlap: 11, autocast: true}  # chunk 11.0 s
-    outputs: {vocals: vocals, other: null}
   # MVSep's Mega-53 BS-RoFormer cut to its organ, keys, synth, piano and digital-piano heads
   # (`scripts/fetch_models.py mega53-keys`): piano's fallback when SW hears no piano (below). Its
   # keys + synth outputs make the stem; chunk 20 s, 10 s steps (MSST's 882,000 samples rounded to
@@ -79,66 +47,23 @@ models:
     inference: {chunk: 882176, overlap: 10.002}
     outputs: {organ: null, keys: piano, synth: piano, piano: null, digital-piano: null}
 
-# mix_minus: subtract = mixture − aligned stem; complement = sum of the model's other outputs.
-# quality: the default quality_hint of the isolated stem (doc 08 P1 fail rule marks weak ones rough).
-instruments:
-  guitar: {chain: [bs_roformer_sw, htdemucs_6s], mix_minus: subtract, quality: good}
+# The run of every song (29 §3.2, step s49): the first model whose weights verify and that finishes
+# wins; each output mapped to an instrument is kept as a part. Vocals are the chain's own (step 28:
+# SW within 0.2-0.4 dB uSDR of a vocals-only head).
+chain: [bs_roformer_sw, htdemucs_6s]
+
+# What a run does besides its chain while the song is on the instrument. Songs on another part skip
+# them: the solo check loads a second model for every song (7 s on a 4-minute one), and
+# the keys model took 80 s to make a piano part of a song without keys (step s49).
+rules:
   piano:
-    chain: [bs_roformer_sw, htdemucs_6s]
-    mix_minus: subtract
-    quality: good
     # Step 24 (eval/results/p2p): htdemucs_6s (~3 s per 30 s on the RTX 3060) runs first; with its
     # drums + bass + vocals below -15 dB of the mixture the song is solo piano (24/24 solo
-    # excerpts, 0/57 band excerpts) and the chain is skipped.
+    # excerpts, 0/57 band excerpts) and the chain is skipped. SW's own outputs can't decide it: its
+    # solo and band excerpts overlap (eval/results/song-level/2026-11-29-solo-check.md).
     solo_check: {model: htdemucs_6s, threshold_db: -15}
     # Step 29 (eval/results/sep-improve/2026-11-08-keys.md): SW outputs no piano for synth- and
     # organ-heavy keys (3 of 25 MoisesDB windows with keys). Below -40 dB of the mixture, with the
-    # tagger's piano present_prob at 0.03 or more (those 3, none of the 15 windows without keys),
+    # tagger's keys probability at 0.03 or more (those 3, none of the 15 windows without keys),
     # Mega-53's keys + synth stand in: 4.5 dB median uSDR on those 3, 6.1 on 5 Slakh windows.
     fallback_when_silent: {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03}
-  bass: {chain: [bs_roformer_sw, htdemucs_ft, htdemucs_6s], mix_minus: subtract, quality: good}
-  drums: {chain: [bs_roformer_sw, htdemucs_ft, htdemucs_6s], mix_minus: subtract, quality: good}
-  vocals:
-    chain: [mel_roformer_kim_vocals, bs_roformer_viperx_1297, bs_roformer_sw, htdemucs_ft]
-    mix_minus: complement
-    quality: good
-  # "Something else" (a violin, a sax, a synth lead): the six-stem models' own "other" output, what
-  # is left once the five named parts are taken out. htdemucs_ft is not in the chain: its "other"
-  # holds guitar and piano too. `quality` is also the hint of "other" as an extra and as a
-  # song-level part, where it has been `good` since s40a, so it stays: the one measurement (W4,
-  # 2026-12-17) is too thin to relabel every song's stem. On the 6 MoisesDB windows whose "other"
-  # reference is within 15 dB of the mixture, SW's median uSDR is 0.5 dB (18.7 down to -6.6) and
-  # htdemucs_6s's 0.0, and SW is the better on 10 of the 14 audible windows; but those windows
-  # were picked for guitar and piano, and their reference is everything MoisesDB does not name
-  # (percussion, strings, wind), part of which the models rightly hear as drums or keys.
-  other: {chain: [bs_roformer_sw, htdemucs_6s], mix_minus: subtract, quality: good}
-
-# Song-level analysis (29 §3.2, step s49): one run for every part, each output mapped to an
-# instrument kept as a `part`; no target, no mix-minus. htdemucs_ft is not in the chain: its four
-# stems fold guitar and piano into "other". Vocals are the chain's own (step 28: SW within
-# 0.2-0.4 dB uSDR of the Kim head). The rules are piano's part-level ones.
-# The solo check keeps its htdemucs_6s pre-run: read from SW's own outputs (no `model`), drums +
-# bass + vocals reach -9.7 dB on one of the 24 P2p solo excerpts against -8.9 dB on the lowest of
-# 24 band excerpts, so no threshold splits them (htdemucs_6s: -19.5 against -8.3;
-# eval/results/song-level/2026-11-29-solo-check.md). When it fires the chain is skipped and the
-# song's one part is the mixture itself.
-song:
-  chain: [bs_roformer_sw, htdemucs_6s]
-  rules:
-    piano:
-      solo_check: {model: htdemucs_6s, threshold_db: -15}
-      # The keys fallback runs only when the song is on piano, as it ran only for piano learners
-      # before: on a whole song without keys (bass + drums + vocals) the tagger scored piano 0.10,
-      # and Mega-53 then took 80 s on the RTX 3060 to make a piano part that isn't there (step s49).
-      fallback_when_silent:
-        {model: mega53_keys, threshold_db: -40, min_present_prob: 0.03, current_part_only: true}
-
-# Extra stems kept for the mixer and for chords (no-drums input, bass-root prior): every output of
-# the run that produced the learner's stem (s40a: the mixer plays each one). An extra the tagger
-# scores below keep_min_prob is dropped, but none is: PANNs scores on full mixes are low (bass
-# <= 0.14, drums <= 0.34 on MUSDB18-HQ test), and at 0.01 it vetoed bass at 46 % of a mixture's
-# energy and vocals at 41 % (s40a G3, eval/results/all-stems/2026-11-19-pc.md). stem_post leaves out
-# an extra it finds empty instead. A two-stem head (vocals) has no extras: its "other" is the
-# mix-minus.
-keep: [bass, drums, guitar, piano, vocals, other]
-keep_min_prob: 0

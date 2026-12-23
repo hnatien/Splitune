@@ -22,7 +22,7 @@ training_data:
     source: https://mvsep.com/algorithms/34
 tier: red
 tier_reason: "community checkpoint, weights licence and training data undisclosed"
-used_in: [separate]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Multisong vocals 10.87 dB (MSST list).

@@ -1,9 +1,10 @@
-import type {
-  JobEvent,
-  ModelRef,
-  RecommendedView,
+import {
+  type JobEvent,
+  type ModelRef,
+  PIPELINE_PROTOCOL,
+  type RecommendedView,
   StageName,
-  StageStatus,
+  type StageStatus,
 } from '@splitune/contracts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -45,6 +46,8 @@ export interface StageFinish {
   status: Extract<z.infer<typeof StageStatus>, 'done' | 'fallback'>
   written: WrittenArtefact[]
   modelRefs: z.infer<typeof ModelRef>[]
+  // stage_runs.metrics, the same keys as the Python worker writes.
+  metrics?: Record<string, unknown>
   primaryKind: string
   // finalize: the analysis' end state, written with an `analysis.done` event, the view the
   // summary recommends for each part it lists and, for readers that know one part, the view of
@@ -190,6 +193,7 @@ export async function finishStage(db: Executor, finish: StageFinish): Promise<bo
           status: finish.status,
           modelRefs: finish.modelRefs,
           errorCode: null,
+          ...(finish.metrics === undefined ? {} : { metrics: finish.metrics }),
           finishedAt: sql`now()`,
         })
         .where(and(eq(stageRuns.analysisId, analysis.id), eq(stageRuns.stage, stage)))
@@ -255,24 +259,78 @@ export async function recordStageFailure(
         finishedAt: status === 'failed' ? sql`now()` : null,
       })
       .where(and(eq(stageRuns.analysisId, analysis.id), eq(stageRuns.stage, stage)))
-    if (status === 'failed') {
-      await addEvent(tx, analysis, {
-        type: 'stage.failed',
-        stage,
-        error_code: errorCode,
-        at: now(),
-      })
-      if (stage === 'finalize') {
-        await tx
-          .update(analyses)
-          .set({ status: 'failed', finishedAt: sql`now()` })
-          .where(eq(analyses.id, analysis.id))
-        await setSongStatus(tx, analysis.id, 'failed')
-        await addEvent(tx, analysis, { type: 'analysis.done', status: 'failed' })
-      }
-    }
+    if (status === 'failed') await announceFailure(tx, analysis, stage, errorCode)
     return status
   })
+}
+
+async function announceFailure(
+  tx: Executor,
+  analysis: AnalysisRef,
+  stage: z.infer<typeof StageName>,
+  errorCode: string,
+): Promise<void> {
+  await addEvent(tx, analysis, { type: 'stage.failed', stage, error_code: errorCode, at: now() })
+  if (stage !== 'finalize') return
+  await tx
+    .update(analyses)
+    .set({ status: 'failed', finishedAt: sql`now()` })
+    .where(eq(analyses.id, analysis.id))
+  await setSongStatus(tx, analysis.id, 'failed')
+  await addEvent(tx, analysis, { type: 'analysis.done', status: 'failed' })
+}
+
+// Jobs that failed without a worker to say so: `requeueStale` fails a job whose worker died on its
+// last attempt, and touches the jobs table only. Without this the song reads "analysing" for good.
+// Does what recordStageFailure does, for either runner's stages; safe to repeat and to
+// run on two workers at once. Returns the settled jobs.
+export async function settleFailedJobs(db: Executor): Promise<number[]> {
+  const { rows } = await db.execute<{
+    id: string
+    stage: z.infer<typeof StageName>
+    error_code: string | null
+    analysis_id: string
+    user_id: string
+    version: number
+  }>(sql`
+    select j.id, j.kind as stage, j.error_code, a.id as analysis_id, a.user_id, a.version
+    from jobs j
+    join analyses a on a.id = j.analysis_id
+    left join stage_runs r on r.analysis_id = j.analysis_id and r.stage = j.kind
+    where j.status = 'failed' and a.status in ('queued', 'running')
+      and j.kind = any(${sql.param(StageName.options)}::text[])
+      and (r.stage is null or r.status in ('pending', 'running'))
+    order by j.id
+  `)
+  const settled: number[] = []
+  for (const row of rows) {
+    const analysis = { id: row.analysis_id, userId: row.user_id, version: row.version }
+    const errorCode = row.error_code ?? 'worker_lost'
+    await db.transaction(async (tx) => {
+      await lockAnalysis(tx, analysis.id)
+      const changed = await tx
+        .insert(stageRuns)
+        .values({
+          analysisId: analysis.id,
+          stage: row.stage,
+          status: 'failed',
+          modelRefs: [],
+          cacheKey: '',
+          errorCode,
+          finishedAt: sql`now()`,
+        })
+        .onConflictDoUpdate({
+          target: [stageRuns.analysisId, stageRuns.stage],
+          set: { status: 'failed', errorCode, finishedAt: sql`now()` },
+          setWhere: inArray(stageRuns.status, ['pending', 'running']),
+        })
+        .returning({ stage: stageRuns.stage })
+      if (changed.length === 0) return
+      await announceFailure(tx, analysis, row.stage, errorCode)
+      settled.push(Number(row.id))
+    })
+  }
+  return settled
 }
 
 // finalize found nothing to build on (a critical stage such as decode or beats failed, and the
@@ -339,6 +397,9 @@ export interface StageTiming {
   stage: z.infer<typeof StageName>
   medianS: number
   runs: number
+  // Seconds of work per minute of song, from runs that were not cache hits: what a progress estimate
+  // for this song multiplies by its length. Undefined until such a run was recorded.
+  secondsPerMinute?: number
 }
 
 // Recent wall-clock time per stage (13 §4: the progress UI's ETA): the median over each stage's
@@ -353,9 +414,12 @@ export async function stageTimings(db: Executor): Promise<StageTiming[]> {
            percentile_cont(0.5) within group (
              order by extract(epoch from finished_at - started_at)
            ) as median_s,
+           percentile_cont(0.5) within group (
+             order by (metrics ->> 'wall_s')::float8 * 60 / nullif((metrics ->> 'audio_s')::float8, 0)
+           ) filter (where not coalesce((metrics ->> 'cache_hit')::boolean, true)) as per_minute,
            count(*)::int as runs
     from (
-      select stage, started_at, finished_at,
+      select stage, started_at, finished_at, metrics,
              row_number() over (partition by stage order by finished_at desc) as n
       from stage_runs
       where status in ('done', 'fallback') and started_at is not null and finished_at is not null
@@ -366,8 +430,18 @@ export async function stageTimings(db: Executor): Promise<StageTiming[]> {
     group by stage
     order by stage
   `)
-  const rows = result.rows as { stage: StageTiming['stage']; median_s: number; runs: number }[]
-  return rows.map((r) => ({ stage: r.stage, medianS: Number(r.median_s), runs: r.runs }))
+  const rows = result.rows as {
+    stage: StageTiming['stage']
+    median_s: number
+    per_minute: number | null
+    runs: number
+  }[]
+  return rows.map((r) => ({
+    stage: r.stage,
+    medianS: Number(r.median_s),
+    runs: r.runs,
+    ...(r.per_minute === null ? {} : { secondsPerMinute: Number(r.per_minute) }),
+  }))
 }
 
 // Worker presence (25 §5): `app` shows "processing machine offline" when this row is stale.
@@ -378,12 +452,18 @@ export async function writeWorkerHeartbeat(
 ): Promise<void> {
   await db
     .insert(workerHeartbeats)
-    .values({ ...worker, startedAt: sql`now()`, heartbeatAt: sql`now()` })
+    .values({
+      ...worker,
+      protocol: PIPELINE_PROTOCOL,
+      startedAt: sql`now()`,
+      heartbeatAt: sql`now()`,
+    })
     .onConflictDoUpdate({
       target: workerHeartbeats.workerId,
       set: {
         hostname: worker.hostname,
         version: worker.version,
+        protocol: PIPELINE_PROTOCOL,
         heartbeatAt: sql`now()`,
         ...(first ? { startedAt: sql`now()` } : {}),
       },

@@ -94,7 +94,7 @@ GUITAR_BELOW_BAND_LU = 3.0
 MAX_EXCERPT_S = 40.0
 BANDS = ("easy", "hard")
 BAND_SEPARATOR = "htdemucs_6s"  # builds the hard band's keys; not a candidate under test
-BAND_WINDOWS = 24  # the first MUSDB windows by name; the rest accompany training (p2g_strings)
+BAND_WINDOWS = 24  # the first MUSDB windows by name; the rest accompanied training
 HARD_BAND_MAX_GUITAR_SHARE = 0.8  # of the "other" stem's energy
 HARD_BAND_MIN_KEYS_LU = -30.0  # the keys (piano + other outputs), integrated loudness
 TWO_GUITAR_PAN = 0.6
@@ -157,9 +157,10 @@ def cmd_bands(_: argparse.Namespace) -> int:
     """The hard band's keys: each window's "other" stem split by htdemucs_6s (not the separator
     under test), keeping its piano + other outputs (the guitar removed) where the keys are
     audible and guitar is not nearly all of the stem."""
-    from stage_separation import config, models
+    from splitune_eval import sepmap
+    from stage_separation import models
 
-    spec = config.load().models[BAND_SEPARATOR]
+    spec = sepmap.spec(BAND_SEPARATOR)
     rows: list[dict[str, Any]] = []
     for window in musdb_windows()[:BAND_WINDOWS]:
         out = ROOT / "bands" / window.name
@@ -764,7 +765,8 @@ def stem_path(item: Item, separator: str, kind: str) -> Path:
 
 
 def cmd_separate(args: argparse.Namespace) -> int:
-    from stage_separation import config, models
+    from splitune_eval import sepmap
+    from stage_separation import models
 
     timing_path = ROOT / "sep-timing.json"
     timing = (
@@ -789,10 +791,10 @@ def cmd_separate(args: argparse.Namespace) -> int:
                 sw = stem_path(item, first, kind).parent
                 residual = sum(read(sw / f"{s}.wav") for s in ("guitar", "piano", "other"))
                 write(out / "residual.wav", cast(Audio, residual))
-                spec = config.load().models[second]
+                spec = sepmap.spec(second)
                 models.separate(second, spec, out / "residual.wav", out)
             else:
-                spec = config.load().models[args.model]
+                spec = sepmap.spec(args.model)
                 models.separate(args.model, spec, mixture, out)
             timing.setdefault(args.model, {})[f"{item.id}.{kind}"] = {
                 "seconds": time.perf_counter() - started,
@@ -808,10 +810,10 @@ def cmd_robust(args: argparse.Namespace) -> int:
     variants change the guitar reference identically), clipped to ±1 as the decode stage's FLAC
     cache would, written as mixture.robust-<v>.wav and separated by `--model` (default the head
     of production's guitar chain) into sep/<model>/robust-<v>/."""
-    from splitune_eval import variants
-    from stage_separation import config, models
+    from splitune_eval import sepmap, variants
+    from stage_separation import models
 
-    spec = config.load().models[args.model]
+    spec = sepmap.spec(args.model)
     kind = f"robust-{args.robust}"
     for item in load_items():
         if is_fit(item):
@@ -999,8 +1001,7 @@ class Variant:
     overrides: dict[str, Any] = field(default_factory=dict[str, Any])  # on top of its params
     note: str = ""
     notes_from: str | None = None  # reuse another variant's notes (tab-only variants)
-    string_cue: float = 0.0  # fret DP weight of the audio string cue (0 = off)
-    cue_model: str = "clean"  # p2g_strings.py model (clean and/or stem features), or "own"
+    string_cue: float = 0.0  # fret DP weight of the notes' string probabilities (0 = off)
 
 
 VARIANTS: dict[str, Variant] = {
@@ -1022,7 +1023,6 @@ VARIANTS: dict[str, Variant] = {
             transcriber="guitab",
             overrides={"a4_compensation": True, "tuning_suggestion": True, "bends": True},
             string_cue=2.0,
-            cue_model="own",
             note=f"guitabbendscue2 (the shipped chain) with separator {name}",
         )
         for name in ("htdemucs_6s", "mel_roformer_guitar_becruily", *COMBINED)
@@ -1040,25 +1040,6 @@ VARIANTS: dict[str, Variant] = {
         },
         note="tuning + decoding from the sweep (onset threshold 0.7, energy_tol 16)",
     ),
-    **{
-        f"cue{w:g}": Variant(
-            overrides={"a4_compensation": True, "tuning_suggestion": True},
-            notes_from="tuning",
-            string_cue=w,
-            note=f"tuning + audio string cue (classifier on clean audio), DP weight {w:g}",
-        )
-        for w in (0.25, 0.5, 1.0, 2.0)
-    },
-    **{
-        f"cuestem{w:g}": Variant(
-            overrides={"a4_compensation": True, "tuning_suggestion": True},
-            notes_from="tuning",
-            string_cue=w,
-            cue_model="clean+stem",
-            note=f"tuning + audio string cue (classifier on clean and stem audio), DP weight {w:g}",
-        )
-        for w in (0.25, 0.5, 1.0, 2.0)
-    },
     "guitab": Variant(
         transcriber="guitab",
         overrides={"a4_compensation": True, "tuning_suggestion": True},
@@ -1070,7 +1051,6 @@ VARIANTS: dict[str, Variant] = {
             overrides={"a4_compensation": True, "tuning_suggestion": True},
             notes_from="guitab",
             string_cue=w,
-            cue_model="own",
             note=f"guitab + its own string probabilities as the DP string cue, weight {w:g}",
         )
         for w in (0.25, 0.5, 1.0, 2.0, 4.0)
@@ -1095,7 +1075,6 @@ VARIANTS: dict[str, Variant] = {
             overrides={"a4_compensation": True, "tuning_suggestion": True, "bends": True},
             notes_from="guitabbends",
             string_cue=w,
-            cue_model="own",
             note=f"guitabbends + its own string probabilities as the DP string cue, weight {w:g}",
         )
         for w in (1.0, 2.0)
@@ -1111,7 +1090,6 @@ def shipped(note: str, *, separator: str = "bs_roformer_sw", **params: Any) -> V
         transcriber="guitab",
         overrides={**SHIPPED, **params},
         string_cue=2.0,
-        cue_model="own",
         note=note,
     )
 
@@ -1130,10 +1108,6 @@ VARIANTS.update(
             )
             for t in (0.1, 0.2, 0.3, 0.45)
         },
-        "downtune": shipped(
-            "shipped + down-tuning compensation (open strings a semitone or two up, low notes)",
-            downtune=True,
-        ),
         **{
             f"bend{c:g}g{g}": shipped(
                 f"shipped, bends from {c:g} cents with a {g}-frame glide",
@@ -1144,10 +1118,9 @@ VARIANTS.update(
         },
         # The winners combined (each chosen on the fit split above).
         "s27": shipped(
-            "shipped + offsets extended at 0.2 + bends from 75 cents / 2 frames + down-tuning",
+            "shipped + offsets extended at 0.2 + bends from 75 cents / 2 frames",
             extend_threshold=0.2,
             bend_min_glide_frames=2,
-            downtune=True,
         ),
     }
 )
@@ -1155,9 +1128,8 @@ VARIANTS.update(
 # everything else as s27.
 VARIANTS["gfl"] = Variant(
     transcriber="guitab_fl",
-    overrides={**SHIPPED, "extend_threshold": 0.2, "bend_min_glide_frames": 2, "downtune": True},
+    overrides={**SHIPPED, "extend_threshold": 0.2, "bend_min_glide_frames": 2},
     string_cue=2.0,
-    cue_model="own",
     note="s27 with the notes from the guitar-fl CRNN and their strings from Guitab E25",
 )
 # Basic Pitch's guitar thresholds from the P2 sweep (production until step 22 shipped Guitab).
@@ -1338,25 +1310,6 @@ def condition_audio(item: Item, condition: str, separator: str) -> Path:
     )
 
 
-def with_string_cue(notes: Path, item: Item, condition: str, variant: Variant) -> Path:
-    """The notes with `string_probs` from the string classifier on the condition's audio (what the
-    notes stage would add), cached next to them."""
-    from p2g_strings import OUT, string_probs
-
-    if variant.cue_model == "own":
-        return notes  # the transcriber wrote string_probs itself
-    dest = notes.with_name(f"{condition}.cue.{variant.cue_model}.notes-json")
-    if not dest.is_file():
-        document = json.loads(notes.read_text(encoding="utf-8"))
-        mono = read(condition_audio(item, condition, variant.separator)).mean(axis=1)
-        model = OUT / f"model.{variant.cue_model}.npz"
-        probs = string_probs(mono, document["notes"], model)
-        for note, p in zip(document["notes"], probs, strict=True):
-            note["string_probs"] = p
-        write_json(dest, document)
-    return dest
-
-
 def cmd_tab(args: argparse.Namespace) -> int:
     variant = VARIANTS[args.variant]
     for item in load_items():
@@ -1365,9 +1318,6 @@ def cmd_tab(args: argparse.Namespace) -> int:
             cents = detune_cents(condition)
             if cents is not None and cents % 100:
                 continue  # off-A440 detunes: note accuracy only
-            source = notes
-            if variant.string_cue:
-                source = with_string_cue(notes, item, condition, variant)
             for fingering in FINGERING:
                 for tuning in args.tuning:
                     dest = notes.parent / f"{condition}.tab.{fingering}.{tuning}.json"
@@ -1376,7 +1326,7 @@ def cmd_tab(args: argparse.Namespace) -> int:
                     options = tab_options(item, condition, fingering, tuning)
                     if variant.string_cue:
                         options["weights"] = {"stringCue": variant.string_cue}
-                    write_json(dest, build_tab(source, item, options))
+                    write_json(dest, build_tab(notes, item, options))
         print(f"tab {args.variant} {item.id}", flush=True)
     return 0
 
@@ -1704,17 +1654,14 @@ TRANSCRIBER_RECORDS = {
 
 
 def versions(variants: Iterable[str]) -> str:
+    from splitune_eval import sepmap
     from splitune_ml_core import register
 
-    sep = cast(
-        dict[str, Any],
-        yaml.safe_load((ML_ROOT / "config" / "separation.personal.yaml").read_text()),
-    )
     records: set[str] = set()
     for v in variants:
         variant = VARIANTS[v]
         for separator in COMBINED.get(variant.separator, (variant.separator,)):
-            records.add(sep["models"][separator]["record"])
+            records.add(sepmap.spec(separator).record)
         records.add(TRANSCRIBER_RECORDS[variant.transcriber or "basic_pitch"])
     return ", ".join(f"{r} {register.model(r).version}" for r in sorted(records))
 

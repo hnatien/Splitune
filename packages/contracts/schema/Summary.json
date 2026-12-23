@@ -29,6 +29,14 @@
           "items": {
             "type": "string"
           }
+        },
+        "swing_bars": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 9007199254740991
+          }
         }
       },
       "required": [
@@ -72,7 +80,6 @@
       "required": [
         "instrument",
         "note_confidence_mean",
-        "fraction_low_conf",
         "recommended_view",
         "reasons"
       ]

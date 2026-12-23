@@ -7,6 +7,7 @@ import {
   TUNINGS,
 } from '../src/index.ts'
 import type { Notes } from '../src/types.ts'
+import { loadAlphaTex } from './alphatab.ts'
 import { denseGuitarPart, fixtures, makeBeats, makeChords, makeNotes } from './helpers.ts'
 
 describe('buildTab', () => {
@@ -82,27 +83,10 @@ describe('buildTab', () => {
     expect(tab.tuning_midi).toEqual([43, 38, 33, 28])
   })
 
-  it('keeps shapes under a playback transposition by moving the capo', () => {
-    const notes = makeNotes([
-      { onset_s: 0.5, pitch_midi: 48 },
-      { onset_s: 0.5, pitch_midi: 52 },
-      { onset_s: 0.5, pitch_midi: 55 },
-    ])
-    const plain = buildTab(notes, makeBeats()).tab
-    const shifted = buildTab(notes, makeBeats(), {}, { transpose: { semitones: 2 } })
-    expect(shifted.tab.capo).toBe(2)
-    expect(shifted.tab.events.map((e) => [e.string, (e.fret ?? 0) - 2])).toEqual(
-      plain.events.map((e) => [e.string, e.fret]),
-    )
-    const down = buildTab(notes, makeBeats(), {}, { transpose: { semitones: -2 } })
-    expect(down.warnings).toContain('keep_shapes_unavailable')
-    expect(down.tab.capo).toBe(0)
-  })
-
   it('flags unplayable notes and far-off-grid notes', () => {
     const notes = makeNotes([
       { id: 'low', onset_s: 0.5, pitch_midi: 30 },
-      { id: 'late', onset_s: 1.08, pitch_midi: 60 },
+      { id: 'late', onset_s: 1.622, pitch_midi: 60 }, // half a 1/16 (125 ms) past the beat's 1/2
     ])
     const result = buildTab(notes, makeBeats({ bpm: 60 }))
     expect(result.tab.events.find((e) => e.note_id === 'low')).toMatchObject({ unplayable: true })
@@ -165,7 +149,50 @@ describe('buildTab', () => {
   it('records swing bars', () => {
     const times = [0, 1, 2, 3].flatMap((b) => [0.5 + b * 0.5, 0.5 + b * 0.5 + 0.34])
     const notes = makeNotes(times.map((t) => ({ onset_s: t, pitch_midi: 60 })))
-    expect(buildTab(notes, makeBeats()).tab.swing_bars).toEqual([0])
+    // The song's feel, so the bars without notes swing too.
+    expect(buildTab(notes, makeBeats()).tab.swing_bars).toEqual([-1, 0, 1, 2, 3])
+    expect(buildTab(notes, makeBeats(), {}, { swingBars: [0] }).tab.swing_bars).toEqual([0])
+  })
+
+  it("follows the song's swing bars through beat fixes", () => {
+    // Bars 0 and 1 swing, 2 and 3 are straight; one off-beat note in bars 1 and 2.
+    const notes = makeNotes([
+      { id: 'swung', onset_s: 0.5 + 5 * 0.5 + 0.3, pitch_midi: 60 },
+      { id: 'even', onset_s: 0.5 + 9 * 0.5 + 0.28, pitch_midi: 60 },
+    ])
+    const ticks = (beats: Parameters<typeof buildTab>[2] = {}) =>
+      buildTab(notes, makeBeats(), beats, { swingBars: [0, 1] }).tab.events.map((e) => e.tick)
+    expect(ticks()).toEqual([640, 480])
+    // One beat later, bar lines move but each stretch keeps its feel.
+    expect(ticks({ beats: [{ op: 'shift_downbeat', by_beats: 1 }] })).toEqual([640, 480])
+    // Twice the beats: the song's bars say nothing about these, so the part's own (too few) votes do.
+    expect(ticks({ beats: [{ op: 'tempo_octave', factor: 'double' }] })).toEqual([240, 0])
+  })
+
+  it('writes a tab for a 5-string bass, picked or suggested with strong evidence', () => {
+    const five = [...TUNINGS.bass5_standard]
+    const notes = makeNotes([{ id: 'b0', onset_s: 0.5, pitch_midi: 23 }], 'bass')
+    const picked = buildTab(notes, makeBeats(), {}, { tuningMidi: five })
+    expect(picked.tab.events[0]).toMatchObject({ string: 5, fret: 0 })
+    expect(picked.tab.events[0]?.unplayable).toBeUndefined()
+    expect(loadAlphaTex(picked.alphaTex).score.tracks[0]?.staves[0]?.stringTuning.tunings).toEqual(
+      five,
+    )
+    const suggested = { name: 'other' as const, tuning_midi: five, confidence: 0.9 }
+    const withSuggestion = { ...notes, tuning: { a4_cents: 0, a4_strength: 1, suggested } }
+    expect(buildTab(withSuggestion, makeBeats()).tab.tuning_midi).toEqual(five)
+  })
+
+  it('reads the bass octave evidence from the notes themselves', () => {
+    const notes = makeNotes([{ id: 'a', onset_s: 0.5, pitch_midi: 52 }], 'bass')
+    const measured = {
+      ...notes,
+      notes: notes.notes.map((n) => ({ ...n, low_band_energy: 1 })),
+    }
+    const placed = (value: Notes) =>
+      buildTab(value, makeBeats()).effective.notes.notes[0]?.pitch_midi
+    expect(placed(notes)).toBe(52)
+    expect(placed(measured)).toBe(40)
   })
 
   it('rejects instruments without tab', () => {

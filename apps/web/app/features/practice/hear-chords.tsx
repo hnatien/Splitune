@@ -36,16 +36,17 @@ export function HearChords() {
   const { grid, view, music, data } = practice
   const guitar = data.instrument === 'guitar'
   const capo = music?.tab?.capo ?? 0
+  const tuning = music?.tab?.tuningMidi
   const events = useMemo(() => {
     if (!grid || !view) return []
     const beats = grid.bars.flatMap((bar) => grid.beatsOf(bar))
     return view.chords.flatMap((chord): SynthEvent[] =>
-      chordEvents(chordVoicing(chord.label, { bass: chord.bass, guitar, capo }), beats, {
+      chordEvents(chordVoicing(chord.label, { bass: chord.bass, guitar, capo, tuning }), beats, {
         start: chord.t0,
         end: chord.t1,
       }),
     )
-  }, [grid, view, guitar, capo])
+  }, [grid, view, guitar, capo, tuning])
   useEffect(() => synth.setEvents(events), [synth, events])
   return null
 }

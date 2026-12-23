@@ -1,8 +1,8 @@
-"""Enqueue a decode → beats chain (or, with --separation, decode → {beats, tag} → separate →
-stem_post) for a local audio file and report what the worker did.
+"""Enqueue a decode → beats chain (or, with --separation, decode → {beats, separate}
+→ stem_post) for a local audio file and report what the worker did.
 
     uv run splitune-ml-worker                                   # in another terminal
-    uv run python scripts/run_chain.py SONG [--runs 2] [--user test-user] [--separation guitar]
+    uv run python scripts/run_chain.py SONG [--runs 2] [--user test-user] [--separation]
 
 Seeds a song and an analysis as the table owner (DATABASE_URL), uploads SONG to the user's raw
 prefix, enqueues the two jobs (beats depends on decode) and waits for them. Every run after the
@@ -63,12 +63,12 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--user", default="test-user")
     parser.add_argument("--timeout", type=float, default=600)
-    parser.add_argument("--separation", metavar="INSTRUMENT", help="also tag/separate/stem_post")
+    parser.add_argument("--separation", action="store_true", help="also separate/stem_post")
     args = parser.parse_args()
-    # The step-09 graph edges for these stages.
+    # The graph edges of apps/api/src/pipeline.ts for these stages.
     graph: dict[str, list[str]] = {"decode": [], "beats": ["decode"]}
     if args.separation:
-        graph |= {"tag": ["decode"], "separate": ["tag"], "stem_post": ["separate"]}
+        graph |= {"separate": ["decode"], "stem_post": ["separate"]}
 
     storage = Storage.from_settings(load_settings())
     with connect(owner_url()) as conn:
@@ -84,7 +84,6 @@ def main() -> int:
                     user_id=args.user,
                     analysis_id=analysis_id,
                     source_key=source_key,
-                    params={"instrument": args.separation} if stage == "separate" else None,
                 )
                 job = q.enqueue(
                     conn,

@@ -17,7 +17,7 @@ The versioned contract between the ML pipeline (Python), the node worker and API
 | # | Rule | Why |
 |---|---|---|
 | S1 | Canonical time is seconds (float64, ms precision) from sample 0 of the decoded 44.1 kHz PCM used to compute `audio_hash` | Every model resamples differently; one timeline avoids drift between stems, notes and the playback clock |
-| S2 | Quantization is a separate artefact (`tab.*`), never baked into `notes.*` | The beat grid can be fixed without re-running transcription |
+| S2 | Quantization is a separate step (`Tab`, computed in the browser), never baked into `notes.*` | The beat grid can be fixed without re-running transcription |
 | S3 | `confidence` is calibrated [0,1]; `confidence_raw` keeps the model posterior | Shading needs calibrated values |
 | S4 | An artefact is immutable once written; a re-run writes a new `artefact_version` | Corrections and saved loops must never silently move |
 | S5 | Corrections are ops in a separate document keyed to `(artefact_id, artefact_version, entity_id)` | Never overwrite model output |
@@ -28,7 +28,7 @@ The versioned contract between the ML pipeline (Python), the node worker and API
 Every entity carries calibrated confidence; every artefact carries `models[]` (`model_id`, `version`, `weights_sha256`, `provider`, `register_tier`) and `schema_version`.
 
 ## Artefacts and delivery order
-Stage order for progressive rendering: `beats` → `presence` + `stems` → `chords` / `sections` → `notes.*` → `tab.*` + `summary`. In a song-level analysis the practice screen opens only after `finalize` (`29` §6). Producers are in `06`; schemas are `packages/contracts/src/analysis/<name>.ts`.
+Stage order for progressive rendering: `beats` → `presence` + `stems` → `chords` / `sections` → `notes.*` → `summary`. In a song-level analysis the practice screen opens only after `finalize` (`29` §6). Producers are in `06`; schemas are `packages/contracts/src/analysis/<name>.ts`.
 
 | Artefact | Object name (under `u/{user_id}/a/{analysis_id}/v{n}/`, `packages/storage` `artefactKey`) | Notes |
 |---|---|---|
@@ -37,14 +37,13 @@ Stage order for progressive rendering: `beats` → `presence` + `stems` → `cho
 | `beats`, `presence`, `sections`, `chords`, `summary` | `<name>.json` | |
 | `stems` | `stems.json` + `stems/<stem_id>.m4a` (Opus `.webm` only when enabled and verified) | `files[].path` is relative to the `stems.json` directory |
 | `notes.<instrument>` | `notes.<instrument>.json` | `notes.drums` holds `hits`, not `notes` |
-| `tab.<instrument>` | `tab.<instrument>.json` | Written by music-core; also recomputed in the browser |
-| `render.<instrument>` | `render/<instrument>.alphatex` | Derived; may be deleted and regenerated |
+| `tab.<instrument>`, `render.<instrument>` | `tab.<instrument>.json`, `render/<instrument>.alphatex` | Only in older analyses; no longer written or read. The tab is computed in the browser (`07`) |
 | corrections | Postgres `correction_ops` | Not object storage |
 
 ## Conventions
 - **Indexing:** `bar_index`, `tab.bar` and loop-clip bars are 0-based from the first downbeat (pickup = -1); `beat_in_bar`, `tab.beat` and loop-clip beats are 1-based; ticks are 0-959 (PPQ 960).
 - **`TabEvent.fret`** is absolute (from the nut; with a capo the capo fret is the open string); alphaTex writes frets relative to the capo. `quantize_residual_ms` is signed (original − snapped, positive = late). In the bass `roots` level `note_id` is `root:{segment_id}@{bar}` (synthesised from chords, absent from `notes.bass`).
-- **`TabEvent.unplayable`** is a placement fact, not uncertainty: with `string`/`fret` the pitch was moved by octaves ("8va"/"8vb"); without them the note has no position within the span limit ("!"). Never a dashed outline (`26` §5). `Tab.swing_bars`: bars quantized on the triplet-1/8 grid (ticks multiples of 320).
+- **`TabEvent.unplayable`** is a placement fact, not uncertainty: with `string`/`fret` the pitch was moved by octaves ("8va"/"8vb"); without them the note has no position within the span limit ("!"). Never a dashed outline (`26` §5). `TabEvent.grace`: a grace note leaning on the note after it. `Tab.swing_bars`: bars quantized on the triplet-1/8 grid (ticks multiples of 320); `summary.swing_bars` (optional) is the song's, voted by every part together (`07` §2).
 - **`stems`:** every encoded file is verified for exact decoded length and zero offset against the PCM reference. `mix_gain_db` is one gain for every stem (mixture measured to −14 LUFS) so the balance is preserved; `gain_to_unity_db` applies only while a stem is soloed. `mix_minus` stems exist only in part-level analyses (`29` §3.3). Empty stems report `loudness_lufs` −70 and are left out of `stems.json` except the target and mix-minus.
 - **`chords.json`** carries one vocabulary (`sevenths` by default, or `majmin`); music-core simplifies sevenths to triads for display (`simplifyChords`). `top_k` is the mean fused beat posteriors of the 5 best labels; `confidence_raw` the mean posterior of the chosen label; every segment is `beat_aligned`. `chords_confidence_mean` is duration-weighted over non-`N` segments.
 - **Notes fields:**
@@ -53,13 +52,13 @@ Stage order for progressive rendering: `beats` → `presence` + `stems` → `cho
   - `bend_cents` on `Note` is `[s after onset, cents above pitch]`; `TabEvent.bend_cents` is the largest bend, set from 50 cents (`07` §6.1).
   - `hand` (piano): from the PM2S hand-part model; when every note has one, `buildPianoScore` uses them instead of `splitHands`.
   - `Notes.sustain` (piano): pedal-down intervals `{on_s, off_s}`; note offsets stay key releases, the pedal is never folded into durations.
-  - `Notes.tuning` (guitar/bass): `a4_cents` the notes were compensated by, `a4_strength`, and `suggested` (`TuningName`, `tuning_midi`, `confidence`); `buildTab` applies it (`07` §6.1).
+  - `Notes.tuning` (guitar/bass): `a4_cents` the notes were compensated by, `a4_strength`, and `suggested` (`TuningName`, `tuning_midi`, `confidence`): shown to the learner, applied by itself only from confidence 0.8 (`07` §6.1).
   - `Notes.f0` (vocals): RMVPE curve for the whole song at `hop_s` 0.01, one value per frame voiced or not. A frame is sung by the thresholds in `params` (`voicing_on` 0.5 to start a run, `voicing_off` 0.3 to stay in it; music-core `melodyCurve`). About 1.2 KB per second as JSON.
   - Piano confidence is `confidence_raw` = mean of the semi-CRF onset marginal and the velocity-distribution peak, calibrated by its table.
 - **`CalibrationTable`** (`services/ml/config/calibration/{model_id}@{version}[.instrument].json`): `method` (`isotonic` | `identity`), `knots`, `bands {high, medium}`, optional `fitted_on`. Read by the Python stages and music-core `calibration/lookup.ts`. Default bands high ≥ 0.70, medium ≥ 0.40. The notes stage records the bands used in `params.calibration.bands`; the finalize rule reads them.
 - **`StageRequest`** carries bucket object keys in `inputs`/`outputs`; presigned URLs and `callback` are optional. `cache_key` is optional (the enqueuer cannot know `audio_hash` before decode; the worker computes it, `03` "Keys"). All `StageMetrics` fields are optional.
 - **`Separation`:** `solo_bypass {rhythm_db, applied, instrument?}` (`applied: true`: the song is that instrument alone, the chain was skipped, notes carry `stem_id: "mixture"`; not a fallback, no `fallback_reason`). `fallback_when_silent {target_db, present_prob?, applied, provider?, instrument?}` (applied: the fallback model's outputs replaced the target stem and `stem_post` marks it `rough`). `scope` (`part` | `song`, absent = `part`); a song-level run has no `target`, `mix_minus: none` and every stem with role `part` (`29` §3.6). `SeparatedStem.file` may end in `.flac` or `.wav` (a raw stem that peaks above full scale is cached as float32 WAV so `mixture − stem` stays exact).
-- **Analysis end state:** finalize sets `analyses.status` to `done`, or `partial` when chords, stems or a requested part's notes are missing (in a song-level analysis: a part with a stem but no notes; an absent part never makes it partial); a permanently failed finalize sets `failed`; `analysis.done` carries the summary artefact id.
+- **Analysis end state:** finalize sets `analyses.status` to `done`, or `partial` when chords, stems or a requested part's notes are missing or can't be read (in a song-level analysis: a part with a stem but no notes; an absent part never makes it partial); a permanently failed finalize sets `failed`; `analysis.done` carries the summary artefact id.
 - **Song-level `summary.per_instrument`** lists the parts present in the song, the current part first (listed even when absent, as `chords_only` with `notes_unavailable`).
 
 ## `recommended_view` rule
@@ -73,7 +72,7 @@ Evaluated per instrument in finalize (`apps/node-worker/src/views.ts`), in order
 4b. `note_confidence_mean` below the instrument's `min_confidence_mean` (piano 0.80, drums 0.75, vocals 0.55) → `chords_only`, `low_confidence`.
 5. Otherwise the instrument default (D13): guitar/bass `tab`, piano `roll`, drums `drum_grid`, vocals `f0`.
 
-`stems_unavailable` is an informational reason (notes came from the mixture; the view is unchanged). `fraction_low_conf` is the share of notes whose band is `low`; an empty transcription counts as 1. `rough_stems` lists every stem with `quality_hint: rough`. Fallback-rate targets: guitar ≤40%, bass ≤20%.
+`stems_unavailable` is an informational reason (notes came from the mixture; the view is unchanged). `fraction_low_conf` is the share of notes whose band is `low`; an empty transcription counts as 1, and a part without notes has no value. `rough_stems` lists every stem with `quality_hint: rough`. Fallback-rate targets: guitar ≤40%, bass ≤20%.
 
 ## Corrections overlay
 Stored in Postgres (`correction_ops`, `03`) so edits sync instantly and survive artefact regeneration. Op shapes: `packages/contracts/src/analysis/corrections.ts` (`set_chord`, `split_chord`, `set_note`, `add_note`, `delete_note`, `shift_downbeat`, `tempo_octave`, `nudge_beat`, `set_section`, `mark_correct`, `report_wrong`).
@@ -81,7 +80,7 @@ Stored in Postgres (`correction_ops`, `03`) so edits sync instantly and survive 
 - `report_wrong` and `mark_correct` do not change what is shown; they feed the correction-rate metric (`16`).
 - **Re-analysis** with a new model creates a new artefact version. Old ops stay attached to the old version; the UI offers "keep my edited version" or "switch to new analysis", never a silent merge.
 - **Training use** of ops requires the user's separate opt-in (`users.training_opt_in`, default false).
-- `tab.*` is cheap to recompute, so the client recomputes it in a Web Worker when tuning, capo, level, fingering mode or beat-grid corrections change; the server copy serves first paint and native clients.
+- The tab is cheap to compute, so the client writes it in a Web Worker and again when the tuning, capo, level, fingering or a correction changes. The server keeps no copy.
 
 ## Open questions
 - Store vocal `f0` in a binary format if files exceed ~1 MB (a four-minute song is 0.29 MB as JSON, so not needed).

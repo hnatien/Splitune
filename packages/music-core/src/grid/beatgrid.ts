@@ -212,37 +212,6 @@ export function barOfBeat(grid: BeatGrid, i: number): { start: number; length: n
   return { start, length }
 }
 
-export type SnapDirection = 'nearest' | 'floor' | 'ceil'
-
-export interface SnapResult {
-  t: number
-  bar: number
-  beat: number
-}
-
-// Loop snapping (07 §1). With `pickup`, a time inside the last
-// beat of a bar snaps to that beat (the anacrusis) instead of to a downbeat.
-export function snapToBar(
-  grid: BeatGrid,
-  t: number,
-  options: { direction?: SnapDirection; pickup?: boolean } = {},
-): SnapResult {
-  const direction = options.direction ?? 'nearest'
-  const tick = timeToTick(grid, t)
-  const i = Math.floor(tick / PPQ)
-  const { start, length } = barOfBeat(grid, i)
-  if (options.pickup === true && length > 1 && i === start + length - 1) {
-    return { t: beatTime(grid, i), ...beatLabel(grid, i) }
-  }
-  const startT = beatTime(grid, start)
-  const endT = beatTime(grid, start + length)
-  let target: number
-  if (direction === 'floor' || t === startT) target = start
-  else if (direction === 'ceil') target = start + length
-  else target = t - startT <= endT - t ? start : start + length
-  return { t: beatTime(grid, target), ...beatLabel(grid, target) }
-}
-
 // --- Beat-grid corrections (applied to the Beats artefact; see corrections/apply.ts) ---
 
 function withBeats(beats: Beats, list: Beat[], bpm: number, beatsPerBar: number): Beats {
@@ -288,14 +257,20 @@ export function tempoOctave(beats: Beats, factor: 'double' | 'half'): Beats {
     list.findIndex((b) => b.is_downbeat),
   )
   if (factor === 'double') {
+    // Doubling twice adds a second beat after the same one: its id must stay its own, because
+    // nudges and fixes point at beats by id.
+    const taken = new Set(list.map((b) => b.id))
     const doubled: Beat[] = []
     for (let i = 0; i < list.length; i++) {
       const beat = list[i] as Beat
       doubled.push(beat)
       const next = list[i + 1]
       if (next !== undefined) {
+        let id = `${beat.id}+`
+        while (taken.has(id)) id += '+'
+        taken.add(id)
         doubled.push({
-          id: `${beat.id}+`,
+          id,
           t: (beat.t + next.t) / 2,
           activation: Math.min(beat.activation, next.activation),
           is_downbeat: false,

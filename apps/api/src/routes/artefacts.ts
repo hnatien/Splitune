@@ -3,14 +3,46 @@ import {
   assertWithin,
   EXAMPLES_PREFIX,
   GET_TTL_S,
+  type Storage,
   StorageKeyError,
   userPrefix,
 } from '@splitune/storage'
+import type { z } from 'zod'
 import { apiError } from '../errors.ts'
 import { type ApiDeps, authed } from '../procedures.ts'
 
 const MAX_STEMS_JSON_BYTES = 1024 * 1024
 const CONTAINER = { aac_mp4: 'mp4', opus_webm: 'webm' } as const
+
+// A song opens by signing each of its stems, all at once. They come from one stems.json, which
+// never changes under its key, so those requests share one read of it (13 §4). Kept briefly and
+// per storage: only the document is remembered, never a signed URL or who may read it.
+const STEMS_KEPT_MS = 60_000
+const STEMS_KEPT = 200
+type StemsDoc = z.infer<typeof Stems>
+const stemsRead = new WeakMap<Storage, Map<string, { at: number; doc: Promise<StemsDoc> }>>()
+
+function readStems(storage: Storage, key: string): Promise<StemsDoc> {
+  const kept = stemsRead.get(storage) ?? new Map()
+  stemsRead.set(storage, kept)
+  const now = Date.now()
+  const known = kept.get(key)
+  if (known && now - known.at < STEMS_KEPT_MS) return known.doc
+  const doc = storage.getBytes(key, { maxBytes: MAX_STEMS_JSON_BYTES }).then((bytes) => {
+    if (bytes === undefined) throw apiError('not_found')
+    return Stems.parse(JSON.parse(new TextDecoder().decode(bytes)))
+  })
+  const entry = { at: now, doc }
+  kept.delete(key) // a Map keeps insertion order: the first key is the oldest
+  kept.set(key, entry)
+  const oldest = kept.keys().next().value
+  if (kept.size > STEMS_KEPT && oldest !== undefined) kept.delete(oldest)
+  // A failed read is not remembered.
+  doc.catch(() => {
+    if (kept.get(key) === entry) kept.delete(key)
+  })
+  return doc
+}
 
 const invalid = (path: string, code: string) =>
   apiError('invalid_input', { details: { issues: [{ path, code }] } })
@@ -30,9 +62,7 @@ export async function signArtefact(
   let key = artefact.objectKey
   if (input.stem_id !== undefined) {
     if (artefact.kind !== 'stems') throw invalid('stem_id', 'not_a_stems_artefact')
-    const bytes = await deps.storage.getBytes(key, { maxBytes: MAX_STEMS_JSON_BYTES })
-    if (bytes === undefined) throw apiError('not_found')
-    const stems = Stems.parse(JSON.parse(new TextDecoder().decode(bytes)))
+    const stems = await readStems(deps.storage, key)
     const stem = stems.stems.find((s) => s.stem_id === input.stem_id)
     const container = CONTAINER[input.variant ?? 'aac_mp4']
     const file = stem?.files.find((f) => f.container === container)

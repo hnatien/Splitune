@@ -6,7 +6,7 @@ title: v1 feature implementation notes (V1–V13)
 
 Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in `22-native-apps.md`. Everything plugs into the MVP's contracts (`05`), `music-core` (`07`), the audio engine (`11`) and the stage graph (`06`). Each feature ships behind a flag with its own metric (`16`). Personal mode (`25`) is current: no counsel or licence gates, V6 uses pretrained ADTOF, V7 waits for P5 (a quality gate), V14 is the PWA plus optional free sideloaded builds.
 
-**Built:** V1, V4, V5, V6, V13, the pipeline half of V3 and parts of V2 and V12. **Open:** the rest of V2 and V12, V8 (s18), V7, V10 and V11 (s20), V3's section chips (s41b), V9 (s42).
+**Built:** V1, V4, V5, V6, V12, V13, the pipeline half of V3 and parts of V2. **Open:** the rest of V2, V8 (s18), V7, V10 and V11 (s20), V3's section chips (s41b), V9 (s42).
 
 ## V1. Speed trainer (manual)
 - **Model:** `SpeedTrainer` on the loop clip (`loop_clips.trainer`): start, goal and step percentages, clean passes per step (`plays_per_step`), count-in on each pass, `drop_after_misses`, `on_goal` (keep looping or stop), and the learner's place (`current_pct`, `clean_count`, `miss_count`) so the state survives a reload.
@@ -17,7 +17,7 @@ Rules and acceptance checks for the v1 tier (V1–V13); native apps (V14) are in
 
 ## V2. Transpose and capo suggestions
 - **Audio:** Signalsmith `setTransposeSemitones` on the single stretch node, with a tonality limit for vocals; ±12 semitones, with a warning beyond ±3 on vocal stems.
-- **Display:** music-core's `transpose` for chord labels and pitches; "playback key" and "shapes key/capo" are separate controls; the capo suggestion is in `07` §7.
+- **Display:** "playback key" and "shapes key/capo" are separate controls. The playback key transposes the chord labels (music-core `transposeChord`) and the pitches (to be written); with "keep shapes" the capo moves by the same shift, or the frets are computed again when that leaves 0-12. Capo suggestion: for each capo 0-7, move the chords down by it, score their shapes (open 1, barre 3, others 4) and suggest the lowest, "sounds like original key".
 - **State:** the capo is built (the view options, `27` §3.7.1). The engine can transpose (`setTranspose`), but no screen offers it: the playback key, the capo suggestion and their place on Practice are open (s18).
 - **Accept:** chords and tab stay consistent with what is heard; "sounds like original key" confirmation when only the capo changes.
 
@@ -75,13 +75,12 @@ Open (s20). MusicXML from music-core on the effective view; Guitar Pro via the a
 
 ## V12. Alternative fingerings, tuning and capo input
 `alt_fingerings[]` per note, a global "easiest / as played" switch, tuning presets (standard, half-step down, drop-D, full-step down; bass 4/5-string) and capo, all recomputed in the `music-core` Worker.
-- **Built:** the capo (view options), and the same note elsewhere on the neck under **Something else** on the Fix page (`27` §3.8).
-- **Open (s18):** the global switch and the tuning presets; their place is to be designed.
+- **Built:** the capo, the tuning picker with the recording's own tuning as a suggestion, and the fingering switch ("Easiest" / "Like the recording"), all in the view options (`07` §6.1, `27` §3.7.1) and kept per part; the same note elsewhere on the neck under **Something else** on the Fix page (`27` §3.8).
 
 ## V13. Richer level adaptation
 Rules live in `packages/music-core/src/level` with golden tests per level.
-- **Piano** (`level/piano.ts` `pianoAtLevel`, used by `buildPianoScore` via `options.level`): "Simple" keeps the right hand's highest note on each beat as a quarter note (a half note when held two beats, with nothing starting on the beat after it and no bar line there); the left hand becomes root-position triads from the chord labels (root between G2 and F♯3), struck at each chord change, every two beats and each bar line. Without chord labels the left hand keeps its lowest note per beat. Generated notes are marked `generated` with ids `chord:<segment>@<beat>:<n>`; pedal marks and the off-grid flag are left out. Goldens: `build-piano.simplified`, `.simplified-pickup-three`, `.simplified-no-chords`. The falling notes, staff and chart read this one level, set in Piano options. `finalize` does not build the piano score.
-- **Drums:** "core groove" is kick, snare and hi-hat on the main pattern with fills removed (a fill is a bar whose pattern differs from the bar-pattern mode).
+- **Piano** (`level/piano.ts` `pianoAtLevel`, used by `buildPianoScore` via `options.level`): "Simple" keeps the right hand's note nearest each beat (the highest of those equally near) as a quarter note (a half note when held two beats, with nothing starting on the beat after it and no bar line there); the left hand becomes root-position triads from the chord labels (root between G2 and F♯3), struck at each chord change, every two beats and each bar line. Without chord labels the left hand keeps its lowest note per beat. Generated notes are marked `generated` with ids `chord:<segment>@<beat>:<n>`; pedal marks and the off-grid flag are left out. Goldens: `build-piano.simplified`, `.simplified-pickup-three`, `.simplified-no-chords`. The falling notes, staff and chart read this one level, set in Piano options. `finalize` does not build the piano score.
+- **Drums:** "core groove" is kick, snare and hi-hat on the main pattern with fills removed (a fill is a bar whose pattern differs from the bar-pattern mode and is not repeated in the next bar).
 
 ## Redesign scope that is not a V-feature
 | Feature | State |

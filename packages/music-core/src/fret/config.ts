@@ -18,7 +18,6 @@ export interface FretWeights {
   legato: number // bonus for consecutive single notes on one string within 2 frets
   rootFifth: number // bass: bonus for a fifth (or octave) placed on the next higher string(s)
   stretch: number // per note beyond the four-finger box (index finger + 3 frets)
-  handPrior: number // × |hand position − handPositionPrior| when a prior is given
   ringing: number // penalty for re-using a string whose previous note is still sounding
   stringCue: number // × −ln p(string) from the audio (FretNote.stringProbs), when given
 }
@@ -30,7 +29,6 @@ export interface FretConfig {
   maxFret: number
   maxSpan: number
   mode: FingeringMode
-  handPositionPrior?: number
   candidatesPerStep: number
   weights: FretWeights
 }
@@ -39,12 +37,18 @@ export type FretConfigInput = Partial<Omit<FretConfig, 'weights'>> & {
   weights?: Partial<FretWeights>
 }
 
+// The tunings a learner can pick (07 §6.1), string 1 first.
 export const TUNINGS = {
   guitar_standard: [64, 59, 55, 50, 45, 40],
   guitar_drop_d: [64, 59, 55, 50, 45, 38],
   guitar_half_step_down: [63, 58, 54, 49, 44, 39],
   guitar_full_step_down: [62, 57, 53, 48, 43, 38],
+  guitar_drop_c_sharp: [63, 58, 54, 49, 44, 37],
+  guitar_drop_c: [62, 57, 53, 48, 43, 36],
   bass4_standard: [43, 38, 33, 28],
+  bass4_drop_d: [43, 38, 33, 26],
+  bass4_half_step_down: [42, 37, 32, 27],
+  bass4_full_step_down: [41, 36, 31, 26],
   bass5_standard: [43, 38, 33, 28, 23],
 } as const satisfies Record<string, readonly number[]>
 
@@ -62,7 +66,6 @@ export const DEFAULT_WEIGHTS: Record<StringedInstrument, Record<FingeringMode, F
       legato: 0,
       rootFifth: 0,
       stretch: 1,
-      handPrior: 0.2,
       ringing: 0.3,
       stringCue: 2,
     },
@@ -78,7 +81,6 @@ export const DEFAULT_WEIGHTS: Record<StringedInstrument, Record<FingeringMode, F
       legato: 0.3,
       rootFifth: 0,
       stretch: 1,
-      handPrior: 0.2,
       ringing: 0.3,
       stringCue: 2,
     },
@@ -95,7 +97,6 @@ export const DEFAULT_WEIGHTS: Record<StringedInstrument, Record<FingeringMode, F
       legato: 0,
       rootFifth: 0.5,
       stretch: 1,
-      handPrior: 0.2,
       ringing: 0,
       stringCue: 0,
     },
@@ -110,7 +111,6 @@ export const DEFAULT_WEIGHTS: Record<StringedInstrument, Record<FingeringMode, F
       legato: 0.3,
       rootFifth: 0.5,
       stretch: 1,
-      handPrior: 0.2,
       ringing: 0,
       stringCue: 0,
     },
@@ -144,7 +144,7 @@ export function fretConfig(input: FretConfigInput = {}): FretConfig {
   if (!Number.isInteger(candidatesPerStep) || candidatesPerStep < 1) {
     throw new RangeError('candidatesPerStep must be a positive integer')
   }
-  const config: FretConfig = {
+  return {
     instrument,
     tuningMidi: [...tuningMidi],
     capo,
@@ -154,6 +154,4 @@ export function fretConfig(input: FretConfigInput = {}): FretConfig {
     candidatesPerStep,
     weights: { ...DEFAULT_WEIGHTS[instrument][mode], ...input.weights },
   }
-  if (input.handPositionPrior !== undefined) config.handPositionPrior = input.handPositionPrior
-  return config
 }

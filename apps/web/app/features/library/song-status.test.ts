@@ -1,7 +1,7 @@
 import type { LibrarySong } from '@splitune/contracts'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
-import { cardStatus, isInProgress, songNeed } from './song-status'
+import { cardStatus, changesOnItsOwn, isInProgress, songNeed } from './song-status'
 
 type Song = z.infer<typeof LibrarySong>
 
@@ -66,12 +66,34 @@ describe('cardStatus', () => {
       done: 2,
       total: 5,
     })
-    expect(cardStatus(analysis({ status: 'failed' }), false)).toEqual({ kind: 'failed' })
+    expect(cardStatus(first({ status: 'failed' }), false)).toEqual({ kind: 'failed' })
     expect(cardStatus({ ...base, stems: 'expired' }, false)).toEqual({ kind: 'stems_expired' })
     expect(cardStatus(analysis({ recommended_view: 'chords_only' }), false)).toEqual({
       kind: 'chords_only',
     })
     expect(cardStatus(analysis({ status: 'partial' }), false)).toEqual({ kind: 'partial' })
+  })
+
+  it('tells an upload under way elsewhere from one nobody is sending', () => {
+    const empty: Song = { ...base, latest_analysis: null, status: 'importing' }
+    const elsewhere = cardStatus({ ...empty, uploading: true }, false)
+    expect(elsewhere).toEqual({ kind: 'uploading_elsewhere' })
+    expect(songNeed(elsewhere)).toBe('getting_ready')
+    // Nothing here says when it ends: the list has to be asked again.
+    expect(changesOnItsOwn(elsewhere)).toBe(true)
+    expect(changesOnItsOwn(cardStatus(empty, false))).toBe(false)
+  })
+
+  it('keeps a song practisable when analysing it again failed', () => {
+    for (const status of ['failed', 'cancelled'] as const) {
+      const again = cardStatus(analysis({ status }), false)
+      expect(again).toEqual({ kind: 'ready', again: 'failed' })
+      expect(songNeed(again)).toBe('ready')
+      expect(isInProgress(again)).toBe(false)
+    }
+    expect(cardStatus({ ...analysis({ status: 'failed' }), stems: 'expired' }, false)).toEqual({
+      kind: 'stems_expired',
+    })
   })
 })
 

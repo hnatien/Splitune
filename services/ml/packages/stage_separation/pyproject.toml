@@ -15,6 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 # `separate` runs in the torch island; `stem_post` (onnx-cpu island) needs only the base set.
 models = [
+    "onnxruntime==1.31.0",  # the tagger, asked before the piano rescue (06 §3)
     "audio-separator[cpu]==0.44.5",
     # audio-separator 0.44.5 calls librosa.get_duration(filename=...), removed in librosa 1.0,
     # and imports audioread, which librosa 1.0 no longer pulls in.

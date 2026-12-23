@@ -367,11 +367,18 @@ class Game:
     steps → note presence and pitch."""
 
     def __init__(self, session: Callable[[str], Any]) -> None:
+        self._session = session
         self._encoder = session("encoder.onnx")
-        self._segmenter = session("segmenter.onnx")
+        self._segmenter: Any = None
         self._estimator = session("estimator.onnx")
         self._dur2bd = session("dur2bd.onnx")
         self._bd2dur = session("bd2dur.onnx")
+
+    def restart(self) -> None:
+        """Before each song: the boundary model samples noise in its graph from a generator that
+        only a new session resets, so without this the same song gives other notes. Takes
+        0.2 s."""
+        self._segmenter = self._session("segmenter.onnx")
 
     def notes(
         self, mono: NDArray[np.float32], params: dict[str, Any]

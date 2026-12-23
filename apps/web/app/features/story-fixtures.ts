@@ -320,16 +320,9 @@ export function analysis(
   const stages: z.infer<typeof Analysis>['stages'] =
     status === 'done'
       ? Object.fromEntries(
-          [
-            'decode',
-            'beats',
-            'tag',
-            'separate',
-            'stem_post',
-            'chords',
-            'notes.guitar',
-            'finalize',
-          ].map((s) => [s, done]),
+          ['decode', 'beats', 'separate', 'stem_post', 'chords', 'notes.guitar', 'finalize'].map(
+            (s) => [s, done],
+          ),
         )
       : status === 'failed'
         ? {
@@ -342,7 +335,6 @@ export function analysis(
               [
                 'decode',
                 'beats',
-                'tag',
                 'separate',
                 'stem_post',
                 'chords',
@@ -353,7 +345,6 @@ export function analysis(
           : {
               decode: done,
               beats: done,
-              tag: done,
               separate:
                 status === 'running'
                   ? { status: 'running', started_at: at(40) }
@@ -399,7 +390,6 @@ export const STATS: z.infer<typeof SystemStats> = {
   stages: [
     { stage: 'decode', median_s: 2, runs: 20 },
     { stage: 'beats', median_s: 4, runs: 20 },
-    { stage: 'tag', median_s: 6, runs: 20 },
     { stage: 'separate', median_s: 150, runs: 20 },
     { stage: 'stem_post', median_s: 10, runs: 20 },
     { stage: 'chords', median_s: 9, runs: 20 },

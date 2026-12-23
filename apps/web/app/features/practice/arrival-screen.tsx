@@ -284,7 +284,12 @@ export function ArrivalScreen({
         ) : (
           <div key="wait" className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="text-body-sm text-muted-foreground">{m['practice.waiting_leave']()}</p>
+              {/* Only once there is an analysis: an upload stops with its page. */}
+              {step && (
+                <p className="text-body-sm text-muted-foreground">
+                  {m['practice.waiting_leave']()}
+                </p>
+              )}
               <span className="ml-auto flex flex-wrap items-center gap-1.5">
                 {stages.length > 0 && (
                   <Button

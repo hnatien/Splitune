@@ -21,6 +21,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   taken_down: 'This song has been removed.',
   internal_error: 'Something went wrong on our side.',
   url_download_failed: 'The download failed.',
+  url_bot_check: 'The site asked for a sign-in or a robot check.',
   pipeline_unavailable: 'Processing is unavailable right now. Please try again later.',
 }
 

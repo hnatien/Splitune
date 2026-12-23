@@ -2,12 +2,12 @@ import type { LibrarySong } from '@splitune/contracts'
 import { Link } from '@tanstack/react-router'
 import { useRef } from 'react'
 import type { z } from 'zod'
-import { m } from '@/lib/i18n'
 import { Button } from '@/ui/button'
 import { Status } from '@/ui/status'
 import { SongCover } from './song-cover'
-import { SongMenu, useAnalyse } from './song-menu'
+import { SongMenu } from './song-menu'
 import { glideName } from './song-transition'
+import { useAnalyse } from './use-analyse'
 import { useSongState } from './use-song-state'
 
 type Song = z.infer<typeof LibrarySong>
@@ -25,14 +25,8 @@ export function SongRow({
 }) {
   const area = useRef<HTMLLIElement>(null)
   const state = useSongState(song, { workerOffline, unavailable })
-  const analyse = useAnalyse(song)
-  const action = unavailable
-    ? undefined
-    : state.status.kind === 'failed' && song.latest_analysis
-      ? m['library.try_again']()
-      : state.status.kind === 'stems_expired'
-        ? m['library.recreate_stems']()
-        : undefined
+  const analyse = useAnalyse(song.id, song.latest_analysis?.id)
+  const { action } = state
   return (
     <li
       ref={area}
@@ -90,7 +84,13 @@ export function SongRow({
           </Button>
         </div>
       )}
-      <SongMenu song={song} status={state.status} area={area} className="relative z-10 -mr-2" />
+      <SongMenu
+        song={song}
+        status={state.status}
+        canAnalyse={state.canAnalyse}
+        area={area}
+        className="relative z-10 -mr-2"
+      />
       {state.progress !== undefined && (
         <span
           aria-hidden

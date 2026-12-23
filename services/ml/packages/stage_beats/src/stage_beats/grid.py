@@ -3,7 +3,7 @@
 - Bar labels follow music-core `labelBeats` (packages/music-core/src/grid/beatgrid.ts): beats
   before the first downbeat form a pickup bar (-1); with a full bar or more of them, earlier
   downbeats are inferred every `beats_per_bar` beats.
-- BPM = 60 / median inter-beat interval (06 §4).
+- BPM: one regression over the steady stretches (06 §4).
 - `tempo_octave_ambiguous`: double tempo is plausible when the activation half-way between beats
   is within `margin` of the activation on the beats; half or double tempo is also flagged when
   the tracked tempo sits outside `bpm_range`, where octave errors are most common.
@@ -20,6 +20,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 FPS = 50  # beat_this frame rate
+
+Floats = NDArray[np.float64]
 
 
 @dataclass(frozen=True)
@@ -73,9 +75,101 @@ def label_beats(is_downbeat: Sequence[bool], beats_per_bar: int) -> Labels:
     return Labels(bars=bars, beat_in_bar=beat_in_bar, is_downbeat=flags)
 
 
-def median_bpm(times: Sequence[float]) -> float:
-    intervals = np.diff(np.asarray(times, dtype=np.float64))
-    return float(60.0 / np.median(intervals))
+def tempo_window(
+    times: Floats, width: float, bpm_range: tuple[float, float]
+) -> tuple[float, float]:
+    """(lowest, highest) BPM of the window, `width` times wide, that covers the most time of the
+    beat path; among equals the one centred on the median tempo by time."""
+    intervals = np.diff(times)
+    tempi = 60.0 / intervals
+    low, high = bpm_range
+    order = np.argsort(intervals)
+    half = np.searchsorted(np.cumsum(intervals[order]), intervals.sum() / 2)
+    centre = tempi[order][half] / np.sqrt(width)
+    starts = np.geomspace(low, high / width, 150)
+    covered = np.array(
+        [intervals[(tempi >= s) & (tempi <= s * width)].sum() for s in starts], dtype=np.float64
+    )
+    best = starts[covered >= covered.max() - 1e-6]
+    start = float(best[np.argmin(np.abs(np.log(best / centre)))])
+    return start, start * width
+
+
+def explained(peaks: Floats, times: Floats, tolerance_s: float = 0.05) -> float:
+    """Share of the raw peaks that lie on a beat, or half-way between two (the same tempo an
+    octave up is not a miss)."""
+    marks = np.sort(np.concatenate([times, (times[1:] + times[:-1]) / 2]))
+    right = np.clip(np.searchsorted(marks, peaks), 1, len(marks) - 1)
+    distance = np.minimum(np.abs(peaks - marks[right - 1]), np.abs(peaks - marks[right]))
+    return float(np.mean(distance <= tolerance_s))
+
+
+def tempo_spread(times: Floats, beats: int = 4) -> float:
+    """How far the tempo over `beats` beats moves within the song: p90 / p10 - 1."""
+    if len(times) <= 2 * beats:
+        return 0.0
+    low, high = np.percentile(times[beats:] - times[:-beats], [10, 90])
+    return float(high / low - 1.0)
+
+
+def free_bars(downbeat_logits: NDArray[np.float32], times: Floats, longest: int = 7) -> list[bool]:
+    """Most probable downbeats among given beats when bars have 2 to `longest` beats. The raw
+    downbeat peaks of free-tempo music often fall on neighbouring beats, which prints 1/4 bars."""
+    n = len(times)
+    frames = np.round(times * FPS).astype(int)
+    # Two frames around the beat: the two peaks need not coincide.
+    near = [downbeat_logits[max(0, f - 2) : f + 3] for f in frames]
+    # Log odds of "downbeat here"; clipped so that one very sure frame cannot outvote a phrase.
+    odds = np.array([np.clip(x.max(), -7, 7) if len(x) else -7.0 for x in near])
+    best = np.full(n, -np.inf)
+    previous = np.full(n, -1)
+    for i in range(n):
+        if i < longest:
+            best[i] = odds[i]  # the first downbeat, after a pickup
+        for j in range(max(0, i - longest), i - 1):
+            if best[j] + odds[i] > best[i]:
+                best[i], previous[i] = best[j] + odds[i], j
+    flags = [False] * n
+    tail = max(0, n - longest)
+    i = tail + int(np.argmax(best[tail:]))
+    while i >= 0:
+        flags[i] = True
+        i = int(previous[i])
+    return flags
+
+
+def refine(logits: NDArray[np.float32], times: Floats) -> Floats:
+    """Beat times between the 20 ms frames: the vertex of the parabola through the logit peak
+    next to each beat (within one frame) and its neighbours. A beat without a peak stays."""
+    out = times.copy()
+    for n, t in enumerate(times):
+        i = round(float(t) * FPS)
+        lo, hi = max(1, i - 1), min(len(logits) - 2, i + 1)
+        if hi < lo:
+            continue
+        j = lo + int(np.argmax(logits[lo : hi + 1]))
+        left, top, right = (float(v) for v in logits[j - 1 : j + 2])
+        curvature = left - 2 * top + right
+        if top >= left and top >= right and curvature < 0:
+            out[n] = (j + 0.5 * (left - right) / curvature) / FPS
+    return out
+
+
+def steady_bpm(times: Sequence[float], tolerance: float = 0.12) -> float:
+    """Tempo of the steady stretches: one slope fitted through every run of 4 or more beats whose
+    gaps stay within `tolerance` of the median gap. 60 / median gap when there is no such run."""
+    t = np.asarray(times, dtype=np.float64)
+    intervals = np.diff(t)
+    median = float(np.median(intervals))
+    breaks = np.flatnonzero(np.abs(intervals / median - 1) > tolerance) + 1
+    cross = square = 0.0
+    for run in np.split(t, breaks):
+        if len(run) < 4:
+            continue
+        x = np.arange(len(run)) - (len(run) - 1) / 2
+        cross += float(np.dot(x, run))
+        square += float(np.dot(x, x))
+    return 60.0 * square / cross if square else 60.0 / median
 
 
 def octave_ambiguous(

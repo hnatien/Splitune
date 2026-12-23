@@ -10,6 +10,7 @@ import {
   auditLog,
   createRepositories,
   hitRateLimit,
+  jobEvents,
   jobs,
   practiceSessions,
   queue,
@@ -143,9 +144,14 @@ describe('songs', () => {
     const [job] = await db
       .select()
       .from(jobs)
-      .where(and(eq(jobs.kind, 'delete_prefix'), eq(jobs.runner, 'node')))
-      .orderBy(jobs.id)
-      .limit(1)
+      .where(
+        and(
+          eq(jobs.kind, 'delete_prefix'),
+          eq(jobs.runner, 'node'),
+          // Other test files queue jobs in this database at the same time.
+          sql`${jobs.payload} ->> 'user_id' = ${erin}`,
+        ),
+      )
     expect(job?.payload).toEqual({
       user_id: erin,
       prefixes: [expect.stringMatching(`^u/${erin}/raw/`), `u/${erin}/a/${analysis.id}/`],
@@ -209,14 +215,18 @@ describe('analyses', () => {
     expect(third?.analysis.version).toBe(3)
   })
 
-  it('records that the run waits for a worker, once per stall', async () => {
+  it('says which runner an unfinished run waits for, and logs it when the run starts', async () => {
     const dave = await createUser(db)
     const { song } = await seedUserGraph(db, dave)
     await db.delete(workerHeartbeats)
     const run = await repo.analyses.create(dave, song.id, request(), plan)
     const id = run?.analysis.id as string
-    const events = async () => (await repo.analyses.events(dave, id, 0, 100))?.rows ?? []
-    expect((await events()).map((r) => r.event)).toEqual([
+    const waitingFor = async () => (await repo.analyses.detail(dave, id))?.waitingFor
+    const logged = await db
+      .select({ event: jobEvents.event })
+      .from(jobEvents)
+      .where(eq(jobEvents.analysisId, id))
+    expect(logged.map((r) => r.event)).toEqual([
       {
         type: 'analysis.waiting',
         reason: 'queued_waiting_for_worker',
@@ -224,16 +234,19 @@ describe('analyses', () => {
         at: expect.any(String),
       },
     ])
-    expect(await repo.analyses.noteWaiting(dave, id)).toBeUndefined()
+    expect(await waitingFor()).toBe('python')
     // A fresh python heartbeat: the decode job is no longer waiting.
     await queue.writeWorkerHeartbeat(
       db,
       { workerId: `ml-${dave}`, runner: 'python', hostname: 'mac', version: 't' },
       { first: true },
     )
-    expect(await repo.analyses.noteWaiting(dave, id)).toBeUndefined()
-    expect(await events()).toHaveLength(1)
+    expect(await waitingFor()).toBeUndefined()
+    // A finished run waits for nobody, whatever its leftover jobs say.
     await db.delete(workerHeartbeats)
+    expect(await waitingFor()).toBe('python')
+    await db.update(analyses).set({ status: 'failed' }).where(eq(analyses.id, id))
+    expect(await waitingFor()).toBeUndefined()
   })
 
   it('waits for the host its jobs are pinned to', async () => {
@@ -250,30 +263,17 @@ describe('analyses', () => {
     const pin = (host: string) =>
       db.update(jobs).set({ pinnedHost: host }).where(eq(jobs.analysisId, id))
     await pin('mac')
-    expect(await repo.analyses.noteWaiting(erin, id)).toBeUndefined()
+    expect((await repo.analyses.detail(erin, id))?.waitingFor).toBeUndefined()
     await pin('pc')
-    expect(await repo.analyses.noteWaiting(erin, id)).toBe('python')
+    expect((await repo.analyses.detail(erin, id))?.waitingFor).toBe('python')
+    await pin('mac')
+    // Online, but too old to take the job (it would sit there unclaimed).
+    await db
+      .update(jobs)
+      .set({ protocol: sql`${jobs.protocol} + 1` })
+      .where(eq(jobs.analysisId, id))
+    expect((await repo.analyses.detail(erin, id))?.waitingFor).toBe('python')
     await db.delete(workerHeartbeats)
-  })
-
-  it('replays events after an id, for the owner only', async () => {
-    const run = await repo.analyses.create(alice, graph.song.id, request(), () => ({
-      jobs: [],
-      events: [
-        { type: 'stage.completed', stage: 'decode', at: '2026-10-21T10:00:00Z' },
-        { type: 'stage.completed', stage: 'beats', at: '2026-10-21T10:00:01Z' },
-      ],
-    }))
-    const id = run?.analysis.id as string
-    const all = await repo.analyses.events(alice, id, 0, 100)
-    expect(all?.status).toBe('queued')
-    expect(all?.rows.map((r) => r.event.type === 'stage.completed' && r.event.stage)).toEqual([
-      'decode',
-      'beats',
-    ])
-    const after = await repo.analyses.events(alice, id, all?.rows[0]?.id as number, 100)
-    expect(after?.rows.map((r) => r.id)).toEqual([all?.rows[1]?.id])
-    expect(await repo.analyses.events(bob, id, 0, 100)).toBeUndefined()
   })
 
   it('details an analysis with its stage runs, jobs, artefacts and base', async () => {
@@ -601,7 +601,7 @@ describe('practice sync', () => {
 })
 
 describe('usage', () => {
-  it('totals units per kind and period, and refunds failed analyses', async () => {
+  it('totals units per kind and period', async () => {
     const carol = await createUser(db)
     const { analysis } = await seedUserGraph(db, carol)
     await repo.usage.record(carol, { periodStart: '2026-11-01', kind: 'lite_analysis' })
@@ -624,12 +624,6 @@ describe('usage', () => {
       full_analysis: 1,
     })
     expect(await repo.usage.totals(bob, ['lite_analysis'])).toEqual({ lite_analysis: 0 })
-
-    expect(await repo.usage.refundAnalysis(bob, analysis.id)).toBe(0)
-    expect(await repo.usage.refundAnalysis(carol, analysis.id)).toBe(2)
-    expect(await repo.usage.totals(carol, ['lite_analysis'], '2026-11-01')).toEqual({
-      lite_analysis: 1,
-    })
   })
 })
 

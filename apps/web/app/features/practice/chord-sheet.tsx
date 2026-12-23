@@ -1,4 +1,4 @@
-import { chordShapes, transposeChord } from '@splitune/music-core'
+import { shapesFor } from '@splitune/music-core'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
@@ -71,7 +71,7 @@ function BarSheet({
   className?: string | undefined
   onBarActivate: (bar: number) => void
 }) {
-  const { grid, view, player, audio, data, options } = usePractice()
+  const { grid, view, player, audio, data, options, music } = usePractice()
   const selection = usePracticeUi((s) => s.selection)
   const showUncertainty = usePracticeDefaults((s) => s.showUncertainty)
   const [current, setCurrent] = useState<number | null>(null)
@@ -91,6 +91,10 @@ function BarSheet({
     return () => cancelAnimationFrame(frame)
   }, [grid, audio])
   if (!grid || !view) return null
+  const tuned = {
+    capo: options.capo,
+    ...(music?.tab ? { tuningMidi: music.tab.tuningMidi } : {}),
+  }
   return (
     <section
       aria-label={m['practice.chord_sheet']()}
@@ -103,14 +107,9 @@ function BarSheet({
       {data.instrument === 'guitar' && (
         <ul aria-label={m['practice.chord_shapes']()} className="mb-4 flex flex-wrap gap-4">
           {[...new Map(view.chords.map((c) => [c.name, c])).values()].map((chord) =>
-            chordShapes(transposeChord(chord.label, -options.capo)).length > 0 ? (
+            shapesFor(chord.label, tuned).length > 0 ? (
               <li key={chord.name} className="flex flex-col items-center gap-1">
-                <ChordShape
-                  className="h-20 w-16 text-ink"
-                  label={chord.label}
-                  name={chord.name}
-                  capo={options.capo}
-                />
+                <ChordShape className="h-20 w-16 text-ink" label={chord.label} name={chord.name} />
                 <span aria-hidden className="font-reading text-read-label">
                   <ChordSymbol name={chord.name} />
                 </span>

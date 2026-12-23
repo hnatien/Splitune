@@ -108,33 +108,36 @@ def suggest_tuning(
     notes: list[NoteLike],
     instrument: str,
     *,
-    min_low_notes: int,
+    min_low_share: float,
     min_confidence: float,
     min_duration_s: float,
 ) -> TuningSuggestion:
     """The open-string tuning the notes most likely come from. A down-tuned recording sounds like
-    an in-tune one in another key, so the evidence is (1) sustained, confident notes below the
-    standard tuning's lowest string, which standard tuning cannot play, and (2) which candidate's
-    open strings the notes land on (open strings ring and are played often). Standard is the
-    answer unless at least `min_low_notes` such low notes exist; confidence is the winner's share
-    of the open-string evidence among the candidates that can play the lowest notes."""
+    an in-tune one in another key, so another tuning needs both (1) sustained, confident notes
+    below the standard tuning's lowest string, at least `min_low_share` of them all (the bass
+    leaks a few into the guitar stem: 20 of 2,201 on one song), and (2) more note time on
+    its open strings than on the standard ones, which ring and are played often.
+
+    Confidence is how far (2) goes: 0 = as much time on standard's open strings, 1 = none.
+    music-core applies a suggestion only from 0.8; below, the learner is shown it and picks
+    (07 §6.1). Drop D differs from standard in one string, so it never gets there."""
     tunings = TUNINGS[instrument]
     standard = tunings["standard"]
     solid = [n for n in notes if n.confidence >= min_confidence and n.duration_s >= min_duration_s]
     low = [n for n in solid if n.pitch_midi < min(standard)]
-    if len(low) < min_low_notes:
-        return TuningSuggestion("standard", standard, 1.0 - len(low) / max(min_low_notes, 1))
+    if not low or len(low) < min_low_share * len(solid):
+        return TuningSuggestion("standard", standard, 1.0)
     lowest = sorted(n.pitch_midi for n in low)[len(low) // 10]  # robust to a stray junk note
-    scores: dict[str, float] = {}
-    for name, tuning in tunings.items():
-        if name == "standard" or min(tuning) > lowest:
-            continue
-        opens = set(tuning)
-        scores[name] = sum(n.duration_s for n in solid if n.pitch_midi in opens) + 1e-6
-    if not scores:
+
+    def open_time(tuning: tuple[int, ...]) -> float:
+        return sum(n.duration_s for n in solid if n.pitch_midi in tuning)
+
+    able = {name: open_time(t) for name, t in tunings.items() if min(t) <= lowest}
+    best = max(able, key=lambda k: able[k], default="standard")
+    if able.get(best, 0.0) <= open_time(standard):
         return TuningSuggestion("standard", standard, 0.0)
-    best = max(scores, key=lambda k: scores[k])
-    return TuningSuggestion(best, tunings[best], round(scores[best] / sum(scores.values()), 3))
+    confidence = 1.0 - open_time(standard) / able[best]
+    return TuningSuggestion(best, tunings[best], round(confidence, 3))
 
 
 def retuned(mono: NDArray[np.float32], cents: float) -> tuple[NDArray[np.float32], float]:

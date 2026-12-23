@@ -28,7 +28,6 @@ _SHA256 = r"^[0-9a-f]{64}$"
 WEIGHTS_DIRS = {
     "basic-pitch": "basic-pitch",
     "btc-large-voca": "btc",
-    "consonance-ace": "consonance-ace",
     "transkun-v2": "transkun",
     "transkun-v2-pop": "transkun-pop",
     "pm2s-hand-part": "pm2s",
@@ -42,11 +41,7 @@ WEIGHTS_DIRS = {
     "guitab-e25": "guitab",
     "allin1": "allin1",
     "bs-roformer-sw": "audio-separator",
-    "mel-roformer-guitar-becruily": "audio-separator",
-    "bs-roformer-viperx-1297": "audio-separator",
     "htdemucs-6s": "audio-separator",
-    "htdemucs-ft": "audio-separator",
-    "mel-roformer-kim-vocals": "audio-separator",
     "bs-roformer-mega53-keys5": "audio-separator",
 }
 

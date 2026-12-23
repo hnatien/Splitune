@@ -173,16 +173,18 @@ def claim(
     return None if row is None else Job.from_row(row)
 
 
-def pin_host(conn: Connection, analysis_id: str, host: str) -> None:
-    """Pins the analysis' python jobs to `host`, whose disk now holds its decoded audio (and will
-    hold its raw stems): only workers on that host claim them. The first pin wins. Called by
-    decode in the transaction that completes it, so no dependant is claimable unpinned."""
+def pin_host(conn: Connection, analysis_id: str, host: str, *, move: bool = False) -> None:
+    """Pins the analysis' python jobs to `host`, whose disk now holds its decoded audio or raw
+    stems: only workers on that host claim them. The first pin wins, unless `move`, which re-pins
+    the jobs nobody has claimed yet. Called in the transaction that completes the stage, so no
+    dependant is claimable unpinned."""
     conn.execute(
         """
-        update jobs set pinned_host = %s
-        where analysis_id = %s and runner = 'python' and pinned_host is null
+        update jobs set pinned_host = %(host)s
+        where analysis_id = %(id)s and runner = 'python'
+          and (pinned_host is null or (%(move)s::boolean and status = 'queued'))
         """,
-        [host, analysis_id],
+        {"host": host, "id": analysis_id, "move": move},
     )
 
 

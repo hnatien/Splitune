@@ -218,6 +218,9 @@ class Transkun:
                 self._model = model.to(torch_device()).eval()
             return self._model
 
+    def warm(self) -> None:
+        self._load()
+
     def transcribe_detailed(
         self, audio: NDArray[np.float32], params: dict[str, Any], scores: bool = True
     ) -> Detailed:

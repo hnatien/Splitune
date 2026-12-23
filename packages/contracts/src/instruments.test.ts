@@ -38,11 +38,11 @@ describe('instrument profiles', () => {
 
   it('lists the notes stages for services/ml', () => {
     expect(notesStages()).toEqual({
-      guitar: { reads: ['separation', 'stems'], schema: 'notes' },
-      bass: { reads: ['separation', 'stems'], schema: 'notes' },
-      piano: { reads: ['separation', 'stems'], schema: 'notes' },
-      drums: { reads: ['separation', 'stems', 'beats'], schema: 'hits', flag: 'v1.drums' },
-      vocals: { reads: ['separation', 'stems'], schema: 'notes' },
+      guitar: { reads: ['separation'], schema: 'notes' },
+      bass: { reads: ['separation'], schema: 'notes' },
+      piano: { reads: ['separation'], schema: 'notes' },
+      drums: { reads: ['separation', 'beats'], schema: 'hits', flag: 'v1.drums' },
+      vocals: { reads: ['separation'], schema: 'notes' },
     })
   })
 })

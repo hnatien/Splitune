@@ -102,14 +102,7 @@ describe('song-level analyses', () => {
     expect(rows.filter((r) => r.payload.params['required'] === true).map((r) => r.kind)).toEqual([
       'notes.drums',
     ])
-    expect(Object.keys(rows.at(-1)?.payload.outputs ?? {}).sort()).toEqual([
-      'render.bass',
-      'render.guitar',
-      'sections',
-      'summary',
-      'tab.bass',
-      'tab.guitar',
-    ])
+    expect(Object.keys(rows.at(-1)?.payload.outputs ?? {}).sort()).toEqual(['sections', 'summary'])
   })
 
   it('keeps a Lite analysis tied to its instrument', async () => {

@@ -38,11 +38,9 @@ const FretInput = z.object({
       max_fret: z.number().int().optional(),
       max_span: z.number().int().optional(),
       mode: z.enum(['easiest', 'as_played']).optional(),
-      hand_position_prior: z.number().optional(),
       weights: z.record(z.string(), z.number()).optional(),
     })
     .optional(),
-  chord_window_s: z.number().nonnegative().optional(),
 })
 
 const QuantizeInput = z.object({
@@ -77,9 +75,6 @@ const BuildTabInput = z.object({
       max_span: z.number().int().optional(),
       fingering_mode: z.enum(['easiest', 'as_played']).optional(),
       level: z.enum(['chords_only', 'simplified', 'as_transcribed', 'roots', 'full']).optional(),
-      transpose: z
-        .object({ semitones: z.number().int(), keep_shapes: z.boolean().optional() })
-        .optional(),
       title: z.string().optional(),
       chord_names: z.boolean().optional(),
       weights: z.record(z.string(), z.number()).optional(), // FretWeights overrides (eval sweeps)
@@ -143,12 +138,11 @@ export function runFret(raw: unknown): unknown {
       maxFret: c.max_fret,
       maxSpan: c.max_span,
       mode: c.mode,
-      handPositionPrior: c.hand_position_prior,
       weights: c.weights,
     }),
   )
   const chords = input.chords ?? []
-  const groups = groupIntoSteps(input.notes, input.chord_window_s ?? 0.03)
+  const groups = groupIntoSteps(input.notes)
   const steps = groups.map((group) => {
     const time = (group[0] as (typeof group)[number]).onset_s
     const chord = chords.find((s) => s.t0 <= time && time < s.t1)?.label
@@ -238,10 +232,6 @@ export function runBuildTab(raw: unknown): unknown {
       maxSpan: o.max_span,
       fingeringMode: o.fingering_mode,
       level: o.level,
-      transpose:
-        o.transpose === undefined
-          ? undefined
-          : defined({ semitones: o.transpose.semitones, keepShapes: o.transpose.keep_shapes }),
       title: o.title,
       chordNames: o.chord_names,
       weights: o.weights,

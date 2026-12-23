@@ -10,12 +10,11 @@ import time
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import torch
 from beat_this.inference import CHECKPOINT_URL, Audio2Frames  # pyright: ignore[reportMissingTypeStubs]
-from beat_this.model.postprocessor import Postprocessor  # pyright: ignore[reportMissingTypeStubs]
 from numpy.typing import NDArray
 from splitune_ml_core.contracts import ModelRef
 from splitune_ml_core.device import synchronize, torch_device
@@ -89,10 +88,13 @@ def _frames(name: str, device: str) -> Audio2Frames:
 
 @dataclass(frozen=True)
 class Inference:
-    beats: NDArray[np.float64]  # seconds
-    downbeats: NDArray[np.float64]  # seconds, a subset of beats
-    activation: NDArray[np.float32]  # sigmoid(beat logits) per 20 ms frame
+    beat_logits: NDArray[np.float32]  # per 20 ms frame
+    downbeat_logits: NDArray[np.float32]
     seconds: float  # model wall time (excluding audio loading)
+
+    @property
+    def activation(self) -> NDArray[np.float32]:
+        return (1 / (1 + np.exp(-self.beat_logits.astype(np.float64)))).astype(np.float32)
 
 
 def infer(signal: NDArray[np.float32], sample_rate: int, name: str, device: str) -> Inference:
@@ -101,16 +103,8 @@ def infer(signal: NDArray[np.float32], sample_rate: int, name: str, device: str)
     beat_logits, downbeat_logits = cast(
         tuple[torch.Tensor, torch.Tensor], frames(signal, sample_rate)
     )
-    beats, downbeats = cast(
-        tuple[Any, Any], Postprocessor(type="minimal")(beat_logits, downbeat_logits)
-    )
-    activation = torch.sigmoid(beat_logits).cpu().numpy().astype(np.float32)
+    # On the CPU from here: the DBN is not a GPU model, and MPS has no float64.
+    beats, downbeats = (x.float().cpu().numpy() for x in (beat_logits, downbeat_logits))
     if device in {"cuda", "mps"}:
         synchronize()
-    seconds = time.perf_counter() - started
-    return Inference(
-        beats=np.asarray(beats, dtype=np.float64),
-        downbeats=np.asarray(downbeats, dtype=np.float64),
-        activation=activation,
-        seconds=seconds,
-    )
+    return Inference(beats, downbeats, time.perf_counter() - started)

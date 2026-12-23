@@ -13,7 +13,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import type { z } from 'zod'
 import { useAnalysisEvents } from '@/lib/analysis-events'
-import { client, orpc } from '@/lib/api'
+import { client, errorCode, orpc } from '@/lib/api'
 import { useUploads } from '../../import/upload-store'
 import { needsPart } from './arrival'
 import { effectiveOps, type Op, useCorrections } from './corrections'
@@ -107,6 +107,11 @@ export function isWaiting({ song, upload, analysis }: SongAnalysis) {
   return upload !== undefined
 }
 
+/** The song can't be shown: it never loaded, or it is gone. A later read that fails (a dropped
+ * connection) leaves the song that is on screen, and its music, alone (27 §4). */
+export const songFailed = ({ song }: SongAnalysis) =>
+  song.isLoadingError || errorCode(song.error) === 'not_found'
+
 /**
  * Whether the song's route asks which part the learner plays before it opens (27 §3.7.8): a
  * song-level analysis has finished and the song has never been practised (nothing is saved in
@@ -143,17 +148,16 @@ export function usePracticeData(
   // Stems the sweeper removed after 180 days unused (15 §3): the song's own audio plays instead,
   // and the banner offers "Re-create stems".
   const stemsExpired = Boolean(stemsEntry?.purged_at)
-  const own = usePartNotes(entries, summaryEntry, instrument)
+  const own = usePartNotes(entries, summaryEntry, summary.data, instrument)
   // The part being switched to (29 §6): its notes and edits are read while the part before it is
   // still on screen, so the switch shows the new part's notation at once.
   const [ahead, setAhead] = useState<z.infer<typeof Instrument> | null>(null)
-  const next = usePartNotes(entries, summaryEntry, ahead)
+  const next = usePartNotes(entries, summaryEntry, summary.data, ahead)
   const entry = {
     beats: latestOf(entries, 'beats'),
     stems: stemsExpired ? undefined : stemsEntry,
     chords: latestOf(entries, 'chords'),
     notes: own.entry.notes,
-    tab: own.entry.tab,
     summary: summaryEntry,
   }
   const beats = useQuery(artefactDocQuery(entry.beats, Beats))
@@ -209,16 +213,16 @@ export type PracticeData = ReturnType<typeof usePracticeData>
 function usePartNotes(
   entries: readonly Entry[],
   summaryEntry: Entry | undefined,
+  summary: z.infer<typeof Summary> | undefined,
   part: z.infer<typeof Instrument> | null,
 ) {
   const profile = part === null ? undefined : instrumentProfile(part)
-  const entry = {
-    notes: part === null ? undefined : latestOf(entries, `notes.${part}`),
-    tab: part === null ? undefined : latestOf(entries, `tab.${part}`),
-  }
-  // Notes are read once the tab exists: the tab layer appears with finalize (27 §3.7.3). Piano,
-  // vocals and drums have no tab: their notes appear with the summary.
-  const ready = entry.tab ?? (profile?.notes && !profile.tab ? summaryEntry : undefined)
+  const entry = { notes: part === null ? undefined : latestOf(entries, `notes.${part}`) }
+  // Notes appear with the summary, finalize's last file (27 §3.7.3), for every part alike: no tab
+  // is stored, it is built here. Notes finalize could not read are left alone.
+  const view = summary?.per_instrument.find((p) => p.instrument === part)
+  const ready =
+    profile?.notes && summaryEntry && view?.reasons.includes('notes_unavailable') !== true
   const notes = useQuery(
     artefactDocQuery(
       ready ? entry.notes : undefined,

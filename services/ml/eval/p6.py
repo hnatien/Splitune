@@ -5,18 +5,18 @@
     uv run python eval/p6.py predict      # shipped beats + chords stages, every system x input
     uv run python eval/p6.py report       # WCSR majmin / sevenths / majmin_inv, key → results/p6
 
-Systems: consonance-ACE, BTC (large vocabulary) and madmom CNN+CRF, each decoded in the majmin
-and (where the model supports it) the sevenths vocabulary. Inputs: `mixture`, `no_drums`
+System: BTC (large vocabulary), decoded in the majmin and the sevenths vocabulary; results/p6 has
+the comparison with consonance-ACE and madmom's CNN+CRF, which lost. Inputs: `mixture`, `no_drums`
 (mixture minus the separated drums) and `fusion` (both, averaged per beat; the bass-root prior
 needs a bass stem, which this material doesn't have). Beats come from the shipped beats stage on
 the mixture. References: GuitarSet's lead-sheet ("instructed") chords for the gate and its
 performed chords as a second view; key from GuitarSet's key_mode, scored with mir_eval's
-weighted key score for madmom's CNN and music-core's estimator (over each system's chords).
+weighted key score for music-core's estimator (over each system's chords).
 
 Material: the 60 GuitarSet comping excerpts of progression 1 (CC-BY-4.0, all six players) with
-the drums of a MUSDB18-HQ test window, the guitar 3 LU below the drums. consonance-ACE, BTC and
-madmom were trained on Isophonics/Billboard-style pop, not GuitarSet, so this set is out of
-sample for all three (it is solo guitar plus drums: easier harmony, harder timbre).
+the drums of a MUSDB18-HQ test window, the guitar 3 LU below the drums. BTC was trained on
+Isophonics/Billboard-style pop, not GuitarSet, so this set is out of sample (it is solo guitar
+plus drums: easier harmony, harder timbre).
 """
 
 from __future__ import annotations
@@ -44,11 +44,7 @@ GUITARSET = Path("~/datasets/guitarset").expanduser()
 RESULTS = Path(__file__).resolve().parent / "results" / "p6"
 CHORDS_CONFIG = Path(__file__).resolve().parents[1] / "config" / "chords.personal.yaml"
 GATE_MAJMIN = 0.75  # 08 §3 P6: majmin >= 0.75 on the best input
-SYSTEMS = {
-    "consonance_ace": ("majmin", "sevenths"),
-    "btc": ("majmin", "sevenths"),
-    "madmom_cnn": ("majmin",),
-}
+SYSTEMS = {"btc": ("majmin", "sevenths")}
 INPUTS = {
     "mixture": {"inputs": ["mixture"], "separation": False},
     "no_drums": {"inputs": ["no_drums"], "separation": True},
@@ -116,14 +112,8 @@ def pred_path(system: str, vocabulary: str, source: str, item: str) -> Path:
 
 
 def cmd_predict(args: argparse.Namespace) -> int:
-    from stage_chords import key as key_mod
-
     with tempfile.TemporaryDirectory() as tmp:
         local = LocalRun(Path(tmp))
-        keys: dict[str, Any] = {}
-        keys_path = ROOT / "runs" / "madmom_key.json"
-        if keys_path.is_file():
-            keys = cast(dict[str, Any], json.loads(keys_path.read_text(encoding="utf-8")))
         for item in manifest():
             base = Path(item["dir"])
             todo = [
@@ -134,7 +124,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
                 for source in INPUTS
                 if not pred_path(system, vocab, source, item["id"]).is_file()
             ]
-            if not todo and item["id"] in keys:
+            if not todo:
                 continue
             decoded = local.decode(base / "mixture.wav")
             beats = local.keep(local.run("beats", {}, decoded), "beats", base / "beats.json")
@@ -145,9 +135,6 @@ def cmd_predict(args: argparse.Namespace) -> int:
                 SEPARATOR,
                 base / "separation.json",
             )
-            if item["id"] not in keys:
-                keys[item["id"]] = key_mod.madmom_key(read(base / "mixture.wav"))
-                write_json(keys_path, keys)
             for system, vocab, source in todo:
                 inputs = {"beats": str(beats)}
                 if INPUTS[source]["separation"]:
@@ -157,7 +144,6 @@ def cmd_predict(args: argparse.Namespace) -> int:
                     "vocabulary": vocab,
                     "inputs": INPUTS[source]["inputs"],
                     "bass_root_weight": 0.5,
-                    "key": "music_core",
                 }
                 out = local.run("chords", inputs, decoded, params)
                 local.keep(out, "chords", pred_path(system, vocab, source, item["id"]))
@@ -185,15 +171,12 @@ def mean(values: list[float]) -> float:
 
 def defaults() -> str:
     config = cast(dict[str, Any], yaml.safe_load(CHORDS_CONFIG.read_text(encoding="utf-8")))
-    keys = ("recognizer", "vocabulary", "inputs", "key", "bass_root_weight", "change_penalty")
+    keys = ("recognizer", "vocabulary", "inputs", "bass_root_weight", "change_penalty")
     return ", ".join(f"{k} `{config[k]}`" for k in keys)
 
 
 def cmd_report(_: argparse.Namespace) -> int:
     items = manifest()
-    keys = cast(
-        dict[str, Any], json.loads((ROOT / "runs" / "madmom_key.json").read_text(encoding="utf-8"))
-    )
     rows: list[dict[str, Any]] = []
     for item in items:
         jams = Path(item["jams"])
@@ -221,11 +204,7 @@ def cmd_report(_: argparse.Namespace) -> int:
                     row["key_music_core"] = key_score(
                         ref_key, est["key"]["tonic"], est["key"]["mode"]
                     )
-                    row["key_madmom"] = key_score(
-                        ref_key, keys[item["id"]]["tonic"], keys[item["id"]]["mode"]
-                    )
                     rows.append(row)
-    keys_by_item = {r["item"]: float(r["key_madmom"]) for r in rows}
     RESULTS.mkdir(parents=True, exist_ok=True)
     date = datetime.now(UTC).strftime("%Y-%m-%d")
     with (RESULTS / f"{date}.csv").open("w", newline="", encoding="utf-8") as f:
@@ -273,7 +252,6 @@ def cmd_report(_: argparse.Namespace) -> int:
         "",
         "## Key (mir_eval weighted score, GuitarSet key_mode)",
         "",
-        f"- madmom CNN on the mixture: {mean([keys_by_item[i] for i in keys_by_item]):.3f}",
         "- music-core over each system's chords: the table's last column",
         "",
         "## Defaults",

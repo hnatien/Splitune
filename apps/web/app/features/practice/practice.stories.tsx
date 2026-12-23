@@ -17,16 +17,18 @@ import { FixPage, type FixSearch } from './fix-page'
 import { GlanceView } from './glance-view'
 import { useKeys } from './keys-store'
 import { ACTIONS } from './model/keymap'
-import { PracticeProvider, type PracticeSearch } from './practice-context'
+import { type FetchAudio, PracticeProvider, type PracticeSearch } from './practice-context'
 import { PracticeError, PracticeLoading } from './practice-loading'
 import { PracticePage } from './practice-page'
 import { usePracticeUi } from './practice-store'
 import {
   ALL,
   ALL_BASS,
+  artefactId,
   BASS_LINE,
   CROWDED_BAR,
   coarse,
+  DROP_D_NOTES,
   DRUM_NOTES_SWING,
   DRUM_STEMS,
   DRUM_SUMMARY,
@@ -43,6 +45,7 @@ import {
   seed,
   storyClip,
   storyLadder,
+  TWO_STEMS,
   tone,
   touchingDigits,
   VOCAL_LINE,
@@ -601,6 +604,94 @@ const fileUnreadable: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await expect(
     within(failure).getByRole('link', { name: m['practice.back_to_library']() }),
   ).toBeVisible()
+}
+
+/** Refused for its length (27 §3.11): the same song would be refused again, so another file is the
+ * way on, never "Try again". */
+export const AnalysisTooLong: Story = {
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={failedWith('too_long')}>
+      <PracticePage songId={SONG_ID} search={{}} fetchAudio={tone} />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const failure = within(
+      await within(canvasElement).findByRole('alert', undefined, { timeout: 20_000 }),
+    )
+    await expect(failure.getByRole('link', { name: m['import.choose_another']() })).toBeVisible()
+    await expect(failure.queryByRole('button', { name: m['common.try_again']() })).toBeNull()
+  },
+}
+
+/** One stem never arrives (11 §4): the song plays without it, the screen names the part that is
+ * missing, and asking again brings it. */
+const stemMissing = () => {
+  let refused = true
+  const fetchAudio: FetchAudio = async (request, signal) => {
+    if (refused && request.kind === 'stem' && request.stemId === 'mix_minus_guitar') {
+      throw new Error('HTTP 503')
+    }
+    return tone(request, signal)
+  }
+  return {
+    fetchAudio,
+    arrive: () => {
+      refused = false
+    },
+  }
+}
+let missing = stemMissing()
+export const StemMissing: Story = {
+  beforeEach: () => {
+    missing = stemMissing()
+  },
+  render: () => (
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={seed(ALL, { stems: TWO_STEMS })}>
+      <PracticePage songId={SONG_ID} search={{}} fetchAudio={missing.fetchAudio} />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const line = m['practice.stems_missing']({ parts: m['mixer.backing']() })
+    await appears(await canvas.findByText(line))
+    await expect(canvas.queryByText(m['practice.audio_failed']())).toBeNull()
+    missing.arrive()
+    await userEvent.click(canvas.getByRole('button', { name: m['common.try_again']() }))
+    await waitFor(() => expect(canvas.queryByText(line)).toBeNull())
+    await playable(canvasElement)
+  },
+}
+
+/** The list of the stems can't be read: the song's own audio plays, and the screen says why there
+ * is only one track. */
+export const StemsUnlisted: Story = {
+  render: () => (
+    <AppStory
+      path={`/songs/${SONG_ID}/practice`}
+      seed={(client) => {
+        seed(ALL)(client)
+        client.removeQueries({ queryKey: ['artefact-doc', artefactId('stems')] })
+      }}
+    >
+      <PracticePage songId={SONG_ID} search={{}} fetchAudio={tone} />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await appears(await canvas.findByText(m['practice.parts_unlisted']()))
+    await expect(canvas.getByRole('button', { name: m['common.try_again']() })).toBeVisible()
+  },
+}
+
+/** An old song's sections couldn't be found: nothing in the app shows them, so nothing is said,
+ * and never that the song could not be analysed. */
+export const FallbackWithoutWords: Story = {
+  render: screen(ALL, { failedStage: 'sections' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(canvas.queryByText(m['analysis.failed']())).toBeNull()
+    await expect(canvasElement.querySelector('[data-slot=banner]')).toBeNull()
+  },
 }
 
 export const AnalysisFileUnreadable: Story = {
@@ -1172,7 +1263,7 @@ export const ResumeShowTabAnyway: Story = {
  * in the Aa popover (12 §1.1; the audit found them unreachable). */
 export const TabWithoutChordsPhone: Story = {
   beforeEach: () => coarse({ '(max-height: 640px)': true }),
-  render: screen(['beats', 'stems', 'notes.guitar', 'tab.guitar', 'summary']),
+  render: screen(['beats', 'stems', 'notes.guitar', 'summary']),
   globals: { viewport: { value: 'mobile2', isRotated: true } },
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
@@ -1802,28 +1893,102 @@ export const LegendChip: Story = {
   },
 }
 
-/** Level and capo at the end of the key row under the tab (27 §3.7.1). */
+/** Level, capo, tuning and fingering beside the view switch (27 §3.7.1). */
 export const LevelAndCapo: Story = {
   render: screen(ALL),
-  play: opens(/^Level and capo: As played$/, m['practice.level_and_capo']()),
+  play: opens(/^Level, capo and tuning: As played$/, m['practice.level_capo_tuning']()),
 }
 
-/** Bass: the level popover is titled "Level" and has no capo, like the drums'. */
+/** The recording sounds like drop D (07 §6.1): the button asks, and the tab stays in standard tuning
+ * until the learner takes it. */
+export const TuningSuggestion: Story = {
+  render: screen(ALL, { notes: DROP_D_NOTES }),
+  play: opens(/^Level, capo and tuning: As played · Drop D\?$/, 'Sounds like Drop D'),
+}
+
+/** The suggestion taken: the tab is written again with a low D string, and the question is gone. */
+export const TuningSuggestionUsed: Story = {
+  render: screen(ALL, { notes: DROP_D_NOTES }),
+  play: async (context) => {
+    await TuningSuggestion.play?.(context)
+    const doc = context.canvasElement.ownerDocument
+    const popup = within(within(doc.body).getByRole('dialog'))
+    await expect(popup.getByRole('combobox', { name: 'Tuning' })).toHaveTextContent('Standard')
+    await userEvent.click(popup.getByRole('button', { name: 'Use Drop D' }))
+    await waitFor(() =>
+      expect(popup.getByRole('combobox', { name: 'Tuning' })).toHaveTextContent('Drop D'),
+    )
+    await expect(popup.queryByText('Sounds like Drop D')).toBeNull()
+    // Both fingerings are there, and a choice stays chosen.
+    const recorded = popup.getByRole('button', { name: 'Like the recording' })
+    await userEvent.click(recorded)
+    await waitFor(() => expect(recorded).toHaveAttribute('aria-pressed', 'true'))
+    // The button states the tuning once the tab is written in it.
+    await within(context.canvasElement).findByRole('button', {
+      name: 'Level, capo and tuning: As played · Drop D',
+      hidden: true,
+    })
+  },
+}
+
+/** The tuning and the fingering come back as the part was left (29 §5). */
+export const TuningRestored: Story = {
+  render: screen(ALL, {
+    savedParts: {
+      guitar: { view: 'tab', tuning_midi: [63, 58, 54, 49, 44, 39], fingering: 'as_played' },
+    },
+  }),
+  play: opens(
+    /^Level, capo and tuning: As played · Half step down$/,
+    m['practice.fingering_recorded'](),
+  ),
+}
+
+/** Choices that can't be written out (07 §6): the learner is told and the tab stands as it came. A
+ * half semitone stands in for whatever the notation can't write. */
+export const TabNotWritten: Story = {
+  render: () => (
+    <Toaster closeLabel={m['system.close']()}>
+      {screen(ALL, {
+        savedParts: { guitar: { view: 'tab', tuning_midi: [64.5, 59, 55, 50, 45, 40] } },
+      })()}
+    </Toaster>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    await appears((await body.findAllByText(/^That couldn't be written out/))[0] as HTMLElement)
+    await canvas.findByRole('button', { name: 'Level, capo and tuning: As played' })
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot=alphatab-view] svg')).not.toBeNull(),
+    )
+  },
+}
+
+/** Bass: level, tuning and fingering, and no capo. Five strings are one of its tunings. */
 export const BassLevel: Story = {
   render: screen(ALL_BASS, { instrument: 'bass', notes: BASS_LINE }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Level: As played$/ }))
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Level and tuning: As played$/ }),
+    )
     const body = within(canvasElement.ownerDocument.body)
     const popup = await body.findByRole(
       'dialog',
-      { name: m['practice.level']() },
+      { name: m['practice.level_and_tuning']() },
       { timeout: 10_000 },
     )
     await waitFor(() =>
       expect(within(popup).getByRole('button', { name: 'Root notes' })).toBeVisible(),
     )
     await expect(within(popup).queryByLabelText(m['practice.capo']())).toBeNull()
+    await userEvent.click(within(popup).getByRole('combobox', { name: 'Tuning' }))
+    await userEvent.click(await body.findByRole('option', { name: /^Five strings/ }))
+    await canvas.findByRole('button', {
+      name: 'Level and tuning: As played · Five strings',
+      hidden: true,
+    })
   },
 }
 
@@ -2156,7 +2321,7 @@ export const GuitarNotesCapo: Story = {
   render: screen(ALL, { notes: GUITAR_STRUMS }),
   play: async ({ canvasElement }) => {
     const canvas = await playable(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /^Level and capo:/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: /^Level, capo and tuning:/ }))
     const body = within(canvasElement.ownerDocument.body)
     const up = await body.findByRole('button', { name: m['practice.capo_up']() })
     await userEvent.click(up)

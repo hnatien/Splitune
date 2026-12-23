@@ -63,8 +63,8 @@ export interface Screen {
   /** The strip over the paper, only when it has something in it: the chords, the phrases or the
    * options at its end (which phones leave out). */
   strip: boolean
-  /** The level control at the strip's end, with the capo for guitar. */
-  scoreTools: { capo: boolean } | null
+  /** The level control at the strip's end, with guitar's capo and the tab's tuning and fingering. */
+  scoreTools: { capo: boolean; tuning: boolean } | null
   /** Piano options at the strip's end: all of them with the chords, only the hands without. */
   pianoOptions: 'all' | 'hands' | null
   legend: boolean
@@ -97,7 +97,7 @@ export function resolveScreen(input: ScreenInput): Screen {
   // screen: "As sung" says nothing over the chord sheet); the capo only fits guitar's chord shapes.
   const scoreTools =
     layers.tab || layers.drums || (layers.melody && shown === 'tab')
-      ? { capo: instrument === 'guitar' }
+      ? { capo: instrument === 'guitar', tuning: layers.tab }
       : null
   const pianoOptions =
     instrumentProfile(instrument).score !== 'piano'

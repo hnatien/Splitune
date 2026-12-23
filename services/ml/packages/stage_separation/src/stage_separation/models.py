@@ -26,6 +26,7 @@ import logging
 import math
 import os
 import shutil
+import tempfile
 import threading
 import time
 from collections.abc import Generator
@@ -207,6 +208,12 @@ def _separator(name: str, spec: ModelSpec, output_dir: Path) -> Any:
         separator.load_model(model_filename=spec.filename)  # pyright: ignore[reportUnknownMemberType]
     _warm = _Loaded(name, dict(spec.inference), separator, _segment(spec, separator))
     return separator
+
+
+def warm(name: str, spec: ModelSpec) -> None:
+    """Loads the model ahead of its first run."""
+    with _lock:
+        _separator(name, spec, Path(tempfile.gettempdir()))
 
 
 def release() -> None:

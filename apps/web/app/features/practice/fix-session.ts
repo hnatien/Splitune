@@ -111,7 +111,8 @@ interface Where {
   endBar: number
   /** The spot it is, when it is one. */
   spot: Spot | undefined
-  /** "Wrong about 1 time in n"; null when there is nothing to say. */
+  /** "Wrong about 1 time in n"; null when there is nothing to say, and for chords, whose scores no
+   * test has tied to how often they are wrong (08 §3). */
   oneIn: number | null
 }
 
@@ -158,7 +159,6 @@ function subjectOf(
   const chord = target.chordId ? view.chords.find((c) => c.id === target.chordId) : undefined
   const segment = chord && music.chords?.segments.find((s) => s.id === chord.id)
   if (chord && segment) {
-    const raw = music.displayChords.find((c) => c.id === chord.id)?.confidence
     const middle =
       (Math.max(segment.t0, grid.barStart(chord.bar)) +
         Math.min(segment.t1, grid.barEnd(chord.bar))) /
@@ -174,7 +174,7 @@ function subjectOf(
       bar: chord.bar,
       endBar: endBarOf(chord, grid),
       spot: queue.find((s) => s.chordId === chord.id),
-      oneIn: chord.confidence !== 'high' && raw !== undefined ? wrongOneIn(raw) : null,
+      oneIn: null,
       chord,
       segment,
       answers: chordAnswers(chord),

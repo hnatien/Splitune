@@ -36,19 +36,19 @@ describe('piano levels', () => {
     expect(pianoAtLevel(notes, 'as_transcribed', grid())).toEqual(notes)
   })
 
-  it('keeps the highest right-hand note on each beat as the melody', () => {
+  it('keeps the note played nearest to each beat as the melody, the highest of a chord', () => {
     const out = pianoAtLevel(
       [
         note('low', 'right', 64, 0, 1),
         note('top', 'right', 72, 0, 1),
-        note('late', 'right', 74, 0.4, 0.5), // nearer beat 0 than beat 1: joins it, and is higher
+        note('late', 'right', 74, 0.4, 0.5), // rounds to beat 0, and is higher: a passing note
         note('next', 'right', 76, 1.1, 0.5),
       ],
       'simplified',
       grid(),
     )
     expect(shape(out)).toEqual([
-      ['late', 74, 0, 1],
+      ['top', 72, 0, 1],
       ['next', 76, 1, 1],
     ])
   })

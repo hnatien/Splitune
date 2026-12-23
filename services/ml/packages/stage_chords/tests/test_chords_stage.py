@@ -79,7 +79,12 @@ def header(artefact: str, duration: float) -> dict[str, Any]:
     }
 
 
-def inputs(tmp: Path, bass: NDArray[np.float32], drums: NDArray[np.float32]) -> dict[str, str]:
+def inputs(
+    tmp: Path,
+    bass: NDArray[np.float32],
+    drums: NDArray[np.float32],
+    empty: tuple[str, ...] = (),
+) -> dict[str, str]:
     duration = len(bass) / RATE
     beat_s = BAR_S / 4
     times = np.arange(0, duration - 1e-6, beat_s)
@@ -108,7 +113,8 @@ def inputs(tmp: Path, bass: NDArray[np.float32], drums: NDArray[np.float32]) -> 
             {
                 "name": name,
                 "instrument": name,
-                "role": "extra",
+                "role": "part",
+                "empty": name in empty,
                 "file": f"{RUN}/{name}.flac",
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                 "frames": len(audio),
@@ -116,11 +122,12 @@ def inputs(tmp: Path, bass: NDArray[np.float32], drums: NDArray[np.float32]) -> 
         )
     separation = {
         **header("separation", duration),
-        "target": "guitar",
+        "scope": "song",
         "provider": "htdemucs_6s",
-        "mix_minus": "subtract",
+        "mix_minus": "none",
         "device": "cpu",
         "stems": stems,
+        "alignment_offset_samples": 0,
         "failed_attempts": [],
     }
     out: dict[str, str] = {}
@@ -166,20 +173,14 @@ def majority_label(chords: contracts.Chords, t0: float, t1: float) -> str:
 
 
 @pytest.mark.models
-@pytest.mark.parametrize(
-    ("recognizer", "vocabulary"),
-    [("consonance_ace", "sevenths"), ("btc", "sevenths"), ("madmom_cnn", "majmin")],
-)
-def test_recognizes_a_progression_with_fusion(
-    tmp_path: Path, recognizer: str, vocabulary: str
-) -> None:
+@pytest.mark.parametrize("vocabulary", ["sevenths", "majmin"])
+def test_recognizes_a_progression_with_fusion(tmp_path: Path, vocabulary: str) -> None:
     chords = run(
         tmp_path,
         {
-            "recognizer": recognizer,
+            "recognizer": "btc",
             "vocabulary": vocabulary,
             "inputs": ["mixture", "no_drums"],
-            "key": "music_core",
         },
     )
     assert chords.vocabulary == vocabulary
@@ -193,19 +194,25 @@ def test_recognizes_a_progression_with_fusion(
     assert (chords.key.tonic, chords.key.mode) in {("C", "major"), ("A", "minor")}
 
 
-@pytest.mark.models
-def test_madmom_key_and_mixture_only(tmp_path: Path) -> None:
-    chords = run(
-        tmp_path,
-        {"recognizer": "btc", "inputs": ["mixture"], "bass_root_weight": 0, "key": "madmom_cnn"},
-    )
-    assert chords.inputs_fused == ["mixture"]
-    assert [m.model_id for m in chords.models] == ["btc/large_voca", "madmom/key_cnn"]
-    assert chords.key.mode in {"major", "minor"}
-
-
 def test_rejects_unsupported_combinations() -> None:
     with pytest.raises(StageError):
-        stage.effective_params({"recognizer": "madmom_cnn", "vocabulary": "sevenths"})
+        stage.effective_params({"vocabulary": "ninths"})
     with pytest.raises(StageError):
         stage.effective_params({"recognizer": "nope"})
+
+
+def test_the_key_follows_the_beat_grid_and_the_stems_that_sound(tmp_path: Path) -> None:
+    """Another analysis of the same audio reuses the chords (the hash covered the
+    header's ids and dates, so it never did); an empty stem is not fused."""
+    _, bass, drums = render()
+    ins = inputs(tmp_path, bass, drums)
+    first = stage.describe({}, ins).params
+    path = Path(ins["beats"])
+    beats = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**beats, "analysis_id": str(uuid.uuid4())}), encoding="utf-8")
+    assert stage.describe({}, ins).params == first
+    moved = [{**beats["beats"][0], "t": 0.02}, *beats["beats"][1:]]
+    path.write_text(json.dumps({**beats, "beats": moved}), encoding="utf-8")
+    assert stage.describe({}, ins).params["beats"] != first["beats"]
+    silent = stage.describe({}, inputs(tmp_path, bass, drums, ("bass",))).params
+    assert (silent["bass"], silent["drums"]) == (None, first["drums"])

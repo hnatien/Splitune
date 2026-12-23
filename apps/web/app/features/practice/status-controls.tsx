@@ -44,11 +44,11 @@ export function StatusControls({ layout }: { layout: PracticeLayout }) {
           layout={layout}
         />
       )}
-      {/* Under 1024 px the bar has no room for them: they are in the Display tab (level and
-          capo) and in the piano strip there. */}
+      {/* Under 1024 px the bar has no room for them: they are in the Display tab (level,
+          capo and tuning) and in the piano strip there. */}
       {screen.scoreTools && (
         <div className="flex max-lg:hidden">
-          <ScoreTools capo={screen.scoreTools.capo} />
+          <ScoreTools {...screen.scoreTools} />
         </div>
       )}
       {data.instrument === 'piano' && (

@@ -1,6 +1,8 @@
 import { queue } from '@splitune/db'
 import { authed } from '../procedures.ts'
 
+type Timing = queue.StageTiming & { secondsPerMinute?: number }
+
 const iso = (date: Date | null) => (date ? date.toISOString() : null)
 
 export const system = {
@@ -22,7 +24,12 @@ export const system = {
   stats: authed.system.stats.handler(async ({ context }) => {
     const timings = await queue.stageTimings(context.deps.db)
     return {
-      stages: timings.map((t) => ({ stage: t.stage, median_s: t.medianS, runs: t.runs })),
+      stages: timings.map((t: Timing) => ({
+        stage: t.stage,
+        median_s: t.medianS,
+        ...(t.secondsPerMinute === undefined ? {} : { seconds_per_minute: t.secondsPerMinute }),
+        runs: t.runs,
+      })),
     }
   }),
 }

@@ -3,8 +3,12 @@
 // never kept: the saved session reopens it (a Free account's Welcome analysis is a full one).
 //
 //   node apps/web/scripts/real-songs.mjs upload --out <dir> --instrument drums <file>...
+//   node apps/web/scripts/real-songs.mjs check  --out <dir>    exit 1 when a song has a problem
 //   node apps/web/scripts/real-songs.mjs shots  --out <dir> [--only <id>]
 //   node apps/web/scripts/real-songs.mjs stats  --out <dir>
+//
+// Run upload and check after a change to the chain (08 §4); uploading one file twice, the second time
+// with another --id, also checks that the cache is used.
 //
 // runs.json and <out>/all/ are gitignored: runs.json holds the local sessions, and the chosen few
 // shots are copied up by hand.
@@ -12,6 +16,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, resolve } from 'node:path'
 import { chromium } from '@playwright/test'
+import { KINDS, problemsOf } from './real-songs-checks.mjs'
 
 const APP = process.env.APP_URL ?? 'http://localhost:3000'
 const NAMES = {
@@ -43,12 +48,12 @@ async function signUp(page, label) {
   const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const username = `real_${label}_${unique}`.slice(0, 30)
   await page.goto(`${APP}/auth/sign-up`)
-  await page.getByRole('heading', { level: 1, name: 'Create an account' }).waitFor()
+  await page.getByLabel('Username').waitFor()
   // The dev server hydrates late on a first load: typing earlier is lost.
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(1500)
   await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password').fill(randomBytes(12).toString('base64url'))
+  await page.getByLabel('Password', { exact: true }).fill(randomBytes(12).toString('base64url'))
   for (let attempt = 0; attempt < 4; attempt++) {
     const response = page.waitForResponse(
       (r) => r.url().includes('/v1/auth/') && r.request().method() === 'POST',
@@ -123,6 +128,52 @@ async function upload({ out, instrument = 'guitar', files, id: idPrefix }) {
     await context.close()
   }
   await browser.close()
+}
+
+/** Fails when a finished song misses a file or its numbers make no sense (real-songs-checks.mjs). */
+async function check({ out }) {
+  const runs = JSON.parse(readFileSync(join(out, 'runs.json'), 'utf8'))
+  const browser = await chromium.launch()
+  let failed = 0
+  for (const [index, run] of runs.entries()) {
+    const context = await browser.newContext({ storageState: run.state })
+    const get = async (path) => (await context.request.get(`${APP}${path}`)).json()
+    const analysis = run.song.latest_analysis
+    const entryOf = (kind) => analysis.artefacts.find((a) => a.kind === kind)
+    const docs = {}
+    for (const kind of KINDS) {
+      const entry = entryOf(kind)
+      if (!entry) continue
+      const { url } = await get(`/v1/artefacts/${entry.id}/url`)
+      const response = await context.request.get(url)
+      if (response.ok()) docs[kind] = await response.json()
+    }
+    const files = []
+    for (const { stem_id, files: encoded } of docs.stems?.stems ?? []) {
+      for (const { codec, container } of encoded) {
+        const variant = `${codec}_${container}`
+        const query = new URLSearchParams({ stem_id, variant })
+        const { url } = await get(`/v1/artefacts/${entryOf('stems').id}/url?${query}`)
+        const response = url && (await context.request.get(url))
+        const bytes = response?.ok() ? (await response.body()).length : 0
+        files.push({ stem: `${stem_id} (${variant})`, ok: response?.ok() ?? false, bytes })
+      }
+    }
+    const problems = problemsOf({
+      analysis,
+      instrument: run.instrument,
+      duration: run.song.duration_s,
+      docs,
+      files,
+      pageErrors: run.errors,
+      earlier: runs.slice(0, index).some((other) => other.file === run.file),
+    })
+    if (problems.length > 0) failed++
+    console.log(`${run.id}: ${problems.length === 0 ? 'ok' : problems.join('; ')}`)
+    await context.close()
+  }
+  await browser.close()
+  if (failed > 0) process.exitCode = 1
 }
 
 const SIZES = {
@@ -314,6 +365,7 @@ const [command, ...rest] = process.argv.slice(2)
 const options = args(rest)
 if (!options.out) throw new Error('--out <dir> is required')
 if (command === 'upload') await upload(options)
+else if (command === 'check') await check(options)
 else if (command === 'shots') await shots(options)
 else if (command === 'stats') await stats(options)
-else throw new Error('usage: real-songs.mjs upload|shots|stats --out <dir> …')
+else throw new Error('usage: real-songs.mjs upload|check|shots|stats --out <dir> …')

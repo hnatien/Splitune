@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { client } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import { isFallback, type StageFailure, stageFailureMessage } from '@/lib/reasons'
+import { fallbackMessage } from '@/lib/reasons'
 import { track } from '@/lib/track'
 import { useOnline } from '@/lib/use-online'
 import { Button } from '@/ui/button'
 import { Banner } from '@/ui/status-message'
+import { useAnalyse } from '../library/use-analyse'
 import { analysisFailures } from './analysis-status'
 import { useRecommendedView, useScreen } from './notation-pane'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
+import { stemName } from './stem-names'
 
 // Practice banners (27 §3.7.3, §3.11, §5.6), each one quiet line above the music (a glyph, the
 // words and at most one everyday button, never a tinted bar, and never a second filled control
@@ -51,8 +52,19 @@ const VIEW_REASON: Record<string, () => string> = {
 }
 
 export function PracticeBanners() {
-  const { data, state, player, togglePlay, audioStatus, channels, layers, findingParts } =
-    usePractice()
+  const {
+    data,
+    state,
+    player,
+    togglePlay,
+    audioStatus,
+    missingStems,
+    reloadAudio,
+    channels,
+    layers,
+    parts,
+    findingParts,
+  } = usePractice()
   // The banner's rules don't depend on the layout.
   const { banner, notationEvent, shown } = useScreen('desktop')
   const screenMayLock = usePracticeUi((s) => s.screenMayLock)
@@ -64,7 +76,15 @@ export function PracticeBanners() {
     if (key === SCREEN_TIP_KEY) rememberOnce(key, 'shown')
     setClosed((current) => new Set(current).add(key))
   }
-  const failures = analysisFailures(data).filter(isFallback)
+  // What the analysis went on without. One with nothing to say (an old song's sections) says nothing.
+  const fallbacks = analysisFailures(data).filter((failure) => failure.fallback !== undefined)
+  const stemsFailed = fallbacks.some((failure) => failure.fallback === 'stems_unavailable')
+  const said = new Set(
+    fallbacks
+      .filter((failure) => failure.fallback !== 'stems_unavailable')
+      .map(fallbackMessage)
+      .filter((message) => message !== undefined),
+  )
   // What the song has but this visit couldn't fetch (27 §4): said once, with the way to ask again.
   const unloaded = [data.beats, data.chords, data.notes].filter((query) => query.isError)
   const reason = recommended.reasons.find((r) => r in VIEW_REASON)
@@ -82,7 +102,16 @@ export function PracticeBanners() {
   return (
     <>
       {/* An older song being analysed again (29 §6): it stays practisable as it is meanwhile. */}
-      {findingParts && <Banner tone="info" title={m['practice.finding_parts_banner']()} />}
+      {findingParts && (
+        <Banner
+          tone="info"
+          title={
+            parts.older
+              ? m['practice.finding_parts_banner']()
+              : m['practice.analysing_again_banner']()
+          }
+        />
+      )}
       {banner?.kind === 'unsure' && <Banner tone="info" title={m['practice.notes_unsure']()} />}
       {banner?.kind === 'held' && (
         <Banner
@@ -110,13 +139,10 @@ export function PracticeBanners() {
           }
         />
       )}
-      {failures.map((failure) =>
-        stemsFailed(failure) ? (
-          <StemsUnavailable key={failure.stage} />
-        ) : (
-          <Banner key={failure.stage} tone="warning" title={stageFailureMessage(failure)} />
-        ),
-      )}
+      {stemsFailed && <StemsUnavailable />}
+      {[...said].map((message) => (
+        <Banner key={message} tone="warning" title={message} />
+      ))}
       {data.stemsExpired && <StemsExpired />}
       {roughPart && (
         <Banner
@@ -154,6 +180,28 @@ export function PracticeBanners() {
           title={online ? m['practice.audio_failed']() : m['practice.not_offline']()}
           // Offline, the next step is the connection (27 §5.6): say so, not only what is missing.
           description={online ? undefined : m['practice.not_offline_hint']()}
+          actions={online && <Again onClick={reloadAudio} />}
+        />
+      )}
+      {audioStatus === 'ready' && missingStems.length > 0 && (
+        <Banner
+          tone="warning"
+          title={m['practice.stems_missing']({ parts: missingStems.map(stemName).join(', ') })}
+          actions={<Again onClick={reloadAudio} />}
+        />
+      )}
+      {data.stems.isError && (
+        <Banner
+          tone="warning"
+          // An example song has no audio but its parts (13 §1): without their list nothing plays.
+          title={
+            data.song.data?.source_kind === 'example'
+              ? m['practice.audio_failed']()
+              : m['practice.parts_unlisted']()
+          }
+          actions={
+            <Again disabled={data.stems.isFetching} onClick={() => void data.stems.refetch()} />
+          }
         />
       )}
       {unloaded.length > 0 && (
@@ -161,16 +209,12 @@ export function PracticeBanners() {
           tone="warning"
           title={online ? m['practice.notation_failed']() : m['practice.notation_offline']()}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
+            <Again
               disabled={unloaded.some((query) => query.isFetching)}
               onClick={() => {
                 for (const query of unloaded) void query.refetch()
               }}
-            >
-              {m['common.try_again']()}
-            </Button>
+            />
           }
         />
       )}
@@ -185,38 +229,34 @@ export function PracticeBanners() {
   )
 }
 
-// Separation failed and the pipeline went on without stems (06 §6), the case reasons.ts names
-// stems_unavailable.
-const stemsFailed = ({ stage, fallback }: StageFailure) =>
-  fallback === 'stems_unavailable' ||
-  (fallback === undefined && (stage === 'separate' || stage === 'stem_post'))
+function Again({ onClick, disabled = false }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <Button variant="outline" size="sm" disabled={disabled} onClick={onClick}>
+      {m['common.try_again']()}
+    </Button>
+  )
+}
 
-// A re-run of the analysis re-creates the stems; it uses no allowance (the API's rerun).
+// A re-run of the analysis re-creates the stems; it uses no allowance (the API's rerun). None is
+// offered while one is under way: the banner above says so.
 function Rerun({ label }: { label: string }) {
-  const { data } = usePractice()
-  const [busy, setBusy] = useState(false)
+  const { songId, data, findingParts } = usePractice()
   const analysisId = data.analysis.data?.id
-  if (!analysisId) return null
+  const analyse = useAnalyse(songId, analysisId)
+  if (!analysisId || findingParts) return null
   return (
     <Button
       variant="outline"
       size="sm"
-      loading={busy}
-      onClick={async () => {
-        setBusy(true)
-        try {
-          await client.analyses.rerun({ id: analysisId })
-          await data.song.refetch()
-        } finally {
-          setBusy(false)
-        }
-      }}
+      loading={analyse.isPending}
+      onClick={() => analyse.mutate('rerun')}
     >
       {label}
     </Button>
   )
 }
 
+// Separation failed and the pipeline went on without stems (06 §6).
 function StemsUnavailable() {
   return (
     <Banner

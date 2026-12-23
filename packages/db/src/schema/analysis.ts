@@ -95,6 +95,9 @@ export const stageRuns = pgTable(
     attempts: integer('attempts').notNull().default(0),
     errorCode: text('error_code'),
     gpuSeconds: real('gpu_seconds'),
+    // What explains a slow or odd run afterwards (06 §7): audio_s, wall_s, cache_hit, host, version,
+    // fallback_reason, previous_error, peak_vram_mb. Null for runs before 2026-12-23.
+    metrics: jsonb('metrics').$type<Record<string, unknown>>(),
     vendorMinutes: real('vendor_minutes'),
     vendorCostUsd: usd('vendor_cost_usd'),
     startedAt: timestamptz('started_at'),

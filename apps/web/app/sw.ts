@@ -7,10 +7,17 @@ import {
   Serwist,
   StaleWhileRevalidate,
 } from 'serwist'
+import {
+  keepMedia,
+  OWN_MEDIA_CACHE,
+  ownMediaKey,
+  recallMedia,
+  withoutSignature,
+} from './lib/own-media'
 
-// The service worker (10 §6, Serwist). Example song media is keyed without the expiring
-// signature, so a cached example practises offline. A new version waits until the page asks it
-// to take over (never mid-practice, 27 §3.11).
+// The service worker (10 §6, Serwist). Song media, the learner's own and the examples', is keyed
+// without the expiring signature, so a song played once practises offline. A new version waits
+// until the page asks it to take over (never mid-practice, 27 §3.11).
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -21,8 +28,10 @@ declare global {
 declare const self: ServiceWorkerGlobalScope
 
 const sameOrigin = (url: URL) => url.origin === self.location.origin
-// Signed URLs and the event stream are never worth replaying; auth is never cached.
-const UNCACHED_API = /^\/v1\/(?:auth\/|analyses\/[^/]+\/events$|events$)/
+// Auth is never cached, nor an answer that holds a signed address (24 §3)…
+const UNCACHED_API = /^\/v1\/(?:auth\/|events$|me\/export$|songs\/[^/]+\/media$)/
+// …but these name a file the media caches may have: they are kept without the signature.
+const MEDIA_ADDRESS = /^\/v1\/(?:artefacts|examples)\/[^/]+\/url$/
 
 // Pages: network-first. Pages reached by client-side navigation never pass through here as
 // navigations, so the page asks for the ones worth having offline (lib/pwa.ts, CACHE_PAGE).
@@ -42,6 +51,21 @@ const serwist = new Serwist({
     {
       matcher: ({ request, url }) => request.mode === 'navigate' && sameOrigin(url),
       handler: pages,
+    },
+    {
+      // No time limit: with a connection, however slow, only the signed answer is of use.
+      matcher: ({ request, url }) =>
+        request.method === 'GET' && sameOrigin(url) && MEDIA_ADDRESS.test(url.pathname),
+      handler: new NetworkFirst({
+        cacheName: 'api',
+        plugins: [
+          {
+            cacheWillUpdate: async ({ response }) =>
+              response.status === 200 ? withoutSignature(response) : null,
+          },
+          new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 30 * 86_400 }),
+        ],
+      }),
     },
     {
       matcher: ({ request, url }) =>
@@ -85,10 +109,47 @@ const serwist = new Serwist({
       }),
     },
     {
+      // The learner's own stems and documents, read whole by fetch. A media element asks for
+      // ranges of an answer it can't read here, so its requests go to the network as they are.
+      matcher: ({ request, url }) =>
+        request.method === 'GET' &&
+        request.mode === 'cors' &&
+        !request.headers.has('range') &&
+        ownMediaKey(url) !== undefined,
+      handler: async ({ request, url, event }) => {
+        const key = ownMediaKey(url) as string
+        const cache = await caches.open(OWN_MEDIA_CACHE).catch(() => undefined)
+        const kept = cache && (await recallMedia(cache, key).catch(() => undefined))
+        if (kept) return kept
+        const response = await fetch(request)
+        if (cache && response.status === 200) {
+          event.waitUntil(keepMedia(cache, key, response.clone()).catch(() => undefined))
+        }
+        return response
+      },
+    },
+    {
       matcher: ({ request, url }) => sameOrigin(url) && request.destination === 'image',
       handler: new StaleWhileRevalidate({ cacheName: 'images' }),
     },
   ],
+})
+
+// Versions before this one kept the signed answers whole: those go.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open('api')
+      for (const request of await cache.keys()) {
+        const { pathname } = new URL(request.url)
+        if (UNCACHED_API.test(pathname)) await cache.delete(request)
+        if (!MEDIA_ADDRESS.test(pathname)) continue
+        const kept = await cache.match(request)
+        const answer = (await kept?.json().catch(() => ({}))) as { url?: string } | undefined
+        if (answer?.url?.includes('?')) await cache.delete(request)
+      }
+    })().catch(() => undefined),
+  )
 })
 
 self.addEventListener('message', (event) => {

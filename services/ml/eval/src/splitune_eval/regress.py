@@ -1,8 +1,8 @@
-"""Separation regression suite (08 §4; step 28): `splitune-eval regress`.
+"""Regression suite (08 §4; step 28): `splitune-eval regress`.
 
 The suite is frozen in `eval/regression.yaml`; its baseline values (with the git sha, model weights
 and library versions they came from) live next to it in `eval/regression.baseline.json`, written by
-`--update-baseline`. Three parts, all through shipped code:
+`--update-baseline`. The parts, all through shipped code:
 - **p1**: a few P1 windows under `clean`, `limit-XL` and `opus128` (`splitune_eval.variants`),
   separated by every model in the map that outputs a MUSDB-referenced stem (vocals, drums, bass),
   scored with `scoring.separation`: the median over clips per model, instrument and variant, and
@@ -11,13 +11,19 @@ and library versions they came from) live next to it in `eval/regression.baselin
 - **moisesdb**: the same on a few MoisesDB windows (`eval/p1_moisesdb.py`) for the guitar and
   piano outputs, scored against MoisesDB's real guitar and piano references. Skipped, with its
   baseline values, when the windows are not on this machine (MoisesDB needs a sign-up);
-- **p2g**: held-out P2g hard-band items through the shipped `decode` → `separate` (the guitar
-  chain) → `notes.guitar` stages: mean onset F1 (mir_eval, ±50 ms);
-- **fullsong**: one whole song through the guitar chain's head: the seam ratio of its referenced
-  stems (`splitune_eval.seams`) and the time.
+- **notes**: a few held-out clips per instrument, in a band, through `decode` → `separate` →
+  `notes.<instrument>` as a song's analysis runs them: mean onset F1 (mir_eval, ±50 ms; the drums
+  per class of five);
+- **chords**: GuitarSet comping under a band through the same stages and `beats` → `chords`: mean
+  WCSR majmin against the lead sheet;
+- **beats**: BabySlakh mixes against their beat map (`splitune_eval.beat_grid`);
+- **fullsong**: one whole song through the chain's head: the seam ratio of its referenced stems
+  (`splitune_eval.seams`) and the time.
+
+A part whose clips are not on this machine is skipped with its baseline values.
 
 A run breaches when a value is worse than its baseline by more than the suite's tolerance (higher
-is better for every metric except the seam ratio and time). `--smoke` runs a cheap CPU version
+is better for every metric except LOWER_IS_BETTER and time). `--smoke` runs a cheap CPU version
 (one clip's first seconds, one model, clean only) against its own baseline, to check the suite
 runs; its time is not compared.
 """
@@ -31,6 +37,7 @@ import shutil
 import statistics
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import metadata
@@ -41,9 +48,12 @@ import numpy as np
 import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 import yaml
 from numpy.typing import NDArray
+from splitune_ml_core.stage_api import StageOutput
+from splitune_ml_core.stages import STAGES
 
-from . import formats, scoring, seams, variants
+from . import beat_grid, chord_refs, formats, scoring, seams, variants
 from .guitar_refs import GuitarRef
+from .local import LocalRun
 
 if TYPE_CHECKING:
     from stage_separation.config import Instrument
@@ -57,7 +67,7 @@ STEMS = ("vocals", "drums", "bass", "other")
 REFERENCED: tuple[Instrument, ...] = ("vocals", "drums", "bass")
 MOISESDB_STEMS = ("vocals", "drums", "bass", "guitar", "piano", "other")
 MOISESDB_REFERENCED: tuple[Instrument, ...] = ("guitar", "piano")
-LOWER_IS_BETTER = ("seam_db",)
+LOWER_IS_BETTER = ("seam_db", "half_double", "odd_bars")
 
 Array = NDArray[np.float64]
 
@@ -129,8 +139,7 @@ def referenced_models(referenced: tuple[Instrument, ...] = REFERENCED) -> list[s
 def heads(referenced: tuple[Instrument, ...] = REFERENCED) -> dict[str, str]:
     from stage_separation import config
 
-    cfg = config.load()
-    return {i: cfg.instruments[i].chain[0] for i in referenced}
+    return dict.fromkeys(referenced, config.load().chain[0])
 
 
 def p1_part(
@@ -178,46 +187,97 @@ def p1_part(
     return Measured(values, times)
 
 
-def onset_f1(ref: GuitarRef, notes_json: Path) -> float:
+def note_events(notes: list[tuple[float, float, float]]) -> formats.NoteEvents:
+    intervals = np.array([[a, max(b, a + 1e-3)] for a, b, _ in notes]).reshape(-1, 2)
+    return formats.NoteEvents(intervals, np.array([p for _, _, p in notes]))
+
+
+def reference_notes(path: Path, instrument: str) -> formats.NoteEvents:
+    if path.suffix == ".json":
+        ref = GuitarRef.load(path).notes
+        return note_events([(n.onset_s, n.offset_s, float(n.pitch_midi)) for n in ref])
+    if instrument != "drums":
+        return formats.notes(path)
+    rows = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return drum_events([(float(t), int(gm)) for t, gm in rows])
+
+
+def drum_events(hits: list[tuple[float, int]]) -> formats.NoteEvents:
+    """Hits with their class of five as the pitch, so the note scorer can match them."""
+    from stage_notes import drum_kit
+
+    classed = [(t, drum_kit.class_of(gm)) for t, gm in hits]
+    return note_events([(t, t, 60.0 + drum_kit.CLASSES.index(c)) for t, c in classed if c])
+
+
+def onset_f1(ref: formats.NoteEvents, notes_json: Path, instrument: str) -> float:
     document = json.loads(notes_json.read_text(encoding="utf-8"))
-    est = [(n["onset_s"], n["offset_s"], int(n["pitch_midi"])) for n in document["notes"]]
-
-    def events(notes: list[tuple[float, float, int]]) -> formats.NoteEvents:
-        intervals = np.array([[a, max(b, a + 1e-3)] for a, b, _ in notes]).reshape(-1, 2)
-        return formats.NoteEvents(intervals, np.array([float(p) for _, _, p in notes]))
-
-    reference = [(n.onset_s, n.offset_s, n.pitch_midi) for n in ref.notes]
-    metrics, _ = scoring.notes(events(reference), events(est))
+    if instrument == "drums":
+        est = drum_events([(h["onset_s"], h["gm_note"]) for h in document["hits"]])
+    else:
+        est = note_events(
+            [(n["onset_s"], n["offset_s"], float(n["pitch_midi"])) for n in document["notes"]]
+        )
+    metrics, _ = scoring.notes(ref, est)
     return float(metrics["onset_f1"])
 
 
-def p2g_part(part: dict[str, Any], work: Path) -> Measured:
-    from .local import LocalRun
+def stage_seconds(out: StageOutput) -> float:
+    return float(out.metrics.get("gpu_s", out.metrics.get("cpu_s", 0.0)))
 
+
+def notes_part(instrument: str, part: dict[str, Any], work: Path) -> Measured:
     root = root_of(part["root"])
-    run = LocalRun(work / "p2g")
+    run = LocalRun(work / "notes" / instrument)
+    stage = f"notes.{instrument}"
     scores: list[float] = []
     seconds = 0.0
-    for item in part["items"]:
-        folder = root / "items" / item
-        decoded = run.decode(folder / "mixture.hard.wav")
-        sep = run.run(
-            "separate",
-            {"source": str(folder / "mixture.hard.wav")},
-            decoded,
-            {"instrument": "guitar"},
-        )
-        seconds += float(sep.metrics.get("gpu_s", sep.metrics.get("cpu_s", 0.0)))
-        notes = run.run("notes.guitar", {"separation": sep.files["separation"]}, decoded)
-        scores.append(onset_f1(GuitarRef.load(folder / "ref.json"), Path(notes.files["notes"])))
-    return Measured({"p2g/onset_f1": statistics.fmean(scores)}, {"p2g/separate": seconds})
+    for clip in part["clips"]:
+        mixture = root / clip / part["mixture"]
+        decoded = run.decode(mixture)
+        song = {"scope": "song", "part": instrument}
+        separation = run.run("separate", {"source": str(mixture)}, decoded, song)
+        inputs = {"separation": separation.files["separation"]}
+        if "beats" in STAGES[stage].optional_downloads:
+            inputs["beats"] = run.run("beats", {}, decoded).files["beats"]
+        notes = run.run(stage, inputs, decoded)
+        seconds += stage_seconds(separation)
+        ref = reference_notes(root / clip / part["reference"], instrument)
+        scores.append(onset_f1(ref, Path(notes.files["notes"]), instrument))
+        shutil.rmtree(run.cache, ignore_errors=True)
+    key = f"notes/{instrument}"
+    return Measured({f"{key}/onset_f1": statistics.fmean(scores)}, {f"{key}/separate": seconds})
+
+
+def chords_part(part: dict[str, Any], work: Path) -> Measured:
+    root, seconds = root_of(part["root"]), float(part["seconds"])
+    run = LocalRun(work / "chords")
+    scores: list[float] = []
+    for clip in part["clips"]:
+        mixture = work / f"chords-{clip}.wav"
+        chord_refs.first_seconds(root / clip / "mix.flac", mixture, seconds)
+        decoded = run.decode(mixture)
+        separation = run.run("separate", {"source": str(mixture)}, decoded, {"scope": "song"})
+        beats = run.run("beats", {}, decoded)
+        inputs = {"separation": separation.files["separation"], "beats": beats.files["beats"]}
+        chords = run.run("chords", inputs, decoded)
+        ref = chord_refs.from_midi(root / clip / "all_src.mid", seconds)
+        metrics, _ = scoring.chords(ref, formats.chords(Path(chords.files["chords"])))
+        scores.append(metrics["majmin"])
+        shutil.rmtree(run.cache, ignore_errors=True)
+    return Measured({"chords/majmin": statistics.fmean(scores)}, {})
+
+
+def beats_part(part: dict[str, Any], work: Path) -> Measured:
+    return Measured(*beat_grid.regression_values(root_of(part["root"]), part["clips"], work))
 
 
 def fullsong_part(part: dict[str, Any], work: Path) -> Measured:
     from stage_separation import config
 
-    model = config.load().instruments[part["instrument"]].chain[0]
-    folder = root_of(part["root"]) / part["song"]
+    model = config.load().chain[0]
+    (song,) = part["clips"]
+    folder = root_of(part["root"]) / song
     mixture = read(folder / "mixture.wav")
     estimates, took = separated(model, mixture, work)
     window = seams.roformer_window()
@@ -256,30 +316,59 @@ def environment() -> dict[str, Any]:
     }
 
 
-def measure(suite: dict[str, Any], smoke: bool) -> Measured:
+def measure(suite: dict[str, Any], smoke: bool, only: list[str] | None = None) -> Measured:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if smoke:
             part = {**suite["p1"], **suite["smoke"]}
             return p1_part(part, work, [suite["smoke"]["model"]], float(suite["smoke"]["seconds"]))
-        out = p1_part(suite["p1"], work, referenced_models(), None)
-        extras = [p2g_part(suite["p2g"], work), fullsong_part(suite["fullsong"], work)]
-        moisesdb = suite["moisesdb"]
-        root = root_of(moisesdb["root"])
-        if all((root / clip / "mixture.wav").is_file() for clip in moisesdb["clips"]):
-            models = referenced_models(MOISESDB_REFERENCED)
-            stems, referenced = MOISESDB_STEMS, MOISESDB_REFERENCED
-            extras.append(p1_part(moisesdb, work, models, None, "moisesdb", stems, referenced))
-        else:
-            out.skipped += ("moisesdb",)
-        for extra in extras:
-            out.values |= extra.values
-            out.seconds |= extra.seconds
+        moisesdb = referenced_models(MOISESDB_REFERENCED)
+        parts: dict[str, tuple[dict[str, Any], str, Callable[[dict[str, Any]], Measured]]] = {
+            "p1": (
+                suite["p1"],
+                "mixture.wav",
+                lambda p: p1_part(p, work, referenced_models(), None),
+            ),
+            "moisesdb": (
+                suite["moisesdb"],
+                "mixture.wav",
+                lambda p: p1_part(
+                    p, work, moisesdb, None, "moisesdb", MOISESDB_STEMS, MOISESDB_REFERENCED
+                ),
+            ),
+            "fullsong": (suite["fullsong"], "mixture.wav", lambda p: fullsong_part(p, work)),
+            "beats": (suite["beats"], "mix.wav", lambda p: beats_part(p, work)),
+            "chords": (suite["chords"], "mix.flac", lambda p: chords_part(p, work)),
+            **{
+                f"notes/{instrument}": (
+                    part,
+                    part["mixture"],
+                    lambda p, i=instrument: notes_part(i, p, work),
+                )
+                for instrument, part in suite["notes"].items()
+            },
+        }
+        out = Measured({}, {})
+        for name, (part, mixture, run) in parts.items():
+            if only is not None and name.split("/")[0] not in only and name not in only:
+                out.skipped += (name,)
+                continue
+            if not all((root_of(part["root"]) / c / mixture).is_file() for c in part["clips"]):
+                out.skipped += (name,)
+                continue
+            measured = run(part)
+            out.values |= measured.values
+            out.seconds |= measured.seconds
+            print(f"{name}: done", flush=True)
         return out
 
 
 def tolerance(suite: dict[str, Any], key: str) -> float:
     return float(suite["tolerances"][key.rsplit("/", 1)[-1]])
+
+
+def of_parts(key: str, parts: tuple[str, ...]) -> bool:
+    return any(key.startswith((f"{part}/", f"{part}-head/")) for part in parts)
 
 
 def compare(
@@ -288,12 +377,9 @@ def compare(
     """One row per value (and per time unless `times` is off): baseline, now, allowed and
     whether it breaches."""
 
-    def skipped(key: str) -> bool:
-        return key.split("/", 1)[0].removesuffix("-head") in now.skipped
-
     rows: list[dict[str, Any]] = []
     for key, old in sorted(base["values"].items()):
-        if skipped(key):
+        if of_parts(key, now.skipped):
             continue
         new = now.values.get(key)
         tol = tolerance(suite, key)
@@ -306,7 +392,7 @@ def compare(
         rows.append({"key": key, "base": old, "now": new, "limit": limit, "breach": breach})
     ratio = float(suite["tolerances"]["time_ratio"])
     for key, old in sorted(base["seconds"].items() if times else []):
-        if skipped(key):
+        if of_parts(key, now.skipped):
             continue
         new = now.seconds.get(key)
         breach = new is None or new > old * ratio
@@ -324,7 +410,7 @@ def report(
 
     breaches = [r for r in rows if r["breach"]]
     lines = [
-        f"# Separation regression suite ({datetime.now(UTC).date().isoformat()})",
+        f"# Regression suite ({datetime.now(UTC).date().isoformat()})",
         "",
         f"**{'FAIL' if breaches else 'PASS'}**: {len(breaches)} of {len(rows)} values outside "
         "tolerance.",
@@ -337,7 +423,7 @@ def report(
         f"- Metrics: {scoring.SEPARATION_VARIANT}",
     ]
     if skipped:
-        lines.append(f"- Skipped (data not on this machine): {', '.join(skipped)}")
+        lines.append(f"- Skipped (data not on this machine, or `--only`): {', '.join(skipped)}")
     lines += [
         "",
         "| value | baseline | now | limit | |",
@@ -351,12 +437,13 @@ def report(
     return "\n".join(lines) + "\n"
 
 
-def run(update_baseline: bool, smoke: bool, out: Path | None) -> int:
-    """Measure, then write the baseline (`update_baseline`) or compare against it; 1 on a breach."""
+def run(update_baseline: bool, smoke: bool, out: Path | None, only: list[str] | None = None) -> int:
+    """Measure, then write the baseline (`update_baseline`; parts not run keep their values) or
+    compare against it; 1 on a breach."""
     if smoke:
         os.environ["ML_TORCH_DEVICE"] = "cpu"
     suite = load_suite()
-    measured = measure(suite, smoke)
+    measured = measure(suite, smoke, only)
     env = environment()
     stored = cast(
         dict[str, dict[str, Any]],
@@ -364,7 +451,14 @@ def run(update_baseline: bool, smoke: bool, out: Path | None) -> int:
     )
     section = "smoke" if smoke else "full"
     if update_baseline:
-        stored[section] = {"env": env, "values": measured.values, "seconds": measured.seconds}
+        old = stored.get(section, {"values": {}, "seconds": {}})
+        stored[section] = {
+            "env": env,
+            **{
+                kind: {k: v for k, v in old[kind].items() if of_parts(k, measured.skipped)} | new
+                for kind, new in (("values", measured.values), ("seconds", measured.seconds))
+            },
+        }
         text = json.dumps(stored, indent=2, sort_keys=True) + "\n"
         BASELINE.write_text(text, encoding="utf-8", newline="\n")  # LF on Windows too (Biome)
         print(f"baseline ({section}, {len(measured.values)} values) -> {BASELINE}")
@@ -384,6 +478,6 @@ def run(update_baseline: bool, smoke: bool, out: Path | None) -> int:
     for r in breaches:
         print(f"breach: {r['key']} {r['base']} -> {r['now']} (limit {r['limit']})")
     if measured.skipped:
-        print(f"skipped (data not on this machine): {', '.join(measured.skipped)}")
+        print(f"skipped (data not on this machine, or --only): {', '.join(measured.skipped)}")
     print("PASS" if not breaches else f"FAIL ({len(breaches)} breaches)")
     return 1 if breaches else 0

@@ -8,7 +8,7 @@ import {
   keyNoteNames,
   keyScale,
   parseChord,
-  shapeDifficulty,
+  shapesFor,
   simplifyToTriad,
   transposeChord,
   tuningOffset,
@@ -152,27 +152,31 @@ describe('shape library', () => {
     expect(chordShapes('C:maj')[0]).toMatchObject({
       kind: 'open',
       frets: [0, 1, 0, 2, 3, null],
-      difficulty: 1,
     })
     const fShapes = chordShapes('F:maj')
     expect(fShapes.every((s) => s.kind === 'barre')).toBe(true)
     expect(fShapes[0]?.frets).toEqual([1, 1, 2, 3, 3, 1])
-    expect(shapeDifficulty('G:maj')).toBe(1)
-    expect(shapeDifficulty('B:min')).toBe(3)
-    expect(shapeDifficulty('C:dim7')).toBe(4)
-    expect(shapeDifficulty('N')).toBe(0)
   })
 
   it('every library shape sounds its chord tones', () => {
     const open = [64, 59, 55, 50, 45, 40]
-    for (const label of ['C:maj', 'A:min', 'G:7', 'E:min7', 'D:maj7', 'B:min', 'F#:7', 'C#:min7']) {
+    const labels = [
+      ...['C:maj', 'A:min', 'G:7', 'E:min7', 'D:maj7', 'B:min', 'F#:7', 'C#:min7'],
+      ...['dim', 'aug', 'maj6', 'min6', 'minmaj7', 'dim7', 'hdim7'].flatMap((quality) =>
+        ['C', 'D', 'E', 'F#', 'G', 'A', 'B'].map((root) => `${root}:${quality}`),
+      ),
+    ]
+    for (const label of labels) {
+      expect(chordShapes(label), label).not.toEqual([])
       const parsed = parseChord(label)
       if (parsed === null || parsed.kind !== 'chord') throw new Error(label)
       for (const shape of chordShapes(label)) {
         const pcs = shape.frets.flatMap((f, i) =>
           f === null ? [] : [((open[i] as number) + f) % 12],
         )
-        expect(new Set(pcs), `${shape.name}`).toEqual(new Set(parsed.pitchClasses))
+        // The everyday open C6 leaves its fifth out.
+        const tones = parsed.pitchClasses.filter((pc) => shape.name !== 'C:maj6' || pc !== 7)
+        expect(new Set(pcs), `${shape.name}`).toEqual(new Set(tones))
       }
     }
   })
@@ -180,6 +184,21 @@ describe('shape library', () => {
   it('recognises uniformly shifted tunings only', () => {
     expect(tuningOffset([63, 58, 54, 49, 44, 39])).toBe(-1)
     expect(tuningOffset([64, 59, 55, 50, 45, 38])).toBeNull()
+  })
+
+  it('gives the shapes for the capo and the tuning the guitar is in', () => {
+    const first = (label: string, tuningMidi: number[], capo = 0) =>
+      shapesFor(label, { capo, tuningMidi })[0]?.name
+    const half = [63, 58, 54, 49, 44, 39]
+    // A half step down, a sounding A flat is played as the A shape.
+    expect(first('Ab:maj', half)).toBe('A:maj')
+    expect(first('A:maj', half, 1)).toBe('A:maj')
+    // In drop D the shapes that use the low string are gone.
+    const dropD = [64, 59, 55, 50, 45, 38]
+    expect(shapesFor('A:min', { tuningMidi: dropD })[0]?.frets).toEqual([0, 1, 2, 2, 0, null])
+    expect(shapesFor('E:min', { tuningMidi: dropD }).every((s) => s.frets[5] === null)).toBe(true)
+    expect(shapesFor('A:min', { tuningMidi: [62, 59, 55, 50, 43, 38] })).toEqual([])
+    expect(shapesFor('X', { tuningMidi: half })).toEqual([])
   })
 })
 

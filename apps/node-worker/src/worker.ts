@@ -151,6 +151,11 @@ export class NodeWorker {
       if (requeued.length > 0 || failed.length > 0) {
         this.services.log.info('stale jobs swept', { requeued, failed })
       }
+      // Either runner's jobs: a Python worker that died on its last attempt can't report it.
+      const settled = await queue.settleFailedJobs(this.services.db)
+      if (settled.length > 0) {
+        this.services.log.warn('failed jobs settled', { settled })
+      }
     } catch (error) {
       this.services.log.warn('housekeeping failed', { error_code: errorName(error) })
     }

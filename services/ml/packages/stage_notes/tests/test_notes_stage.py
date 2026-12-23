@@ -6,7 +6,7 @@ import hashlib
 import json
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -16,8 +16,6 @@ from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageJob
 from splitune_ml_core.stages import STAGES
 from stage_notes import bass, guitar, piano, stage, transcribers
-from stage_notes.guitab import BEND_PASS
-from stage_notes.strings import FEATURES, StringModel
 
 from .synth import PHRASE, phrase
 
@@ -46,11 +44,6 @@ def guitar_weights() -> None:
 @pytest.fixture
 def bass_weights() -> None:
     require_weights("kong-crnn-filobass")
-
-
-@pytest.fixture
-def basic_pitch_weights() -> None:
-    require_weights("basic-pitch")
 
 
 @pytest.fixture
@@ -89,20 +82,21 @@ def separation(
         "models": [],
         "params": {},
         "created_at": "2026-10-21T00:00:00Z",
-        "target": instrument,
+        "scope": "song",
         "provider": "htdemucs_6s",
-        "mix_minus": "subtract",
+        "mix_minus": "none",
         "device": "cpu",
         "stems": [
             {
                 "name": instrument,
                 "instrument": instrument,
-                "role": "target",
+                "role": "part",
                 "file": f"{'a1' * 8}/{instrument}.flac",
                 "sha256": hashlib.sha256(raw.read_bytes()).hexdigest(),
                 "frames": len(mono),
             }
         ],
+        "alignment_offset_samples": 0,
         "failed_attempts": [],
     }
     if solo_bypass is not None:
@@ -214,53 +208,6 @@ def test_piano_notes_from_the_isolated_stem_with_transkun(tmp_path: Path) -> Non
     assert [m.model_id for m in notes.models] == ["transkun/2.0", "pm2s/hand_part"]
 
 
-@pytest.mark.usefixtures("basic_pitch_weights")
-def test_basic_pitch_guitar_notes_carry_the_string_classifier_cue(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    config = transcribers.NotesConfig(
-        version=1,
-        instruments={
-            "guitar": transcribers.InstrumentSpec(
-                transcriber="basic_pitch",
-                params=dict(BEND_PASS),  # the P2 guitar thresholds
-            )
-        },
-    )
-
-    def load_config(path: Path | None = None) -> transcribers.NotesConfig:
-        return config
-
-    monkeypatch.setattr(transcribers, "load_config", load_config)
-    rng = np.random.default_rng(0)
-    model = StringModel(
-        (
-            (rng.normal(size=(8, FEATURES)).astype(np.float32), np.zeros(8, dtype=np.float32)),
-            (rng.normal(size=(6, 8)).astype(np.float32), np.zeros(6, dtype=np.float32)),
-        )
-    )
-    cue_ref = contracts.ModelRef(
-        model_id="splitune/string_cue",
-        version="test",
-        weights_sha256="cd" * 32,
-        provider="self_hosted",
-        register_tier="green",
-    )
-    monkeypatch.setattr(stage, "string_model", lambda: model)
-    monkeypatch.setattr(stage, "string_cue_ref", lambda: cue_ref)
-    stem = phrase(RATE)
-    decoded = write_stereo(tmp_path / "decoded.flac", stem)
-    inputs = {"separation": str(separation(tmp_path, tmp_path / "cache", "guitar", stem))}
-    run = job(tmp_path, guitar, inputs, decoded, len(stem))
-    run.params = {**run.params, "string_cue": True}
-    notes = contracts.Notes.model_validate_json(Path(guitar.run(run).files["notes"]).read_text())
-    assert [m.model_id for m in notes.models] == ["basic_pitch/icassp_2022", "splitune/string_cue"]
-    assert notes.notes
-    for n in notes.notes:
-        assert n.string_probs is not None
-        assert sum(n.string_probs) == pytest.approx(1.0, abs=1e-3)
-
-
 def test_calibration_table_is_applied(tmp_path: Path) -> None:
     table = contracts.CalibrationTable(
         model_id="basic-pitch",
@@ -289,7 +236,7 @@ def test_specs_follow_the_notes_config() -> None:
         # (piano) and the sung chain (vocals).
         assert (spec.island, spec.slot) == ("torch", "gpu")
         assert spec.outputs == {"notes": f"notes.{instrument}"}
-        assert spec.optional_downloads == ("separation", "stems")
+        assert spec.optional_downloads == ("separation",)
 
 
 def notes_config(tmp: Path, piano: dict[str, Any]) -> Path:
@@ -393,7 +340,7 @@ def test_solo_bypass_transcribes_the_mixture_without_a_fallback(tmp_path: Path) 
                 tmp_path / "cache",
                 "piano",
                 silent,
-                {"rhythm_db": -60.0, "applied": True},
+                {"rhythm_db": -60.0, "applied": True, "instrument": "piano"},
             )
         )
     }
@@ -410,21 +357,46 @@ def test_solo_bypass_transcribes_the_mixture_without_a_fallback(tmp_path: Path) 
     assert notes.sustain is not None
 
 
-def test_down_tuning_names_the_shift_a_transcriber_measures() -> None:
-    class Measured:
-        def __init__(self, shift: int) -> None:
-            self.shift = shift
+class LowNotes:
+    """A guitar a whole step down: every note on one of its open strings."""
 
-        def tuning_shift(self, mono: Any, params: Any) -> tuple[int, float]:
-            return self.shift, 0.4
+    name = "basic_pitch"
+    record = "basic-pitch"
+    defaults: ClassVar[dict[str, Any]] = {}
 
-    mono = np.zeros(100, dtype=np.float32)
-    half = stage.down_tuning(Measured(1), mono, {}, "guitar")  # pyright: ignore[reportArgumentType]
-    assert half is not None
-    assert half.name == "half_step_down"
-    assert half.confidence == 0.4
-    full = stage.down_tuning(Measured(2), mono, {}, "guitar")  # pyright: ignore[reportArgumentType]
-    assert full is not None
-    assert full.tuning_midi == stage.tuning.TUNINGS["guitar"]["full_step_down"]
-    assert stage.down_tuning(Measured(0), mono, {}, "guitar") is None  # pyright: ignore[reportArgumentType]
-    assert stage.down_tuning(transcribers.get("basic_pitch"), mono, {}, "guitar") is None
+    def model_ref(self) -> contracts.ModelRef:
+        return transcribers.get("basic_pitch").model_ref()
+
+    def warm(self) -> None: ...
+
+    def transcribe(
+        self, mono: np.ndarray[Any, Any], params: dict[str, Any]
+    ) -> list[transcribers.NoteEvent]:
+        return [
+            transcribers.NoteEvent(0.2 * i, 0.2 * i + 0.19, pitch, 90, 0.95)
+            for i, pitch in enumerate([38, 43, 48, 53, 57, 62] * 2)
+        ]
+
+
+@pytest.mark.parametrize("separated", [True, False])
+def test_a_tuning_is_suggested_from_the_guitar_alone_and_never_from_the_mixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, separated: bool
+) -> None:
+    """The mixture holds every instrument's low notes: 70 of 121 standard-tuned guitars came out
+    retuned."""
+    _, params = transcribers.for_instrument("guitar")
+    params = {**params, "bends": False}
+
+    def for_instrument(*_: str) -> tuple[LowNotes, dict[str, Any]]:
+        return LowNotes(), params
+
+    monkeypatch.setattr(transcribers, "for_instrument", for_instrument)
+    audio = phrase(RATE)
+    decoded = write_stereo(tmp_path / "decoded.flac", audio)
+    raw = separation(tmp_path, tmp_path / "cache", "guitar", audio)
+    inputs = {"separation": str(raw)} if separated else {}
+    out = guitar.run(job(tmp_path, guitar, inputs, decoded, len(audio)))
+    notes = contracts.Notes.model_validate_json(Path(out.files["notes"]).read_text())
+    assert notes.tuning is not None
+    suggested = notes.tuning.suggested
+    assert (suggested.name if suggested else None) == ("full_step_down" if separated else None)

@@ -24,7 +24,8 @@ export const InstrumentSummary = z
   .object({
     instrument: Instrument,
     note_confidence_mean: z.number().min(0).max(1),
-    fraction_low_conf: z.number().min(0).max(1),
+    // Share of the notes in the low band. Absent when the part has no notes to judge.
+    fraction_low_conf: z.number().min(0).max(1).optional(),
     recommended_view: RecommendedView,
     reasons: z.array(ViewReason),
   })
@@ -37,5 +38,8 @@ export const Summary = z
     per_instrument: z.array(InstrumentSummary),
     chords_confidence_mean: z.number().min(0).max(1),
     rough_stems: z.array(z.string()),
+    // The song's swing bars (07 §2.3), voted by all its parts and counted on `beats` as detected.
+    // Absent in analyses made before it existed: each part then reads its own onsets.
+    swing_bars: z.array(z.number().int().min(-1)).optional(),
   })
   .register(contracts, { id: 'Summary' })

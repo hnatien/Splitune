@@ -3,7 +3,7 @@ import type { MusicInput, MusicOutput } from './music'
 import type { MusicRequest, MusicResponse } from './music.worker'
 
 // The effective music from the Worker (07, 12 §4), recomputed when an input it depends on
-// changes (artefact versions, corrections, capo, level, fingering) and memoised by that key.
+// changes (artefact versions, corrections, capo, tuning, level, fingering) and memoised by that key.
 
 let worker: Worker | undefined
 let next = 0
@@ -15,6 +15,17 @@ function post(input: MusicInput): Promise<MusicResponse> {
     created.onmessage = (event: MessageEvent<MusicResponse>) => {
       waiting.get(event.data.id)?.(event.data)
       waiting.delete(event.data.id)
+    }
+    // A Worker that could not load or died answers nobody: whoever waits hears of it, and the next
+    // request starts a new one.
+    created.onerror = (event) => {
+      event.preventDefault()
+      created.terminate()
+      if (worker === created) worker = undefined
+      for (const [id, answer] of waiting) {
+        waiting.delete(id)
+        answer({ id, ok: false, message: event.message || 'worker failed' })
+      }
     }
     return created
   })()
@@ -32,7 +43,8 @@ const KEPT = 4
 type Kept = Pick<MusicInput, 'beats' | 'chords' | 'notes'> & { answer: Promise<MusicResponse> }
 const answers = new Map<string, Kept>()
 
-function compute(key: string, input: MusicInput): Promise<MusicResponse> {
+/** The Worker's answer, or the kept one for the same key and documents. */
+export function compute(key: string, input: MusicInput): Promise<MusicResponse> {
   const known = answers.get(key)
   if (
     known &&
@@ -62,6 +74,8 @@ export interface MusicState {
   failed: boolean
   /** The key of the latest request answered (the result, or its failure). */
   key: string | undefined
+  /** The key `music` was made from: an older one after a failure. */
+  madeFrom: string | undefined
 }
 
 export function useMusic(input: MusicInput | undefined, key: string): MusicState {
@@ -71,6 +85,7 @@ export function useMusic(input: MusicInput | undefined, key: string): MusicState
     requestedAt: undefined,
     failed: false,
     key: undefined,
+    madeFrom: undefined,
   })
   const latest = useRef(0)
   const inputRef = useRef(input)
@@ -84,7 +99,14 @@ export function useMusic(input: MusicInput | undefined, key: string): MusicState
       if (request !== latest.current) return
       setState(
         response.ok
-          ? { music: response.output, computeMs: response.ms, requestedAt, failed: false, key }
+          ? {
+              music: response.output,
+              computeMs: response.ms,
+              requestedAt,
+              failed: false,
+              key,
+              madeFrom: key,
+            }
           : (previous) => ({ ...previous, failed: true, key }),
       )
     })

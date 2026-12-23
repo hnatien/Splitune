@@ -1,10 +1,4 @@
-import {
-  chordShapes,
-  parseChord,
-  pcOfName,
-  STANDARD_GUITAR_TUNING,
-  transposeChord,
-} from '@splitune/music-core'
+import { parseChord, pcOfName, STANDARD_GUITAR_TUNING, shapesFor } from '@splitune/music-core'
 
 // The audition synth's timing (12 §4, §6 "Audition"), read from the audio engine's clock. A tick
 // maps upcoming events to AudioContext times following the loop's wrap, so the synth stays on the
@@ -112,26 +106,29 @@ export class SynthScheduler {
 }
 
 /**
- * A chord as the notes a learner would play: on guitar in standard tuning its first shape, as on
- * the chord diagram; otherwise (and for chords without a shape) its tones stacked from the bass
+ * A chord as the notes a learner would play: on guitar its first shape in this tuning, as on the
+ * chord diagram; otherwise (and for chords without a shape) its tones stacked from the bass
  * up, around middle C.
  */
 export function chordVoicing(
   label: string,
-  options: { bass?: string | undefined; guitar?: boolean; capo?: number } = {},
+  options: {
+    bass?: string | undefined
+    guitar?: boolean
+    capo?: number
+    tuning?: readonly number[] | undefined
+  } = {},
 ): number[] {
   const parsed = parseChord(label)
   if (parsed?.kind !== 'chord') return []
-  // The shape is fretted above the capo, so it is the chord a capo's worth lower.
-  const shape = options.guitar
-    ? chordShapes(transposeChord(label, -(options.capo ?? 0)))[0]
-    : undefined
+  const { capo = 0, tuning = STANDARD_GUITAR_TUNING } = options
+  const shape = options.guitar ? shapesFor(label, { capo, tuningMidi: tuning })[0] : undefined
   if (shape) {
     // frets[0] is string 1, as the tuning's first entry.
     return shape.frets
       .flatMap((fret, index) => {
-        const open = STANDARD_GUITAR_TUNING[index]
-        return fret === null || open === undefined ? [] : [open + fret + (options.capo ?? 0)]
+        const open = tuning[index]
+        return fret === null || open === undefined ? [] : [open + fret + capo]
       })
       .sort((x, y) => x - y)
   }

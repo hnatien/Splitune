@@ -1,6 +1,7 @@
 import type { Instrument, PracticeLevel } from '@splitune/contracts'
 import type { z } from 'zod'
 import type { Mix } from './mixer'
+import type { Fingering } from './music'
 
 // The way back from the Fix page (12 §4, 27 §3.8): Practice is left as the learner had it, so it
 // is written down as they leave for it and read back when they return. Per tab (sessionStorage)
@@ -20,6 +21,8 @@ export interface PracticeReturn {
   forceTab: boolean
   level: z.infer<typeof PracticeLevel>
   capo: number
+  tuningMidi?: readonly number[] | undefined
+  fingeringMode?: Fingering | undefined
   /** The tool dialog as it was: Loop or Mix, and whether it was open. */
   tool: 'loop' | 'mix'
   toolOpen: boolean

@@ -203,39 +203,40 @@ export function flushCorrections(): Promise<void> {
 
 async function sendBatch(artefactId: string, batch: PendingOp[]): Promise<FlushError | undefined> {
   if (batch.length === 0) return undefined
-  sending = new Set(batch.map((p) => p.id))
+  const ids = batch.map((p) => p.id)
+  sending = new Set(ids)
   try {
-    await client.artefacts.applyCorrections({
+    const { rejected } = await client.artefacts.applyCorrections({
       id: artefactId,
       ops: batch.map((p) => ({ client_op_id: p.id, op: p.op })),
     })
     // Ids the user already stored on another artefact aren't echoed back; done either way.
-    await settle(
-      artefactId,
-      batch.map((p) => p.id),
-    )
-    return undefined
+    await settle(artefactId, ids)
+    // The server keeps the good ones and names the others (04 "Corrections").
+    return refuse(rejected.map((op) => op.client_op_id))
   } catch (error) {
     const code = errorCode(error)
     if (code === 'not_found' || code === 'invalid_input' || code === 'forbidden') {
-      await settle(
-        artefactId,
-        batch.map((p) => p.id),
-      )
-      // What never took can't be undone or redone either.
-      const refused = new Set(batch.map((p) => p.id))
-      const kept = (entry: HistoryEntry) => !entry.ids.some((id) => refused.has(id))
-      useCorrections.setState((state) => ({
-        rejected: state.rejected + batch.length,
-        undo: state.undo.filter(kept),
-        redo: state.redo.filter(kept),
-      }))
-      return 'rejected'
+      await settle(artefactId, ids)
+      return refuse(ids)
     }
     return 'offline'
   } finally {
     sending = new Set()
   }
+}
+
+/** Counts refused ops, whose edits are off the screen again: they can't be undone or redone. */
+function refuse(ids: readonly string[]): FlushError | undefined {
+  if (ids.length === 0) return undefined
+  const refused = new Set(ids)
+  const kept = (entry: HistoryEntry) => !entry.ids.some((id) => refused.has(id))
+  useCorrections.setState((state) => ({
+    rejected: state.rejected + ids.length,
+    undo: state.undo.filter(kept),
+    redo: state.redo.filter(kept),
+  }))
+  return 'rejected'
 }
 
 async function settle(artefactId: string, ids: string[]) {

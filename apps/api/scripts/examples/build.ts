@@ -15,15 +15,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import {
-  Beats,
-  DrumNotes,
-  ExamplePart,
-  Instrument,
-  instrumentProfile,
-  Notes,
-  Stems,
-} from '@splitune/contracts'
+import { Beats, DrumNotes, ExamplePart, Instrument, Notes, Stems } from '@splitune/contracts'
 import { ExamplesManifest, type ManifestExample } from '@splitune/contracts/examples-manifest'
 import { createDb, createRepositories } from '@splitune/db'
 import { createStorage, exampleKey, rawUploadKey, storageConfigFromEnv } from '@splitune/storage'
@@ -181,12 +173,20 @@ async function analyse(request: Request, build: string) {
     {
       pipelineVersion,
       configProfile: CONFIG_PROFILE,
-      requestedInstrument: request.instrument,
+      requestedInstrument: null, // song-level, like every full analysis (29 §5)
       analysisType: 'full',
       idempotencyKey: analysisKey([userId, `example:${request.id}`, build]),
     },
     (analysis) =>
-      planAnalysis({ userId, analysis, type: 'full', source: { rawKey }, priority: 0, flags }),
+      planAnalysis({
+        userId,
+        analysis,
+        type: 'full',
+        part: request.instrument,
+        source: { rawKey },
+        priority: 0,
+        flags,
+      }),
   )
   if (!created) throw new Error('could not create the analysis')
   const analysisId = created.analysis.id
@@ -228,14 +228,7 @@ async function copy(from: string, to: string, type: string) {
 async function build(request: Request): Promise<z.infer<typeof ManifestExample>> {
   const build = buildStamp(new Date())
   const { detail, view, seconds } = await analyse(request, build)
-  const keep = new Set([
-    'beats',
-    'chords',
-    'stems',
-    'summary',
-    `notes.${request.instrument}`,
-    ...(instrumentProfile(request.instrument).tab ? [`tab.${request.instrument}`] : []),
-  ])
+  const keep = new Set(['beats', 'chords', 'stems', 'summary', `notes.${request.instrument}`])
   const latest = new Map<string, (typeof detail.artefacts)[number]>()
   for (const row of detail.artefacts) {
     const best = latest.get(row.kind)

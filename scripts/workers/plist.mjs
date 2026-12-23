@@ -1,7 +1,7 @@
 // Fills the launchd templates' placeholders (__REPO__, __USER_HOME__, __NODE__) for `pnpm workers`.
 const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }
 
-const escapeXml = (value) => value.replace(/[&<>"']/g, (c) => XML_ESCAPES[c])
+export const escapeXml = (value) => value.replace(/[&<>"']/g, (c) => XML_ESCAPES[c])
 
 export function renderPlist(template, values) {
   let rendered = template

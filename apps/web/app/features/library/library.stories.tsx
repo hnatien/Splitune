@@ -158,7 +158,12 @@ function seed(songs = SONGS, worker = WORKER_ONLINE, filters: LibrarySearch = {}
     client.setQueryData(workerStatusQuery.queryKey, worker)
     client.setQueryData(statsQuery.queryKey, STATS)
     client.setQueryData(meQuery.queryKey, ME)
-    for (const run of [analysis(2, 'running'), analysis(3, 'queued'), analysis(7, 'failed')]) {
+    // A failure another run can get past, so the row offers one.
+    const lost = {
+      ...analysis(7, 'failed'),
+      stages: { decode: { status: 'failed' as const, error_code: 'worker_lost' } },
+    }
+    for (const run of [analysis(2, 'running'), analysis(3, 'queued'), lost]) {
       client.setQueryData(orpc.analyses.get.queryKey({ input: { id: run.id } }), run)
     }
   }
@@ -272,7 +277,7 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
   // What each state means and what to do, beside it.
   await settled(await canvas.findByText('Opens when the analysis has finished'))
   await settled(await canvas.findByText('Add stems + tab with a Full analysis'))
-  await settled(await canvas.findByText(/^About \d+ min left$/))
+  await settled(await canvas.findByText(/^About \d+(–\d+)?\smin left$/))
   await settled(await canvas.findByText(/This didn't use an analysis\./))
   await linesWhole(canvasElement)
   await expect(
@@ -567,6 +572,66 @@ export const AnalysedAgain: Story = {
     await expect(menu.queryByRole('menuitem', { name: 'Analyse again' })).toBeNull()
     await userEvent.keyboard('{Escape}')
     await linesWhole(canvasElement)
+  },
+}
+
+/** Songs whose state nobody here caused (13 §2, §4): one another device is sending, one whose
+ * analysis has stopped moving, one refused for its length and one whose new analysis failed. */
+const quiet = analysis(2, 'running')
+const HALF_HOUR_AGO = new Date(Date.now() - 31 * 60_000).toISOString()
+const STUCK = {
+  ...quiet,
+  created_at: HALF_HOUR_AGO,
+  stages: Object.fromEntries(
+    Object.entries(quiet.stages).map(([stage, { status }]) => [
+      stage,
+      { status, ...(status === 'pending' ? {} : { started_at: HALF_HOUR_AGO }) },
+    ]),
+  ),
+}
+const TOO_LONG = {
+  ...analysis(7, 'failed'),
+  stages: { decode: { status: 'failed' as const, error_code: 'too_long' } },
+}
+export const Unusual: Story = {
+  render: () => (
+    <AppStory
+      path="/library"
+      seed={(client) => {
+        seed([
+          {
+            ...first,
+            latest_analysis: { ...(first.latest_analysis as Run), status: 'failed' as const },
+          },
+          SONGS[1] as (typeof SONGS)[number],
+          SONGS[6] as (typeof SONGS)[number],
+          { ...(SONGS[7] as (typeof SONGS)[number]), uploading: true },
+        ])(client)
+        for (const run of [STUCK, TOO_LONG]) {
+          client.setQueryData(orpc.analyses.get.queryKey({ input: { id: run.id } }), run)
+        }
+      }}
+    >
+      <Screen />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = main(canvasElement)
+    await canvas.findByRole('heading', { level: 1, name: 'Library' })
+    const bus = entry(canvas, /^Song from the bus/)
+    await settled(await within(bus).findByText('Uploading in another tab or on another device'))
+    const bass = entry(canvas, /^Walking bass in F/)
+    await settled(await within(bass).findByText('Taking longer than usual'))
+    await expect(
+      within(bass).getByRole('button', { name: 'Analyse again: Walking bass in F' }),
+    ).toBeVisible()
+    const memo = entry(canvas, /^Corrupted voice memo/)
+    await settled(await within(memo).findByText(/20.minutes/))
+    await expect(within(memo).queryByRole('button', { name: /^Try again/ })).toBeNull()
+    // The song that was practised before still is.
+    const stand = canvas.getByRole('region', { name: 'Pick up where you left off' })
+    await expect(within(stand).getByRole('link', { name: /^Resume/ })).toBeVisible()
+    await expect(within(stand).getByText(/The new analysis didn't work/)).toBeVisible()
   },
 }
 

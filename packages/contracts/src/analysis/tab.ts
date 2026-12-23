@@ -27,6 +27,8 @@ export const TabEvent = z
     // the note has no position within the span limit ("!" marker). Never dropped silently.
     unplayable: z.boolean().optional(),
     bend_cents: z.number().positive().max(400).optional(), // largest bend of the note (100 = ½ step)
+    // Written as a grace note: its position is just before the note it leans on, not on the grid.
+    grace: z.boolean().optional(),
     hand: z.enum(['L', 'R']).optional(), // piano (v1)
   })
   .register(contracts, { id: 'TabEvent' })

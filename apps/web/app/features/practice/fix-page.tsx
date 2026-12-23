@@ -21,7 +21,7 @@ import { useFixPlayer } from './fix-player'
 import { type FixSession, useFix, useFixSession } from './fix-session'
 import { isPhone, usePracticeLayout } from './layout'
 import { useCorrections } from './model/corrections'
-import { awaitsPart, isWaiting, useSongAnalysis } from './model/data'
+import { awaitsPart, isWaiting, songFailed, useSongAnalysis } from './model/data'
 import { markReturning, readReturn } from './model/fix-return'
 import { NotationPane, useScreen } from './notation-pane'
 import { type FetchAudio, PracticeSession, usePractice } from './practice-context'
@@ -64,7 +64,7 @@ export function FixPage({
 }) {
   const source = useSongAnalysis(songId)
   if (source.song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
-  if (source.song.isError) return <SongError song={source.song} guest={guest} />
+  if (songFailed(source)) return <SongError song={source.song} guest={guest} />
   // A song still on its way, or never opened, has nothing to fix yet: Practice says why.
   if (isWaiting(source) || awaitsPart(source)) {
     return <Navigate to="/songs/$songId/practice" params={{ songId }} replace />

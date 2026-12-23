@@ -47,14 +47,28 @@ const range = (count: number) => Array.from({ length: count }, (_, i) => i + 1)
 const BAD_PARTS = new Set(['InvalidPart', 'InvalidPartOrder', 'EntityTooSmall'])
 const s3ErrorName = (error: unknown) => (error instanceof Error ? error.name : '')
 
+// A multipart upload can be continued for 7 days (13 §2). Past that the client is told why, so it
+// can ask for the file again instead of retrying.
+const notInProgress = (upload: Upload, message: string) =>
+  upload.status === 'expired' ||
+  (upload.status === 'pending' && upload.expiresAt.getTime() <= Date.now())
+    ? apiError('conflict', {
+        message: 'This upload was started more than 7 days ago.',
+        details: { reason: 'upload_expired' },
+      })
+    : upload.status !== 'pending' || !upload.multipartUploadId || !upload.partSize
+      ? apiError('conflict', { message })
+      : undefined
+
 async function pendingUpload(deps: ApiDeps, userId: string, uploadId: string): Promise<Upload> {
   const upload = await deps.repos.uploads.get(userId, uploadId)
   if (!upload) throw apiError('not_found')
-  if (upload.status !== 'pending' || !upload.multipartUploadId || !upload.partSize) {
-    throw apiError('conflict', { message: 'This upload is no longer in progress.' })
-  }
+  const refusal = notInProgress(upload, 'This upload is no longer in progress.')
+  if (refusal) throw refusal
   return upload
 }
+
+const COMPLETED = new Set<Upload['status']>(['uploaded', 'validated'])
 
 export const uploads = {
   create: authed.uploads.create
@@ -150,13 +164,15 @@ export const uploads = {
     return presignParts(context.deps.storage, upload, [...new Set(wanted)])
   }),
 
+  // Safe to repeat (13 §2): a client whose answer got lost, or whose first call failed between
+  // storage and the database, asks again and gets the same answer.
   complete: authed.uploads.complete.handler(async ({ context, input }) => {
     const { userId, deps } = context
     const upload = await deps.repos.uploads.get(userId, input.id)
     if (!upload) throw apiError('not_found')
-    if (upload.status !== 'pending' || !upload.multipartUploadId || !upload.partSize) {
-      throw apiError('conflict', { message: 'This upload was already completed or cancelled.' })
-    }
+    if (COMPLETED.has(upload.status)) return { upload_id: upload.id, status: upload.status }
+    const refusal = notInProgress(upload, 'This upload was cancelled.')
+    if (refusal) throw refusal
     const { partCount } = uploadParts(upload)
     const numbers = new Set(input.parts.map((p) => p.n))
     if (
@@ -173,7 +189,7 @@ export const uploads = {
     try {
       await deps.storage.completeMultipartUpload(
         upload.objectKey,
-        upload.multipartUploadId,
+        upload.multipartUploadId as string,
         input.parts.map((p) => ({ partNumber: p.n, etag: p.etag })),
       )
     } catch (error) {
@@ -183,8 +199,11 @@ export const uploads = {
           details: { issues: [{ path: 'parts', code: 'parts_mismatch' }] },
         })
       }
-      if (name === 'NoSuchUpload') throw apiError('conflict')
-      throw error
+      if (name !== 'NoSuchUpload') throw error
+      // Storage closes a multipart upload when it completes it, so the object being there whole
+      // means an earlier call got that far and only the row below was not written.
+      const stored = await deps.storage.usage(upload.objectKey)
+      if (stored.objects !== 1 || stored.bytes !== upload.bytes) throw apiError('conflict')
     }
     // Server validation (ffprobe) runs in the decode stage once an analysis is requested
     // (POST /v1/analyses, step 09); completing never starts one.
@@ -192,7 +211,12 @@ export const uploads = {
       status: 'uploaded',
       multipartUploadId: null,
     })
-    if (!done) throw apiError('conflict', { message: 'This upload was cancelled.' })
+    if (!done) {
+      // Another call won: it completed the upload too, or it was cancelled meanwhile.
+      const now = await deps.repos.uploads.get(userId, upload.id)
+      if (now && COMPLETED.has(now.status)) return { upload_id: now.id, status: now.status }
+      throw apiError('conflict', { message: 'This upload was cancelled.' })
+    }
     return { upload_id: done.id, status: done.status }
   }),
 

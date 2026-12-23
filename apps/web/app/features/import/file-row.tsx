@@ -9,7 +9,7 @@ import { WaveformPreview } from '@/ui/waveform-preview'
 import { isBlocking, type PreflightIssue } from './preflight'
 import type { PickedFile } from './use-picked-file'
 
-function issueText(issue: PreflightIssue): string {
+export function issueText(issue: PreflightIssue): string {
   switch (issue.kind) {
     case 'too_long':
       return m['import.too_long']({ duration: formatDuration(issue.durationS) })
@@ -22,6 +22,36 @@ function issueText(issue: PreflightIssue): string {
     default:
       return m['import.mostly_silent']()
   }
+}
+
+/** "You already have this song." (27 §5.6), for a file and a link alike: open it, or add it again. */
+export function DuplicateNotice({
+  songId,
+  onAddAnyway,
+}: {
+  songId: string
+  onAddAnyway: () => void
+}) {
+  return (
+    <InlineError
+      tone="info"
+      title={m['import.duplicate']()}
+      actions={
+        <>
+          <Link
+            to="/songs/$songId/practice"
+            params={{ songId }}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {m['import.open_it']()}
+          </Link>
+          <Button variant="quiet" onClick={onAddAnyway}>
+            {m['import.import_anyway']()}
+          </Button>
+        </>
+      }
+    />
+  )
 }
 
 // The picked file (27 §3.6, AddSong), with no box around it.
@@ -109,24 +139,7 @@ export function FileRow({
         />
       )}
       {picked.duplicateOf && (
-        <InlineError
-          tone="info"
-          title={m['import.duplicate']()}
-          actions={
-            <>
-              <Link
-                to="/songs/$songId/practice"
-                params={{ songId: picked.duplicateOf }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m['import.open_it']()}
-              </Link>
-              <Button variant="quiet" onClick={onImportAnyway}>
-                {m['import.import_anyway']()}
-              </Button>
-            </>
-          }
-        />
+        <DuplicateNotice songId={picked.duplicateOf} onAddAnyway={onImportAnyway} />
       )}
     </section>
   )

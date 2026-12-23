@@ -19,6 +19,7 @@ export const ERROR_STATUS = {
   taken_down: 451,
   internal_error: 500,
   url_download_failed: 502,
+  url_bot_check: 502, // the site asked for a sign-in or a "not a robot" check (25 §4)
   pipeline_unavailable: 503,
 } as const
 

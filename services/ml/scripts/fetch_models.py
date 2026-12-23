@@ -10,8 +10,8 @@ out of this repository) as `<models>/yourmt3/src` and links the checkpoint into 
 from the package's PyPI wheel. The separation models are downloaded by audio-separator itself,
 by the filename the separation map gives them, except `mega53-keys` (piano's fallback, step 29):
 its config comes from eval/model-configs/ and its checkpoint is cut from the upstream 53-stem
-one (1.4 GB, kept under <models>/mega53/). madmom's models arrive with its git install, and the
-tagger's ONNX file is exported locally (`scripts/export_tagger.py`).
+one (1.4 GB, kept under <models>/mega53/). The tagger's ONNX file is exported locally
+(`scripts/export_tagger.py`).
 
     uv run python scripts/fetch_models.py --eval [NAME ...]
 
@@ -39,9 +39,9 @@ from pathlib import Path
 from typing import Any
 
 from audio_separator.separator import Separator  # pyright: ignore[reportMissingTypeStubs]
+from splitune_eval import sepmap
 from splitune_ml_core import register
 from splitune_ml_core.paths import ML_ROOT
-from stage_separation import config as separation_config
 
 YOURMT3_SPACE = "https://huggingface.co/spaces/mimbres/YourMT3"
 YOURMT3_COMMIT = "5e66c1ea173a8186e0d20432b841d3180cc015b5"
@@ -58,7 +58,6 @@ GAME_ZIP_SHA256 = {
 # name → register record (its directory under the models dir is register.WEIGHTS_DIRS)
 TARGETS = {
     "basic-pitch": "basic-pitch",
-    "consonance-ace": "consonance-ace",
     "btc": "btc-large-voca",
     "yourmt3": "yourmt3-moe",
     "transkun": "transkun-v2",
@@ -70,20 +69,21 @@ TARGETS = {
     "kong-guitar": "kong-crnn-guitar-fl",
     "pm2s": "pm2s-hand-part",
     "bs-roformer-sw": "bs-roformer-sw",
-    "bs-roformer-viperx-1297": "bs-roformer-viperx-1297",
     "htdemucs-6s": "htdemucs-6s",
-    "htdemucs-ft": "htdemucs-ft",
-    "mel-roformer-kim-vocals": "mel-roformer-kim-vocals",
-    "mel-roformer-guitar-becruily": "mel-roformer-guitar-becruily",
     "guitab": "guitab-e25",
     "mega53-keys": "bs-roformer-mega53-keys5",
     "allin1": "allin1",  # sections (legacy island): 8 harmonix folds + htdemucs, ~95 MB
 }
-SEPARATION = {spec.record: spec.filename for spec in separation_config.load().models.values()}
+SEPARATION = {spec.record: spec.filename for spec in sepmap.models().values()}
 
 # Evaluation-only separation candidates (step 29): name → register record. All live in the
 # audio-separator directory; they are not in register.WEIGHTS_DIRS, so workers don't expect them.
 EVAL_TARGETS = {
+    # Part-level separation's models until 2026-12-23.
+    "bs-roformer-viperx-1297": "bs-roformer-viperx-1297",
+    "htdemucs-ft": "htdemucs-ft",
+    "mel-roformer-kim-vocals": "mel-roformer-kim-vocals",
+    "mel-roformer-guitar-becruily": "mel-roformer-guitar-becruily",
     "leap-xe": "bs-roformer-leap-xe",
     "leap-v1": "bs-roformer-leap-v1",
     "ft1-anvuew": "bs-roformer-ft1-anvuew",
@@ -214,7 +214,8 @@ def fetch_eval(names: list[str]) -> None:
             fetch_game(directory, record)
         else:
             directory = models_dir() / "audio-separator"
-            fetch_derived(directory, record)
+            derived = any(e.url or (EVAL_CONFIGS / e.name).is_file() for e in record.weights.files)
+            (fetch_derived if derived else fetch_separation)(directory, record)
         register.verify(record, directory)
         print(f"verified {record.id}")
 

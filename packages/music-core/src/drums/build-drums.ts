@@ -3,7 +3,7 @@ import { applyBeatCorrections } from '../corrections/apply.ts'
 import { type DrumHitRef, FEET, toDrumAlphaTex } from '../export/alphatex-drums.ts'
 import { createBeatGrid, positionOfTick, tickToTime } from '../grid/beatgrid.ts'
 import { type DrumLevel, drumsAtLevel } from '../level/drums.ts'
-import { type QuantizeOptions, quantizeDrumHits } from '../quantize/quantize.ts'
+import { quantizeDrumHits, swingAfterFixes } from '../quantize/quantize.ts'
 import type { Beats, CorrectionOp, DrumHit, DrumNotes } from '../types.ts'
 
 // The drum counterpart of buildPianoScore (step 25), called by the web Worker. The editor has no
@@ -17,7 +17,7 @@ export interface DrumCorrections {
 export interface BuildDrumOptions {
   bands?: BandThresholds
   level?: DrumLevel
-  quantize?: QuantizeOptions
+  swingBars?: readonly number[] // the song's (songSwingBars, on the beats given); default: this part's own
   title?: string
 }
 
@@ -35,7 +35,7 @@ export interface DrumScoreHit {
   approximate: boolean // a kit-piece guess (or a generated groove hit): drawn as unsure
   flam: boolean
   mergedIds: string[] // later hits of a flam folded into this one
-  residualFlagged: boolean // onset far from the grid (> 60 ms)
+  residualFlagged: boolean // onset far from the grid (RESIDUAL_FLAG_SHARE)
   foot: boolean // kick or pedal hi-hat: the stems-down voice
   generated: boolean // core_groove's main pattern in a fill bar, not in notes.drums
 }
@@ -65,7 +65,11 @@ export function buildDrumScore(
   const level = options.level ?? 'as_transcribed'
   const effBeats = applyBeatCorrections(beats, corrections.beats ?? [])
   const grid = createBeatGrid(effBeats.value)
-  const quantized = quantizeDrumHits(drums.hits, grid, options.quantize)
+  const quantized = quantizeDrumHits(
+    drums.hits,
+    grid,
+    swingAfterFixes(beats, effBeats.value, options.swingBars),
+  )
   const byId = new Map(drums.hits.map((h) => [h.id, h]))
   const transcribed = quantized.hits.map((q) => {
     const hit = byId.get(q.hitId) as DrumHit

@@ -1,16 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { JobEvent, StageRequest } from '@splitune/contracts'
+import { JobEvent, PIPELINE_PROTOCOL, StageRequest } from '@splitune/contracts'
 import { artefactKey, rawUploadKey, stemKey } from '@splitune/storage'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type Caller,
   caller,
   createTestApi,
-  type SseMessage,
   sha256Hex,
   signIn,
-  sseMessages,
   subscribePlus,
   userIdOf,
 } from './helpers.ts'
@@ -21,11 +19,10 @@ import {
 const api = createTestApi()
 const sql = (text: string, values: unknown[] = []) => api.db.$client.query(text, values)
 let alice: Caller
-let aliceCookie: string
 let aliceId: string
 
 beforeAll(async () => {
-  aliceCookie = await signIn(api)
+  const aliceCookie = await signIn(api)
   alice = caller(api, aliceCookie)
   aliceId = await userIdOf(api, aliceCookie)
   // Plenty of full analyses for the graphs below; allowances are tests/billing.test.ts's.
@@ -93,13 +90,17 @@ async function eventsOf(analysisId: string) {
   return rows.map((r) => r.event as Record<string, unknown>)
 }
 
-async function setPresence(state: 'offline' | 'online' | 'stale') {
+async function setPresence(
+  state: 'offline' | 'online' | 'stale',
+  protocol: number = PIPELINE_PROTOCOL,
+) {
   await sql('delete from worker_heartbeats')
   if (state === 'offline') return
   const at = state === 'online' ? 'now()' : "now() - interval '3 minutes'"
   await sql(
-    `insert into worker_heartbeats (worker_id, runner, hostname, version, heartbeat_at)
-     values ('ml-test', 'python', 'mac', 't', ${at}), ('node-test', 'node', 'mac', 't', ${at})`,
+    `insert into worker_heartbeats (worker_id, runner, hostname, version, protocol, heartbeat_at)
+     values ('ml-test', 'python', 'mac', 't', $1, ${at}), ('node-test', 'node', 'mac', 't', $1, ${at})`,
+    [protocol],
   )
 }
 
@@ -144,7 +145,11 @@ async function finishStage(analysisId: string, stage: string, kind: string) {
   return (rows[0] as { id: string }).id
 }
 
-beforeEach(() => setPresence('online'))
+beforeEach(async () => {
+  await setPresence('online')
+  // Together these tests start more analyses than one learner may in an hour (04 "Conventions").
+  await sql('delete from rate_limits where key = $1', [`analyses:user:${aliceId}`])
+})
 
 describe('POST /v1/analyses', () => {
   it('refuses a song without uploaded audio', async () => {
@@ -175,7 +180,6 @@ describe('POST /v1/analyses', () => {
     expect(rows.map((r) => r.kind)).toEqual([
       'decode',
       'beats',
-      'tag',
       'separate',
       'stem_post',
       'chords',
@@ -184,29 +188,25 @@ describe('POST /v1/analyses', () => {
       'notes.piano',
       'notes.drums',
       'notes.vocals',
-      'sections',
       'finalize',
     ])
     expect(edges(rows)).toEqual({
       decode: { hard: [], soft: [] },
       beats: { hard: ['decode'], soft: [] },
-      tag: { hard: ['decode'], soft: [] },
-      separate: { hard: ['decode'], soft: ['tag'] },
-      stem_post: { hard: ['decode', 'separate'], soft: ['tag'] },
-      chords: { hard: ['decode', 'beats'], soft: ['stem_post'] },
-      'notes.guitar': { hard: ['decode'], soft: ['stem_post'] },
-      'notes.bass': { hard: ['decode'], soft: ['stem_post'] },
-      'notes.piano': { hard: ['decode'], soft: ['stem_post'] },
+      separate: { hard: ['decode'], soft: [] },
+      stem_post: { hard: ['decode', 'separate'], soft: [] },
+      chords: { hard: ['decode', 'beats'], soft: ['separate'] },
+      'notes.guitar': { hard: ['decode'], soft: ['separate'] },
+      'notes.bass': { hard: ['decode'], soft: ['separate'] },
+      'notes.piano': { hard: ['decode'], soft: ['separate'] },
       // Drums also wait for the beats: their kit choices read the bar starts.
-      'notes.drums': { hard: ['decode'], soft: ['stem_post', 'beats'] },
-      'notes.vocals': { hard: ['decode'], soft: ['stem_post'] },
-      sections: { hard: ['decode', 'beats'], soft: ['stem_post'] },
+      'notes.drums': { hard: ['decode'], soft: ['separate', 'beats'] },
+      'notes.vocals': { hard: ['decode'], soft: ['separate'] },
       finalize: {
         hard: [],
         soft: [
           'decode',
           'beats',
-          'tag',
           'separate',
           'stem_post',
           'chords',
@@ -215,14 +215,9 @@ describe('POST /v1/analyses', () => {
           'notes.piano',
           'notes.drums',
           'notes.vocals',
-          'sections',
         ],
       },
     })
-    // sections has a fallback in finalize, so it gets one attempt (the queue default is 3).
-    expect(rows.filter((r) => r.max_attempts !== 3).map((r) => [r.kind, r.max_attempts])).toEqual([
-      ['sections', 1],
-    ])
     // Alice is on Plus: priority processing (a Free user's jobs run at 100).
     expect(new Set(rows.map((r) => `${r.runner}:${r.priority}`))).toEqual(
       new Set(['python:50', 'node:50']),
@@ -250,7 +245,6 @@ describe('POST /v1/analyses', () => {
       probe: key('probe.json'),
       beats: key('beats.json'),
       separation: key('separation.json'),
-      stems: key('stems.json'),
     })
     expect(byKind.get('finalize')).toMatchObject({
       inputs: {
@@ -262,15 +256,10 @@ describe('POST /v1/analyses', () => {
         'notes.piano': key('notes.piano.json'),
         'notes.drums': key('notes.drums.json'),
         'notes.vocals': key('notes.vocals.json'),
-        sections: key('sections.json'),
       },
       outputs: {
         summary: key('summary.json'),
         sections: key('sections.json'),
-        'tab.guitar': key('tab.guitar.json'),
-        'render.guitar': `u/${aliceId}/a/${id}/v1/render/guitar.alphatex`,
-        'tab.bass': key('tab.bass.json'),
-        'render.bass': `u/${aliceId}/a/${id}/v1/render/bass.alphatex`,
       },
       params: {
         instruments: ['guitar', 'bass', 'piano', 'drums', 'vocals'],
@@ -290,7 +279,7 @@ describe('POST /v1/analyses', () => {
 
     const again = await analyse(songId, 'full')
     expect(again.analysis_id).toBe(id)
-    expect(await jobsOf(id)).toHaveLength(13)
+    expect(await jobsOf(id)).toHaveLength(11)
 
     const detail = await json<AnalysisBody>(await alice.request('GET', `/v1/analyses/${id}`))
     expect(detail).toMatchObject({
@@ -304,7 +293,7 @@ describe('POST /v1/analyses', () => {
       artefacts: [],
       finished_at: null,
     })
-    expect(Object.values(detail.stages)).toHaveLength(13)
+    expect(Object.values(detail.stages)).toHaveLength(11)
     expect(new Set(Object.values(detail.stages).map((s) => s.status))).toEqual(new Set(['pending']))
     const song = await json(await alice.request('GET', `/v1/songs/${songId}`))
     expect(song).toMatchObject({ status: 'analysing', latest_analysis: { id } })
@@ -343,7 +332,6 @@ describe('POST /v1/analyses', () => {
     const { analysis_id: full } = await analyse(songId, 'full')
     const rows = await jobsOf(full)
     expect(rows.map((r) => r.kind)).toEqual([
-      'tag',
       'separate',
       'stem_post',
       'chords',
@@ -352,16 +340,12 @@ describe('POST /v1/analyses', () => {
       'notes.piano',
       'notes.drums',
       'notes.vocals',
-      'sections',
       'finalize',
     ])
-    expect(edges(rows)).toMatchObject({
-      chords: { hard: [], soft: ['stem_post'] },
-      sections: { hard: [], soft: ['stem_post'] },
-    })
+    expect(edges(rows)).toMatchObject({ chords: { hard: [], soft: ['separate'] } })
     const liteKey = (file: string) => artefactKey(aliceId, lite, 1, file)
     const byKind = new Map(rows.map((r) => [r.kind, r.payload]))
-    expect(byKind.get('tag')?.inputs.probe).toBe(liteKey('probe.json'))
+    expect(byKind.get('separate')?.inputs.probe).toBe(liteKey('probe.json'))
     expect(byKind.get('finalize')?.inputs.beats).toBe(liteKey('beats.json'))
     const events = await eventsOf(full)
     expect(events.slice(0, 2)).toEqual([
@@ -422,6 +406,7 @@ describe('POST /v1/songs/import-url', () => {
       url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       instrument: 'guitar',
       type: 'full',
+      allow_duplicate: true,
       ...body,
     })
 
@@ -453,6 +438,24 @@ describe('POST /v1/songs/import-url', () => {
     expect(rows.find((r) => r.kind === 'decode')?.payload.inputs.source).toBe(source)
     // The URL itself is read from the song by the worker, never copied into job payloads.
     expect(JSON.stringify(rows.map((r) => r.payload))).not.toContain('youtube')
+  })
+
+  it('offers the song a link was added as, whatever shape the link has now', async () => {
+    const add = async (url: string, more = {}) => {
+      const res = await importUrl({ url, type: 'lite', allow_duplicate: false, ...more })
+      expect(res.status).toBe(202)
+      return json<{ song_id?: string; duplicate_of_song_id?: string }>(res)
+    }
+    const { song_id: first } = await add('https://www.youtube.com/watch?v=AAAAAAAAAA1')
+    expect(await add('https://youtu.be/AAAAAAAAAA1?si=share')).toEqual({
+      duplicate_of_song_id: first,
+    })
+    expect((await add('https://youtu.be/AAAAAAAAAA2')).song_id).toBeDefined()
+    // "Add anyway", and an import that failed, start again.
+    const again = await add('https://youtu.be/AAAAAAAAAA1', { allow_duplicate: true })
+    expect(again.song_id).toBeDefined()
+    await sql("update songs set status = 'failed' where id = any($1)", [[first, again.song_id]])
+    expect((await add('https://youtu.be/AAAAAAAAAA1')).song_id).toBeDefined()
   })
 
   it('skips the video when not asked for, and refuses local addresses', async () => {
@@ -515,120 +518,68 @@ describe('GET /v1/system/worker-status', () => {
   })
 })
 
-describe('GET /v1/analyses/{id}/events', () => {
-  const insertEvent = (analysisId: string, event: Record<string, unknown>) =>
-    sql('insert into job_events (analysis_id, user_id, event) values ($1, $2, $3) returning id', [
-      analysisId,
-      aliceId,
-      event,
-    ])
-
-  async function open(analysisId: string, lastEventId?: string) {
-    const controller = new AbortController()
-    const res = await api.app.request(`/v1/analyses/${analysisId}/events`, {
-      headers: { cookie: aliceCookie, ...(lastEventId ? { 'last-event-id': lastEventId } : {}) },
-      signal: controller.signal,
-    })
-    return { res, messages: sseMessages(res), close: () => controller.abort() }
-  }
-
-  async function take(messages: AsyncGenerator<SseMessage>, n: number) {
-    const out: SseMessage[] = []
-    while (out.length < n) {
-      const { value, done } = await messages.next()
-      if (done) break
-      out.push(value)
-    }
-    return out
-  }
-
-  it('replays with ids, resumes after Last-Event-ID and ends on analysis.done', async () => {
+describe('GET /v1/analyses/{id}', () => {
+  it('names the runner it waits for, for as long as it does', async () => {
     const { songId } = await uploadedSong()
-    const { analysis_id: id } = await analyse(songId, 'lite')
-    const at = '2026-10-21T10:00:00Z'
-    await insertEvent(id, { type: 'stage.started', stage: 'decode', at })
-    await insertEvent(id, { type: 'stage.completed', stage: 'decode', at })
-    await insertEvent(id, { type: 'analysis.done', status: 'partial' })
-
-    const first = await open(id)
-    expect(first.res.status).toBe(200)
-    expect(first.res.headers.get('content-type')).toContain('text/event-stream')
-    const all: SseMessage[] = []
-    for await (const message of first.messages) all.push(message)
-    expect(all.map((m) => (m.data as { type: string }).type)).toEqual([
-      'stage.started',
-      'stage.completed',
-      'analysis.done',
-    ])
-    expect(all.every((m) => m.event === 'message' && /^\d+$/.test(m.id ?? ''))).toBe(true)
-
-    const resumed = await open(id, all[0]?.id)
-    const rest: SseMessage[] = []
-    for await (const message of resumed.messages) rest.push(message)
-    expect(rest.map((m) => m.id)).toEqual([all[1]?.id, all[2]?.id])
-  })
-
-  // Connections of the API's event hub that have finished their LISTEN.
-  async function listeners() {
-    const { rows } = await sql(
-      `select 1 from pg_stat_activity
-       where datname = current_database() and application_name = 'api-events-listener'
-         and state = 'idle' and query ilike 'listen %'`,
-    )
-    return rows.length
-  }
-
-  it('pushes a new event on NOTIFY, before the 5 s poll', async () => {
-    const { songId } = await uploadedSong()
-    const { analysis_id: id } = await analyse(songId, 'lite')
-    // The stream before this one closes its listener in the background.
-    await expect.poll(listeners, { timeout: 5_000 }).toBe(0)
-    const opened = Date.now()
-    const stream = await open(id)
-    try {
-      const pending = take(stream.messages, 1)
-      await expect.poll(listeners, { timeout: 5_000 }).toBe(1)
-      await insertEvent(id, { type: 'progress', value: 0.25 })
-      const [message] = await pending
-      expect(message?.data).toEqual({ type: 'progress', value: 0.25 })
-      // The stream's first poll comes 5 s after it opened at the earliest.
-      expect(Date.now() - opened).toBeLessThan(5_000)
-    } finally {
-      stream.close()
-    }
-  })
-
-  it('tells a waiting client that the Mac went offline', async () => {
-    const { songId } = await uploadedSong()
-    const { analysis_id: id } = await analyse(songId, 'lite') // python online: no waiting event
-    expect(await eventsOf(id)).toEqual([])
+    const { analysis_id: id } = await analyse(songId, 'lite') // python online
+    const get = async () =>
+      json<{ status: string; waiting_for?: string }>(
+        await alice.request('GET', `/v1/analyses/${id}`),
+      )
+    expect(await get()).not.toHaveProperty('waiting_for')
     await setPresence('stale')
-    const stream = await open(id)
-    try {
-      const [message] = await take(stream.messages, 1)
-      expect(message?.data).toMatchObject({
-        type: 'analysis.waiting',
-        reason: 'queued_waiting_for_worker',
-        runner: 'python',
-      })
-    } finally {
-      stream.close()
-    }
+    expect(await get()).toMatchObject({ status: 'queued', waiting_for: 'python' })
+    // A worker older than the job's protocol never claims it: as good as offline.
+    await setPresence('online', PIPELINE_PROTOCOL - 1)
+    expect(await get()).toMatchObject({ status: 'queued', waiting_for: 'python' })
+    await sql("update analyses set status = 'failed' where id = $1", [id])
+    expect(await get()).not.toHaveProperty('waiting_for')
   })
 
-  it('ends when the analysis is deleted with its song', async () => {
+  it('says what each failed stage is replaced by, and nothing for a critical one', async () => {
     const { songId } = await uploadedSong()
-    const { analysis_id: id } = await analyse(songId, 'lite')
-    const stream = await open(id)
-    const drained = (async () => {
-      for await (const _ of stream.messages) {
-        // drain
+    const { analysis_id: id } = await analyse(songId, 'full')
+    await sql(
+      `update jobs set status = 'failed', error_code = 'internal_error'
+       where analysis_id = $1 and kind in ('decode', 'separate', 'chords', 'notes.bass')`,
+      [id],
+    )
+    const { stages } = await json<{
+      stages: {
+        decode: unknown
+        separate: unknown
+        chords: unknown
+        beats: unknown
+        'notes.bass': unknown
       }
-    })()
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
-    await drained // a poll later at the latest
-  }, 15_000)
+    }>(await alice.request('GET', `/v1/analyses/${id}`))
+    const failed = { status: 'failed', error_code: 'internal_error' }
+    expect(stages.decode).toEqual(failed)
+    expect(stages.separate).toEqual({ ...failed, fallback_reason: 'stems_unavailable' })
+    expect(stages.chords).toEqual({ ...failed, fallback_reason: 'chords_unavailable' })
+    expect(stages['notes.bass']).toEqual({ ...failed, fallback_reason: 'notes_unavailable' })
+    expect(stages.beats).toEqual({ status: 'pending' })
+  })
+})
+
+describe('a stuck analysis', () => {
+  it('can be analysed again without using an allowance', async () => {
+    const { songId } = await uploadedSong()
+    const { analysis_id: id } = await analyse(songId, 'full')
+    const chargesOf = async (analysisId: string) =>
+      (await sql('select 1 from usage_ledger where analysis_id = $1', [analysisId])).rows.length
+    expect(await chargesOf(id)).toBe(1)
+    const rerun = async () =>
+      json<{ analysis_id: string }>(await alice.request('POST', `/v1/analyses/${id}/rerun`))
+
+    await sql("update analyses set status = 'running' where id = $1", [id])
+    expect(await chargesOf((await rerun()).analysis_id)).toBe(1)
+
+    await sql("update analyses set created_at = now() - interval '31 minutes' where id = $1", [id])
+    const again = await rerun()
+    expect(again.analysis_id).not.toBe(id)
+    expect(await chargesOf(again.analysis_id)).toBe(0)
+  })
 })
 
 describe('GET /v1/artefacts/{id}/url', () => {
@@ -661,6 +612,24 @@ describe('GET /v1/artefacts/{id}/url', () => {
       await alice.request('GET', `/v1/artefacts/${stemsId}/url?stem_id=guitar&variant=aac_mp4`),
     )
     expect(await (await fetch(stem.url)).text()).toBe('stem-audio')
+    // Opening a song signs all its stems at once: stems.json is read once for all of them (13 §4).
+    const read = vi.spyOn(api.storage, 'getBytes')
+    const { analysis_id: other } = await analyse(songId, 'lite')
+    const otherStems = await finishStage(other, 'stem_post', 'stems')
+    await api.storage.putBytes(
+      artefactKey(aliceId, other, 1, 'stems.json'),
+      JSON.stringify({ ...JSON.parse(fixture), analysis_id: other, user_id: aliceId }),
+      'application/json',
+    )
+    const signed = await Promise.all(
+      ['drums', 'guitar', 'other', 'mix_minus_guitar'].map((stemId) =>
+        alice.request('GET', `/v1/artefacts/${otherStems}/url?stem_id=${stemId}`),
+      ),
+    )
+    expect(signed.map((res) => res.status)).toEqual([200, 200, 200, 200])
+    expect(read).toHaveBeenCalledTimes(1)
+    read.mockRestore()
+
     const opus = await json<{ url: string }>(
       await alice.request('GET', `/v1/artefacts/${stemsId}/url?stem_id=guitar&variant=opus_webm`),
     )
@@ -680,7 +649,7 @@ describe('DELETE /v1/songs/{id}', () => {
   it('takes the queued jobs with it and cleans up now and again later', async () => {
     const { songId } = await uploadedSong()
     const { analysis_id: id } = await analyse(songId, 'full')
-    expect(await jobsOf(id)).toHaveLength(13)
+    expect(await jobsOf(id)).toHaveLength(11)
     expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
     expect(await jobsOf(id)).toEqual([])
     const { rows } = await sql(

@@ -27,7 +27,7 @@ training_data:
     source: https://arxiv.org/abs/2211.08553
 tier: amber
 tier_reason: "training data partly non-commercial / undisclosed"
-used_in: [separate]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Four per-source models (vocals, drums, bass, other); about 4x slower than htdemucs.

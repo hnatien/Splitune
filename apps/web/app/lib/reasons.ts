@@ -24,6 +24,7 @@ const FAILURES: Record<string, () => string> = {
   queued_waiting_for_worker: () => m['analysis.queued_offline'](),
   url_unsupported: () => m['import.url_unsupported'](),
   url_download_failed: () => m['import.url_failed'](),
+  url_bot_check: () => m['import.url_bot_check'](),
   too_long: () => m['analysis.reason.too_long'](),
   file_too_large: () => m['import.too_large'](),
   input_too_large: () => m['import.too_large'](),
@@ -35,31 +36,74 @@ const FAILURES: Record<string, () => string> = {
   ...FALLBACKS,
 }
 
-// When a stage fails without naming a fallback, what the pipeline does instead (06 §6).
-const STAGE_FALLBACK: Record<string, string> = {
-  tag: 'tagger_unavailable',
-  separate: 'stems_unavailable',
-  stem_post: 'stems_unavailable',
-  chords: 'chords_unavailable',
+/** A failed stage; `fallback` is what the analysis does instead (06 §6), absent when it ends it. */
+export type StageFailure = {
+  stage: string
+  errorCode?: string | undefined
+  fallback?: string | undefined
 }
 
-export type StageFailure = { stage: string; errorCode?: string | undefined; fallback?: string }
-
-/** One sentence for a failed stage, in the 27 §5.4 formula's "what happened" slot. */
-export function stageFailureMessage({ stage, errorCode, fallback }: StageFailure): string {
-  const implied =
-    fallback ??
-    STAGE_FALLBACK[stage] ??
-    (stage.startsWith('notes.') ? 'notes_unavailable' : undefined)
-  const fromFallback = implied ? FALLBACKS[implied] : undefined
-  if (fromFallback) return fromFallback()
-  const fromCode = errorCode ? FAILURES[errorCode] : undefined
-  return fromCode ? fromCode() : m['analysis.failed']()
+/** The failed stages of an analysis, as GET /v1/analyses/{id} lists them. */
+export function stageFailures(
+  analysis:
+    | {
+        stages: Record<
+          string,
+          {
+            status: string
+            error_code?: string | undefined
+            fallback_reason?: string | undefined
+          }
+        >
+      }
+    | null
+    | undefined,
+): StageFailure[] {
+  return Object.entries(analysis?.stages ?? {})
+    .filter(([, state]) => state.status === 'failed')
+    .map(([stage, state]) => ({
+      stage,
+      errorCode: state.error_code,
+      fallback: state.fallback_reason,
+    }))
 }
 
-/** Whether a failure leaves a usable (partial) analysis rather than ending it. */
-export function isFallback({ stage, fallback }: StageFailure): boolean {
-  return Boolean(fallback) || stage in STAGE_FALLBACK || stage.startsWith('notes.')
+/** The failure that ended an analysis: a stage it could go on without never is, if there is
+ * another. */
+export const endingFailure = (failures: readonly StageFailure[]) =>
+  failures.find(({ fallback }) => !fallback) ?? failures[0]
+
+/** One sentence for the failure that ended an analysis, in the 27 §5.4 formula's "what happened"
+ * slot. */
+export function stageFailureMessage({ errorCode, fallback }: StageFailure): string {
+  const copy =
+    (fallback ? FALLBACKS[fallback] : undefined) ?? (errorCode ? FAILURES[errorCode] : undefined)
+  return copy ? copy() : m['analysis.failed']()
+}
+
+/** What the learner is told about a stage the analysis went on without; undefined when there is
+ * nothing to say (a fallback no part of the app shows, such as an old song's sections). It never
+ * reads as if the analysis itself had failed. */
+export function fallbackMessage({ fallback }: StageFailure): string | undefined {
+  return fallback ? FALLBACKS[fallback]?.() : undefined
+}
+
+// What lies in the song or its link: the same analysis would fail the same way (27 §3.11).
+const PERMANENT = new Set([
+  'too_long',
+  'file_too_large',
+  'input_too_large',
+  'url_unsupported',
+  'beats_not_found',
+  'unsupported_media',
+  'decode_failed',
+  'decode_timeout',
+  'audio_empty',
+])
+
+/** Whether running a failed analysis again can help; if not, another file or link can. */
+export function canRetry(failures: readonly StageFailure[]): boolean {
+  return !failures.some(({ fallback, errorCode }) => !fallback && PERMANENT.has(errorCode ?? ''))
 }
 
 /** Copy for an API error (ErrorEnvelope code, 27 §5.6 "Codes from the contracts"). */
@@ -89,6 +133,8 @@ export function apiErrorMessage(
       return reason === 'import_disabled' ? m['import.url_broken']() : m['import.url_unsupported']()
     case 'url_download_failed':
       return m['import.url_failed']()
+    case 'url_bot_check':
+      return m['import.url_bot_check']()
     case 'analysis_cap_reached': {
       // The cap comes from /v1/me (callers merge it in); the details carry the reset.
       const values = {

@@ -1,8 +1,15 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { createBeatGrid, PPQ, quantizeDrumHits, quantizeNotes, tickToTime } from '../src/index.ts'
+import {
+  createBeatGrid,
+  PPQ,
+  quantizeDrumHits,
+  quantizeNotes,
+  songSwingBars,
+  tickToTime,
+} from '../src/index.ts'
 import type { DrumHit } from '../src/types.ts'
-import { makeBeats } from './helpers.ts'
+import { makeBeats, makeDrums, makeNotes } from './helpers.ts'
 
 const grid = createBeatGrid(makeBeats({ bpm: 120, bars: 4, start: 0.5 }))
 const at = (beat: number) => 0.5 + beat * 0.5
@@ -15,12 +22,16 @@ describe('quantizeNotes', () => {
     expect(notes[0]?.residualFlagged).toBe(false)
   })
 
-  it('flags residuals above 60 ms', () => {
-    const { notes } = quantizeNotes(
-      [{ id: 'a', onset_s: at(0) + 0.0624 + 0.001, offset_s: at(1) }],
-      createBeatGrid(makeBeats({ bpm: 60, start: 0.5 })),
-    )
-    expect(notes[0]?.residualFlagged).toBe(true)
+  it('flags a residual by its share of the grid step: 60 ms at 120 BPM, 120 ms at 60 BPM', () => {
+    const flagged = (bpm: number, late: number) =>
+      quantizeNotes(
+        [{ id: 'a', onset_s: 0.5 + late, offset_s: 2 }],
+        createBeatGrid(makeBeats({ bpm, start: 0.5 })),
+      ).notes[0]?.residualFlagged
+    expect(flagged(120, 0.0605)).toBe(true)
+    expect(flagged(120, 0.0595)).toBe(false)
+    expect(flagged(60, 0.0634)).toBe(false)
+    expect(flagged(60, 0.121)).toBe(true)
   })
 
   it('collapses onsets within 30 ms into one chord tick', () => {
@@ -67,6 +78,36 @@ describe('quantizeNotes', () => {
     )
     expect(swingBars).toEqual([0])
     expect(notes.at(-1)).toMatchObject({ onTick: 4 * PPQ, bar: 1, durationTicks: 240 })
+  })
+
+  it('counts an onset on the first triplet as a vote for swing', () => {
+    // Full triplets in every beat: only the 1/3 onsets tell bar 0 from straight eighths played late.
+    const triplets = [0, 1, 2, 3].flatMap((b) => [at(b), at(b) + 0.5 / 3, at(b) + 1 / 3])
+    const only = (ts: number[]) =>
+      quantizeNotes(
+        ts.map((t, i) => ({ id: `n${i}`, onset_s: t, offset_s: t + 0.1 })),
+        grid,
+      )
+    expect(only(triplets).swingBars).toContain(0)
+    const firstOnly = triplets.filter((_, i) => i % 3 !== 2)
+    expect(only(firstOnly).swingBars).toContain(0)
+    expect(only(firstOnly).notes[1]?.tick).toBe(320)
+  })
+
+  it('lets a bar without clear evidence follow the song', () => {
+    // Bars 0–2 swing; bar 3 has one straight eighth, bar 1 a straight one among swung ones.
+    const swung = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      .filter((b) => b !== 5)
+      .flatMap((b) => [at(b), at(b) + 1 / 3])
+    const { swingBars } = quantizeNotes(
+      [...swung, at(5) + 0.25, at(12), at(12) + 0.25].map((t, i) => ({
+        id: `n${i}`,
+        onset_s: t,
+        offset_s: t + 0.1,
+      })),
+      grid,
+    )
+    expect(swingBars).toEqual([-1, 0, 1, 2, 3])
   })
 
   it('clamps notes before the pickup bar to its first beat', () => {
@@ -131,6 +172,43 @@ describe('quantizeNotes', () => {
     expect(again.notes.map((q) => [q.onTick, q.offTick])).toEqual(
       first.notes.map((q) => [q.onTick, q.offTick]),
     )
+  })
+})
+
+describe('songSwingBars', () => {
+  const beats = makeBeats({ bpm: 120, bars: 4, start: 0.5 })
+  const every = (beat: number, share: number) => at(beat) + share * 0.5
+  const beatsOf = (n: number) => Array.from({ length: n }, (_, b) => b)
+  const drums = makeDrums(
+    beatsOf(16).flatMap(
+      (b) =>
+        [
+          [42, at(b)],
+          [42, every(b, 2 / 3)],
+        ] as const,
+    ),
+  )
+  // Two off-beat notes in the whole song, on the loose side of a swung eighth.
+  const bass = makeNotes(
+    [0, 4, 8, 12].map((b) => ({ onset_s: at(b) })).concat({ onset_s: every(2, 0.57) }),
+    'bass',
+  )
+
+  it('gives every part the feel of the whole song', () => {
+    const own = quantizeNotes(bass.notes, grid)
+    expect(own.swingBars).toEqual([])
+    const song = songSwingBars(beats, [drums, bass])
+    expect(song).toEqual([-1, 0, 1, 2, 3])
+    expect(quantizeNotes(bass.notes, grid, { swingBars: song }).notes[4]?.tick).toBe(640)
+  })
+
+  it('does not let loosely timed singing vote', () => {
+    const vocals = makeNotes(
+      beatsOf(16).flatMap((b) => [{ onset_s: every(b, 0.5) }, { onset_s: every(b, 0.25) }]),
+      'vocals',
+    )
+    expect(songSwingBars(beats, [drums, vocals])).toEqual([-1, 0, 1, 2, 3])
+    expect(songSwingBars(beats, [vocals])).toEqual([])
   })
 })
 

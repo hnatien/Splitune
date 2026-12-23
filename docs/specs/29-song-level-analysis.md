@@ -9,7 +9,7 @@ A learner adds a song once, Splitune works out every part it can (guitar, bass, 
 ## TL;DR
 - **One analysis per song, not per instrument.** A Full analysis separates once, transcribes every part that has a notes stage and is present in the song, and finalizes all of them. `analyses.requested_instrument` is null. Lite stays per instrument and has no parts.
 - **Separation has no target.** One six-stem run (BS-Roformer-SW, then `htdemucs_6s`) yields every stem. No mix-minus is written: the mixer plays each stem and "the band" is every stem but the part.
-- **A part that isn't in the song is skipped, not guessed.** `notes.<instrument>` ends `skipped` when `stem_post` found its stem empty. The tagger does not decide: its scores on full mixes are too low.
+- **A part that isn't in the song is skipped, not guessed.** `notes.<instrument>` ends `skipped` when `separate` found its stem empty. The tagger does not decide: its scores on full mixes are too low.
 - **The practice screen opens only when the whole analysis has finished.** Until then the song shows progress and nothing to play: no early chords, no source audio, no part arriving before the others.
 - **Switching a part is a client action.** Stems are decoded and artefacts listed, so the switch changes which notes, tab and "Your part" channel are shown. Position, speed, loop and clips stay.
 - **A song is one row per audio**, with `songs.instrument` meaning "the part open now". Loops and clips belong to the song; the view and the mix are remembered per part.
@@ -23,31 +23,31 @@ A learner adds a song once, Splitune works out every part it can (guitar, bass, 
 
 ## 3. Pipeline
 ```
-full: [url_import →] decode → {beats, tag} → separate → stem_post → {chords, notes.<each part>, sections} → finalize
+full: [url_import →] decode → {beats, separate} → {stem_post, chords, notes.<each part>} → finalize
 lite: [url_import →] decode → beats → chords (mixture) → finalize
 ```
-Lite has no separation and no notes. `sections` is in `06` §4.
+Lite has no separation and no notes. Chords and notes read the raw stems, so they run while `stem_post` encodes; chords also wait for beats. Finalize writes the sections (`06` §4).
 
 ### 3.1 Planner (`apps/api/src/pipeline.ts`)
-- `planAnalysis` takes the song's current part as `part`; a Full analysis with no requested instrument is song-level. It adds `notes.<i>` for every instrument whose profile has a notes stage and whose flag, if any, is on. Edges per stage: hard `decode`, soft `stem_post`, soft `beats` where the stage reads them.
-- `separate` gets `params: { scope: 'song', part: <current part> }`. `part` only decides rules that are for the current part (§3.2) and is not in the cache key.
+- `planAnalysis` takes the song's current part as `part`; a Full analysis with no requested instrument is song-level. It adds `notes.<i>` for every instrument whose profile has a notes stage and whose flag, if any, is on. Edges per stage: hard `decode`, soft `separate`, soft `beats` where the stage reads them.
+- `separate` gets `params: { scope: 'song', part: <current part> }`. `part` only decides rules that are for the current part (§3.2) and is in the cache key only when it has one.
 - Every notes job has the analysis' priority. The current part's notes stage carries `params.required: true`, each other `required: false` (§3.4).
-- `finalize` gets `instruments:` every planned part, current part first (also when it has no notes stage: `other`, or drums with `v1.drums` off), and `tab.<i>` / `render.<i>` outputs for each fretted one, with `params.scope: song`.
-- A part-level plan (explicit instrument) stays for tests and the examples build; `apps/api/src/pipeline.song.test.ts` pins it by hash. The API does not ask for it (§5). Lite is always part-level.
+- `finalize` gets `instruments:` every planned part, current part first (also when it has no notes stage: `other`, or drums with `v1.drums` off), with `params.scope: song`.
+- Every Full plan is song-level, the examples build's too. Lite is always for one instrument.
 
 ### 3.2 `separate` (`stage_separation`, `separation.personal.yaml`)
-- The `song:` map entry beside `instruments:` holds the chain `[bs_roformer_sw, htdemucs_6s]` and per-instrument `rules` (piano `solo_check`, `fallback_when_silent`). `htdemucs_ft` is not in the chain: its four stems fold guitar and piano into "other".
+- The map holds the chain `[bs_roformer_sw, htdemucs_6s]` and per-instrument `rules` (piano `solo_check`, `fallback_when_silent`). `htdemucs_ft` is not in the chain: its four stems fold guitar and piano into "other".
 - Every output mapped to an instrument is kept with role **`part`** (`other` included). No target, no complement, no mix-minus.
 - **Vocals** come from the chain's own vocals output (SW measured 0.2-0.4 dB uSDR above the Kim head on most clips).
-- **Piano solo check:** the `htdemucs_6s` pre-run runs before the chain; when its drums + bass + vocals are below −15 dB of the mixture the song is piano alone. The chain is skipped, **the song has one part, piano, and its stem is the mixture itself**, and `notes.piano` transcribes the mixture with the `solo` transcriber. `solo_bypass` in `separation.json` names the instrument. The pre-run's own stems are not kept as parts (on a solo piano recording `htdemucs_6s` leaves 35% of the energy in "other" and 2.5% in "guitar", which would list a guitar part). Reading the level from SW's outputs instead does not separate solos from bands (0.8 dB apart; −15 dB catches 23 of 24 solos against 24 of 24 on `htdemucs_6s`); the map accepts a `solo_check` without `model` (the chain always runs and the check reads its outputs).
-- **Fallback when silent** (Mega-53 keys): after the chain, a piano stem below `threshold_db` (−40) while the tagger heard piano (`min_present_prob` 0.03) is replaced by the fallback model's mapped outputs, and "other" becomes the mixture minus every other kept stem. It runs only when piano is the current part (`current_part_only: true`): on a song without keys the tagger can score piano 0.10, and the fallback then takes 80 s to make a rough piano part and a rough "other" that are not in the song. A song on another part whose keys SW misses has no piano part until it is analysed again while on piano (`analyses.rerun`).
-- `plan()`'s effective params (the cache key) hold `scope`, the chain, each model's inference, the rules and `STEM_STORE`. The current part is not in the key; only the fallback's yes/no is, so songs on any part but piano share one key.
+- **Piano solo check:** on a song whose current part is piano, the `htdemucs_6s` pre-run runs before the chain (7 s on a 4-minute song, so other songs skip it); when its drums + bass + vocals are below −15 dB of the mixture the song is piano alone. The chain is skipped, **the song has one part, piano, and its stem is the mixture itself**, and `notes.piano` transcribes the mixture with the `solo` transcriber. `solo_bypass` in `separation.json` names the instrument. The pre-run's own stems are not kept as parts (on a solo piano recording `htdemucs_6s` leaves 35% of the energy in "other" and 2.5% in "guitar", which would list a guitar part). Reading the level from SW's outputs instead does not separate solos from bands (0.8 dB apart; −15 dB catches 23 of 24 solos against 24 of 24 on `htdemucs_6s`).
+- **Fallback when silent** (Mega-53 keys): after the chain, a piano stem below `threshold_db` (−40) while the tagger heard piano (`min_present_prob` 0.03) is replaced by the fallback model's mapped outputs, and "other" becomes the mixture minus every other kept stem. It runs only when piano is the current part: on a song without keys the tagger can score piano 0.10, and the fallback then takes 80 s to make a rough piano part and a rough "other" that are not in the song. A song on another part whose keys SW misses has no piano part until it is analysed again while on piano (`analyses.rerun`).
+- `plan()`'s effective params (the cache key) hold `scope`, the chain, each model's inference, the presence rule and `STEM_STORE`, and for a part with rules also the part and its rules: songs on any part but piano share one key.
+- The lag (from the sum of the stems against the mixture) and each stem's `empty` are recorded in `separation.json`.
 
 ### 3.3 `stem_post`
-- Alignment lag from the sum of the kept stems against the mixture.
+- Aligns by the lag in `separation.json`.
 - One `Stem` per non-empty `part` stem; an empty one is left out of `stems.json` and stays in `presence.json`. No `mix_minus_*` stem.
-- `instruments.<i>.quality` from the map; a stem replaced by the fallback is `rough`, and so is the "other" cut from it.
-- Cache key: the stems' hashes and roles, and `scope` in place of `target` and `mix_minus`.
+- A stem replaced by the fallback is `rough`, and so is the "other" cut from it.
 
 ### 3.4 `notes.<instrument>`
 | Situation | Result |
@@ -57,7 +57,7 @@ Lite has no separation and no notes. `sections` is in `06` §4.
 | Separation succeeded, this stem empty | `skipped`, error code `part_absent`, no artefact |
 | Separation failed (`stems_unavailable`), `required: true` | Transcribe the mixture, `fallback` / `notes_on_mixture` |
 | Separation failed, `required: false` | `skipped`, `stems_unavailable` |
-| `stems.json` missing (`stem_post` failed) | Nothing is known about presence; transcribe the raw stem |
+| `stem_post` failed | No effect: presence and the raw stems come from `separate` |
 
 The mixture fallback runs for the current part only: five mixture transcriptions would be slow (YourMT3+ for piano peaks near 14 GB on the Mac) and mostly wrong.
 
@@ -65,7 +65,7 @@ The stage decides in `describe`, before any model is looked up; `run` returns `s
 
 ### 3.5 `finalize`
 - `summary.per_instrument` lists every **present** part, current part first. "Present" is read from what finalize sees: a part is listed when `stems.json` has its isolated stem or its notes exist (the solo instrument, the mixture fallback). An absent part is not listed, except the current part: it is listed with `chords_only` and reason `notes_unavailable`.
-- `partial` when chords are missing, stems are missing, or a present part has no notes. A skipped absent part never makes it partial.
+- `partial` when chords are missing, stems are missing, or a present part has no notes. A part whose notes file can't be read counts as present with none; the other parts are not affected. A skipped absent part never makes it partial.
 - Writes `analyses.part_views` (§4) for every analysis finalized, part-level included, and for old readers `recommended_view` = the current part's view at that moment.
 - Runs once, after every other stage; its end opens the practice screen (§6).
 
@@ -78,9 +78,9 @@ The stage decides in `describe`, before any model is looked up; `run` returns `s
 - `practice_sessions.instrument` nullable: the part the session started on (null for older sessions).
 - `loop_clips`, `practice_attempts`, `correction_ops`, `artefacts` are keyed as before.
 - **Idempotency key** of a song-level analysis: user, source, type, pipeline version, config profile. No instrument. The pipeline version is the deployed commit (`RAILWAY_GIT_COMMIT_SHA`), so a deploy makes re-analysing an older song free by the existing rule (23 §2: a re-run after a model upgrade never uses an allowance).
-- **Reuse:** a song-level re-run of a part-level song reuses decode and beats through `reusableStages`, as a Lite → Full upgrade does.
+- **Reuse:** a Lite → Full upgrade reuses decode and beats through `reusableStages`. A re-run (`analyses.rerun`) plans every stage and relies on the stage cache, so a stage whose code or model changed runs again and the others take seconds.
 - `usage_ledger.kind = 'extra_instrument'` has no writer; the value stays in the check constraint for old rows.
-- Examples: two of the three are one recording, so the second one claimed adds its analysis to the same song and moves it to its part (03). They are still part-level analyses with one part each; `pnpm examples:build` would rebuild them song-level. An example has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher.
+- Examples: two of the three are one recording, so the second one claimed adds its analysis to the same song and moves it to its part (03). The published ones are still part-level analyses with one part each; the next `pnpm examples:build` makes them song-level. An example has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher.
 
 ## 5. API (`packages/contracts/src/api`, `apps/api`)
 | Procedure | Rule |
@@ -104,10 +104,10 @@ Upload dedupe is by the file's bytes (`uploads.file_sha256`), not by instrument.
 Screens are in `27` §3.5, §3.6, §3.7.3 (waiting screen), §3.7.7 (parts) and §3.7.8 (part picker); the practice model is in `12`. `app/ui` components and tokens only, both themes, stories for every state.
 
 - **Part switcher** on the practice screen: the present parts of the latest analysis, the current one marked by more than colour. An entry says "Chords only" when that is its recommended view. No part is ever "getting ready" here. Absent parts are not listed; one quiet line says which were not found ("No piano or vocals in this song"). One present part shows no switcher. Phones have the parts in the ⋯ panel.
-- **Switching** sets the current part locally at once, then `songs.update` (debounced like `player_state`). It changes the notation source (`notes.<i>`, `tab.<i>`), the instrument profile (score kind, levels, capo tools), the mixer's "Your part" channel and the per-part view and mix. It keeps position, play state, speed, playback key, the selected loop and every clip. Audio never reloads. A switch is prepared before it is shown: the previous part's notation stays until the next part's is there. A part with notes but no stem keeps the loaded stems playing; its mixer has no "Your part".
+- **Switching** sets the current part locally at once, then `songs.update` (debounced like `player_state`). It changes the notation source (`notes.<i>`), the instrument profile (score kind, levels, capo and tuning tools), the mixer's "Your part" channel and the per-part view and mix. It keeps position, play state, speed, playback key, the selected loop and every clip. Audio never reloads. A switch is prepared before it is shown: the previous part's notation stays until the next part's is there. A part with notes but no stem keeps the loaded stems playing; its mixer has no "Your part".
 - **Keyboard and pedal:** one action "Next part" in the keymap and the command palette.
 - **Getting ready is a waiting screen, not an early practice screen.** While the latest analysis is `queued` or `running` (importing included) the song's route shows the title, the stages with progress, the "processing machine offline" notice when it applies and a way back to the library. No transport, notation, chords, mixer or source audio, and nothing appears stage by stage. It asks for no stem, source audio or notes; it reads the beats, chords and presence documents as they appear to show tempo, metre, key and where each instrument plays (`27` §3.7.3). The editor route waits the same way.
-- **The practice screen opens when the analysis is terminal:** `done` or `partial` opens it (partial with its banners); `failed` and `cancelled` keep the failure state with "Analyse again" (the failure message in the notation's place, the song's own audio playing). The move from waiting happens once, on `analysis.done`. If the current part is absent, the screen opens on the first present part in mixer order and says so once. A song-level song with two or more present parts that has never been practised (an empty `player_state`) opens on the part picker first (`27` §3.7.8); starting a part writes `instrument` and a first `player_state` through `songs.update`. The picker plays one stem on "Listen" (`artefacts.url`), the only audio request before practice.
+- **The practice screen opens when the analysis is terminal:** `done` or `partial` opens it (partial with its banners); `failed` and `cancelled` keep the failure state with "Analyse again" (the failure message in the notation's place, the song's own audio playing). The move from waiting happens once, when the analysis has ended. If the current part is absent, the screen opens on the first present part in mixer order and says so once. A song-level song with two or more present parts that has never been practised (an empty `player_state`) opens on the part picker first (`27` §3.7.8); starting a part writes `instrument` and a first `player_state` through `songs.update`. The picker plays one stem on "Listen" (`artefacts.url`), the only audio request before practice.
 - **Lite analyses** follow the same rule: the chords screen opens when the Lite analysis has finished. **Example songs** are analysed already and open at once.
 - **Mixer:** `mixChannels` takes the current part; with no stem for it every stem is a plain channel and the presets that need a part ("Your part loud", "Minus one") are not offered.
 - **Older songs** (part-level latest analysis): the switcher shows the one part and an action "Find the other parts" (`analyses.rerun`). The song stays practisable on its old finished analysis while the new one runs and moves to the new one when it finishes: a song that already has a finished analysis never goes back to the waiting screen.
@@ -118,11 +118,11 @@ Screens are in `27` §3.5, §3.6, §3.7.3 (waiting screen), §3.7.7 (parts) and 
 Worker hosts: a song analysed on one machine cannot be finished on the other (`25` §6: decoded audio and raw stems are machine-local); "Find the other parts" starts a whole analysis on the machine that is on.
 
 ## 9. Testing
-- **ML (CPU venv, no weights):** `plan`/`roles` for `scope: song` on a six-stem head and on the `htdemucs_6s` fallback; the piano rules on a song-level run; `stem_post` without a target (lag, no mix-minus, empty stems left out, cache key); each notes stage's situations of §3.4.
-- **Regression:** `pnpm eval:regression` has no song-level rows: a song-level run uses the same models and inference settings as part-level runs. `models` tests and the full suite are an owner action on the GPU machine.
+- **ML (CPU venv, no weights):** `plan` on a six-stem head and on the `htdemucs_6s` fallback; the piano rules only on a song on piano; the lag and the empty stems in `separation.json`; `stem_post` leaves empty stems out; each notes stage's situations of §3.4.
+- **Regression:** `pnpm eval:regression` runs every part, chords and beats through this plan's stages (`08` §4). `models` tests and the full suite are an owner action on the GPU machine.
 - **API / DB:** planner graph for a song-level Full (stages, edges, finalize inputs and outputs); idempotency without the instrument; nullable `requested_instrument` through `toAnalysis`, telemetry and the privacy export; `part_views` → library; the duplicate-song merge on a seeded database.
 - **Node worker:** `finalize` with absent parts (not partial), a present part without notes (partial), the absent current part.
-- **Web:** unit tests for `data.ts` and `mixer.ts` per part; stories for the switcher's states with axe; stories for the waiting screen (no transport, notation or audio request before `analysis.done`; one move to practice after it) and for the part switch (position, loop and speed kept, no audio fetched again: `Switching`); `practice.spec` waits for a real analysis and checks the part a song reopens on. Find the other parts: the `OlderSong`, `FindingParts` and `PartsFound` stories and the API's `song-level.test.ts`.
+- **Web:** unit tests for `data.ts` and `mixer.ts` per part; stories for the switcher's states with axe; stories for the waiting screen (no transport, notation or audio request before the analysis has ended; one move to practice after it) and for the part switch (position, loop and speed kept, no audio fetched again: `Switching`); `practice.spec` waits for a real analysis and checks the part a song reopens on. Find the other parts: the `OlderSong`, `FindingParts` and `PartsFound` stories and the API's `song-level.test.ts`.
 
 ## Open questions
 - **Vocals head:** is SW's vocals stem good enough by ear, or is a second run worth +136 s on the Mac? Owner's listening.

@@ -1,8 +1,5 @@
-import numpy as np
 import p2g
-import p2g_finetune
 import pytest
-from splitune_eval.guitar_refs import RefNote
 
 
 def note(onset: float, offset: float, pitch: int, confidence: float) -> dict[str, float]:
@@ -36,20 +33,3 @@ def test_grid_residuals_measure_the_distance_to_the_nearest_point() -> None:
     assert position == pytest.approx((0.2, 0.5))
     assert p2g.grid_residual_ms(0.2, 0.5, p2g.GRIDS["1/16"]) == pytest.approx(25.0)
     assert p2g.grid_residual_ms(1 / 6, 0.5, p2g.GRIDS["1/16 + 1/16 triplets"]) == pytest.approx(0.0)
-
-
-def test_finetune_frame_labels_put_frets_on_model_columns_and_mask_unknown_strings() -> None:
-    fps = p2g_finetune.guitab.FPS
-    notes = [
-        RefNote(0.0, 0.5, 45, string=5, fret=0),  # open A: column 1, class 1
-        RefNote(0.0, 0.5, 64, string=1, fret=0),  # open high E: column 5
-        RefNote(1.0, 1.5, 60),  # no string known
-    ]
-    tab, onset = p2g_finetune.frame_labels(notes, int(2 * fps))
-    assert tab[0, 1] == 1
-    assert tab[0, 5] == 1
-    assert onset[0, 1] == 1
-    assert tab[0, 0] == 0
-    unknown = round(1.0 * fps)
-    assert np.all(tab[unknown + 1, :] == -100)
-    assert np.all(onset[unknown, :] == -1)

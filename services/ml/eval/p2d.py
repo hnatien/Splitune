@@ -753,7 +753,7 @@ CHAINS: dict[str, dict[str, Any]] = {
     "baseline": {"separator": "bs_roformer_sw", "notes": {"transcriber": "adtof"}},
     # Reference row: YourMT3+ drums (GM keys it names itself).
     "yourmt3": {"separator": "bs_roformer_sw", "notes": {"transcriber": "yourmt3"}},
-    # Phase 3 (p2d_tune.py): the shipped config/notes.personal.yaml entry.
+    # Phase 3 (results/p2d/2026-10-28-phases.md): the shipped config/notes.personal.yaml entry.
     "shipped": {"separator": "bs_roformer_sw", "notes": None},
 }
 
@@ -767,15 +767,15 @@ def stem_dir(item: dict[str, Any], separator: str) -> Path:
 
 
 def cmd_separate(args: argparse.Namespace) -> int:
-    from stage_separation import config, models  # torch + audio-separator: only here
+    from splitune_eval import sepmap
+    from stage_separation import models  # torch + audio-separator: only here
 
-    cfg = config.load()
     for item in built(load_items(args.tier)):
         out = stem_dir(item, args.separator)
         if (out / "drums.wav").is_file():
             continue
         result = models.separate(
-            args.separator, cfg.models[args.separator], Path(item["dir"]) / "mixture.wav", out
+            args.separator, sepmap.spec(args.separator), Path(item["dir"]) / "mixture.wav", out
         )
         write_json(out / "timing.json", {"seconds": result.seconds, "audio_s": WINDOW_S})
         print(f"{args.separator} {item['id']}: {result.seconds:.1f}s", flush=True)

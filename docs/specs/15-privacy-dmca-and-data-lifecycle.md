@@ -29,7 +29,7 @@ Run by a node worker (`apps/node-worker`), logged in a second time as `maintenan
 
 - **Stems expired:** the library shows "Stems expired" from `purged_at`; practice plays the song's own audio and shows `practice.stems_expired` with "Re-create stems", a **free** rerun.
 - **`prune-retention` scope:**
-  - `job_events` older than 30 days (`LIFECYCLE_JOB_EVENTS_DAYS`) of ended analyses, except `stage.failed` (the practice screen replays those for the fallback a stage took).
+  - `job_events` older than 30 days (`LIFECYCLE_JOB_EVENTS_DAYS`) of ended analyses, except `stage.failed` (the record of what went wrong in an analysis).
   - Ended account jobs (`analysis_id` null: `delete_prefix`, `data_export`, `delete_account`) older than 90 days (`LIFECYCLE_ACCOUNT_JOBS_DAYS`) that no job lists in `depends_on`/`soft_depends_on`. **Analysis jobs are kept while their analysis exists**: the API builds the stage list from them (`toAnalysis`), the library counts them, and a URL song's audio is found through its `url_import` payload. `stage_runs` stay with the analysis.
   - `rate_limits` rows whose window started more than a day ago.
   - `analytics_events` older than 12 months (`LIFECYCLE_ANALYTICS_EVENTS_DAYS`, `16` §6).

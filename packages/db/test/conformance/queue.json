@@ -524,7 +524,7 @@
     },
     {
       "id": "claim_skips_newer_protocol",
-      "description": "Jobs are enqueued with the current pipeline protocol (1); a worker claims only jobs whose protocol is at most its own, so a newer plan waits for an updated worker.",
+      "description": "Jobs are enqueued with the current pipeline protocol (2); a worker claims only jobs whose protocol is at most its own, so a newer plan waits for an updated worker.",
       "steps": [
         { "op": "enqueue", "as": "current", "kind": "beats", "runner": "python" },
         {
@@ -533,15 +533,15 @@
           "kind": "beats",
           "runner": "python",
           "priority": 10,
-          "protocol": 2
+          "protocol": 3
         },
         {
           "op": "expect_rows",
-          "rows": { "current": { "protocol": 1 }, "newer": { "protocol": 2 } }
+          "rows": { "current": { "protocol": 2 }, "newer": { "protocol": 3 } }
         },
         { "op": "claim", "runner": "python", "worker": "old", "expect": "current" },
         { "op": "claim", "runner": "python", "worker": "old", "expect": null },
-        { "op": "claim", "runner": "python", "worker": "new", "protocol": 2, "expect": "newer" }
+        { "op": "claim", "runner": "python", "worker": "new", "protocol": 3, "expect": "newer" }
       ]
     }
   ]

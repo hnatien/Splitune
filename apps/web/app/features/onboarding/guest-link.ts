@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/client'
-import type {
-  CorrectionsBatchInput,
-  CreateLoopInput,
-  Example,
-  PracticeSyncInput,
-  UpdateLoopInput,
-  UpdateSongInput,
+import {
+  CorrectionOp,
+  type CorrectionsBatchInput,
+  type CreateLoopInput,
+  type Example,
+  type PracticeSyncInput,
+  type UpdateLoopInput,
+  type UpdateSongInput,
 } from '@splitune/contracts'
 import type { z } from 'zod'
 import type { ApiClient, LocalProcedures } from '@/lib/api'
@@ -102,8 +103,14 @@ export function guestProcedures(examples: ExampleT[], store: GuestStore): LocalP
       const stored = (await store.all('corrections')).filter((c) => c.artefact_id === input.id)
       const revs = new Map(stored.map((c) => [c.client_op_id, c.rev]))
       let rev = Math.max(0, ...stored.map((c) => c.rev))
-      for (const { client_op_id, op } of input.ops) {
+      const rejected: { client_op_id: string; code: 'invalid_op' }[] = []
+      for (const { client_op_id, op: sent } of input.ops) {
         if (revs.has(client_op_id)) continue
+        const { data: op } = CorrectionOp.safeParse(sent)
+        if (op === undefined) {
+          rejected.push({ client_op_id, code: 'invalid_op' })
+          continue
+        }
         rev += 1
         revs.set(client_op_id, rev)
         await store.put('corrections', {
@@ -115,10 +122,11 @@ export function guestProcedures(examples: ExampleT[], store: GuestStore): LocalP
         })
       }
       return {
-        applied: input.ops.map((o) => ({
-          client_op_id: o.client_op_id,
-          rev: revs.get(o.client_op_id) as number,
-        })),
+        applied: input.ops.flatMap(({ client_op_id }) => {
+          const stored = revs.get(client_op_id)
+          return stored === undefined ? [] : [{ client_op_id, rev: stored }]
+        }),
+        rejected,
       }
     },
     'loops.list': async ({ id }: { id: string }) => ({ items: await loopsOf(id) }),
@@ -198,7 +206,6 @@ export function guestProcedures(examples: ExampleT[], store: GuestStore): LocalP
       case 'loops.delete':
         return typeof id === 'string' && bySong.has(id)
       case 'analyses.get':
-      case 'analyses.events':
         return typeof id === 'string' && byAnalysis.has(id)
       case 'artefacts.url':
       case 'artefacts.listCorrections':

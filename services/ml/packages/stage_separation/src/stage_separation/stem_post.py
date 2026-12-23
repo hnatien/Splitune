@@ -1,27 +1,17 @@
 """`stem_post` stage (onnx-cpu island): raw stems from `separate` → stems.json + presence.json and
 the browser encodes (06 §4 stem_post).
 
-1. Align every stem to the mixture by cross-correlation (one lag for the run, from the target).
-2. Mix-minus: mixture - target (`subtract`) or the sum of the model's other outputs
-   (`complement`), as the model map says for the instrument.
-3. Presence: frame-energy activity of each isolated stem, combined with the tagger. PANNs scores on
-   full mixes are low and uncalibrated (bass never above ~0.15 on MUSDB), so the tagger only
-   vetoes: a stem with energy whose instrument it scores below `tag_absent_below` is
-   `bleed_suspected`. The threshold is 0 (off): at 0.01 it marked real stems rough, a bass at
-   46 % of the mixture's energy among them (step s40a, G3).
-   An empty extra stays in presence.json but gets no stem: the mixer hides empty stems, and the
-   CBR AAC of silence costs as much storage as music (step s40a). The target and the mix-minus are
-   always listed.
-4. Loudness: one shared `mix_gain_db` brings the mixture to -14 LUFS; `gain_to_unity_db` brings a
+1. Align every stem to the mixture by the run's lag, and leave out the empty ones, as
+   separation.json says (presence.py). An empty part stays in presence.json but gets no stem: the
+   mixer hides it, the CBR AAC of silence costs as much storage as music (step s40a), and its
+   absence tells finalize that the part isn't in the song (29 §3.3).
+2. Loudness: one shared `mix_gain_db` brings the mixture to -14 LUFS; `gain_to_unity_db` brings a
    soloed stem to -14 LUFS (it replaces the shared gain while soloing).
-A song-level separation (`scope: song`, 29 §3.3) has no target: the lag comes from the sum of the
-kept stems, no mix-minus is written (the mixer plays every stem, and "the band" is every stem but
-the part), and each empty stem is left out of stems.json, which is how the notes stages and
-finalize know that part isn't in the song.
+3. Encode AAC (always) and Opus (optional), verify each against the PCM, write the JSON.
 
-5. Encode AAC (always) and Opus (optional), verify each against the PCM, write the JSON. The stems
-   encode in parallel (each encode and its verifying decode is an ffmpeg process): one at a time,
-   seven stems took a bass analysis 42 % longer than three (step s40a, G3).
+Each stem goes through all of it in a thread of its own (each encode and its verifying decode is an
+ffmpeg process): encoding one at a time, seven stems took a bass analysis 42 % longer than three
+(step s40a, G3).
 """
 
 from __future__ import annotations
@@ -41,23 +31,16 @@ from splitune_ml_core import contracts
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
 
-from . import config, dsp, encode
+from . import dsp, encode, presence
 from .dsp import Audio
 
 log = logging.getLogger("splitune.stem_post")
 
 DEFAULTS: dict[str, Any] = {
     "opus": False,  # Chromium decodes it 22 samples early at 44.1 kHz (encode.py)
-    "align_max_lag": 2048,
-    "activity_rel_db": -20.0,
-    "activity_abs_db": -50.0,
-    "empty_active_fraction": 0.02,
-    "empty_energy_ratio": 0.001,
-    "tag_absent_below": 0.0,  # tagger veto, off (see step 3 above)
-    "tag_present_above": 0.3,  # a stem this confident tagger expects but got empty is rough
     "max_unity_gain_db": 20.0,
 }
-# Stems encoded at once; not a param, so the cache key doesn't follow the machine.
+# Stems handled at once; not a param, so the cache key doesn't follow the machine.
 MAX_ENCODES = 8
 
 
@@ -68,31 +51,17 @@ def read_separation(inputs: dict[str, str] | None) -> contracts.Separation:
     return contracts.Separation.model_validate_json(text)
 
 
-def read_tags(inputs: dict[str, str] | None) -> contracts.Tags | None:
-    if not inputs or "tags" not in inputs:
-        return None
-    tags = contracts.Tags.model_validate_json(Path(inputs["tags"]).read_text(encoding="utf-8"))
-    return None if tags.fallback_reason is not None else tags
-
-
 def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
-    """The key follows the raw stems' content (and the tagger's verdict), so a different model,
-    or a re-run of the same one, gives a different stems.json. It also follows what each raw stem
-    is for: since s40a every learner on a six-stem run keeps the same byte-identical outputs, and
-    only the target, the roles and the mix-minus mode tell a guitar analysis from a bass one. A
-    song-level run has neither: its `scope` stands in their place."""
+    """The key follows the raw stems' content and what `separate` recorded about them, so a
+    different model, or a re-run of the same one, gives a different stems.json."""
     separation = read_separation(inputs)
-    tags = read_tags(inputs)
     effective = {**DEFAULTS, **{k: v for k, v in params.items() if k in DEFAULTS}}
-    stems = sorted(f"{s.name}:{s.role}:{s.sha256}" for s in separation.stems)
+    stems = sorted(f"{s.name}:{s.role}:{s.sha256}:{s.empty}" for s in separation.stems)
     effective["separation"] = hashlib.sha256("\n".join(stems).encode()).hexdigest()
-    if separation.scope == "song":
-        effective["scope"] = separation.scope
-    else:
-        effective["target"] = separation.target
-        effective["mix_minus"] = separation.mix_minus
-    if tags is not None:
-        effective["tags"] = {t.instrument: t.present_prob for t in tags.instruments}
+    effective["lag"] = separation.alignment_offset_samples
+    effective["presence"] = presence.RULE
+    fallback = separation.fallback_when_silent
+    effective["replaced"] = fallback.provider if fallback and fallback.applied else None
     return StageDescription(model_refs=separation.models, params=effective)
 
 
@@ -152,173 +121,70 @@ def run(job: StageJob) -> StageOutput:
     started = time.process_time()
     params = job.params
     separation = read_separation(job.inputs)
-    song = separation.scope == "song"
-    # The instruments whose stem is left out when empty (step 3 above): the kept extras, and
-    # every part of a song-level run.
-    extras = {
-        s.instrument for s in separation.stems if s.role in ("extra", "part") and s.instrument
-    }
-    tags = read_tags(job.inputs)
-    tag_probs: dict[str, float] = (
-        {t.instrument: t.present_prob for t in tags.instruments} if tags else {}
-    )
-    cfg = config.load()
-    workdir = Path(job.workdir)
+    parts = [(s.instrument, s) for s in separation.stems if s.instrument is not None]
+    cache_dir, workdir = Path(job.cache_dir), Path(job.workdir)
     data, _ = sf.read(job.decoded_path, dtype="float32", always_2d=True)
     mixture = np.asarray(data, dtype=np.float32)
     frames = len(mixture)
-    raw = {s.name: load_raw(Path(job.cache_dir), s, frames) for s in separation.stems}
-    target = next((s for s in separation.stems if s.role == "target"), None)
-    if song:
-        reference = np.sum(list(raw.values()), axis=0, dtype=np.float32)
-    elif target is not None:
-        reference = raw[target.name]
-    else:
-        raise StageError("separation_output_invalid", retry=False)
-    lag = dsp.alignment_lag(mixture, reference, max_lag=int(params["align_max_lag"]))
-    del reference
-    aligned = {name: dsp.shift(audio, lag) for name, audio in raw.items()}
-
-    mix_minus: Audio | None = None
-    if target is not None and separation.mix_minus == "subtract":
-        mix_minus = mixture - aligned[target.name]
-    elif target is not None:
-        parts = [aligned[s.name] for s in separation.stems if s.role != "target"]
-        if not parts:
-            raise StageError("separation_output_invalid", retry=False)
-        mix_minus = np.sum(parts, axis=0, dtype=np.float32)
-
     mix_energy = dsp.energy(mixture)
     mix_loudness = dsp.loudness_lufs(mixture)
     mix_gain_db = round(dsp.TARGET_LUFS - mix_loudness, 2) if mix_loudness is not None else 0.0
-    instrument_quality = {name: spec.quality for name, spec in cfg.instruments.items()}
-    # A stem the fallback model replaced (step 29) is rough and credited to that model: the
-    # target, or in a song-level run the rule's instrument.
+    # Unset in a separation from before `separate` recorded it (presence.py): measured here.
+    recorded = separation.alignment_offset_samples
+    lag = (
+        recorded
+        if recorded is not None
+        else presence.lag(mixture, (load_raw(cache_dir, s, frames) for _, s in parts))
+    )
+    # A stem the fallback model replaced (step 29) is rough and credited to that model; `separate`
+    # then made "other" the rest of the mixture: rough like the stem it is cut from.
     fallback = separation.fallback_when_silent
-    providers: dict[str, str] = {}
-    if fallback is not None and fallback.applied and fallback.provider is not None:
-        replaced = fallback.instrument or separation.target
-        if replaced is not None:
-            providers[replaced] = fallback.provider
-            instrument_quality[replaced] = "rough"
-        # `separate` made "other" the rest of the mixture: rough like the stem it is cut from.
-        instrument_quality["other"] = "rough"
+    replaced = fallback if fallback is not None and fallback.applied else None
+    rough = {replaced.instrument, "other"} if replaced is not None else set[str | None]()
 
-    # id, kind, instrument, audio, base quality, provider
-    outputs: list[tuple[str, str, str | None, Audio, str, str]] = []
-    for s in separation.stems:
-        if s.role == "complement" or s.instrument is None:
-            continue
-        outputs.append(
-            (
-                s.instrument,
-                "isolated",
-                s.instrument,
-                aligned[s.name],
-                instrument_quality.get(s.instrument, "good"),
-                providers.get(s.instrument, separation.provider),
-            )
-        )
-    if mix_minus is not None and separation.target is not None:
-        outputs.append(
-            (
-                f"mix_minus_{separation.target}",
-                "mix_minus",
-                None,
-                mix_minus.astype(np.float32),
-                instrument_quality.get(separation.target, "good"),
-                providers.get(separation.target, separation.provider),
-            )
-        )
-
-    stems: list[dict[str, Any]] = []
-    presence: list[dict[str, Any]] = []
-    blobs: dict[str, str] = {}
-    to_encode: list[tuple[str, Audio]] = []
-    for stem_id, kind, instrument, audio, base_quality, provider in outputs:
-        ratio = dsp.energy(audio) / mix_energy if mix_energy > 0 else 0.0
-        act = dsp.activity(
-            audio,
-            mixture,
-            rel_db=float(params["activity_rel_db"]),
-            abs_db=float(params["activity_abs_db"]),
-        )
-        empty = act.active_fraction < float(params["empty_active_fraction"]) or ratio < float(
-            params["empty_energy_ratio"]
-        )
-        loudness = dsp.loudness_lufs(audio)
-        rough = base_quality == "rough" or (kind == "isolated" and empty)
-        if instrument is not None:
-            heard = tag_probs.get(instrument)
-            energy_prob = float(np.clip(act.active_fraction / 0.25, 0.0, 1.0))
-            bleed = heard is not None and heard < float(params["tag_absent_below"]) and not empty
-            missed = heard is not None and heard >= float(params["tag_present_above"]) and empty
-            rough = rough or bleed or missed
-            present = energy_prob if not empty else min(energy_prob, 0.1)
-            if bleed:
-                present = min(present, 0.5)
-            entry: dict[str, Any] = {
-                "instrument": instrument,
-                "present_prob": round(present, 3),
-                "activity": [{"t0": t0, "t1": t1, "energy_ratio": r} for t0, t1, r in act.spans],
-                "bleed_suspected": bleed,
-            }
-            subtype = next(
-                (
-                    t.subtype
-                    for t in (tags.instruments if tags else [])
-                    if t.instrument == instrument
-                ),
-                None,
-            )
-            if subtype is not None:
-                entry["subtype"] = subtype
-            presence.append(entry)
-        if empty and instrument in extras:
-            continue
-        to_encode.append((stem_id, audio))
-        gain = 0.0
-        if not empty and loudness is not None:
-            limit = float(params["max_unity_gain_db"])
-            gain = float(np.clip(dsp.TARGET_LUFS - loudness, -limit, limit))
-        stem: dict[str, Any] = {
-            "stem_id": stem_id,
-            "kind": kind,
-            "provider": provider,
-            "loudness_lufs": round(loudness if loudness is not None else dsp.SILENCE_LUFS, 2),
-            "gain_to_unity_db": round(gain, 2),
-            "energy_ratio_to_mix": round(ratio, 4),
-            "quality_hint": "rough" if rough else "good",
-            "empty": empty,
+    def finish(
+        part: tuple[str, contracts.SeparatedStem],
+    ) -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, str]]:
+        """One part's presence entry, its stem (None when empty) and the stem's files."""
+        instrument, source = part
+        audio = dsp.shift(load_raw(cache_dir, source, frames), lag)
+        measured = presence.measure(audio, mixture, mix_energy)
+        empty = source.empty if source.empty is not None else measured.empty
+        present = float(np.clip(measured.activity.active_fraction / 0.25, 0.0, 1.0))
+        entry: dict[str, Any] = {
+            "instrument": instrument,
+            "present_prob": round(min(present, 0.1) if empty else present, 3),
+            "activity": [
+                {"t0": t0, "t1": t1, "energy_ratio": r} for t0, t1, r in measured.activity.spans
+            ],
+            "bleed_suspected": False,
         }
-        if instrument is not None:
-            stem["instrument"] = instrument
-        stems.append(stem)
+        if empty:
+            return entry, None, {}
+        loudness = dsp.loudness_lufs(audio)
+        limit = float(params["max_unity_gain_db"])
+        gain = 0.0 if loudness is None else dsp.TARGET_LUFS - loudness
+        files, blobs = encode_stem(instrument, audio, workdir, bool(params["opus"]))
+        credited = replaced is not None and replaced.instrument == instrument and replaced.provider
+        stem: dict[str, Any] = {
+            "stem_id": instrument,
+            "kind": "isolated",
+            "instrument": instrument,
+            "provider": credited or separation.provider,
+            "loudness_lufs": round(loudness if loudness is not None else dsp.SILENCE_LUFS, 2),
+            "gain_to_unity_db": round(float(np.clip(gain, -limit, limit)), 2),
+            "energy_ratio_to_mix": round(measured.energy_ratio, 4),
+            "quality_hint": "rough" if instrument in rough else "good",
+            "empty": False,
+            "files": files,
+        }
+        return entry, stem, blobs
 
-    opus = bool(params["opus"])
-
-    def encode_one(item: tuple[str, Audio]) -> tuple[list[dict[str, Any]], dict[str, str]]:
-        return encode_stem(item[0], item[1], workdir, opus)
-
-    workers = max(1, min(len(to_encode), os.cpu_count() or 1, MAX_ENCODES))
+    workers = max(1, min(len(parts), os.cpu_count() or 1, MAX_ENCODES))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        encoded = list(pool.map(encode_one, to_encode))
-    for stem, (files, stem_blobs) in zip(stems, encoded, strict=True):
-        stem["files"] = files
-        blobs.update(stem_blobs)
-
-    seen = {p["instrument"] for p in presence}
-    for t in tags.instruments if tags else []:
-        if t.instrument not in seen:  # heard by the tagger, not separated
-            entry = {
-                "instrument": t.instrument,
-                "present_prob": t.present_prob,
-                "activity": [],
-                "bleed_suspected": False,
-            }
-            if t.subtype is not None:
-                entry["subtype"] = t.subtype
-            presence.append(entry)
+        finished = list(pool.map(finish, parts))
+    stems = [stem for _, stem, _ in finished if stem is not None]
+    blobs = {path: file for _, _, files in finished for path, file in files.items()}
 
     header: dict[str, Any] = {
         "schema_version": contracts.SCHEMA_VERSION,
@@ -342,7 +208,7 @@ def run(job: StageJob) -> StageOutput:
         }
     )
     presence_doc = contracts.Presence.model_validate(
-        {**header, "artefact": "presence", "instruments": presence}
+        {**header, "artefact": "presence", "instruments": [entry for entry, _, _ in finished]}
     )
     stems_path, presence_path = workdir / "stems.json", workdir / "presence.json"
     stems_path.write_text(contracts.dump_json(stems_doc), encoding="utf-8")

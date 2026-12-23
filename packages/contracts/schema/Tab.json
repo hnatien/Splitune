@@ -190,6 +190,9 @@
           "exclusiveMinimum": 0,
           "maximum": 400
         },
+        "grace": {
+          "type": "boolean"
+        },
         "hand": {
           "type": "string",
           "enum": [

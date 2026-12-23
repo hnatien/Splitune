@@ -34,7 +34,7 @@ import { LibrarySkeleton, SongsSkeleton } from './library-skeleton'
 import { type LibraryFilters, libraryQuery, workerStatusQuery } from './queries'
 import { RevisitList } from './revisit-list'
 import { SongRow } from './song-row'
-import { cardStatus, isInProgress, type SongNeed, songNeed } from './song-status'
+import { cardStatus, changesOnItsOwn, isInProgress, type SongNeed, songNeed } from './song-status'
 import { SongTile } from './song-tile'
 import { returningSong } from './song-transition'
 import { useGlide } from './use-glide'
@@ -95,7 +95,7 @@ export function LibraryPage({ search }: { search: LibrarySearch }) {
     // Rows of songs being analysed refresh themselves; the list catches status changes.
     refetchInterval: (query) =>
       query.state.data?.pages.some((page) =>
-        page.items.some((song) => isInProgress(cardStatus(song, false))),
+        page.items.some((song) => changesOnItsOwn(cardStatus(song, false))),
       )
         ? 10_000
         : false,

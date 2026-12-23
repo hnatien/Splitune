@@ -105,6 +105,7 @@ export function SongTile({
         <SongMenu
           song={song}
           status={state.status}
+          canAnalyse={state.canAnalyse}
           area={area}
           className="relative z-10 -mt-3 -mr-3 pointer-fine:not-group-hover/song:not-focus-visible:not-data-popup-open:opacity-0"
         />

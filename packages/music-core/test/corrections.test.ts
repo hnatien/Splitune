@@ -104,6 +104,57 @@ describe('applyCorrections', () => {
     expect(sections.value.segments.find((s) => s.id === 's0002')?.label).toBe('outro')
   })
 
+  it('an undone tempo or downbeat fix gives the first beat grid back', () => {
+    const beats = fixtures.beats()
+    const half = { op: 'tempo_octave', factor: 'half' } as const
+    const double = { op: 'tempo_octave', factor: 'double' } as const
+    const shift = (by_beats: number) => ({ op: 'shift_downbeat', by_beats }) as const
+    for (const ops of [
+      [half, double],
+      [double, half],
+      [shift(1), shift(-1)],
+      [half, shift(1), double, shift(-1)],
+    ])
+      expect(applyBeatCorrections(beats, ops).value).toStrictEqual(beats)
+    // Only the pair goes: the first "half" is still wanted here, and so is the nudge.
+    const nudge = { op: 'nudge_beat', beat_id: 'b0004', delta_s: 0.01 } as const
+    expect(applyBeatCorrections(beats, [half, double, half, nudge]).value).toStrictEqual(
+      applyBeatCorrections(beats, [half, nudge]).value,
+    )
+  })
+
+  it('gives every beat its own id when the tempo is doubled twice', () => {
+    const double = { op: 'tempo_octave', factor: 'double' } as const
+    const { value } = applyBeatCorrections(fixtures.beats(), [double, double])
+    expect(new Set(value.beats.map((b) => b.id)).size).toBe(value.beats.length)
+  })
+
+  it('drops the pin, the bend and the string cue of a pitch that was changed', () => {
+    const cues = {
+      bend_cents: [[0.1, 180]] as [number, number][],
+      string_probs: [0, 0.1, 0.8, 0.1, 0, 0],
+    }
+    const plain = makeNotes([{ id: 'a', onset_s: 1, offset_s: 2, pitch_midi: 57 }])
+    const notes = { ...plain, notes: plain.notes.map((n) => ({ ...n, ...cues })) }
+    const set = (patch: { pitch_midi?: number; string?: number; fret?: number }) =>
+      ({ op: 'set_note', note_id: 'a', patch }) as const
+    const after = (...ops: ReturnType<typeof set>[]) => {
+      const { value, pins } = applyNoteCorrections(notes, ops)
+      return { note: value.notes[0], pin: pins.get('a') }
+    }
+    const moved = after(set({ string: 4, fret: 7 }))
+    expect(moved.pin).toEqual({ string: 4, fret: 7 })
+    expect(moved.note).toMatchObject(cues)
+    const changed = after(set({ string: 4, fret: 7 }), set({ pitch_midi: 59 }))
+    expect(changed.pin).toBeUndefined()
+    expect(changed.note).not.toHaveProperty('bend_cents')
+    expect(changed.note).not.toHaveProperty('string_probs')
+    // Undo puts the transcribed pitch back, with what was heard about it and without the pin.
+    const undone = after(set({ pitch_midi: 59, string: 4, fret: 9 }), set({ pitch_midi: 57 }))
+    expect(undone.pin).toBeUndefined()
+    expect(undone.note).toMatchObject({ pitch_midi: 57, ...cues })
+  })
+
   it('mark_correct and report_wrong change nothing that is shown', () => {
     const notes = fixtures.notes()
     const { value } = applyNoteCorrections(notes, [

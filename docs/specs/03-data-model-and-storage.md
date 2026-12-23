@@ -15,7 +15,8 @@ Postgres holds metadata, practice data, corrections, billing state and job state
 - `analyses.requested_instrument` is null for a song-level analysis; `part_views` maps each part `summary.json` lists to its recommended view, and `recommended_view` is the first listed part's. The library reads `part_views[songs.instrument]`, falling back to `recommended_view`.
 - Versions are per song: a new run is `max(version) + 1` with the song row locked.
 - Song status follows the latest analysis: `importing` (URL download) → `analysing` → `ready` / `partial` / `failed`, set by the API at creation, `url_import` and finalize.
-- Job events: ids follow commit order within an analysis (a `BEFORE INSERT` trigger takes the analysis row lock before `nextval`), so SSE paging by id never skips an event. `app` may insert only `analysis.waiting` and the `stage.completed` of reused `decode`/`beats`.
+- Job events: ids follow commit order within an analysis (a `BEFORE INSERT` trigger takes the analysis row lock before `nextval`), so reading by id never skips an event. Nothing in the app reads them (`01`). `app` may insert only `analysis.waiting` and the `stage.completed` of reused `decode`/`beats`.
+- Nothing reads or writes `analyses.workflow_run_id`, `analyses.progress`, `analyses.cost_usd_estimate`, `stage_runs.vendor_minutes` or `stage_runs.vendor_cost_usd`. Drop them in a release after this one, when no older app or worker still selects them.
 - `analytics_events` stores a salted `user_hash`, never `user_id` (`16`).
 
 ## Keys
@@ -27,7 +28,7 @@ Postgres holds metadata, practice data, corrections, billing state and job state
 | Analysis idempotency key | Full: `sha256(user ‖ source ‖ full ‖ pipeline_version ‖ config_profile)` (no instrument: asking for another instrument returns the same run). Lite adds the instrument. `source` = `upload:<upload_id>` or `url:<import_id>` (`audio_hash` is unknown before decode). Reruns: `sha256(user ‖ rerun ‖ analysis ‖ Idempotency-Key header or random id)` | `POST /analyses` returns the existing run; a failed run is retried by rerun, not by a repeated POST |
 | Client op ids | UUIDv7 from the device | Offline-safe idempotent sync of corrections, attempts, sessions |
 
-- Song-level `separate`/`stem_post` keys hold `scope` where part-level ones hold instrument, target and mix-minus mode. A notes stage's key does not hold `required`, so a part's notes are shared across analyses.
+- `separate`/`stem_post` keys hold `scope: song`, and the song's current part only when a rule belongs to it (piano's solo check and rescue), so switching between the other parts reuses the stems. A notes stage's key does not hold `required`, so a part's notes are shared across analyses.
 - **Cache reuse:** a finished `stage_runs` row with the same key (this analysis first) whose artefact rows all exist and whose objects still match their sha256. Same analysis: no work. Another analysis: artefacts re-issued under its own keys with `analysis_id`/`user_id`/`artefact_version`/`created_at` rewritten.
 - `pipeline_version` is the deployed commit (`RAILWAY_GIT_COMMIT_SHA` or `PIPELINE_VERSION`); re-analysing an older song after a deploy is a re-run after a model upgrade and uses no allowance (`23` §2).
 - Decoded FLAC lives only on the worker machine that decoded it (`06` §5): `{ML_CACHE_DIR}/decoded/{audio_hash}.flac`. A missing file is re-decoded from `inputs.source` and checked against `audio_hash`.
@@ -38,7 +39,7 @@ One bucket, `splitune-media` (R2; SeaweedFS locally). Keys never contain titles 
 u/{user_id}/raw/{upload_id}/source.{ext}      # only a sanitised extension of the file name survives
 u/{user_id}/raw/{import_id}/source.bin        # URL import; decode sniffs the container
 u/{user_id}/raw/{import_id}/video.mp4         # optional; the raw sweeper keeps it while the song exists
-u/{user_id}/a/{analysis_id}/v{n}/...          # manifest, beats/chords/notes/tab/summary JSON, stems/{stem_id}.m4a|webm, render/{instrument}.alphatex
+u/{user_id}/a/{analysis_id}/v{n}/...          # manifest, beats/chords/notes/summary JSON, stems/{stem_id}.m4a|webm (older: tab JSON, render/{instrument}.alphatex)
 u/{user_id}/rec/{recording_id}.webm
 assets/examples/{example_id}/{build}/...      # Splitune-owned example songs; build = UTC stamp, so a rebuild never overwrites cached files
 ```

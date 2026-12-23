@@ -54,8 +54,9 @@ const drum = (id: string) =>
 
 /** Each part's limit, with the measured figures it quotes from benchmarks-data.ts. */
 const LIMITS = {
-  guitar: /^Six strings\. The tuning is read from the recording: standard, .* drop C\. A capo/,
-  bass: /^Four strings, written in standard tuning\.$/,
+  guitar:
+    /^Six strings\. The tuning is standard unless the recording clearly says otherwise\. .* capo by hand/,
+  bass: /^Four strings in standard tuning\. Five strings, .* set by hand\.$/,
   piano: new RegExp(`: ${score(EXTRA.piano.staff)} of 100 notes land on the staff`),
   drums: new RegExp(
     `^Kick \\(${drum('kick')}\\) and snare \\(${drum('snare')}\\) score best\\. Cymbals \\(${drum('cymbals')}\\) and toms \\(${drum('toms')}\\) score lowest\\.$`,

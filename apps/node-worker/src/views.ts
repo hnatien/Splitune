@@ -54,7 +54,8 @@ export function recommendView(
   const summary = (view: z.infer<typeof RecommendedView>) => ({
     instrument,
     note_confidence_mean: notes?.noteConfidenceMean ?? 0,
-    fraction_low_conf: notes?.fractionLowConf ?? 0,
+    // Left out without notes: a 0 would say that none of them is doubtful.
+    ...(notes === undefined ? {} : { fraction_low_conf: notes.fractionLowConf }),
     recommended_view: view,
     reasons,
   })

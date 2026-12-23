@@ -5,6 +5,8 @@ description = "Beat tracking (beat_this)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "beat-this==1.1.0",
+    # Its DBN keeps the tempo steady. The PyPI release doesn't build on Python 3.12 / NumPy 2.
+    "madmom @ git+https://github.com/CPJKU/madmom@27f032e8947204902c675e5e341a3faf5dc86dae",
     "numpy==2.5.4",
     "soundfile==0.14.0",
     "splitune-ml-core",

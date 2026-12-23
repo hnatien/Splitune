@@ -8,12 +8,13 @@ first frames (guitab.pitch_string_probs). A CRNN note E25 also found (same pitch
 `fl_match_ms`) takes E25's own string probabilities. music-core's fret DP then uses the cue as it
 does for Guitab's notes.
 
-Everything else stays Guitab's: A4 compensation (the CRNN hears the same retuned audio), the
-down-tuning check (tuning_shift) and bends from Basic Pitch's contour.
+Everything else stays Guitab's: A4 compensation (the CRNN hears the same retuned audio) and bends
+from Basic Pitch's contour. The CRNN runs on the graphics card while the other two run on the CPU.
 """
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -41,13 +42,12 @@ def with_strings(
     own: list[NoteEvent],
     tab: NDArray[np.float32],
     stretch: float,
-    shift: int,
     frames: int,
     match_s: float,
 ) -> list[NoteEvent]:
     """`heard` (the CRNN's notes, real pitch and time) with string probabilities: those of the
     E25 note at the same pitch and onset, else E25's posterior for the pitch at the onset. `tab`
-    is E25's posterior on audio stretched by `stretch` and raised `shift` semitones."""
+    is E25's posterior on audio stretched by `stretch`."""
     by_pitch: dict[int, list[NoteEvent]] = {}
     for note in own:
         by_pitch.setdefault(note.pitch_midi, []).append(note)
@@ -60,7 +60,7 @@ def with_strings(
             probs = min(twins, key=lambda t: abs(t.onset_s - note.onset_s)).string_probs
         else:
             start = max(0, round(note.onset_s * guitab.FPS * stretch))
-            probs = guitab.pitch_string_probs(tab, start, note.pitch_midi + shift, frames)
+            probs = guitab.pitch_string_probs(tab, start, note.pitch_midi, frames)
         out.append(
             NoteEvent(
                 onset_s=note.onset_s,
@@ -94,8 +94,9 @@ class GuitabFl:
         assert isinstance(found, guitab.Guitab)
         return found
 
-    def tuning_shift(self, mono: NDArray[np.float32], params: dict[str, Any]) -> tuple[int, float]:
-        return self.tabber().tuning_shift(mono, params)
+    def warm(self) -> None:
+        for model in (self.crnn(), self.tabber(), get("basic_pitch")):
+            model.warm()
 
     def heard(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]:
         """The CRNN's notes in the recording's own time and pitch."""
@@ -123,15 +124,17 @@ class GuitabFl:
 
     def transcribe(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]:
         tabber = self.tabber()
-        cents = float(params.get("a4_cents") or 0.0)
-        shift = int(params.get("tuning_shift") or 0)
-        tab, onset, stretch = tabber.posteriors(mono, cents - 100.0 * shift)
+        with ThreadPoolExecutor(max_workers=2) as cpu:
+            posteriors = cpu.submit(tabber.posteriors, mono, float(params.get("a4_cents") or 0.0))
+            bends = cpu.submit(tabber.bend_pass, mono, params) if params["bends"] else None
+            heard = self.heard(mono, params)
+            tab, onset, stretch = posteriors.result()
+            bent = [e for e in bends.result() if e.bend_cents] if bends is not None else []
         notes = with_strings(
-            self.heard(mono, params),
-            tabber.events(tab, onset, stretch, shift, params),
+            heard,
+            tabber.events(tab, onset, stretch, params),
             tab,
             stretch,
-            shift,
             int(params["fret_frames"]),
             float(params["fl_match_ms"]) / 1000.0,
         )
@@ -140,8 +143,4 @@ class GuitabFl:
                 NoteEvent(n.onset_s, n.offset_s, n.pitch_midi, n.velocity, n.confidence_raw)
                 for n in notes
             ]
-        if params["bends"]:
-            bent = [e for e in tabber.bend_pass(mono, params) if e.bend_cents]
-            notes = guitab.with_bends(notes, bent)
-        tabber.forget()
-        return notes
+        return guitab.with_bends(notes, bent) if bent else notes

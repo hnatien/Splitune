@@ -6,7 +6,6 @@ import type { SessionInfo } from './auth.ts'
 import type { Billing } from './billing/service.ts'
 import type { ApiConfig } from './config.ts'
 import { apiError } from './errors.ts'
-import type { EventHub } from './events.ts'
 import type { Flags } from './flags.ts'
 import type { Logger } from './logger.ts'
 
@@ -15,7 +14,6 @@ export interface ApiDeps {
   repos: Repositories
   storage: Storage
   config: ApiConfig
-  events: EventHub
   billing: Billing
   flags: Flags
   // Pseudonymous user key of analytics_events (`@splitune/analytics/server`).

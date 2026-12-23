@@ -1,13 +1,11 @@
 import type { LibrarySong } from '@splitune/contracts'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useRouter } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { EllipsisIcon, LockIcon } from 'lucide-react'
 import { type RefObject, useEffect, useState } from 'react'
 import type { z } from 'zod'
-import { client, errorCode, errorData, orpc } from '@/lib/api'
+import { orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import { apiErrorMessage } from '@/lib/reasons'
-import { reloadMe } from '@/lib/reload-me'
 import { meQuery } from '@/lib/session'
 import { Button } from '@/ui/button'
 import {
@@ -17,52 +15,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
-import { toast } from '@/ui/toast'
 import { nextTier } from '../billing/plans'
 import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { analysisAvailability } from '../import/analysis-choice'
 import { DeleteSongDialog, RenameSongDialog } from './song-dialogs'
-import { type CardStatus, isInProgress, songNeed } from './song-status'
+import { type CardStatus, songNeed } from './song-status'
+import { useAnalyse } from './use-analyse'
 
 type Song = z.infer<typeof LibrarySong>
-
-/** Runs the song's analysis again, or a first full one for a song analysed without stems. */
-export function useAnalyse(song: Song) {
-  const queryClient = useQueryClient()
-  const router = useRouter()
-  return useMutation({
-    mutationFn: async (kind: 'rerun' | 'full') => {
-      const latest = song.latest_analysis
-      if (kind === 'full' || !latest) {
-        return client.analyses.create({ song_id: song.id, type: 'full' })
-      }
-      return client.analyses.rerun({ id: latest.id })
-    },
-    onSuccess: () => {
-      toast.add({ title: m['library.analysis_started'](), type: 'success' })
-      void queryClient.invalidateQueries({ queryKey: orpc.songs.list.key() })
-      // The practice page reads the new run from the song's latest_analysis, not the list.
-      void queryClient.invalidateQueries({
-        queryKey: orpc.songs.get.queryKey({ input: { id: song.id } }),
-      })
-      // The allowances in the shell read route context.
-      void reloadMe(queryClient).then(() => router.invalidate())
-    },
-    onError: (error) =>
-      toast.add({ title: apiErrorMessage(errorCode(error), errorData(error)), type: 'error' }),
-  })
-}
 
 // What can be done with a song (27 §3.5), the same wherever it is shown. Shift keeps the
 // browser's menu.
 export function SongMenu({
   song,
   status,
+  canAnalyse,
   area,
   className,
 }: {
   song: Song
   status: CardStatus
+  /** Whether analysing it again can start and can help (useSongState). */
+  canAnalyse: boolean
   /** The element whose right-click opens this menu. */
   area: RefObject<HTMLElement | null>
   className?: string
@@ -74,7 +48,7 @@ export function SongMenu({
   const [upgrading, setUpgrading] = useState(false)
   const queryClient = useQueryClient()
   const me = useQuery(meQuery).data
-  const analyse = useAnalyse(song)
+  const analyse = useAnalyse(song.id, song.latest_analysis?.id)
   const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.songs.list.key() })
 
   useEffect(() => {
@@ -90,7 +64,6 @@ export function SongMenu({
     return () => element.removeEventListener('contextmenu', onContextMenu)
   }, [area])
 
-  const canAnalyse = song.latest_analysis !== null && !isInProgress(status)
   const lite = song.latest_analysis?.type === 'lite'
   // Stems + tab for a Lite song is a point of action: locked when no full analysis is left, and it
   // then leads to the next plan up (23 §5).

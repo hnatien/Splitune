@@ -5,7 +5,7 @@ import { forwardToApi } from './server/forward.ts'
 import { NONCE_HEADER, securityHeaders, storageSources } from './server/headers.ts'
 
 // One Node server for the whole app (25-personal-mode.md §1): the Hono API answers /v1/* (oRPC,
-// Better Auth, SSE) and /internal/* (health checks); everything else is TanStack Start.
+// Better Auth) and /internal/* (health checks); everything else is TanStack Start.
 const API_PATH = /^\/(?:v1|internal)(?:\/|$)/
 
 routeApiInProcess(forwardToApi)

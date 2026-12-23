@@ -13,7 +13,7 @@ What is tested where. Audio timing and ML quality are where ordinary tests miss 
 | Unit, Python | pytest | stage functions on 5–10 s fixtures; contract validation of outputs |
 | Contract | Vitest + pytest | golden artefacts validate against Zod and Pydantic (`pnpm contracts:check`) |
 | Component | Storybook interaction tests (`test:stories`: Chromium on every push, WebKit nightly; on Windows WebKit runs in the Linux server) | practice components, confidence styles, reduced motion; every practice state has a story |
-| Integration | Vitest against the `docker compose` stack | API routes on real Postgres (RLS on), SeaweedFS presign flows, the job-queue stage graph with ML mocks, SSE replay, mock-billing webhooks |
+| Integration | Vitest against the `docker compose` stack | API routes on real Postgres (RLS on), SeaweedFS presign flows, the job-queue stage graph with ML mocks, mock-billing webhooks |
 | E2E | Playwright on the built app: chromium, firefox, webkit, and `practice.spec` on iPad Pro 11 landscape (`tablet-safari`) | only what a real browser on the built app catches. `e2e:smoke` (tests tagged `@smoke`: upload → analysed, delete, practice opens and loops with count-in at 70 %, a pass, the mix, edits persist, no console errors) on Chromium and WebKit on every push and PR; the rest nightly |
 | Audio offline | `OfflineAudioContext` (`packages/audio-engine`, `test:browser`): Chromium and Firefox in CI, WebKit on the Mac by hand | §2 |
 | ML regression | `pnpm eval:regression` | frozen datasets and metrics per stage; a failure blocks promoting a `pipeline_version` |
@@ -50,7 +50,7 @@ Scenarios are in `packages/audio-engine/test/scenarios.ts` and run twice: in Nod
 - Regression: onset F1 (guitar/bass), WCSR majmin (chords), beat F-measure, with tolerances (`08` §4). Run the calibration check (expected calibration error on the held-out set) after any model or calibration change.
 
 ## 4. Authorization matrix
-Generated from the oRPC router: for each procedure with a resource id, create as user A, call as user B and anonymously, expect 404/401. Includes presign endpoints and SSE streams.
+Generated from the oRPC router: for each procedure with a resource id, create as user A, call as user B and anonymously, expect 404/401. Includes presign endpoints.
 
 ## 5. Accessibility tests
 - axe-core (WCAG 2.2 AA, fail on serious or critical) on every story (Chromium, and WebKit nightly) and on the real pages the e2e journeys open (`expectAccessible`). Reduced motion: the `ReducedMotionPlaying` story. `a11y.spec.ts`: keyboard- and pedal-only onboarding → loop → passes → speed → mute → own loop → mixer, and 200 % text on the library and practice screens. Forced colours has no automated check.

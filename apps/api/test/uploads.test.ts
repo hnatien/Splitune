@@ -109,8 +109,10 @@ describe('multipart upload', () => {
     const keys = await api.storage.listKeys(uploadPrefix(aliceId, target.upload_id))
     expect(keys).toEqual([`${uploadPrefix(aliceId, target.upload_id)}source.mp3`])
 
+    // Asked again (the first answer got lost): the same answer.
     const again = await alice.request('POST', `/v1/uploads/${target.upload_id}/complete`, { parts })
-    expect(again.status).toBe(409)
+    expect(again.status).toBe(200)
+    expect(await json(again)).toEqual({ upload_id: target.upload_id, status: 'uploaded' })
     expect((await alice.request('DELETE', `/v1/uploads/${target.upload_id}`)).status).toBe(409)
     expect((await alice.request('POST', `/v1/uploads/${target.upload_id}/parts`, {})).status).toBe(
       409,
@@ -120,6 +122,82 @@ describe('multipart upload', () => {
     const duplicate = await startUpload(await newSong(), file, 'flow')
     expect(duplicate.status).toBe(201)
     expect(await json(duplicate)).toEqual({ duplicate_of_song_id: songId })
+  })
+
+  it('completes when storage already has the object and only the row was not written', async () => {
+    const songId = await newSong()
+    const file = randomBytes(2048)
+    const target = await json<Target>(await startUpload(songId, file, 'half-complete'))
+    const parts = await putParts(target, file)
+    const complete = () =>
+      alice.request('POST', `/v1/uploads/${target.upload_id}/complete`, { parts })
+    const { rows } = await api.db.$client.query(
+      'select object_key, multipart_upload_id from uploads where id = $1',
+      [target.upload_id],
+    )
+    await api.storage.completeMultipartUpload(
+      rows[0].object_key,
+      rows[0].multipart_upload_id,
+      parts.map((p) => ({ partNumber: p.n, etag: p.etag })),
+    )
+    const done = await complete()
+    expect(done.status).toBe(200)
+    expect(await json(done)).toEqual({ upload_id: target.upload_id, status: 'uploaded' })
+  })
+
+  it('refuses to complete when storage has neither the upload nor the object', async () => {
+    const file = randomBytes(2048)
+    const target = await json<Target>(await startUpload(await newSong(), file, 'lost'))
+    const parts = await putParts(target, file)
+    const { rows } = await api.db.$client.query(
+      'select object_key, multipart_upload_id from uploads where id = $1',
+      [target.upload_id],
+    )
+    await api.storage.abortMultipartUpload(rows[0].object_key, rows[0].multipart_upload_id)
+    const res = await alice.request('POST', `/v1/uploads/${target.upload_id}/complete`, { parts })
+    expect(res.status).toBe(409)
+  })
+
+  it('says so when the upload is older than 7 days', async () => {
+    const target = await json<Target>(await startUpload(await newSong(), randomBytes(16), 'old'))
+    await api.db.$client.query(
+      "update uploads set expires_at = now() - interval '1 minute' where id = $1",
+      [target.upload_id],
+    )
+    const expired = { code: 'conflict', details: { reason: 'upload_expired' } }
+    const parts = await alice.request('POST', `/v1/uploads/${target.upload_id}/parts`, {})
+    expect(parts.status).toBe(409)
+    expect(await json(parts)).toMatchObject(expired)
+    // Once the sweeper has been by, too.
+    await api.db.$client.query(
+      "update uploads set status = 'expired', multipart_upload_id = null where id = $1",
+      [target.upload_id],
+    )
+    const complete = await alice.request('POST', `/v1/uploads/${target.upload_id}/complete`, {
+      parts: [{ n: 1, etag: '"x"' }],
+    })
+    expect(await json(complete)).toMatchObject(expired)
+  })
+
+  it('shows a song as uploading while its upload is new and unfinished', async () => {
+    const songId = await newSong()
+    const uploading = async () => {
+      const song = await json<{ uploading?: boolean }>(
+        await alice.request('GET', `/v1/songs/${songId}`),
+      )
+      const list = await json<{ items: { id: string; uploading?: boolean }[] }>(
+        await alice.request('GET', '/v1/songs'),
+      )
+      return [song.uploading, list.items.find((item) => item.id === songId)?.uploading]
+    }
+    expect(await uploading()).toEqual([undefined, undefined])
+    const target = await json<Target>(await startUpload(songId, randomBytes(16), 'elsewhere'))
+    expect(await uploading()).toEqual([true, true])
+    await api.db.$client.query(
+      "update uploads set created_at = now() - interval '61 minutes' where id = $1",
+      [target.upload_id],
+    )
+    expect(await uploading()).toEqual([undefined, undefined])
   })
 
   it('aborts a pending upload idempotently', async () => {
@@ -180,6 +258,16 @@ describe('multipart upload', () => {
 })
 
 describe('DELETE /v1/songs/{id}', () => {
+  it('cancels an upload that is still going, in storage too', async () => {
+    const songId = await newSong()
+    const file = randomBytes(1024)
+    const target = await json<Target>(await startUpload(songId, file, 'cancel'))
+    expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(204)
+    const late = await fetch(target.parts[0]?.url as string, { method: 'PUT', body: file })
+    expect(late.status).toBe(404) // NoSuchUpload
+    expect((await alice.request('DELETE', `/v1/songs/${songId}`)).status).toBe(404)
+  })
+
   it('cascades rows and leaves a delete_prefix job that removes the objects', async () => {
     const songId = await newSong()
     const file = randomBytes(1024)

@@ -169,16 +169,19 @@ describe('what is shown and where', () => {
     },
   )
 
-  it('offers levels for the tab, the drums and the melody, and the capo for guitar only', () => {
-    expect(screen({ layers: { tab: true } }).scoreTools).toEqual({ capo: true })
+  it('offers levels for the tab, the drums and the melody, the capo for guitar and a tuning for the tab', () => {
+    expect(screen({ layers: { tab: true } }).scoreTools).toEqual({ capo: true, tuning: true })
     expect(screen({ instrument: 'bass', layers: { tab: true } }).scoreTools).toEqual({
       capo: false,
+      tuning: true,
     })
     expect(screen({ instrument: 'drums', layers: { drums: true } }).scoreTools).toEqual({
       capo: false,
+      tuning: false,
     })
     expect(screen({ instrument: 'vocals', layers: { melody: true } }).scoreTools).toEqual({
       capo: false,
+      tuning: false,
     })
     // Vocals' levels are the melody's: the chord sheet has none.
     const vocals = { instrument: 'vocals', layers: { melody: true, chords: true } } as const
@@ -186,6 +189,7 @@ describe('what is shown and where', () => {
     expect(screen({ ...vocals, chordsOnly: true }).scoreTools).toBeNull()
     expect(screen({ ...vocals, chordsOnly: true, forceTab: true }).scoreTools).toEqual({
       capo: false,
+      tuning: false,
     })
     expect(
       screen({ instrument: 'piano', layers: { roll: true, chords: true } }).scoreTools,

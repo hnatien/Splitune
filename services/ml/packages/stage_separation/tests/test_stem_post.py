@@ -145,78 +145,45 @@ def header(kind: str, seconds: float) -> dict[str, Any]:
     }
 
 
-def scenario(
-    tmp_path: Path, *, mix_minus: str, guitar_lag: int = 0, tag_guitar: float = 0.6
-) -> tuple[StageJob, NDArray[np.float32], NDArray[np.float32]]:
-    """Guitar plays 2-8 s over drums; the model's guitar comes back `guitar_lag` samples early
-    and its drums are silent-bleed-free; bass is silent."""
-    seconds = 10.0
-    drums = tone(seconds, 90, 0.15, seed=3)
-    guitar = np.zeros_like(drums)
-    guitar[2 * RATE : 8 * RATE] = tone(6, 523, 0.15, seed=4)
-    mixture = drums + guitar
-    cache = tmp_path / "cache"
-    run = "0123456789abcdef0123456789abcdef"
-    returned = dsp.shift(guitar, -guitar_lag)
-    stems = [
-        {**write_raw(cache, run, "guitar", returned), "instrument": "guitar", "role": "target"},
-        {**write_raw(cache, run, "drums", drums), "instrument": "drums", "role": "extra"},
-        {
-            **write_raw(cache, run, "bass", np.zeros_like(drums)),
-            "instrument": "bass",
-            "role": "extra",
-        },
-    ]
-    if mix_minus == "complement":
-        stems.append({**write_raw(cache, run, "other", np.zeros_like(drums)), "role": "complement"})
-    probs = {"guitar": tag_guitar, "drums": 0.4, "bass": 0.05, "vocals": 0.02}
-    job = stage_job(tmp_path, mixture, stems, mix_minus=mix_minus, probs=probs)
-    return job, mixture, drums
+RUN = "0123456789abcdef0123456789abcdef"
 
 
 def stage_job(
     tmp_path: Path,
     mixture: NDArray[np.float32],
-    stems: list[dict[str, Any]],
+    parts: dict[str, NDArray[np.float32]],
     *,
-    mix_minus: str,
-    probs: dict[str, float],
-    target: str | None = "guitar",
+    lag: int | None = 0,
+    empty: tuple[str, ...] = (),
     provider: str = "htdemucs_6s",
 ) -> StageJob:
-    """A stem_post job over raw stems already in `tmp_path/cache`, with separation.json, tags.json
-    (guitar subtype electric) and the decoded mixture. Without a target the separation is a
-    song-level one."""
+    """A stem_post job over these raw stems. `lag` None: a separation.json from before `separate`
+    recorded the lag and the empty parts."""
     seconds = len(mixture) / RATE
+    stems = [
+        {
+            **write_raw(tmp_path / "cache", RUN, name, audio),
+            "instrument": name,
+            "role": "part",
+            **({} if lag is None else {"empty": name in empty}),
+        }
+        for name, audio in parts.items()
+    ]
     separation = {
         **header("separation", seconds),
-        **({"scope": "song"} if target is None else {"target": target}),
+        "scope": "song",
         "provider": provider,
-        "mix_minus": mix_minus,
+        "mix_minus": "none",
         "device": "cpu",
         "stems": stems,
         "failed_attempts": [],
+        **({} if lag is None else {"alignment_offset_samples": lag}),
     }
-    tags = {
-        **header("tags", seconds),
-        "models": [],
-        "window_s": 10,
-        "windows": 1,
-        "instruments": [
-            {
-                "instrument": k,
-                "present_prob": v,
-                **({"subtype": "electric_guitar"} if k == "guitar" else {}),
-            }
-            for k, v in probs.items()
-        ],
-    }
-    inputs = {"separation": tmp_path / "separation.json", "tags": tmp_path / "tags.json"}
-    inputs["separation"].write_text(json.dumps(separation))
-    inputs["tags"].write_text(json.dumps(tags))
+    path = tmp_path / "separation.json"
+    path.write_text(json.dumps(separation))
     decoded = tmp_path / "decoded.flac"
     sf.write(str(decoded), mixture, RATE, format="FLAC", subtype="PCM_24")  # pyright: ignore[reportUnknownMemberType]
-    named = {k: str(v) for k, v in inputs.items()}
+    inputs = {"separation": str(path)}
     work = tmp_path / "work"
     work.mkdir()
     return StageJob(
@@ -224,8 +191,8 @@ def stage_job(
         analysis_id=str(uuid.uuid4()),
         user_id="pytest-stem-post",
         artefact_version=1,
-        params=stem_post.describe({}, named).params,
-        inputs=named,
+        params=stem_post.describe({}, inputs).params,
+        inputs=inputs,
         workdir=str(work),
         cache_dir=str(tmp_path / "cache"),
         audio_hash=AUDIO_HASH,
@@ -234,173 +201,11 @@ def stage_job(
     )
 
 
-def load(out_path: str) -> dict[str, Any]:
-    return json.loads(Path(out_path).read_text())
-
-
-def test_stem_post_aligns_derives_mix_minus_and_writes_presence(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pcm = encoder_inputs(monkeypatch)
-    job, mixture, drums = scenario(tmp_path, mix_minus="subtract", guitar_lag=64)
-    out = stem_post.run(job)
-    stems = contracts.Stems.model_validate(load(out.files["stems"]))
-    presence = contracts.Presence.model_validate(load(out.files["presence"]))
-    assert stems.alignment_offset_samples == 64
-    by_id = {s.stem_id: s for s in stems.stems}
-    # The silent bass extra is left out of stems.json (s40a) but stays in presence.json.
-    assert set(by_id) == {"guitar", "drums", "mix_minus_guitar"}
-    assert by_id["mix_minus_guitar"].kind == "mix_minus"
-    assert not by_id["guitar"].empty
-    assert by_id["guitar"].quality_hint == "good"
-    mix_loudness = dsp.loudness_lufs(mixture)
-    assert mix_loudness is not None
-    assert stems.mix_gain_db == pytest.approx(dsp.TARGET_LUFS - mix_loudness, abs=0.05)
-    assert set(out.blobs) == {f.path for s in stems.stems for f in s.files}
-    assert all(f.codec == "aac" for s in stems.stems for f in s.files)  # opus is off by default
-
-    # mixture - aligned guitar is the drums, exactly up to the 24-bit raw stems
-    derived = pcm["mix_minus_guitar"][: len(drums)]
-    residual = 10 * np.log10(((derived - drums) ** 2).sum() / (drums**2).sum())
-    assert residual < -100
-
-    p = {i.instrument: i for i in presence.instruments}
-    assert p["guitar"].subtype == "electric_guitar"
-    (t0, t1) = (p["guitar"].activity[0].t0, p["guitar"].activity[0].t1)
-    assert 1.4 <= t0 <= 2.1
-    assert 7.9 <= t1 <= 8.6
-    assert not p["guitar"].bleed_suspected
-    assert p["bass"].present_prob <= 0.1
-    assert p["vocals"].activity == []  # tagger-only entry
-    assert p["vocals"].present_prob == pytest.approx(0.02)
-
-
-def test_complement_mix_minus_sums_the_other_outputs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pcm = encoder_inputs(monkeypatch)
-    job, _, drums = scenario(tmp_path, mix_minus="complement")
-    out = stem_post.run(job)
-    assert "stems/mix_minus_guitar.m4a" in out.blobs
-    derived = pcm["mix_minus_guitar"][: len(drums)]
-    residual = 10 * np.log10(((derived - drums) ** 2).sum() / (drums**2).sum())
-    assert residual < -100
-
-
-def test_energy_the_tagger_cannot_hear_is_bleed_under_a_threshold(tmp_path: Path) -> None:
-    job, _, _ = scenario(tmp_path, mix_minus="subtract", tag_guitar=0.005)
-    job.params = stem_post.describe({"tag_absent_below": 0.01}, job.inputs).params
-    out = stem_post.run(job)
-    stems = {s["stem_id"]: s for s in load(out.files["stems"])["stems"]}
-    presence = {p["instrument"]: p for p in load(out.files["presence"])["instruments"]}
-    assert presence["guitar"]["bleed_suspected"]
-    assert presence["guitar"]["present_prob"] <= 0.5
-    assert stems["guitar"]["quality_hint"] == "rough"
-
-
-@pytest.mark.parametrize("applied", [True, False])
-def test_a_target_the_fallback_model_replaced_is_rough_and_credited_to_it(
-    tmp_path: Path, applied: bool
-) -> None:
-    job, mixture, _ = scenario(tmp_path, mix_minus="subtract")
-    path = Path(job.inputs["separation"])
-    separation = load(str(path))
-    separation["fallback_when_silent"] = {"target_db": -80.0, "present_prob": 0.6, "applied": False}
-    if applied:
-        separation["fallback_when_silent"] |= {"applied": True, "provider": "bs_roformer:keys"}
-    run = "0123456789abcdef0123456789abcdef"
-    other = tone(len(mixture) / RATE, 330, 0.1, seed=5)
-    separation["stems"].append(
-        {
-            **write_raw(tmp_path / "cache", run, "other", other),
-            "instrument": "other",
-            "role": "extra",
-        }
-    )
-    path.write_text(json.dumps(separation))
-    job.params = stem_post.describe({}, job.inputs).params
-    out = stem_post.run(job)
-    stems = {s["stem_id"]: s for s in load(out.files["stems"])["stems"]}
-    for stem_id in ("guitar", "mix_minus_guitar"):
-        assert stems[stem_id]["provider"] == ("bs_roformer:keys" if applied else "htdemucs_6s")
-        assert stems[stem_id]["quality_hint"] == ("rough" if applied else "good")
-    assert stems["drums"]["provider"] == "htdemucs_6s"  # extras came from the chain's run
-    assert stems["drums"]["quality_hint"] == "good"
-    # "other" is the rest of the mixture once the fallback applied (separate, s40a): rough too.
-    assert stems["other"]["quality_hint"] == ("rough" if applied else "good")
-
-
-def test_missing_or_changed_raw_stems_fail_permanently(tmp_path: Path) -> None:
-    job, _, _ = scenario(tmp_path, mix_minus="subtract")
-    raw = next((Path(job.cache_dir) / "separated").glob("*/drums.flac"))
-    raw.write_bytes(raw.read_bytes()[:-100])
-    with pytest.raises(StageError) as err:
-        stem_post.run(job)
-    assert (err.value.code, err.value.retry) == ("separated_audio_missing", False)
-
-
-def test_cache_key_follows_the_raw_stems(tmp_path: Path) -> None:
-    job, _, _ = scenario(tmp_path, mix_minus="subtract")
-    first = stem_post.describe({}, job.inputs).params["separation"]
-    separation = load(job.inputs["separation"])
-    separation["stems"][0]["sha256"] = "0" * 64
-    Path(job.inputs["separation"]).write_text(json.dumps(separation))
-    assert stem_post.describe({}, job.inputs).params["separation"] != first
-
-
-def test_cache_key_follows_the_kept_outputs(tmp_path: Path) -> None:
-    """s40a: a separation that keeps more outputs gets a new stems.json."""
-    job, _, _ = scenario(tmp_path, mix_minus="subtract")
-    every = stem_post.describe({}, job.inputs).params["separation"]
-    separation = load(job.inputs["separation"])
-    separation["stems"] = [s for s in separation["stems"] if s["name"] != "bass"]
-    Path(job.inputs["separation"]).write_text(json.dumps(separation))
-    assert stem_post.describe({}, job.inputs).params["separation"] != every
-
-
-def stem_post_key(inputs: dict[str, str]) -> str:
-    described = stem_post.describe({}, inputs)
-    return cache_key(
-        scope="global",
-        audio_id=AUDIO_HASH,
-        stage="stem_post",
-        model_refs=described.model_refs,
-        params=described.params,
-    )
-
-
-def test_cache_key_follows_the_target_the_roles_and_the_mix_minus_mode(tmp_path: Path) -> None:
-    """The same raw stems serve a guitar and a bass learner (s40a keeps every output), but their
-    stems.json differ: the target, its mix-minus and the alignment follow the learner."""
-    job, _, _ = scenario(tmp_path, mix_minus="subtract")
-    path = Path(job.inputs["separation"])
-    guitar = load(job.inputs["separation"])
-    key = stem_post_key(job.inputs)
-    assert stem_post_key(job.inputs) == key  # the same learner again reuses it
-    roles = {"guitar": "extra", "drums": "extra", "bass": "target"}
-    bass = {
-        **guitar,
-        "target": "bass",
-        "stems": [{**s, "role": roles[s["name"]]} for s in guitar["stems"]],
-    }
-    path.write_text(json.dumps(bass))
-    assert stem_post_key(job.inputs) != key
-    path.write_text(json.dumps({**guitar, "mix_minus": "complement"}))
-    assert stem_post_key(job.inputs) != key
-    path.write_text(json.dumps(guitar))
-    assert stem_post_key(job.inputs) == key
-
-
-def band(
-    tmp_path: Path, *, mix_minus: str
-) -> tuple[StageJob, NDArray[np.float32], NDArray[np.float32]]:
-    """A six-stem run for a guitarist: guitar 2-8 s over bass, drums, vocals and "other"; the
-    piano output is silent; the tagger can't hear the vocals. Returns the job, the mixture and
-    the mixture without the guitar."""
-    seconds = 10.0
+def band(seconds: float = 10.0) -> dict[str, NDArray[np.float32]]:
+    """Guitar 2-8 s over bass, drums, vocals and "other"; the piano output is silent."""
     guitar = np.zeros((int(seconds * RATE), 2), dtype=np.float32)
     guitar[2 * RATE : 8 * RATE] = tone(6, 523, 0.15, seed=4)
-    parts = {
+    return {
         "guitar": guitar,
         "bass": tone(seconds, 55, 0.15, seed=5),
         "drums": tone(seconds, 90, 0.15, seed=3),
@@ -408,62 +213,129 @@ def band(
         "vocals": tone(seconds, 880, 0.1, seed=6),
         "other": tone(seconds, 1320, 0.1, seed=7),
     }
-    mixture = np.sum(list(parts.values()), axis=0, dtype=np.float32)
-    run = "fedcba9876543210fedcba9876543210"
-    stems = [
-        {
-            **write_raw(tmp_path / "cache", run, name, audio),
-            "instrument": name,
-            "role": "target" if name == "guitar" else "extra",
-        }
-        for name, audio in parts.items()
-    ]
-    probs = {"guitar": 0.6, "bass": 0.05, "drums": 0.4, "piano": 0.2, "vocals": 0.005}
-    job = stage_job(
-        tmp_path,
-        mixture,
-        stems,
-        mix_minus=mix_minus,
-        probs=probs,
-        provider="bs_roformer:BS-Roformer-SW",
-    )
-    return job, mixture, mixture - guitar
 
 
-@pytest.mark.parametrize("mix_minus", ["subtract", "complement"])
-def test_every_kept_output_gets_a_stem_and_an_empty_extra_is_left_out(
-    tmp_path: Path, mix_minus: str
+def mix_of(parts: dict[str, NDArray[np.float32]]) -> NDArray[np.float32]:
+    return np.sum(list(parts.values()), axis=0, dtype=np.float32)
+
+
+def load(out_path: str) -> dict[str, Any]:
+    return json.loads(Path(out_path).read_text())
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+def test_stem_post_aligns_the_parts_and_leaves_the_empty_one_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: bool
 ) -> None:
-    job, mixture, backing = band(tmp_path, mix_minus=mix_minus)
+    """The stems come back 64 samples early. `separate` recorded that and the silent piano; for a
+    separation from before it did, stem_post measures the same."""
+    pcm = encoder_inputs(monkeypatch)
+    parts = band()
+    mixture = mix_of(parts)
+    early = {name: dsp.shift(audio, -64) for name, audio in parts.items()}
+    lag = 64 if recorded else None
+    job = stage_job(tmp_path, mixture, early, lag=lag, empty=("piano",))
     out = stem_post.run(job)
     stems = contracts.Stems.model_validate(load(out.files["stems"]))
-    presence = {
-        p.instrument: p
-        for p in contracts.Presence.model_validate(load(out.files["presence"])).instruments
-    }
+    assert stems.alignment_offset_samples == 64
     assert [(s.stem_id, s.kind, s.instrument) for s in stems.stems] == [
-        ("guitar", "isolated", "guitar"),
-        ("bass", "isolated", "bass"),
-        ("drums", "isolated", "drums"),
-        ("vocals", "isolated", "vocals"),
-        ("other", "isolated", "other"),
-        ("mix_minus_guitar", "mix_minus", None),
+        (name, "isolated", name) for name in ("guitar", "bass", "drums", "vocals", "other")
     ]
-    by_id = {s.stem_id: s for s in stems.stems}
-    assert not any(s.empty for s in stems.stems)
-    # the shipped threshold is 0: a stem the tagger can't hear is not bleed (s40a G3)
-    assert not presence["vocals"].bleed_suspected
-    assert presence["vocals"].present_prob > 0.5
-    assert not any(s.quality_hint == "rough" for s in stems.stems)
-    # the empty piano: presence only, no stem and no file
-    assert presence["piano"].present_prob <= 0.1
-    assert presence["piano"].activity == []
-    assert presence["other"].present_prob > 0.5
+    assert all(not s.empty and s.quality_hint == "good" for s in stems.stems)
+    mix_loudness = dsp.loudness_lufs(mixture)
+    assert mix_loudness is not None
+    assert stems.mix_gain_db == pytest.approx(dsp.TARGET_LUFS - mix_loudness, abs=0.05)
     assert set(out.blobs) == {f.path for s in stems.stems for f in s.files}
-    assert "stems/piano.m4a" not in out.blobs
-    # both mix-minus modes give the mixture without the guitar (every other output summed)
-    expected = dsp.energy(backing) / dsp.energy(mixture)
-    assert by_id["mix_minus_guitar"].energy_ratio_to_mix == pytest.approx(expected, abs=2e-4)
+    assert all(f.codec == "aac" for s in stems.stems for f in s.files)  # opus is off by default
+    # What is encoded is the part where the mixture has it, up to the 24-bit raw stems.
+    residual = pcm["guitar"][:-64] - parts["guitar"][: len(pcm["guitar"]) - 64]
+    assert 10 * np.log10((residual**2).sum() / (parts["guitar"] ** 2).sum()) < -100
+
+    document = contracts.Presence.model_validate(load(out.files["presence"]))
+    p = {i.instrument: i for i in document.instruments}
+    assert set(p) == set(parts)
+    (t0, t1) = (p["guitar"].activity[0].t0, p["guitar"].activity[0].t1)
+    assert 1.4 <= t0 <= 2.1
+    assert 7.9 <= t1 <= 8.6
+    assert p["vocals"].present_prob > 0.5
+    # the empty piano: presence only, no stem and no file
+    assert p["piano"].present_prob <= 0.1
+    assert p["piano"].activity == []
+
+
+def test_the_recorded_empty_parts_win_over_a_second_measurement(tmp_path: Path) -> None:
+    """The notes stage skipped the part `separate` called empty: the mixer must agree."""
+    parts = {k: v for k, v in band().items() if k in ("guitar", "drums")}
+    job = stage_job(tmp_path, mix_of(parts), parts, empty=("guitar",))
+    stems = load(stem_post.run(job).files["stems"])["stems"]
+    assert [s["stem_id"] for s in stems] == ["drums"]
+
+
+@pytest.mark.parametrize("applied", [True, False])
+def test_a_part_the_fallback_model_replaced_is_rough_and_credited_to_it(
+    tmp_path: Path, applied: bool
+) -> None:
+    parts = {k: v for k, v in band().items() if k in ("drums", "other")}
+    parts["piano"] = tone(10.0, 330, 0.1, seed=8)
+    job = stage_job(tmp_path, mix_of(parts), parts)
+    path = Path(job.inputs["separation"])
+    separation = load(str(path))
+    check = {"instrument": "piano", "target_db": -80.0, "present_prob": 0.6, "applied": False}
+    if applied:
+        check |= {"applied": True, "provider": "bs_roformer:keys"}
+    path.write_text(json.dumps({**separation, "fallback_when_silent": check}))
+    job.params = stem_post.describe({}, job.inputs).params
+    stems = {s["stem_id"]: s for s in load(stem_post.run(job).files["stems"])["stems"]}
+    assert stems["piano"]["provider"] == ("bs_roformer:keys" if applied else "htdemucs_6s")
+    assert stems["piano"]["quality_hint"] == ("rough" if applied else "good")
+    assert stems["drums"]["provider"] == "htdemucs_6s"  # the other parts came from the chain's run
+    assert stems["drums"]["quality_hint"] == "good"
+    # "other" is the rest of the mixture once the fallback applied (separate, s40a): rough too.
+    assert stems["other"]["quality_hint"] == ("rough" if applied else "good")
+
+
+def small_job(tmp_path: Path) -> StageJob:
+    parts = {"drums": tone(4.0, 90, 0.15, seed=3), "bass": tone(4.0, 55, 0.15, seed=5)}
+    return stage_job(tmp_path, mix_of(parts), parts)
+
+
+def test_missing_or_changed_raw_stems_fail_permanently(tmp_path: Path) -> None:
+    job = small_job(tmp_path)
+    raw = next((Path(job.cache_dir) / "separated").glob("*/drums.flac"))
+    raw.write_bytes(raw.read_bytes()[:-100])
+    with pytest.raises(StageError) as err:
+        stem_post.run(job)
+    assert (err.value.code, err.value.retry) == ("separated_audio_missing", False)
+
+
+def test_cache_key_follows_the_raw_stems_and_what_separate_recorded(tmp_path: Path) -> None:
+    job = small_job(tmp_path)
+    path = Path(job.inputs["separation"])
+    separation = load(str(path))
+
+    def key(document: dict[str, Any]) -> str:
+        path.write_text(json.dumps(document))
+        described = stem_post.describe({}, job.inputs)
+        return cache_key(
+            scope="global",
+            audio_id=AUDIO_HASH,
+            stage="stem_post",
+            model_refs=described.model_refs,
+            params=described.params,
+        )
+
+    first, *rest = separation["stems"]
+    same = key(
+        {**separation, "analysis_id": str(uuid.uuid4()), "created_at": "2026-12-23T00:00:00Z"}
+    )
+    assert key(separation) == same  # another analysis of the same audio
+    changed = [
+        {**separation, "stems": [{**first, "sha256": "0" * 64}, *rest]},
+        {**separation, "stems": [{**first, "empty": True}, *rest]},
+        {**separation, "stems": rest},
+        {**separation, "alignment_offset_samples": 12},
+    ]
+    assert len({same, *(key(document) for document in changed)}) == 5
 
 
 def test_stems_encode_at_once_and_each_keeps_its_own_files(
@@ -471,7 +343,8 @@ def test_stems_encode_at_once_and_each_keeps_its_own_files(
 ) -> None:
     """Six stems one after another took a bass analysis 42 % longer (s40a G3): they encode in
     parallel, and each stem still gets the files encoded from its own audio."""
-    job, _, _ = band(tmp_path, mix_minus="subtract")
+    parts = band()
+    job = stage_job(tmp_path, mix_of(parts), parts, empty=("piano",))
     lock = threading.Lock()
     running: list[int] = [0, 0]  # now, most at once
     original = encode.encode_aac
@@ -496,34 +369,9 @@ def test_stems_encode_at_once_and_each_keeps_its_own_files(
         assert Path(out.blobs[f"stems/{s.stem_id}.m4a"]).name == f"{s.stem_id}.m4a"
 
 
-def test_an_empty_target_stays_listed_as_silence(tmp_path: Path) -> None:
-    """The learner's stem and the mix-minus are always in stems.json, empty or not."""
-    seconds = 10.0
-    drums = tone(seconds, 90, 0.15, seed=3)
-    cache = tmp_path / "cache"
-    run = "00112233445566778899aabbccddeeff"
-    stems = [
-        {
-            **write_raw(cache, run, "guitar", np.zeros_like(drums)),
-            "instrument": "guitar",
-            "role": "target",
-        },
-        {**write_raw(cache, run, "drums", drums), "instrument": "drums", "role": "extra"},
-    ]
-    job = stage_job(tmp_path, drums, stems, mix_minus="subtract", probs={"guitar": 0.05})
-    out = stem_post.run(job)
-    by_id = {s.stem_id: s for s in contracts.Stems.model_validate(load(out.files["stems"])).stems}
-    assert set(by_id) == {"guitar", "drums", "mix_minus_guitar"}
-    guitar = by_id["guitar"]
-    assert guitar.empty
-    assert guitar.quality_hint == "rough"
-    assert guitar.gain_to_unity_db == 0.0
-    assert guitar.loudness_lufs == dsp.SILENCE_LUFS
-
-
 def test_a_raw_stem_above_full_scale_is_read_back_unclipped(tmp_path: Path) -> None:
-    """Step 28: separate caches a stem that peaks above full scale as float WAV; stem_post's
-    mix-minus must see it exactly."""
+    """Step 28: separate caches a stem that peaks above full scale as float WAV; stem_post
+    must see it exactly."""
     from stage_separation import separate
 
     t = np.arange(RATE) / RATE
@@ -534,7 +382,7 @@ def test_a_raw_stem_above_full_scale_is_read_back_unclipped(tmp_path: Path) -> N
         {
             "name": "drums",
             "instrument": "drums",
-            "role": "target",
+            "role": "part",
             "file": f"{run}/{path.name}",
             "sha256": sha,
             "frames": RATE,
@@ -542,47 +390,3 @@ def test_a_raw_stem_above_full_scale_is_read_back_unclipped(tmp_path: Path) -> N
     )
     raw = stem_post.load_raw(tmp_path, entry, RATE)
     assert np.array_equal(raw, stem)
-
-
-def test_a_song_level_separation_aligns_on_the_sum_and_writes_no_mix_minus(tmp_path: Path) -> None:
-    """No target to take the lag from: the kept stems together give it. Each stem with sound is
-    listed, the silent bass only in presence.json, and nothing named mix_minus is encoded."""
-    seconds = 10.0
-    drums = tone(seconds, 90, 0.15, seed=3)
-    guitar = np.zeros_like(drums)
-    guitar[2 * RATE : 8 * RATE] = tone(6, 523, 0.15, seed=4)
-    cache = tmp_path / "cache"
-    run = "0123456789abcdef0123456789abcdef"
-    stems = [
-        {**write_raw(cache, run, name, dsp.shift(audio, -64)), "instrument": name, "role": "part"}
-        for name, audio in (("guitar", guitar), ("drums", drums), ("bass", np.zeros_like(drums)))
-    ]
-    probs = {"guitar": 0.6, "drums": 0.4, "bass": 0.05}
-    job = stage_job(tmp_path, drums + guitar, stems, mix_minus="none", probs=probs, target=None)
-    assert job.params["scope"] == "song"
-    assert "target" not in job.params
-    assert "mix_minus" not in job.params
-    out = stem_post.run(job)
-    stems_doc = contracts.Stems.model_validate(load(out.files["stems"]))
-    assert stems_doc.alignment_offset_samples == 64
-    assert [(s.stem_id, s.kind, s.empty) for s in stems_doc.stems] == [
-        ("guitar", "isolated", False),
-        ("drums", "isolated", False),
-    ]
-    assert set(out.blobs) == {"stems/guitar.m4a", "stems/drums.m4a"}
-    presence = contracts.Presence.model_validate(load(out.files["presence"]))
-    by_name = {p.instrument: p for p in presence.instruments}
-    assert set(by_name) == {"guitar", "drums", "bass"}
-    assert by_name["bass"].present_prob <= 0.1
-    assert by_name["bass"].activity == []
-
-
-def test_a_part_level_separation_without_a_target_stem_is_refused(tmp_path: Path) -> None:
-    drums = tone(4.0, 90, 0.15, seed=3)
-    cache = tmp_path / "cache"
-    stems = [{**write_raw(cache, "0123456789abcdef", "drums", drums), "instrument": "drums"}]
-    stems[0]["role"] = "extra"
-    job = stage_job(tmp_path, drums, stems, mix_minus="subtract", probs={"drums": 0.4})
-    with pytest.raises(StageError) as err:
-        stem_post.run(job)
-    assert (err.value.code, err.value.retry) == ("separation_output_invalid", False)

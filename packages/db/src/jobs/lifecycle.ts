@@ -283,8 +283,7 @@ async function deleteInBatches(db: Database, batch: number, statement: SQL): Pro
 }
 
 // Progress events of analyses that have ended, older than `before`. `stage.failed` events stay:
-// the practice screen replays them for the fallback a stage took, which stage_runs does not keep.
-// The SSE stream of an ended analysis then replays those and closes (its status is terminal).
+// they are the record of why a stage failed, for the owner.
 export async function pruneJobEvents(
   db: Database,
   { before, batch = RETENTION_BATCH }: { before: Date; batch?: number },
@@ -580,10 +579,18 @@ export async function digestFacts(db: Database, since: Date) {
   const workers = await db.execute<{
     worker_id: string
     runner: string
+    version: string | null
     heartbeat_age_s: number
   }>(sql`
-    select worker_id, runner, extract(epoch from now() - heartbeat_at)::int as heartbeat_age_s
-    from worker_heartbeats order by runner, worker_id`)
+    select worker_id, runner, version,
+           extract(epoch from now() - heartbeat_at)::int as heartbeat_age_s
+    from worker_heartbeats
+    -- A worker id nobody has used for a week is a retired one, not one that is down; the latest of
+    -- each runner always counts, so a machine that stays off is still reported.
+    where heartbeat_at > now() - interval '7 days'
+       or heartbeat_at = (select max(h.heartbeat_at) from worker_heartbeats h
+                          where h.runner = worker_heartbeats.runner)
+    order by runner, worker_id`)
   const waiting = await db.execute<{ count: number }>(sql`
     select count(*)::int as count from job_events
     where event ->> 'type' = 'analysis.waiting' and at >= ${since}`)

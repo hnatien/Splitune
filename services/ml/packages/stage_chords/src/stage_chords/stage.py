@@ -1,15 +1,14 @@
 """`chords` stage (torch island): mixture (+ no-drums stem, + bass-root prior) → chords.json.
 
-The recognizer, vocabulary, key estimator and fusion weights come from
+The recognizer, vocabulary and fusion weights come from
 `services/ml/config/chords.personal.yaml` (P6 chooses). Stems are the raw separated files of
-`separation.json` (drums and bass extras), aligned by `stems.json`'s offset; missing ones are
-simply not fused (`inputs_fused` says what was). Confidence is the mean fused beat posterior of a
+`separation.json` (drums and bass), aligned by the offset it records; missing ones are simply not
+fused (`inputs_fused` says what was). Confidence is the mean fused beat posterior of a
 segment's label (identity calibration until a chord table is fitted).
 """
 
 from __future__ import annotations
 
-import hashlib
 import os
 import time
 from datetime import UTC, datetime
@@ -24,6 +23,7 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, Field
 from splitune_ml_core import calibration, contracts
 from splitune_ml_core.errors import StageError
+from splitune_ml_core.keys import beat_grid_hash
 from splitune_ml_core.paths import ML_ROOT
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
 
@@ -37,9 +37,8 @@ RATE = 44100
 class ChordsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
-    recognizer: Literal["consonance_ace", "btc", "madmom_cnn"]
+    recognizer: Literal["btc"]
     vocabulary: Literal["majmin", "sevenths"]
-    key: Literal["madmom_cnn", "music_core"]
     inputs: list[Literal["mixture", "no_drums"]] = Field(min_length=1)
     bass_root_weight: float = Field(ge=0)
     change_penalty: float = Field(ge=0)
@@ -74,9 +73,10 @@ def read_json(inputs: dict[str, str] | None, name: str) -> str | None:
 def stem_of(
     separation: contracts.Separation | None, instrument: str
 ) -> contracts.SeparatedStem | None:
+    """The part's raw stem; None when the part isn't in the song."""
     if separation is None:
         return None
-    return next((s for s in separation.stems if s.instrument == instrument), None)
+    return next((s for s in separation.stems if s.instrument == instrument and not s.empty), None)
 
 
 def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> StageDescription:
@@ -86,31 +86,29 @@ def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> St
         raise StageError("invalid_request", retry=False)
     sep_text = read_json(inputs, "separation")
     separation = contracts.Separation.model_validate_json(sep_text) if sep_text else None
-    stems_text = read_json(inputs, "stems")
     recognizer = recognizers.get(str(effective["recognizer"]))
-    refs = [recognizer.model_ref()]
-    if effective["key"] == "madmom_cnn":
-        refs.append(key.madmom_ref())
     drums = stem_of(separation, "drums")
     bass = stem_of(separation, "bass")
     return StageDescription(
-        model_refs=refs,
+        model_refs=[recognizer.model_ref()],
         params={
             **effective,
             "calibration": calibration.describe(
                 calibration.load(recognizer.record, recognizer.model_ref().version)
             ),
             # The key follows the beat grid and the stems actually fused.
-            "beats": hashlib.sha256(beats.encode()).hexdigest(),
+            "beats": beat_grid_hash(contracts.Beats.model_validate_json(beats)),
             "drums": drums.sha256 if drums else None,
             "bass": bass.sha256 if bass else None,
             "alignment_offset_samples": (
-                contracts.Stems.model_validate_json(stems_text).alignment_offset_samples
-                if stems_text
-                else 0
+                (separation.alignment_offset_samples or 0) if separation is not None else 0
             ),
         },
     )
+
+
+def warm() -> None:
+    recognizers.get(load_config().recognizer).warm()
 
 
 def load_stem(job: StageJob, stem: contracts.SeparatedStem, frames: int) -> NDArray[np.float32]:
@@ -203,10 +201,7 @@ def run(job: StageJob) -> StageOutput:
         }
         for i, s in enumerate(found)
     ]
-    estimated = (
-        key.madmom_key(mono) if params["key"] == "madmom_cnn" else key.music_core_key(segments)
-    )
-    refs = [recognizer.model_ref(), *([key.madmom_ref()] if params["key"] == "madmom_cnn" else [])]
+    refs = [recognizer.model_ref()]
     document = contracts.Chords.model_validate(
         {
             "schema_version": contracts.SCHEMA_VERSION,
@@ -222,7 +217,7 @@ def run(job: StageJob) -> StageOutput:
             "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "vocabulary": vocabulary,
             "segments": segments,
-            "key": estimated,
+            "key": key.music_core_key(segments),
             "inputs_fused": fused,
         }
     )

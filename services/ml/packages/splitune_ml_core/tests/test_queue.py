@@ -230,3 +230,23 @@ def test_finishing_a_job_wakes_the_runners_of_its_dependants(
         q.notify_dependents(owner, stage.id)
     thread.join(10)
     assert received == [str(stage.id)]
+
+
+def test_separate_moves_the_jobs_nobody_claimed_to_its_host(
+    owner: Connection, worker_conn: Connection, user_id: str
+) -> None:
+    """The raw stems are on the disk of the host that separated; a job already running
+    elsewhere stays where it is."""
+    _, analysis_id = devtools.seed_analysis(owner, user_id)
+    beats = q.enqueue(owner, "beats", "python", {}, analysis_id=analysis_id)
+    with worker_conn.transaction():
+        q.pin_host(worker_conn, analysis_id, "mac")
+    claimed = q.claim(worker_conn, "python", "mac:cpu0", host="mac")
+    assert claimed is not None
+    assert claimed.id == beats.id
+    post = q.enqueue(owner, "stem_post", "python", {}, analysis_id=analysis_id)
+    owner.execute("update jobs set pinned_host = 'mac' where id = %s", [post.id])
+    with worker_conn.transaction():
+        q.pin_host(worker_conn, analysis_id, "pc", move=True)
+    rows = owner.execute("select id, pinned_host from jobs").fetchall()
+    assert {int(r["id"]): r["pinned_host"] for r in rows} == {beats.id: "mac", post.id: "pc"}

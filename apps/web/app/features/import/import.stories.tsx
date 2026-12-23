@@ -241,6 +241,84 @@ export const RecordUnsupported: Story = {
   },
 }
 
+// A link that is already in the library (27 §5.6 import.duplicate): the server says which song it
+// is before anything is downloaded; a different link clears the notice.
+const answering = (body: unknown) => () => {
+  const original = window.fetch
+  window.fetch = async (input, init) => {
+    const { url } = new Request(input, init)
+    if (!url.endsWith('/v1/songs/import-url')) return original(input, init)
+    return Response.json(body, { status: 202 })
+  }
+  return () => {
+    window.fetch = original
+  }
+}
+export const LinkDuplicate: Story = {
+  render: page(ME, 'link'),
+  beforeEach: answering({ duplicate_of_song_id: LIBRARY[0]?.id }),
+  play: async () => {
+    const add = await dialog()
+    const field = add.getByLabelText('Link to a video or song')
+    await userEvent.type(field, 'https://youtu.be/abcdefghijk')
+    await userEvent.click(add.getByRole('button', { name: 'Add and analyse' }))
+    await appears(await add.findByText('You already have this song.'))
+    await expect(add.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+      'href',
+      `/songs/${LIBRARY[0]?.id}/practice`,
+    )
+    const anyway = add.getByRole('button', { name: 'Add anyway' })
+    await waitFor(() => expect(anyway).toHaveFocus())
+    await userEvent.type(field, '2')
+    await expect(add.queryByText('You already have this song.')).toBeNull()
+  },
+}
+
+// Closing with a take that was never added asks first (27 §3.6); a look at another tab keeps it.
+const microphone = () => {
+  if (!canRecord()) return
+  const media = navigator.mediaDevices
+  const original = media.getUserMedia.bind(media)
+  const context = new AudioContext()
+  const sound = context.createOscillator()
+  const out = context.createMediaStreamDestination()
+  sound.connect(out)
+  sound.start()
+  media.getUserMedia = async () => out.stream.clone()
+  return () => {
+    media.getUserMedia = original
+    void context.close()
+  }
+}
+export const TakeNotSaved: Story = {
+  render: page(ME, 'record'),
+  beforeEach: microphone,
+  play: async () => {
+    const add = await dialog()
+    if (!canRecord()) return
+    await userEvent.click(add.getByRole('button', { name: 'Allow microphone' }))
+    await userEvent.click(await add.findByRole('switch', { name: 'Count-in' }, LAZY))
+    await userEvent.click(add.getByRole('button', { name: 'Record' }))
+    await userEvent.click(await add.findByRole('button', { name: 'Stop recording' }, LAZY))
+    await add.findByRole('button', { name: 'Record again' }, LAZY)
+
+    await userEvent.click(add.getByRole('tab', { name: 'Link' }))
+    await userEvent.click(add.getByRole('tab', { name: 'Record' }))
+    await expect(add.getByRole('button', { name: 'Record again' })).toBeVisible()
+
+    await userEvent.click(add.getByRole('button', { name: 'Cancel' }))
+    const ask = await within(document.body).findByRole('alertdialog', {
+      name: 'Discard this recording?',
+    })
+    await waitFor(() => expect(ask).toBeVisible())
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }))
+    await waitFor(() => expect(within(document.body).queryByRole('alertdialog')).toBeNull())
+    await expect(add.getByRole('button', { name: 'Record again' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await within(document.body).findByRole('alertdialog')
+  },
+}
+
 // "Works best with" (27 §3.6): a disclosure in the footer; G4 checks its place with the owner.
 export const WorksBest: Story = {
   render: page(),

@@ -3,27 +3,20 @@ import {
   type Chords,
   type DrumNotes,
   type Instrument,
-  instrumentProfile,
   type Notes,
   SCHEMA_VERSION,
   type Sections,
   type Stems,
   type Summary,
-  type Tab,
 } from '@splitune/contracts'
-import {
-  buildTab,
-  confidenceBand,
-  type FingeringMode,
-  noveltySections,
-  recordedBands,
-} from '@splitune/music-core'
+import { confidenceBand, noveltySections, recordedBands, songSwingBars } from '@splitune/music-core'
 import type { z } from 'zod'
 import { recommendView, type ViewsConfig } from './views.ts'
 
-// finalize (06 §2): notes + beats + chords → tab.* and render.* (music-core buildTab) and the
-// per-instrument summary that drives the chords-only fallback, plus the fallback sections (21 V3:
-// music-core's "Part A/B/C" from the chords) when the allin1 stage failed or didn't run (Lite).
+// finalize (06 §2): notes + beats + chords → the summary, with each part's recommended view and the
+// swing bars every part shares (07 §2.3), plus the fallback sections (21 V3: music-core's
+// "Part A/B/C" from the chords) when no stage made any. The scores themselves are built in the
+// browser, where the learner's fixes, level and tuning are.
 // A song-level analysis (29 §3.5) plans a notes stage for every part: finalize then lists the
 // parts that are in the song (a stem stem_post kept, or notes), the song's current part first and
 // always, and a part that isn't there never makes the analysis partial.
@@ -39,10 +32,10 @@ export interface FinalizeInputs {
   stems?: z.infer<typeof Stems>
   // The sections stage's artefact; without it finalize makes the fallback.
   sections?: z.infer<typeof Sections>
-  // DrumNotes for drums (step 25): hits, not notes. The web builds the drum score from them and
-  // the beats (music-core buildDrumScore), as it builds the piano roll, so finalize writes no
-  // render.
+  // DrumNotes for drums (step 25): hits, not notes.
   notes: Partial<Record<InstrumentName, Transcription>>
+  // Parts whose notes were written but can't be used: listed as unavailable, not as absent.
+  unusable?: readonly InstrumentName[]
 }
 
 export interface FinalizeOptions {
@@ -50,16 +43,16 @@ export interface FinalizeOptions {
   // part and then every other part with a notes stage.
   instruments: readonly InstrumentName[]
   scope?: 'song'
-  fingeringMode?: FingeringMode
   // lite runs no separation or transcription: only missing chords make it partial.
   profile?: 'full' | 'lite'
   // Header of the fallback sections artefact; without it (a request with no `sections` output)
   // none is made.
   fallbackSections?: { userId: string; artefactVersion: number; createdAt: string }
+  // Hears about an extra (sections, swing bars) that failed: the analysis goes on without it.
+  onError?: (what: 'sections' | 'swing_bars', error: unknown) => void
 }
 
 export interface FinalizeResult {
-  tabs: { instrument: InstrumentName; tab: z.infer<typeof Tab>; alphaTex: string }[]
   summary: z.infer<typeof Summary>
   // The fallback sections to write; absent when the stage's own exist, without chords, or when
   // the chords show a single part (no fake sections). Sections never make an analysis partial.
@@ -137,37 +130,26 @@ export function finalize(
   options: FinalizeOptions,
   views: ViewsConfig,
 ): FinalizeResult {
-  const tabs: FinalizeResult['tabs'] = []
-  const hasStem = (i: InstrumentName) => isolatedStemQuality(inputs.stems, i) !== undefined
+  const inSong = (i: InstrumentName) =>
+    isolatedStemQuality(inputs.stems, i) !== undefined || inputs.unusable?.includes(i) === true
+  const attempt = <T>(what: 'sections' | 'swing_bars', make: () => T): T | undefined => {
+    try {
+      return make()
+    } catch (error) {
+      options.onError?.(what, error)
+      return undefined
+    }
+  }
   // The current part is listed even when absent (chords only, notes_unavailable), so the screen
   // has something to say.
   const listed =
     options.scope === 'song'
       ? options.instruments.filter(
-          (i, index) => index === 0 || hasStem(i) || inputs.notes[i] !== undefined,
+          (i, index) => index === 0 || inSong(i) || inputs.notes[i] !== undefined,
         )
       : options.instruments
   const perInstrument = listed.map((instrument) => {
     const notes = inputs.notes[instrument]
-    if (notes !== undefined && !('hits' in notes) && instrumentProfile(instrument).tab) {
-      const lowBandEnergy = Object.fromEntries(
-        notes.notes.flatMap((n) =>
-          n.low_band_energy === undefined ? [] : [[n.id, n.low_band_energy]],
-        ),
-      )
-      const built = buildTab(
-        notes,
-        inputs.beats,
-        {},
-        {
-          ...(inputs.chords === undefined ? {} : { chords: inputs.chords }),
-          fingeringMode: options.fingeringMode ?? 'easiest',
-          bands: recordedBands(notes),
-          ...(instrument === 'bass' ? { lowBandEnergy } : {}),
-        },
-      )
-      tabs.push({ instrument, tab: built.tab, alphaTex: built.alphaTex })
-    }
     const stemQuality = isolatedStemQuality(inputs.stems, instrument)
     return recommendView(
       {
@@ -179,6 +161,9 @@ export function finalize(
       views,
     )
   })
+  const swingBars = attempt('swing_bars', () =>
+    songSwingBars(inputs.beats, Object.values(inputs.notes)),
+  )
   const summary: z.infer<typeof Summary> = {
     schema_version: SCHEMA_VERSION,
     analysis_id: analysisId,
@@ -187,20 +172,21 @@ export function finalize(
     rough_stems: (inputs.stems?.stems ?? [])
       .filter((s) => s.quality_hint === 'rough')
       .map((s) => s.stem_id),
+    ...(swingBars === undefined ? {} : { swing_bars: swingBars }),
   }
+  const { fallbackSections: header } = options
   const sections =
-    options.fallbackSections === undefined
+    header === undefined
       ? undefined
-      : fallbackSections(analysisId, inputs, options.fallbackSections)
+      : attempt('sections', () => fallbackSections(analysisId, inputs, header))
   const missing =
     inputs.chords === undefined ||
     (options.profile !== 'lite' &&
       (inputs.stems === undefined ||
         listed.some(
-          (i) => inputs.notes[i] === undefined && (options.scope !== 'song' || hasStem(i)),
+          (i) => inputs.notes[i] === undefined && (options.scope !== 'song' || inSong(i)),
         )))
   return {
-    tabs,
     summary,
     ...(sections === undefined ? {} : { sections }),
     status: missing ? 'partial' : 'done',

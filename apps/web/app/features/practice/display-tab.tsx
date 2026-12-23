@@ -16,7 +16,7 @@ import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
 import { followLabel, playheadLabel } from './display-options'
 import { usePanelDocked, usePracticeLayout } from './layout'
-import { LevelToggle } from './level-toggle'
+import { LevelToggle, scoreToolsTitle } from './level-toggle'
 import { useScreen } from './notation-pane'
 
 // The panel's Display tab (Aa, 27 §3.7.4): the same controls as Settings → Display & practice,
@@ -72,14 +72,14 @@ export function DisplayTab() {
   const practice = usePracticeDefaults()
   const calibrationId = useId()
   const stage = display.appearance === 'stage'
-  // Under 1024 px the top bar has no room for the level and the capo: they are set here.
+  // Under 1024 px the top bar has no room for the level, capo and tuning: they are set here.
   const docked = usePanelDocked()
   const { scoreTools } = useScreen(usePracticeLayout())
   return (
     <div data-slot="display-tab" className="flex flex-col gap-4">
       {!docked && scoreTools && (
-        <Group title={scoreTools.capo ? m['practice.level_and_capo']() : m['practice.level']()}>
-          <LevelToggle capo={scoreTools.capo} />
+        <Group title={scoreToolsTitle(scoreTools)}>
+          <LevelToggle {...scoreTools} />
         </Group>
       )}
       <Group>

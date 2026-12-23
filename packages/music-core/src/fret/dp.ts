@@ -1,4 +1,4 @@
-import { chordShapes, transposeChord, tuningOffset } from '../harmony/chordtools.ts'
+import { shapesFor } from '../harmony/chordtools.ts'
 import type { AltFingering } from '../types.ts'
 import type { FretConfig, FretWeights } from './config.ts'
 
@@ -100,8 +100,8 @@ function prepare(note: FretNote, config: FretConfig): PreparedNote {
   return { note, pitch: note.pitch, outOfRange: true, positions: [] }
 }
 
-// Shapes of the step's chord as sets of "string:absoluteFret", or none when the tuning is not a
-// uniform shift of standard tuning.
+// Shapes of the step's chord as sets of "string:absoluteFret", or none where the tuning has no
+// shapes (shapesFor).
 function shapeSets(
   label: string | undefined,
   config: FretConfig,
@@ -110,23 +110,12 @@ function shapeSets(
   if (label === undefined || config.weights.chordShape === 0) return []
   const cached = cache.get(label)
   if (cached !== undefined) return cached
-  const offset = tuningOffset(config.tuningMidi)
-  let sets: Set<string>[] = []
-  if (offset !== null) {
-    try {
-      const shapesKey = transposeChord(label, -(config.capo + offset))
-      sets = chordShapes(shapesKey).map(
-        (shape) =>
-          new Set(
-            shape.frets.flatMap((fret, i) =>
-              fret === null ? [] : [`${i + 1}:${fret + config.capo}`],
-            ),
-          ),
-      )
-    } catch {
-      sets = [] // unparseable label: no shape prior
-    }
-  }
+  const sets = shapesFor(label, config).map(
+    (shape) =>
+      new Set(
+        shape.frets.flatMap((fret, i) => (fret === null ? [] : [`${i + 1}:${fret + config.capo}`])),
+      ),
+  )
   cache.set(label, sets)
   return sets
 }
@@ -324,7 +313,7 @@ function transition(
   return cost
 }
 
-// Hand positions a candidate can be played from, with the stretch and prior costs of each.
+// Hand positions a candidate can be played from, with the stretch cost of each.
 function statesFor(candidates: readonly Candidate[], config: FretConfig): StepStates {
   const w = config.weights
   const lowest = config.capo + 1
@@ -340,9 +329,6 @@ function statesFor(candidates: readonly Candidate[], config: FretConfig): StepSt
       for (const position of c.positions) {
         if (position !== null && position.fret > config.capo && position.fret - p > BOX)
           cost += w.stretch
-      }
-      if (config.handPositionPrior !== undefined) {
-        cost += w.handPrior * Math.abs(p - config.handPositionPrior)
       }
       cand.push(ci)
       pos.push(p)

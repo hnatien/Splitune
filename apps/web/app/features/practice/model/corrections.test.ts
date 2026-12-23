@@ -45,7 +45,7 @@ describe('corrections outbox', () => {
   })
 
   it('applies at once, sends idempotent batches and clears what the API took', async () => {
-    applyCorrections.mockResolvedValue({ applied: [] })
+    applyCorrections.mockResolvedValue({ applied: [], rejected: [] })
     applyCorrection('art-1', { op: SET_DM, inverse: SET_F })
     expect(useCorrections.getState().pending).toHaveLength(1)
     await flushCorrections()
@@ -78,7 +78,7 @@ describe('corrections outbox', () => {
       expect(useCorrections.getState().offline).toBe(true)
       // Still applied: the effective ops carry it.
       expect(effectiveOps([], useCorrections.getState().pending, 'art-1')).toEqual([SET_DM])
-      applyCorrections.mockResolvedValue({ applied: [] })
+      applyCorrections.mockResolvedValue({ applied: [], rejected: [] })
       await flushCorrections()
       expect(useCorrections.getState().offline).toBe(false)
       expect(useCorrections.getState().pending).toEqual([])
@@ -103,7 +103,7 @@ describe('corrections outbox', () => {
     expect(redoCorrection()).toBe(true)
     expect(useCorrections.getState().pending.map((p) => p.op)).toEqual([SET_DM])
 
-    applyCorrections.mockResolvedValue({ applied: [] })
+    applyCorrections.mockResolvedValue({ applied: [], rejected: [] })
     await flushCorrections()
     expect(undoCorrection()).toBe(true)
     expect(useCorrections.getState().pending.map((p) => p.op)).toEqual([SET_F])
@@ -121,7 +121,7 @@ describe('corrections outbox', () => {
   })
 
   it('sends what makes a spot unsure again after the inverse, once the edit is on the server', async () => {
-    applyCorrections.mockResolvedValue({ applied: [] })
+    applyCorrections.mockResolvedValue({ applied: [], rejected: [] })
     applyCorrection('art-1', { op: SET_DM, inverse: SET_F, inverseThen: REOPEN })
     await flushCorrections()
     expect(undoCorrection()).toBe(true)
@@ -131,12 +131,12 @@ describe('corrections outbox', () => {
   it('does not drop an edit that is being sent: the server may have it, so its inverse follows', async () => {
     let answer: (value: unknown) => void = () => undefined
     applyCorrections.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-    applyCorrections.mockResolvedValue({ applied: [] })
+    applyCorrections.mockResolvedValue({ applied: [], rejected: [] })
     applyCorrection('art-1', { op: SET_DM, inverse: SET_F })
     await vi.waitFor(() => expect(applyCorrections).toHaveBeenCalledTimes(1))
     expect(undoCorrection()).toBe(true)
     expect(useCorrections.getState().pending.map((p) => p.op)).toEqual([SET_DM, SET_F])
-    answer({ applied: [] })
+    answer({ applied: [], rejected: [] })
     await flushCorrections()
     expect(applyCorrections.mock.calls.at(-1)?.[0]).toMatchObject({ ops: [{ op: SET_F }] })
   })
@@ -146,6 +146,20 @@ describe('corrections outbox', () => {
     applyCorrection('art-1', { op: SET_DM, inverse: SET_F })
     await flushCorrections()
     expect(undoCorrection()).toBe(false)
+  })
+
+  it('takes back only the edits the API named, and keeps the rest of their batch', async () => {
+    applyCorrections.mockImplementation(async ({ ops }: { ops: { client_op_id: string }[] }) => ({
+      applied: [],
+      rejected: [{ client_op_id: ops[0]?.client_op_id, code: 'invalid_op' }],
+    }))
+    applyCorrection('art-1', { op: SET_DM, inverse: SET_F })
+    applyCorrection('art-1', { op: OTHER_DM, inverse: OTHER_F })
+    await flushCorrections()
+    const { pending, rejected, undo } = useCorrections.getState()
+    expect(pending).toEqual([])
+    expect(rejected).toBe(1)
+    expect(undo.map((entry) => entry.op)).toEqual([OTHER_DM])
   })
 
   it('never puts a report on the undo stack', () => {

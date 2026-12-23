@@ -12,7 +12,6 @@ dependencies = [
     "stage-chords[models]",
     "stage-notes[yourmt3,transkun]",
     "stage-sections",
-    "stage-lyrics",
     "stage-url-import",
     "splitune-eval",
 ]
@@ -61,7 +60,6 @@ stage-separation = { workspace = true }
 stage-chords = { workspace = true }
 stage-notes = { workspace = true }
 stage-sections = { workspace = true }
-stage-lyrics = { workspace = true }
 stage-url-import = { workspace = true }
 splitune-eval = { workspace = true }
 # Linux (CI) and CPU dev get pytorch-cpu; CUDA builds get pytorch-cu126; macOS wheels come from PyPI.

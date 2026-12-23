@@ -1,5 +1,6 @@
 import { Beats, Chords, Presence, type SongDetail, Stems, Summary } from '@splitune/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { client, orpc } from '@/lib/api'
@@ -8,14 +9,24 @@ import { m } from '@/lib/i18n'
 import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
 import { meQuery } from '@/lib/session'
+import {
+  etaMinutes,
+  family,
+  overallProgress,
+  remainingSeconds,
+  typicalSeconds,
+} from '@/lib/stage-times'
 import { stageLabel } from '@/lib/stages'
+import { useStalled } from '@/lib/use-stalled'
 import { Button } from '@/ui/button'
 import { chordText } from '@/ui/chord-chip'
 import type { Stage } from '@/ui/stage-list'
 import { Status } from '@/ui/status'
 import { InlineError } from '@/ui/status-message'
+import { toast } from '@/ui/toast'
 import { uploadPercent } from '../import/upload-store'
 import { statsQuery, workerStatusQuery } from '../library/queries'
+import { useAnalyse } from '../library/use-analyse'
 import { FocusShell } from '../shell/focus-shell'
 import {
   type ArrivalChoice,
@@ -34,14 +45,7 @@ import {
 } from './model/arrival'
 import { artefactDocQuery, isWaiting, latestOf, type SongAnalysis } from './model/data'
 import { oneIn } from './model/frequency'
-import {
-  etaMinutes,
-  family,
-  overallProgress,
-  remaining,
-  type WaitingRow,
-  waitingRows,
-} from './model/getting-ready'
+import { type WaitingRow, waitingRows } from './model/getting-ready'
 import { partList } from './model/parts'
 import type { FetchAudio } from './practice-context'
 import { PracticeLoading } from './practice-loading'
@@ -52,6 +56,8 @@ const ResumeFilePrompt = lazy(() =>
 )
 const retryUpload = (songId: string) =>
   import('../import/upload-manager').then((uploads) => uploads.retryUpload(songId))
+const cancelUpload = (songId: string) =>
+  import('../import/upload-manager').then((uploads) => uploads.cancelUpload(songId))
 
 // The song's route until the learner is practising (27 §3.7.3, §3.7.8, 29 §6). No practice
 // provider is mounted, so there is no audio engine and no stem or notes request; it reads
@@ -74,8 +80,6 @@ function detail(row: WaitingRow, songLevel: boolean): string | undefined {
       return m['stage.detail.decode']()
     case 'beats':
       return m['stage.detail.beats']()
-    case 'tag':
-      return m['stage.detail.tag']()
     case 'separate':
       return songLevel ? m['stage.detail.separate_song']() : undefined
     case 'stem_post':
@@ -247,16 +251,19 @@ export function ArrivalRoute({
   const stems = useQuery(artefactDocQuery(stemsEntry?.purged_at ? undefined : stemsEntry, Stems))
 
   const timings = stats.data?.stages ?? []
+  const songS = song.data?.duration_s
   // While the machine is offline the song is queued: no time is promised until it is back.
   const offline = waiting && (live.waitingFor !== undefined || worker.data?.online === false)
+  // Nothing has moved for so long that it won't (13 §4): the learner can start it again.
+  // Not while the machine is offline: then it waits, and another run would wait beside it.
+  const stopped = useStalled(waiting ? analysis.data : undefined)
+  const stalled = stopped && !offline
+  const analyse = useAnalyse(songId, analysis.data?.id)
   const songLevel = run !== undefined && run.type !== 'lite' && run.requested_instrument === null
   const stages: Stage[] =
     run && waiting
       ? waitingRows(run).map((row) => {
-          const typical =
-            row.id === 'notes'
-              ? undefined
-              : timings.find((timing) => timing.stage === row.id)?.median_s
+          const typical = row.id === 'notes' ? undefined : typicalSeconds(row.id, timings, songS)
           return {
             id: row.id,
             label: label(row, songLevel),
@@ -267,7 +274,10 @@ export function ArrivalRoute({
           }
         })
       : []
-  const minutes = run && waiting && !offline ? etaMinutes(remaining(run, timings)) : undefined
+  const minutes =
+    run && waiting && !offline && !stalled
+      ? etaMinutes(remainingSeconds(run, timings, songS))
+      : undefined
   const current =
     stages.find((stage) => stage.status === 'running') ??
     stages.find((stage) => stage.status === 'queued')
@@ -412,17 +422,22 @@ export function ArrivalRoute({
 
   // One polite announcement per stage milestone (26 §13), not the whole list; then the question.
   const announcement = useRef<HTMLParagraphElement>(null)
+  const { news } = live
   useEffect(() => {
-    const event = live.lastEvent
-    if (!event || !announcement.current) return
-    if (event.type === 'stage.completed' || event.type === 'stage.failed') {
-      const status =
-        event.type === 'stage.completed' ? m['stage.status.done']() : m['stage.status.failed']()
-      announcement.current.textContent = `${stageLabel(event.stage)}: ${status}`
-    } else if (event.type === 'analysis.done') {
-      announcement.current.textContent = m['practice.analysis_done']()
-    }
-  }, [live.lastEvent])
+    if (!news || !announcement.current) return
+    // Two looks can lie several stages apart: what finished between them is said together, and an
+    // ending says it all.
+    const said =
+      news.ended === 'finished'
+        ? [m['practice.analysis_done']()]
+        : news.ended === 'failed'
+          ? [m['analysis.failed_title']()]
+          : news.stages.map(
+              ({ stage, failed }) =>
+                `${stageLabel(stage)}: ${failed ? m['stage.status.failed']() : m['stage.status.done']()}`,
+            )
+    announcement.current.textContent = [...new Set(said)].join('. ')
+  }, [news])
   const asked = choosing !== undefined
   const wasWaiting = useRef(waiting)
   useEffect(() => {
@@ -431,6 +446,26 @@ export function ArrivalRoute({
     }
   }, [asked])
 
+  // "Cancel upload" (13 §2): the song goes with it, for it has nothing else.
+  const navigate = useNavigate()
+  const [cancelling, setCancelling] = useState(false)
+  const cancel = async () => {
+    setCancelling(true)
+    await cancelUpload(songId)
+    toast.add({ title: m['upload.cancelled'](), type: 'success' })
+    await navigate({ to: '/library' })
+  }
+  const cancelButton = (
+    <Button variant="quiet" loading={cancelling} onClick={() => void cancel()}>
+      {m['upload.cancel']()}
+    </Button>
+  )
+  // Another tab or device sends the file: only the song itself says when it is in.
+  useQuery({
+    ...orpc.songs.get.queryOptions({ input: { id: songId } }),
+    enabled: upload?.phase === 'elsewhere' && !run,
+    refetchInterval: 10_000,
+  })
   const sending = upload && (upload.phase === 'uploading' || upload.phase === 'completing') && !run
   // A finished song opened for the first time: until its parts are known there is nothing to
   // show but the practice screen getting ready (a song with one part goes straight on to it).
@@ -455,7 +490,7 @@ export function ArrivalRoute({
                 label: current?.label ?? m['practice.analysing'](),
                 detail: current?.detail,
                 eta: minutes ? m['analysis.eta_inline']({ minutes }) : undefined,
-                progress: overallProgress(run, timings),
+                progress: overallProgress(run, timings, songS),
               }
             : undefined
         }
@@ -463,9 +498,29 @@ export function ArrivalRoute({
         offline={offline && run !== undefined}
         choosing={choosing}
       >
-        {upload?.phase === 'needs_file' && (
+        {stalled && (
+          <InlineError
+            tone="warning"
+            title={m['analysis.stalled']()}
+            actions={
+              <Button
+                variant="outline"
+                loading={analyse.isPending}
+                onClick={() => analyse.mutate('rerun')}
+              >
+                {m['library.analyse_again']()}
+              </Button>
+            }
+          />
+        )}
+        {(upload?.phase === 'needs_file' || upload?.phase === 'expired') && (
           <Suspense fallback={null}>
-            <ResumeFilePrompt songId={songId} title={upload.title} />
+            <ResumeFilePrompt
+              songId={songId}
+              title={upload.title}
+              expired={upload.phase === 'expired'}
+              onCancel={() => void cancel()}
+            />
           </Suspense>
         )}
         {upload?.phase === 'failed' && (
@@ -479,19 +534,31 @@ export function ArrivalRoute({
                   )
             }
             actions={
-              <Button variant="outline" onClick={() => void retryUpload(songId)}>
-                {m['common.retry']()}
-              </Button>
+              <>
+                <Button variant="outline" onClick={() => void retryUpload(songId)}>
+                  {m['common.retry']()}
+                </Button>
+                {uploadPercent(upload) < 100 && cancelButton}
+              </>
             }
           />
         )}
+        {upload?.phase === 'elsewhere' && !run && (
+          <InlineError tone="info" title={m['upload.elsewhere']()} />
+        )}
         {upload?.phase === 'waiting_online' && !run && (
-          <Status kind="offline">{m['upload.waiting_online']()}</Status>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Status kind="offline">{m['upload.waiting_online']()}</Status>
+            {cancelButton}
+          </div>
         )}
         {sending && (
-          <Status kind="working" progress={uploadPercent(upload) / 100}>
-            {m['upload.uploading']({ pct: formatPercent(uploadPercent(upload)) })}
-          </Status>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Status kind="working" progress={uploadPercent(upload) / 100}>
+              {m['upload.uploading']({ pct: formatPercent(uploadPercent(upload)) })}
+            </Status>
+            {cancelButton}
+          </div>
         )}
       </ArrivalScreen>
     </FocusShell>

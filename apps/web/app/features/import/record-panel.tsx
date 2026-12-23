@@ -11,6 +11,9 @@ import { useKeys } from '../practice/keys-store'
 import { decodeLocally } from './local-audio'
 import { recordingExtension, useRecorder } from './recorder'
 
+/** What the recorder holds: a finished take, or one still being played. */
+export type Take = { file: File; durationS: number } | 'recording' | undefined
+
 /** Starts and stops a take without leaving the instrument (it follows the single-key switch). */
 export const RECORD_KEY = 'R'
 
@@ -35,10 +38,13 @@ const ROUND = 'size-21 rounded-full [--face:5.25rem]'
 // Record tab (27 §3.6, Phone-Add): explains before the browser asks for the microphone, nothing
 // boxed. Without recording in this browser it points to a file or a link.
 export function RecordPanel({
-  onRecording,
+  active,
+  onTake,
   onUseTab,
 }: {
-  onRecording: (file: File | undefined) => void
+  /** The tab is on screen. The panel stays mounted behind the others, so its take is kept. */
+  active: boolean
+  onTake: (take: Take) => void
   onUseTab: (tab: 'file' | 'link') => void
 }) {
   const recorder = useRecorder()
@@ -52,15 +58,15 @@ export function RecordPanel({
   useEffect(() => {
     if (state.phase !== 'review') {
       setTake(undefined)
-      onRecording(undefined)
+      onTake(state.phase === 'recording' ? 'recording' : undefined)
       return
     }
     const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
     const name = `${m['import.recording_name']({ when: stamp })}.${recordingExtension(state.blob.type)}`
     const file = new File([state.blob], name, { type: state.blob.type })
     setTake(file)
-    onRecording(file)
-  }, [state, onRecording])
+    onTake({ file, durationS: state.durationS })
+  }, [state, onTake])
 
   const recording = state.phase === 'recording'
   const armed = state.phase === 'ready' || recording
@@ -68,7 +74,7 @@ export function RecordPanel({
   const latest = useRef(toggle)
   latest.current = toggle
   useEffect(() => {
-    if (!armed || !singleKeys) return
+    if (!active || !armed || !singleKeys) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== RECORD_KEY.toLowerCase() || event.repeat) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -79,7 +85,7 @@ export function RecordPanel({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [armed, singleKeys])
+  }, [active, armed, singleKeys])
 
   if (!recorder.supported || state.phase === 'unsupported') {
     return (
@@ -261,7 +267,7 @@ function TakeReview({
           {playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
           {playing ? m['import.take_pause']() : m['import.take_play']()}
         </Button>
-        <Button variant="quiet" onClick={onAgain}>
+        <Button variant="quiet" data-again onClick={onAgain}>
           <RotateCcwIcon aria-hidden />
           {m['import.record_again']()}
         </Button>

@@ -29,7 +29,7 @@ training_data:
     source: https://huggingface.co/becruily/mel-band-roformer-guitar/discussions/8
 tier: red
 tier_reason: "community checkpoint, weights licence and training data undisclosed"
-used_in: [separate]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Step 22 Phase 1 candidate (eval/results/p2g). Not in audio-separator's catalogue: the model map

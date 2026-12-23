@@ -92,6 +92,7 @@ class Storage:
         return out["Body"].read()
 
     def put_file(self, key: str, path: Path, content_type: str) -> None:
+        """One PUT, which S3, R2 and SeaweedFS make visible only once it is complete."""
         with path.open("rb") as f:
             self._s3.put_object(Bucket=self.bucket, Key=key, Body=f, ContentType=content_type)
 

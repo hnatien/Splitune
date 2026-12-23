@@ -5,7 +5,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from stage_chords import fusion
-from stage_chords.recognizers import MadmomCNN
 
 
 def test_vocabularies_and_mapping() -> None:
@@ -66,18 +65,3 @@ def test_segments_merge_beats_and_report_top_k() -> None:
     assert segs[0].confidence == pytest.approx(0.76)
     assert segs[0].top_k[0] == ("C:maj", pytest.approx(0.76))
     assert len(segs[0].top_k) == 2
-
-
-def test_crf_marginals_are_normalised_and_follow_the_evidence() -> None:
-    class Crf:
-        pi = np.log(np.array([0.5, 0.5]))
-        tau = np.zeros(2)
-        c = np.zeros(2)
-        A = np.log(np.array([[0.9, 0.1], [0.1, 0.9]]))
-        W = np.log(np.array([[0.9, 0.1], [0.1, 0.9]]))
-
-    obs = np.array([[1, 0], [1, 0], [0, 1], [0, 1], [0, 1]], dtype=np.float64)
-    m = MadmomCNN.marginals(Crf(), obs)
-    np.testing.assert_allclose(m.sum(axis=1), 1.0)
-    assert m[0, 0] > 0.5
-    assert m[-1, 1] > 0.5

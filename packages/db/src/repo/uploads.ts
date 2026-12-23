@@ -75,6 +75,23 @@ export function uploadsRepo(db: Database) {
         return row
       }),
 
+    // A song's uploads that storage still holds open as multipart uploads: deleting the song has
+    // to abort them, because the bucket has no lifecycle rule that would (25 §1).
+    pendingOf: (userId: string, songId: string) =>
+      withUser(db, userId, (tx) =>
+        tx
+          .select()
+          .from(uploads)
+          .where(
+            and(
+              eq(uploads.userId, userId),
+              eq(uploads.songId, songId),
+              eq(uploads.status, 'pending'),
+              isNotNull(uploads.multipartUploadId),
+            ),
+          ),
+      ),
+
     // Instant "you already have this file" check before uploading (03 "Keys"): the latest
     // completed upload of these bytes that still belongs to a song.
     findByFileSha256: (userId: string, fileSha256: string) =>

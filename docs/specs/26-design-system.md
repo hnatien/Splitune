@@ -288,7 +288,7 @@ All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are
 | **ChoiceRow, ChoiceRowGroup** | One of several, as rows; the chosen row has the ink edge and a check. `size="sm"` is the list form. |
 | **Switch, Checkbox, RadioGroup** | An `--edge` boundary at rest; on is the ink with a knob position, a check or a dot. The Switch is shadcn's base-nova Switch as published; in a label row the row is the 44 px target, on its own its hit area is 56 × 34.4. |
 | **Field, Label, Input, Select, NumberField, Slider** | Labels above. A Slider's knob is centred on its value (`thumbAlignment="center"`, the control padded by half the knob's box), so the fill ends under the knob and a slider at its minimum (a muted volume) shows no fill. A 1 px `--edge` border that turns to ink on hover and focus. Errors under the field with an icon and `aria-describedby`. A Select's list opens just under its trigger (at least as wide, aligned to its start): body-text rows (§8), the row under the pointer or keys on `--hover`, the chosen one with a check. |
-| **Dialog, AlertDialog, Drawer, Popover, DropdownMenu, Tooltip, Toast** | `--raised`, one hairline, `shadow-popover` or `shadow-dialog`. A Dialog and an AlertDialog appear and leave at once, with no fade or zoom (§10): they are chrome, and Loop and Mix are opened again and again while playing. AlertDialog only for deleting a song or the account. |
+| **Dialog, AlertDialog, Drawer, Popover, DropdownMenu, Tooltip, Toast** | `--raised`, one hairline, `shadow-popover` or `shadow-dialog`. A Dialog and an AlertDialog appear and leave at once, with no fade or zoom (§10): they are chrome, and Loop and Mix are opened again and again while playing. AlertDialog only for deleting a song or the account, or discarding a recording that was not added. |
 
 ### 12.2 Splitune kit
 
@@ -344,7 +344,7 @@ The kit is `features/marketing/page-kit.tsx`; what each page holds is `27` §3.2
 - **Empty:** no box. An icon, a heading, one sentence and the primary action.
 - **Errors:** what happened, what it means, what to do. Inline, beside what failed. No raw codes.
 - **Saving:** per field, "Saving…", "Saved", "Couldn't save. Try again."
-- **Undo before confirm:** edits apply at once with an Undo toast. AlertDialog is for deleting a song or the account only.
+- **Undo before confirm:** edits apply at once with an Undo toast. AlertDialog is for deleting a song or the account, and for discarding a recording that was not added, only.
 - **Offline worker:** a calm queued line, never a stalled bar.
 - **Announcements:** state changes that matter are in a polite live region; the HUD is visual confirmation only.
 

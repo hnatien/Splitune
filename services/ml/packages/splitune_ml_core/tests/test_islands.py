@@ -11,10 +11,14 @@ from typing import Any
 
 import pytest
 from splitune_ml_core import island as island_server
+from splitune_ml_core.backends import IslandBackend
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.island import handle, serve
 from splitune_ml_core.islands import IslandProcess, island_env
 from splitune_ml_core.stage_api import StageDescription
+from splitune_ml_core.stages import STAGES
+
+from .conftest import SettingsFactory
 
 
 def test_server_dispatch_and_error_mapping() -> None:
@@ -146,3 +150,41 @@ def test_missing_interpreter_is_permanent(tmp_path: Path) -> None:
         island.call("ping", {}, 1)
     assert err.value.code == "island_missing"
     assert not err.value.retry
+
+
+def test_warm_loads_a_stages_models_and_does_nothing_without_the_hook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded: list[str] = []
+
+    class Warmed(_Described):
+        def warm(self) -> None:
+            loaded.append("models")
+
+    modules = {"beats": Warmed(None), "decode": _Described(None)}
+    monkeypatch.setattr(island_server, "_stage", modules.__getitem__)
+    assert handle("warm", {"stage": "decode"}) == {}
+    assert loaded == []
+    assert handle("warm", {"stage": "beats"}) == {}
+    assert loaded == ["models"]
+
+
+@pytest.mark.parametrize(("code", "restarts"), [("model_oom", True), ("invalid_params", False)])
+def test_the_island_restarts_after_an_error_that_may_have_broken_it(
+    tmp_path: Path, make_settings: SettingsFactory, code: str, restarts: bool
+) -> None:
+    body = (
+        f"    print(json.dumps({{'id': msg['id'], 'error': {{'code': '{code}', 'retry': True}}}}),"
+        " flush=True)\n"
+    )
+    backend = IslandBackend(make_settings())
+    spec = STAGES["beats"]
+    island = IslandProcess("x", sys.executable, island_env("x"), args=_fake(tmp_path, body))
+    backend._islands[spec.island] = island  # pyright: ignore[reportPrivateUsage]
+    try:
+        with pytest.raises(StageError) as err:
+            backend.describe(spec, {}, {})
+        assert err.value.code == code
+        assert island.running is not restarts
+    finally:
+        backend.close()

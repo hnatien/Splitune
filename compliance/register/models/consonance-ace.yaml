@@ -17,7 +17,7 @@ training_data:
   - { name: "McGill Billboard", licence: "annotations CC0 / commercial audio", commercial_ok: false }
 tier: amber
 tier_reason: "trained on commercial recordings (Isophonics, Billboard)"
-used_in: [chords]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Model definition and decoding ported into stage_chords.ace (no lightning/gin); hyperparameters from the checkpoint.

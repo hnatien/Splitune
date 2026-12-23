@@ -761,6 +761,7 @@ requires-dist = [
     { name = "audioread", marker = "extra == 'models'", specifier = "==3.1.0" },
     { name = "librosa", marker = "extra == 'models'", specifier = "==0.11.0" },
     { name = "numpy", specifier = "==2.5.4" },
+    { name = "onnxruntime", marker = "extra == 'models'", specifier = "==1.31.0" },
     { name = "pyloudnorm", specifier = "==0.2.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "scipy", specifier = "==1.18.1" },

@@ -1,5 +1,5 @@
 import type { JobEvent } from '@splitune/contracts'
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { type Database, type Transaction, withUser } from '../client.ts'
 import { enqueue } from '../jobs/queue.ts'
@@ -167,18 +167,15 @@ async function insertRun(
     .set({ status: songStatus })
     .where(and(eq(songs.userId, userId), eq(songs.id, song.id)))
     .returning()
-  await noteWaitingInTx(tx, userId, created.id)
+  await noteWaiting(tx, userId, created.id)
   return { analysis: created, created: true, ...(updated ? { song: updated } : {}) }
 }
 
-// Runnable queued jobs (due, dependencies satisfied) whose runner has no fresh worker heartbeat
-// (on the job's pinned host, if it has one) get one `analysis.waiting` event per stall: none is
-// added while the newest event already says so.
-async function noteWaitingInTx(
-  tx: Transaction,
-  userId: string,
-  analysisId: string,
-): Promise<JobRunner | undefined> {
+// The runner a runnable queued job (due, dependencies satisfied) is waiting for because no worker
+// of it has a fresh heartbeat (on the job's pinned host, if it has one). A worker older than the
+// job's protocol never claims it, so it counts as offline. The one rule behind the
+// `analysis.waiting` event and what GET /v1/analyses/{id} answers (25 §5).
+async function waitingRunner(tx: Transaction, analysisId: string): Promise<JobRunner | undefined> {
   const result = await tx.execute(sql`
     select j.runner from jobs j
     where j.analysis_id = ${analysisId} and j.status = 'queued' and j.run_after <= now()
@@ -193,34 +190,25 @@ async function noteWaitingInTx(
         select 1 from worker_heartbeats w
         where w.runner = j.runner
           and (j.pinned_host is null or w.hostname = j.pinned_host)
+          and w.protocol >= j.protocol
           and w.heartbeat_at > now() - make_interval(secs => ${WORKER_ONLINE_WITHIN_S})
       )
     order by j.id
     limit 1
   `)
-  const [row] = result.rows as { runner: JobRunner }[]
-  if (!row) return undefined
-  const [latest] = await tx
-    .select({ event: jobEvents.event })
-    .from(jobEvents)
-    .where(and(eq(jobEvents.userId, userId), eq(jobEvents.analysisId, analysisId)))
-    .orderBy(desc(jobEvents.id))
-    .limit(1)
-  if (latest?.event.type === 'analysis.waiting' && latest.event.runner === row.runner) {
-    return undefined
-  }
+  return (result.rows as { runner: JobRunner }[])[0]?.runner
+}
+
+// Logs that a new run starts by waiting for an offline worker.
+async function noteWaiting(tx: Transaction, userId: string, analysisId: string): Promise<void> {
+  const runner = await waitingRunner(tx, analysisId)
+  if (runner === undefined) return
   const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
   await tx.insert(jobEvents).values({
     analysisId,
     userId,
-    event: {
-      type: 'analysis.waiting',
-      reason: 'queued_waiting_for_worker',
-      runner: row.runner,
-      at,
-    },
+    event: { type: 'analysis.waiting', reason: 'queued_waiting_for_worker', runner, at },
   })
-  return row.runner
 }
 
 export function analysesRepo(db: Database) {
@@ -284,7 +272,8 @@ export function analysesRepo(db: Database) {
       ),
 
     // Status of every stage: its stage run, else its job (queued, cancelled, ...). Stages reused
-    // from the base analysis come with that analysis' runs and artefacts.
+    // from the base analysis come with that analysis' runs and artefacts. `waitingFor`: the
+    // runner an unfinished analysis is waiting for (waitingRunner).
     detail: (userId: string, analysisId: string) =>
       withUser(db, userId, async (tx) => {
         const [analysis] = await tx
@@ -312,8 +301,10 @@ export function analysesRepo(db: Database) {
           .where(eq(jobs.analysisId, analysisId))
           .orderBy(asc(jobs.id))
         const base = analysis.baseAnalysisId
+        const unfinished = analysis.status === 'queued' || analysis.status === 'running'
         return {
           analysis,
+          waitingFor: unfinished ? await waitingRunner(tx, analysisId) : undefined,
           stages: await runsOf(analysisId),
           jobs: jobRows as JobState[],
           artefacts: await artefactsOf(analysisId),
@@ -323,33 +314,6 @@ export function analysesRepo(db: Database) {
               : { stages: await runsOf(base), artefacts: await artefactsOf(base) },
         }
       }),
-
-    // SSE replay: the analysis' events after `afterId`, oldest first. Undefined if the analysis
-    // is not the user's (or was deleted with its song).
-    events: (userId: string, analysisId: string, afterId: number, limit: number) =>
-      withUser(db, userId, async (tx) => {
-        const [analysis] = await tx
-          .select({ id: analyses.id, status: analyses.status })
-          .from(analyses)
-          .where(and(eq(analyses.userId, userId), eq(analyses.id, analysisId)))
-        if (!analysis) return undefined
-        const rows = await tx
-          .select({ id: jobEvents.id, event: jobEvents.event })
-          .from(jobEvents)
-          .where(
-            and(
-              eq(jobEvents.userId, userId),
-              eq(jobEvents.analysisId, analysisId),
-              gt(jobEvents.id, afterId),
-            ),
-          )
-          .orderBy(asc(jobEvents.id))
-          .limit(limit)
-        return { status: analysis.status, rows }
-      }),
-
-    noteWaiting: (userId: string, analysisId: string) =>
-      withUser(db, userId, (tx) => noteWaitingInTx(tx, userId, analysisId)),
 
     // The audio a new analysis of this song reads: the latest completed upload, or for a URL song
     // the latest finished download (url_pending: none yet, the analysis must download again).

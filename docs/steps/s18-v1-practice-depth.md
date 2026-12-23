@@ -8,10 +8,10 @@ Read `docs/steps/00-shared-context.md`, then:
 - `docs/specs/23-plans-free-and-paid.md` §3 (all of these are Free features)
 - `docs/specs/26-design-system.md`, `docs/specs/27-screens-flows-and-content.md` §5, `docs/specs/28-ui-quality-and-design-review.md` §5: compose from the kit, add stories for new states, use catalogue copy (add keys), pass the checklist
 
-Branch `impl/18-practice-depth` from the latest `dev`. Ship each feature behind a flag (`feature_flags`). Groundwork to build on: `suggestCapo` in music-core, a manual capo input in `level-toggle.tsx`, `alt_fingerings` in `tab.*`, and the same note elsewhere on the neck under "Something else" on the Fix page. Where the new controls sit on Practice is not designed yet: propose it to the owner first. Not part of this step: the speed trainer (shipped), sections (s41b), the beat pulse and vibration (s42).
+Branch `impl/18-practice-depth` from the latest `dev`. Ship each feature behind a flag (`feature_flags`). Groundwork to build on: the capo, tuning and fingering controls (`level-toggle.tsx`, `tab-options.tsx`; tuning presets and the fingering switch are done, `21` V12), `alt_fingerings` in the tab, and the same note elsewhere on the neck under "Something else" on the Fix page. Where the new controls sit on Practice is not designed yet: propose it to the owner first. Not part of this step: the speed trainer (shipped), sections (s41b), the beat pulse and vibration (s42).
 
 ## Goal
-Add the v1 practice features that need no new ML: transpose with capo suggestions, alternative fingerings, tuning presets and record-and-compare.
+Add the v1 practice features that need no new ML: transpose with capo suggestions, and record-and-compare.
 
 ## Deliverables
 1. **Transpose + capo (V2):** playback-key control (engine transpose, warning beyond ±3 semitones on vocal stems), shapes-key/capo control, "sounds like original key" confirmation, capo suggestion from `music-core`.

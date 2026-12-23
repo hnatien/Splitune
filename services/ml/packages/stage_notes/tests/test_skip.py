@@ -29,30 +29,34 @@ HEADER: dict[str, Any] = {
 PARTS = ("bass", "drums", "guitar", "piano", "vocals", "other")
 
 
-def separation(scope: str | None, solo: str | None = None) -> contracts.Separation:
-    """Six raw stems: the parts of a song-level run, or a guitar learner's target and extras."""
-    stems = [
-        {
-            "name": name,
-            "instrument": name,
-            "role": "part" if scope == "song" else "target" if name == "guitar" else "extra",
-            "file": f"{'a1' * 8}/{name}.flac",
-            "sha256": "cd" * 32,
-            "frames": 176400,
-        }
-        for name in PARTS
-    ]
+def separation(
+    absent: tuple[str, ...] | None = (), solo: str | None = None, part_level: bool = False
+) -> contracts.Separation:
+    """A song's raw stems, the `absent` parts empty (None: from before `separate` recorded it).
+    `solo`: the recording is this part alone. `part_level`: a guitar learner's target and extras,
+    as analyses made before song-level ones had them."""
     document: dict[str, Any] = {
         **HEADER,
         "artefact": "separation",
         **(
-            {"scope": "song", "mix_minus": "none"}
-            if scope == "song"
-            else {"target": "guitar", "mix_minus": "subtract"}
+            {"target": "guitar", "mix_minus": "subtract"}
+            if part_level
+            else {"scope": "song", "mix_minus": "none"}
         ),
         "provider": "bs_roformer:BS-Roformer-SW",
         "device": "cpu",
-        "stems": stems,
+        "stems": [
+            {
+                "name": name,
+                "instrument": name,
+                "role": "part" if not part_level else "target" if name == "guitar" else "extra",
+                "file": f"{'a1' * 8}/{name}.flac",
+                "sha256": "cd" * 32,
+                "frames": 176400,
+                **({} if absent is None else {"empty": name in absent}),
+            }
+            for name in (PARTS if solo is None else (solo,))
+        ],
         "failed_attempts": [],
     }
     if solo is not None:
@@ -60,88 +64,50 @@ def separation(scope: str | None, solo: str | None = None) -> contracts.Separati
     return contracts.Separation.model_validate(document)
 
 
-def stems(present: tuple[str, ...]) -> contracts.Stems:
-    return contracts.Stems.model_validate(
-        {
-            **HEADER,
-            "artefact": "stems",
-            "alignment_offset_samples": 0,
-            "mix_gain_db": 0.0,
-            "stems": [
-                {
-                    "stem_id": name,
-                    "kind": "isolated",
-                    "instrument": name,
-                    "provider": "bs_roformer:BS-Roformer-SW",
-                    "loudness_lufs": -20.0,
-                    "gain_to_unity_db": 6.0,
-                    "energy_ratio_to_mix": 0.2,
-                    "quality_hint": "good",
-                    "empty": False,
-                    "files": [
-                        {
-                            "codec": "aac",
-                            "container": "mp4",
-                            "path": f"stems/{name}.m4a",
-                            "bitrate_kbps": 160,
-                        }
-                    ],
-                }
-                for name in present
-            ],
-        }
-    )
-
-
-BAND = ("bass", "drums", "guitar", "vocals", "other")  # no piano in this song
-
-
 @pytest.mark.parametrize(
-    ("document", "listed", "instrument", "params", "expected"),
+    ("document", "instrument", "params", "expected"),
     [
         # Separation failed: only the required stage (the default) transcribes the mixture.
-        (None, None, "guitar", {}, None),
-        (None, None, "guitar", {"required": True}, None),
-        (None, None, "bass", {"required": False}, "stems_unavailable"),
-        # A song-level run: the part stem_post left out of stems.json isn't in the song.
-        (separation("song"), stems(BAND), "piano", {"required": False}, "part_absent"),
-        (separation("song"), stems(BAND), "piano", {"required": True}, "part_absent"),
-        (separation("song"), stems(BAND), "bass", {"required": False}, None),
-        # Without stems.json (stem_post failed) nothing is known: the raw stem is transcribed.
-        (separation("song"), None, "piano", {"required": False}, None),
-        # A solo piano song: its notes come from the mixture, whatever the stems are.
-        (separation("song", "piano"), stems(("guitar", "other")), "piano", {}, None),
-        (separation("song", "piano"), stems(("guitar", "other")), "bass", {}, "part_absent"),
-        # A part-level run never skips: its extras have no notes stage, its target is listed.
-        (separation(None), stems(("guitar",)), "bass", {"required": False}, None),
+        (None, "guitar", {}, None),
+        (None, "guitar", {"required": True}, None),
+        (None, "bass", {"required": False}, "stems_unavailable"),
+        # A part `separate` found empty isn't in the song.
+        (separation(("piano",)), "piano", {"required": False}, "part_absent"),
+        (separation(("piano",)), "piano", {"required": True}, "part_absent"),
+        (separation(("piano",)), "bass", {"required": False}, None),
+        # Not recorded: nothing is known, and the raw stem is transcribed.
+        (separation(None), "piano", {"required": False}, None),
+        # A solo piano song: its notes come from the mixture; it has no other part.
+        (separation(solo="piano"), "piano", {}, None),
+        (separation(solo="piano"), "bass", {}, "part_absent"),
+        # A part-level run never skips.
+        (separation(part_level=True), "bass", {"required": False}, None),
     ],
 )
 def test_a_stage_with_nothing_to_transcribe_says_why(
     document: contracts.Separation | None,
-    listed: contracts.Stems | None,
     instrument: str,
     params: dict[str, Any],
     expected: str | None,
 ) -> None:
-    assert stage.skip_reason(document, listed, instrument, params) == expected
+    assert stage.skip_reason(document, instrument, params) == expected
 
 
 def test_the_solo_bypass_of_a_song_level_run_names_its_instrument() -> None:
-    assert stage.solo(separation("song", "piano"), "piano")
-    assert not stage.solo(separation("song", "piano"), "guitar")
-    assert not stage.solo(separation("song"), "piano")
-    assert stage.source_stem(separation("song"), "vocals") is not None  # a `part` is a source
+    assert stage.solo(separation(solo="piano"), "piano")
+    assert not stage.solo(separation(solo="piano"), "guitar")
+    assert not stage.solo(separation(), "piano")
+    assert stage.source_stem(separation(), "vocals") is not None  # a `part` is a source
 
 
-def inputs_in(tmp: Path, listed: tuple[str, ...] | None) -> dict[str, str]:
-    """Downloaded inputs of a notes stage after a song-level separation (None: none succeeded)."""
-    if listed is None:
+def inputs_in(tmp: Path, separated: bool) -> dict[str, str]:
+    """Downloaded inputs of a notes stage: only "other" plays, or no separation succeeded."""
+    if not separated:
         return {}
-    folder = tmp / "inputs"
-    folder.mkdir()
-    (folder / "separation").write_text(contracts.dump_json(separation("song")), encoding="utf-8")
-    (folder / "stems").write_text(contracts.dump_json(stems(listed)), encoding="utf-8")
-    return {"separation": str(folder / "separation"), "stems": str(folder / "stems")}
+    path = tmp / "separation.json"
+    absent = tuple(name for name in PARTS if name != "other")
+    path.write_text(contracts.dump_json(separation(absent)), encoding="utf-8")
+    return {"separation": str(path)}
 
 
 @pytest.mark.parametrize(
@@ -149,12 +115,12 @@ def inputs_in(tmp: Path, listed: tuple[str, ...] | None) -> dict[str, str]:
     [(guitar, "guitar"), (bass, "bass"), (piano, "piano"), (vocals, "vocals"), (drums, "drums")],
 )
 @pytest.mark.parametrize(
-    ("listed", "reason"), [(("other",), "part_absent"), (None, "stems_unavailable")]
+    ("separated", "reason"), [(True, "part_absent"), (False, "stems_unavailable")]
 )
 def test_every_notes_stage_skips_without_a_model_or_an_artefact(
-    tmp_path: Path, module: Any, instrument: str, listed: tuple[str, ...] | None, reason: str
+    tmp_path: Path, module: Any, instrument: str, separated: bool, reason: str
 ) -> None:
-    inputs = inputs_in(tmp_path, listed)
+    inputs = inputs_in(tmp_path, separated)
     description = module.describe({"required": False}, inputs)
     assert description.model_refs == []
     assert description.params == {"instrument": instrument, "skip": reason}

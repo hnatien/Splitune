@@ -1,9 +1,10 @@
 import type { LibrarySong } from '@splitune/contracts'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 import type { z } from 'zod'
-import { client, errorCode } from '@/lib/api'
+import { client, errorCode, orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
+import { forgetAnalyses } from '@/lib/own-media'
 import { apiErrorMessage } from '@/lib/reasons'
 import {
   AlertDialog,
@@ -20,8 +21,10 @@ import { Field, FieldError, FieldLabel } from '@/ui/field'
 import { Input } from '@/ui/input'
 import { InlineError } from '@/ui/status-message'
 import { toast } from '@/ui/toast'
+import { useUploads } from '../import/upload-store'
 
-type Song = Pick<z.infer<typeof LibrarySong>, 'id' | 'title'>
+type Song = Pick<z.infer<typeof LibrarySong>, 'id' | 'title'> &
+  Partial<Pick<z.infer<typeof LibrarySong>, 'latest_analysis'>>
 
 type DialogProps = { song: Song; open: boolean; onOpenChange: (open: boolean) => void }
 
@@ -116,8 +119,22 @@ export function DeleteSongDialog({
   onOpenChange,
   onDeleted,
 }: DialogProps & { onDeleted: () => void }) {
+  const queryClient = useQueryClient()
   const remove = useMutation({
-    mutationFn: () => client.songs.delete({ id: song.id }),
+    mutationFn: async () => {
+      await client.songs.delete({ id: song.id }).catch((error) => {
+        if (errorCode(error) !== 'not_found') throw error
+      })
+      // Its file may still be on its way from here; the uploader is loaded only then.
+      if (useUploads.getState().items[song.id]) {
+        await import('../import/upload-manager').then((uploads) => uploads.forgetUpload(song.id))
+      }
+      const detail = queryClient.getQueryData(orpc.songs.get.queryKey({ input: { id: song.id } }))
+      const analyses = [song.latest_analysis, detail?.latest_analysis, detail?.finished_analysis]
+      await forgetAnalyses(analyses.flatMap((analysis) => analysis?.id ?? [])).catch(
+        () => undefined,
+      )
+    },
     onSuccess: () => {
       onOpenChange(false)
       onDeleted()

@@ -1,18 +1,9 @@
-import { Beats, Chords, Sections, Summary, Tab } from '@splitune/contracts'
+import { Beats, Chords, Sections, Summary } from '@splitune/contracts'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { chordsConfidenceMean, type FinalizeInputs, finalize, noteStats } from '../src/finalize.ts'
 import { loadViews } from '../src/views.ts'
-import {
-  ANALYSIS_ID,
-  bassNotes,
-  beats,
-  chords,
-  drumNotes,
-  guitarNotes,
-  parseAlphaTex,
-  stems,
-} from './fixtures.ts'
+import { ANALYSIS_ID, bassNotes, beats, chords, drumNotes, guitarNotes, stems } from './fixtures.ts'
 
 const views = loadViews()
 
@@ -57,7 +48,7 @@ function sectionSong(): { beats: z.infer<typeof Beats>; chords: z.infer<typeof C
 const HEADER = { userId: 'usr_01JB7Q3K9W2F', artefactVersion: 2, createdAt: '2026-11-08T12:00:00Z' }
 
 describe('finalize', () => {
-  it('builds a contract-valid tab, alphaTex that alphaTab 1.8 parses, and a summary', () => {
+  it('summarises the part and leaves the tab to the browser', () => {
     const result = finalize(
       ANALYSIS_ID,
       { beats: beats(), chords: chords(), stems: stems(), notes: { guitar: guitarNotes() } },
@@ -65,15 +56,7 @@ describe('finalize', () => {
       views,
     )
     expect(result.status).toBe('done')
-    expect(result.tabs).toHaveLength(1)
-    const [{ tab, alphaTex }] = result.tabs as [(typeof result.tabs)[number]]
-    expect(Tab.parse(tab).events).toHaveLength(guitarNotes().notes.length)
-    expect(tab.notes_ref).toEqual({ artefact: 'notes.guitar', artefact_version: 1 })
-    const { score, errors } = parseAlphaTex(alphaTex)
-    expect(errors).toEqual([])
-    expect(score.tracks).toHaveLength(1)
-    expect(score.masterBars.length).toBeGreaterThan(0)
-
+    expect(result).not.toHaveProperty('tabs')
     const summary = Summary.parse(result.summary)
     expect(summary.per_instrument).toEqual([
       {
@@ -97,7 +80,6 @@ describe('finalize', () => {
       views,
     )
     expect(result.status).toBe('partial')
-    expect(result.tabs.map((t) => t.instrument)).toEqual(['guitar'])
     expect(result.summary.per_instrument.map((s) => [s.instrument, s.reasons])).toEqual([
       ['guitar', ['stems_unavailable']],
       ['bass', ['notes_unavailable']],
@@ -106,24 +88,46 @@ describe('finalize', () => {
     expect(result.summary.rough_stems).toEqual([])
   })
 
-  it('fixes bass octaves with low_band_energy and writes a parsable bass tab', () => {
+  it('keeps the tab view for a rough bass stem with few unsure notes', () => {
     const result = finalize(
       ANALYSIS_ID,
       { beats: beats(), chords: chords(), stems: stems(), notes: { bass: bassNotes() } },
       { instruments: ['bass'] },
       views,
     )
-    const [{ tab, alphaTex }] = result.tabs as [(typeof result.tabs)[number]]
-    expect(tab.artefact).toBe('tab.bass')
-    expect(tab.tuning_midi).toHaveLength(4)
-    expect(parseAlphaTex(alphaTex).errors).toEqual([])
-    // The bass stem is rough but few notes are low-confidence: tab stays (unless P2 gated bass).
+    // Unless P2 gated bass.
     expect(result.summary.per_instrument[0]?.recommended_view).toBe(
       views.quality_gate.bass === 'fail' ? 'chords_only' : 'tab',
     )
   })
 
-  it('does not build tabs for instruments outside guitar/bass', () => {
+  it('stores the swing bars all the parts vote for together', () => {
+    const song = sectionSong()
+    const at = (beat: number, share: number) => 0.5 + (beat + share) * 0.5
+    const beatsOf = Array.from({ length: song.beats.beats.length }, (_, i) => i)
+    const hit = drumNotes().hits[0]
+    if (hit === undefined) throw new Error('empty drums fixture')
+    const drums = {
+      ...drumNotes(),
+      hits: beatsOf.flatMap((b) =>
+        [0, 2 / 3].map((s, k) => ({ ...hit, id: `d${b}.${k}`, onset_s: at(b, s) })),
+      ),
+    }
+    const bass = bassNotes()
+    // The bass alone, on the beat, says nothing about swing.
+    const sparse = {
+      ...bass,
+      notes: bass.notes.map((n, i) => ({ ...n, onset_s: at(i, 0), offset_s: at(i, 0.9) })),
+    }
+    const swing = (notes: FinalizeInputs['notes']) =>
+      Summary.parse(
+        finalize(ANALYSIS_ID, { ...song, notes }, { instruments: ['bass'] }, views).summary,
+      ).swing_bars
+    expect(swing({ bass: sparse })).toEqual([])
+    expect(swing({ bass: sparse, drums })).toEqual(Array.from({ length: 25 }, (_, i) => i - 1))
+  })
+
+  it('recommends a view for each kind of part', () => {
     const vocals = { ...guitarNotes(), artefact: 'notes.vocals', instrument: 'vocals' as const }
     const result = finalize(
       ANALYSIS_ID,
@@ -131,7 +135,6 @@ describe('finalize', () => {
       { instruments: ['vocals'] },
       views,
     )
-    expect(result.tabs).toEqual([])
     // Vocals are written out as the melody over the pitch curve (step 23).
     expect(result.summary.per_instrument[0]).toMatchObject({ recommended_view: 'f0', reasons: [] })
     const other = { ...guitarNotes(), artefact: 'notes.other', instrument: 'other' as const }
@@ -141,14 +144,13 @@ describe('finalize', () => {
       { instruments: ['other'] },
       views,
     )
-    expect(unsupported.tabs).toEqual([])
     expect(unsupported.summary.per_instrument[0]).toMatchObject({
       recommended_view: 'chords_only',
       reasons: ['notation_not_supported'],
     })
   })
 
-  it('summarises drum hits without a tab and counts missing drums as partial', () => {
+  it('summarises drum hits and counts missing drums as partial', () => {
     const drums = drumNotes()
     const result = finalize(
       ANALYSIS_ID,
@@ -156,7 +158,6 @@ describe('finalize', () => {
       { instruments: ['drums'] },
       views,
     )
-    expect(result.tabs).toEqual([])
     expect(result.status).toBe('done')
     expect(result.summary.per_instrument[0]).toMatchObject({
       instrument: 'drums',
@@ -193,7 +194,6 @@ describe('finalize, song-level', () => {
       ['guitar', []],
       ['drums', []],
     ])
-    expect(result.tabs.map((t) => t.instrument)).toEqual(['guitar'])
     Summary.parse(result.summary)
   })
 
@@ -205,6 +205,27 @@ describe('finalize, song-level', () => {
     ).toEqual([
       ['guitar', 'tab', []],
       ['drums', 'chords_only', ['notes_unavailable']],
+    ])
+  })
+
+  it('lists a part whose notes cannot be read as unavailable, whatever its stem says', () => {
+    const result = finalize(
+      ANALYSIS_ID,
+      {
+        beats: beats(),
+        chords: chords(),
+        stems: stems(),
+        notes: { guitar: guitarNotes(), drums: drumNotes() },
+        unusable: ['bass'],
+      },
+      { instruments: PARTS, scope: 'song' },
+      views,
+    )
+    expect(result.status).toBe('partial')
+    expect(result.summary.per_instrument.map((p) => [p.instrument, p.reasons])).toEqual([
+      ['guitar', []],
+      ['bass', ['notes_unavailable']],
+      ['drums', []],
     ])
   })
 
@@ -238,7 +259,6 @@ describe('finalize, song-level', () => {
     expect(result.summary.per_instrument.map((p) => [p.instrument, p.reasons])).toEqual([
       ['bass', ['stems_unavailable']],
     ])
-    expect(result.tabs.map((t) => t.instrument)).toEqual(['bass'])
   })
 
   it('leaves a part-level analysis as it was: every requested instrument is listed', () => {
@@ -307,6 +327,26 @@ describe('fallback sections', () => {
     expect(run({ ...song, notes: {} }, false)).toBeUndefined()
   })
 
+  it('goes on without sections or swing bars when making them fails', () => {
+    const song = sectionSong()
+    const broken = { ...song.beats, meter: undefined as never }
+    const errors: string[] = []
+    const result = finalize(
+      ANALYSIS_ID,
+      { ...song, beats: broken, stems: stems(), notes: { guitar: guitarNotes() } },
+      {
+        instruments: ['guitar'],
+        fallbackSections: HEADER,
+        onError: (what) => errors.push(what),
+      },
+      views,
+    )
+    expect(errors).toEqual(['swing_bars', 'sections'])
+    expect(result.sections).toBeUndefined()
+    expect(result.status).toBe('done')
+    expect(Summary.parse(result.summary).per_instrument[0]?.recommended_view).toBe('tab')
+  })
+
   it('never makes an analysis partial', () => {
     const song = sectionSong()
     const result = finalize(
@@ -371,11 +411,5 @@ describe('note and chord statistics', () => {
     ]
     expect(chordsConfidenceMean({ ...c, segments })).toBe(0.8)
     expect(chordsConfidenceMean(undefined)).toBe(0)
-  })
-})
-
-describe('alphaTex parse check', () => {
-  it('rejects invalid alphaTex (so a passing parse means something)', () => {
-    expect(() => parseAlphaTex('\\track "G" \\staff {tabs} :4 x.y |')).toThrow()
   })
 })

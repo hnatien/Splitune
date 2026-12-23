@@ -137,6 +137,14 @@ describe('voicings and events', () => {
     expect(chordVoicing('B:min', { guitar: true, capo: 2 })).toEqual([47, 54, 59, 62, 66])
   })
 
+  it('voices the shape on the strings as they are tuned', () => {
+    // A half step down, B flat minor is the B minor barre shape; drop D keeps the A minor shape.
+    const half = [63, 58, 54, 49, 44, 39]
+    expect(chordVoicing('A:min', { guitar: true, tuning: half })[0]).toBe(45)
+    const dropD = [64, 59, 55, 50, 45, 38]
+    expect(chordVoicing('A:min', { guitar: true, tuning: dropD })).toEqual([45, 52, 57, 60, 64])
+  })
+
   it('stacks the tones over the bass when there is no shape', () => {
     expect(chordVoicing('C:maj')).toEqual([36, 48, 52, 55])
     expect(chordVoicing('A:min7')).toEqual([45, 57, 60, 64, 67])

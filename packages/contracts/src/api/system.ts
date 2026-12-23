@@ -16,9 +16,11 @@ export const WorkerStatus = z.object({
 // Median wall-clock time of each stage over its recent successful runs, for the progress UI's
 // honest ETA (13-import-onboarding-and-youtube-embed.md §4: never a fake progress bar). Stages
 // without recent runs are absent; the client then shows no estimate for them.
+// `seconds_per_minute`: the median per minute of song, absent while no run's song length is known.
 export const StageTiming = z.object({
   stage: StageName,
   median_s: z.number().nonnegative(),
+  seconds_per_minute: z.number().nonnegative().optional(),
   runs: z.number().int().positive(),
 })
 

@@ -19,7 +19,6 @@ describe('OpenAPI document', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/v1/analyses',
       '/v1/analyses/{id}',
-      '/v1/analyses/{id}/events',
       '/v1/analyses/{id}/rerun',
       '/v1/artefacts/{id}/corrections',
       '/v1/artefacts/{id}/url',

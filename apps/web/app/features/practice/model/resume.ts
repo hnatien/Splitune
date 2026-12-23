@@ -9,6 +9,7 @@ import type { z } from 'zod'
 import type { PracticeGrid } from './grid'
 import { barRange, type LoopRange } from './loops'
 import type { Mix, MixPreset } from './mixer'
+import type { MusicOptions } from './music'
 
 // Resume (13 §5): where a practice screen starts. Search params come first (bookmarkable), then
 // the song's player_state. Pure: the provider applies the plan once the song, its clips and (when
@@ -31,6 +32,26 @@ export function partSaved(
   if (own) return own
   return opening ? { view: saved.view, mix: saved.mix } : {}
 }
+
+type TabChoices = Pick<MusicOptions, 'tuningMidi' | 'fingeringMode'>
+
+/** The tuning and fingering a part was left on (07 §6.1); level and capo start afresh. */
+export function savedTabChoices(
+  saved: Saved,
+  instrument: z.infer<typeof Instrument>,
+): Partial<TabChoices> {
+  const own = saved.parts?.[instrument]
+  return {
+    ...(own?.tuning_midi ? { tuningMidi: own.tuning_midi } : {}),
+    ...(own?.fingering ? { fingeringMode: own.fingering } : {}),
+  }
+}
+
+/** The same choices as player_state keeps them; what was never chosen is left out. */
+export const tabChoices = ({ tuningMidi, fingeringMode }: TabChoices) => ({
+  ...(tuningMidi ? { tuning_midi: [...tuningMidi] } : {}),
+  ...(fingeringMode === 'easiest' ? {} : { fingering: fingeringMode }),
+})
 
 export interface PracticeSearch {
   view?: 'tab' | 'chords' | undefined

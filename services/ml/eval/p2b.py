@@ -77,21 +77,11 @@ CHAINS: dict[str, dict[str, Any] | None] = {
         "params": {**BASS_RANGE, "onset_threshold": 0.7, "frame_threshold": 0.5},
     },
     "bp-defaults": {"transcriber": BP, "params": BASS_RANGE},
-    "bp-mono": {"transcriber": "basic_pitch_mono", "params": BASS_RANGE},
     "yourmt3": {"transcriber": "yourmt3", "params": {}},
     # The FiloBass-trained CRNN in the stage (stage_notes/kong.py), with and without the range.
     "kong": {"transcriber": "kong", "params": BASS_RANGE},
     "kong-open": {"transcriber": "kong", "params": {}},
-    # The fit split's best decoding of each kind (`sweep`, 2026-12-17).
-    "bp-mono-fit": {
-        "transcriber": "basic_pitch_mono",
-        "params": {
-            **BASS_RANGE,
-            "onset_threshold": 0.6,
-            "frame_threshold": 0.5,
-            "min_note_ms": 58.0,
-        },
-    },
+    # The fit split's best decoding (`sweep`, 2026-12-17).
     "bp-poly-fit": {
         "transcriber": BP,
         "params": {
@@ -296,23 +286,22 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     import itertools
 
     results: list[tuple[float, str, dict[str, float]]] = []
-    for transcriber in ("basic_pitch", "basic_pitch_mono"):
-        for values in itertools.product(*SWEEP.values()):
-            params = dict(zip(SWEEP, values, strict=True))
-            tag = "-".join(f"{v:g}" for v in values)
-            name = f"sweep-{'mono' if transcriber.endswith('mono') else 'poly'}-{tag}"
-            predict(
-                name,
-                {"transcriber": transcriber, "params": {**BASS_RANGE, **params}},
-                ("stem",),
-                "fit",
-            )
-            rows = [r for r in collect([name], "fit") if r["condition"] == "stem"]
-            by_tier = {
-                tier: statistics.fmean(r["onset_f1"] for r in rows if r["tier"] == tier)
-                for tier in TIERS
-            }
-            results.append((statistics.fmean(by_tier.values()), name, by_tier))
+    for values in itertools.product(*SWEEP.values()):
+        params = dict(zip(SWEEP, values, strict=True))
+        tag = "-".join(f"{v:g}" for v in values)
+        name = f"sweep-poly-{tag}"
+        predict(
+            name,
+            {"transcriber": BP, "params": {**BASS_RANGE, **params}},
+            ("stem",),
+            "fit",
+        )
+        rows = [r for r in collect([name], "fit") if r["condition"] == "stem"]
+        by_tier = {
+            tier: statistics.fmean(r["onset_f1"] for r in rows if r["tier"] == tier)
+            for tier in TIERS
+        }
+        results.append((statistics.fmean(by_tier.values()), name, by_tier))
     results.sort(key=lambda r: -r[0])
     for score, name, by_tier in results[: args.top]:
         print(f"{score:.4f} {name} " + " ".join(f"{t}={v:.3f}" for t, v in by_tier.items()))

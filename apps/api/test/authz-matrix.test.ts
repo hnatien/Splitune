@@ -70,7 +70,6 @@ const CASES: Record<string, Case> = {
     body: (r) => ({ song_id: r.songId, instrument: 'guitar', type: 'lite' }),
   },
   'analyses.get': { target: (r) => r.analysisId },
-  'analyses.events': { target: (r) => r.analysisId },
   'analyses.rerun': { target: (r) => r.analysisId },
   'artefacts.url': { target: (r) => r.artefactId },
   'artefacts.listCorrections': { target: (r) => r.artefactId },

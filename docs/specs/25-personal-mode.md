@@ -7,7 +7,7 @@ title: Personal mode (Railway Hobby + R2 + Mac worker, mock billing, no copyrigh
 **This is the current operating mode.** The other specs describe the product as it runs in it; this one holds the topology, the costs, the mock billing and how to run it. Splitune is a personal project: no new paid services beyond the owner's **existing Railway Hobby workspace** and the **Cloudflare R2 free tier**, mock payments only, and copyright and licensing are out of scope. A public or commercial version is a possible future; §8 lists what it would need.
 
 ## TL;DR
-- **Hybrid topology.** Railway hosts one Node service `app` (web SSR + API + SSE) and **Postgres**; audio and artefacts live in the **Cloudflare R2** bucket `splitune-media`; the owner's **Mac (Apple Silicon)** and **Windows PC (NVIDIA GPU)** run the Python ML worker and the Node worker. Railway has no GPUs, and CPU separation there would be slow and costly.
+- **Hybrid topology.** Railway hosts one Node service `app` (web SSR + API) and **Postgres**; audio and artefacts live in the **Cloudflare R2** bucket `splitune-media`; the owner's **Mac (Apple Silicon)** and **Windows PC (NVIDIA GPU)** run the Python ML worker and the Node worker. Railway has no GPUs, and CPU separation there would be slow and costly.
 - **Cost discipline.** The Hobby workspace is past its included $5 of usage without Splitune, so every Splitune service is real extra spend. Keep Railway to `app` (sleeps when idle) + Postgres (about $2–5/month; check with `railway usage projects`). R2 is outside the Railway bill: free up to 10 GB-month, 1M Class A and 10M Class B operations a month, then $0.015/GB-month. Standard class only, never Infrequent Access (no free tier). Egress is free. No staging environment; develop locally. Ask before creating or scaling any billable resource.
 - **Mock payments.** The Free/Plus/Ultra split of `23-plans-free-and-paid.md` is enforced by real entitlement code; "buying" a plan goes through `MockBillingProvider` (§2). No card fields are ever rendered or collected.
 - **Copyright ignored.** No licence gating, counsel, DMCA, upload warranty or per-user-only cache. Any model can be used, including non-commercial and unlicensed checkpoints, chosen on quality and speed. The licence register is a provenance record only.
@@ -18,7 +18,7 @@ title: Personal mode (Railway Hobby + R2 + Mac worker, mock billing, no copyrigh
 ## 1. What changes, component by component
 | Area | Now |
 |---|---|
-| Web + API | **One Railway service `app`**: TanStack Start (Nitro `node` preset) serving the web app, with the Hono/oRPC API mounted under `/v1` and SSE; serverless sleep when idle |
+| Web + API | **One Railway service `app`**: TanStack Start (Nitro `node` preset) serving the web app, with the Hono/oRPC API mounted under `/v1`; serverless sleep when idle |
 | Database | **Railway Postgres** (single instance, no HA); workers connect via its public TCP proxy (`DATABASE_PUBLIC_URL`, TLS) with restricted roles; nightly `pg_dump` from the Mac to an external disk (§7) |
 | Object storage | **R2**, one bucket `splitune-media` (Standard, private; presigned GET/PUT/multipart against `<account_id>.r2.cloudflarestorage.com`: presigned URLs don't work on custom domains). CORS in `infra/r2/cors.json`. Lifecycle: only R2's default 7-day abort of incomplete multipart uploads; no expiry rules, because raw uploads and `video.mp4` are kept and stem expiry depends on `last_opened_at`, so the app's sweeper (`15` §3) does all expiry |
 | Orchestration | **Postgres job queue** (`jobs` table, `FOR UPDATE SKIP LOCKED`, `LISTEN/NOTIFY` over the TCP proxy with 5 s polling fallback) |
@@ -76,7 +76,7 @@ flowchart LR
     B[Browser / PWA]
   end
   subgraph RW["Railway project: splitune (production)"]
-    APP[app: TanStack Start + Hono API<br/>SSE · mock billing · Better Auth<br/>sleeps when idle]
+    APP[app: TanStack Start + Hono API<br/>mock billing · Better Auth<br/>sleeps when idle]
     PG[(Postgres)]
   end
   subgraph CF["Cloudflare"]
@@ -95,14 +95,14 @@ flowchart LR
   MLW & NW -- S3 credentials --> BK
 ```
 - **Worker trust:** `ml_worker`/`node_worker` DB roles limited to queue, stage, artefact and event tables. Two R2 API tokens, each Object Read & Write scoped to `splitune-media` only: one in `app`, one in the workers' `.env.worker`, so the workers' can be revoked alone if a machine is lost. Never print a token value.
-- **Worker presence:** workers write a heartbeat row every 30 s; `app` shows "processing machine offline — your song is queued" when stale >2 min (`GET /v1/system/worker-status`, `analysis.waiting` SSE events).
-- **Concurrency:** one GPU job at a time (`ML_GPU_SLOTS`; `ML_MPS_SLOTS` is an alias); ≤2 CPU jobs (`ML_CPU_SLOTS`).
+- **Worker presence:** workers write a heartbeat row every 30 s; `app` shows "processing machine offline — your song is queued" when stale >2 min (`GET /v1/system/worker-status`; `waiting_for` in the analysis, which counts only workers that speak the job's protocol).
+- **Concurrency:** one heavy GPU job at a time (`ML_GPU_SLOTS`; `ML_MPS_SLOTS` is an alias), beside it one light one on CUDA (`ML_GPU_LIGHT_SLOTS`, `06` §0; none on the Mac, whose memory both would share); ≤2 CPU jobs (`ML_CPU_SLOTS`). Models load while a worker is idle (`ML_WARM_MODELS`).
 - **Latency targets** (Mac): beat grid ≤15 s, full analysis ≤3 min, Lite ≤20 s for a 4-min song, plus Railway and R2 round-trips. Intermediates stay on the worker's disk; only final stems/JSON are uploaded.
 
 ## 6. Running it
 **Railway:** project `splitune`, environment `production`, services `Postgres` and `app` in Singapore, declared in `infra/railway/railway.ts` (variables by name, serverless sleep; deploys and runbooks in `19`). HTTPS is the generated Railway domain.
 - `app` is built from `infra/railway/Dockerfile` and listens on `PORT`. Needs `DATABASE_URL`, `APP_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `BILLING_PROVIDER=mock`, `BILLING_WEBHOOK_SECRET`, `ANALYTICS_SALT` (the API refuses to start without it; same value on the node worker), `S3_*`, `TRUST_PROXY=true`, `NODE_ENV=production`. No `SMTP_*`: Hobby blocks outbound SMTP. `CACHE_SCOPE=global` is read by the ML worker only. Readiness probe: `/internal/ready` (DB ping).
-- **Serverless sleep:** Railway sleeps a service 5–10 min after its last *outbound* packet (private-network and database traffic count). `app` keeps no idle connections (pg pool idle timeout 10 s, no keepalive, SSE listener only while streams are open), so it can sleep between billing-timer runs. Workers hold Postgres awake (it never sleeps anyway).
+- **Serverless sleep:** Railway sleeps a service 5–10 min after its last *outbound* packet (private-network and database traffic count). `app` keeps no idle connections (pg pool idle timeout 10 s, no keepalive), so it can sleep between billing-timer runs. Workers hold Postgres awake (it never sleeps anyway).
 - **Budget guard (recommended):** a workspace usage alert/limit, e.g. `railway usage limit set --workspace <id> --target workspace --soft 10 --hard 15 --json`. The hard limit can stop *all* services in the workspace, including the owner's other projects: choose values deliberately.
 
 **Cloudflare R2** (`cf` CLI; the owner does the account steps):
@@ -123,11 +123,11 @@ cp .env.worker.example .env.worker   # chmod 600; the production workers' whole 
 pnpm workers install                  # node-worker + ml-worker as launchd agents (start at login, restart on crash)
 pnpm workers status                   # also: restart, uninstall; logs in ~/Library/Logs/Splitune/
 ```
-- **Worker config isolation:** only the launchd agents (and `pnpm workers:prod`) read `.env.worker`, a complete config. `pnpm dev:all`, E2E and manual runs read only `.env`, so a local worker never points at production. Production and development ML caches are separate (`ML_CACHE_DIR`); model weights are shared.
+- **Worker config isolation:** only the installed workers (and `pnpm workers:prod`) read `.env.worker`, a complete config. `pnpm dev:all`, E2E and manual runs read only `.env`, so a local worker never points at production. Production and development ML caches are separate (`ML_CACHE_DIR`); model weights are shared.
 - The node worker also needs `NODE_WORKER_MAINTENANCE_DATABASE_URL` (maintenance over the TCP proxy), `ANALYTICS_SALT`, optionally `PG_DUMP_DIR` (external disk), `DIGEST_EMAIL_TO` and `SMTP_*`. The bucket size for the digest is listed through the storage adapter (one Class A list operation per 1,000 objects per day).
 - **Example songs in production:** run `pnpm examples:build …` with production's `DATABASE_URL` and R2 `S3_*` while the production workers run: the analyses run as the system user and the files land under `assets/examples/`; commit the rewritten `apps/api/examples.json` and deploy. Local development that needs examples builds its own manifest and sets `EXAMPLES_MANIFEST`.
 
-**Windows PC workers (foreground):** `pnpm workers:prod` runs node-worker and ml-worker in the `dev:all` dashboard, both on `.env.worker` (never `.env`), with `ML_MODE=local`. Give the PC its own `ML_WORKER_ID`/`NODE_WORKER_ID` (e.g. `ml-windows`, `node-windows`), Windows `FFMPEG_BIN_DIR`, `ML_GPU_SLOTS`/`ML_TORCH_DEVICE=cuda`, and leave `PG_DUMP_DIR` empty so the Mac keeps the nightly backup (scheduled jobs are claimed once across workers). Nothing restarts the workers on crash or at login.
+**Windows PC workers:** `pnpm workers install` registers one scheduled task, `Splitune workers`, for the signed-in user: `scripts/workers/supervise.mjs` starts both workers at login, restarts them after a crash (5 s, doubling to 5 min) and keeps rotating logs in `%LOCALAPPDATA%\Splitune\Logs`. The ML worker keeps the PC from sleeping while it runs a song. In the foreground instead, `pnpm workers:prod` runs both in the `dev:all` dashboard. Either way they read `.env.worker` (never `.env`), with `ML_MODE=local`; run only one of the two. Give the PC its own `ML_WORKER_ID`/`NODE_WORKER_ID` (e.g. `ml-windows`, `node-windows`), Windows `FFMPEG_BIN_DIR`, `ML_GPU_SLOTS`/`ML_TORCH_DEVICE=cuda`, and leave `PG_DUMP_DIR` empty so the Mac keeps the nightly backup (scheduled jobs are claimed once across workers).
 - Both machines' ML workers may run at once. Decoded audio and raw stems stay on the machine that made them, and `audio_hash` depends on its FFmpeg build, so `decode` pins every ML job of its analysis to its machine (`jobs.pinned_host`, `06` §5) and only that machine's workers take them. Give each machine its own stable `ML_HOST` (e.g. `mac`, `windows`; default the hostname).
 - An analysis pinned to a machine that is off waits for it (the progress UI shows the processing machine offline); "Analyse again" starts a fresh, unpinned analysis on whichever machine is on.
 - Workers claim only jobs of a pipeline protocol they know (`jobs.protocol`, `06` §5), so a worker not yet updated after a deploy leaves newer jobs to updated workers.

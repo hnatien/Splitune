@@ -151,6 +151,7 @@ type ErrorCode = Literal[
     "taken_down",
     "internal_error",
     "url_download_failed",
+    "url_bot_check",
     "pipeline_unavailable",
 ]
 
@@ -461,6 +462,7 @@ class TabEvent(BaseModel):
     alt_fingerings: Annotated[list[AltFingering] | None, Field(max_length=3)] = None
     unplayable: StrictBool | None = None
     bend_cents: Annotated[StrictFloat | None, Field(gt=0.0, le=400.0)] = None
+    grace: StrictBool | None = None
     hand: Literal["L", "R"] | None = None
 
 
@@ -527,7 +529,7 @@ class InstrumentPresence(BaseModel):
 class InstrumentSummary(BaseModel):
     instrument: Instrument
     note_confidence_mean: Annotated[StrictFloat, Field(ge=0.0, le=1.0)]
-    fraction_low_conf: Annotated[StrictFloat, Field(ge=0.0, le=1.0)]
+    fraction_low_conf: Annotated[StrictFloat | None, Field(ge=0.0, le=1.0)] = None
     recommended_view: RecommendedView
     reasons: list[ViewReason]
 
@@ -645,6 +647,7 @@ class SeparatedStem(BaseModel):
     ]
     sha256: Sha256Hex
     frames: Annotated[StrictInt, Field(gt=0, le=9007199254740991)]
+    empty: StrictBool | None = None
 
 
 class Separation(BaseModel):
@@ -675,6 +678,9 @@ class Separation(BaseModel):
     mix_minus: Literal["subtract", "complement", "none"]
     device: Literal["cuda", "mps", "cpu"]
     stems: Annotated[list[SeparatedStem], Field(min_length=1)]
+    alignment_offset_samples: Annotated[
+        StrictInt | None, Field(ge=-9007199254740991, le=9007199254740991)
+    ] = None
     failed_attempts: list[SeparationAttempt]
     solo_bypass: SoloBypass | None = None
     fallback_when_silent: FallbackWhenSilent | None = None
@@ -791,6 +797,7 @@ class Summary(BaseModel):
     per_instrument: list[InstrumentSummary]
     chords_confidence_mean: Annotated[StrictFloat, Field(ge=0.0, le=1.0)]
     rough_stems: list[StrictStr]
+    swing_bars: list[SwingBar] | None = None
 
 
 class Tab(BaseModel):
@@ -1019,5 +1026,5 @@ class Notes(BaseModel):
     tuning: RecordingTuning | None = None
 
 
-SCHEMA_VERSION = "1.10.0"
-PIPELINE_PROTOCOL = 1
+SCHEMA_VERSION = "1.11.0"
+PIPELINE_PROTOCOL = 2

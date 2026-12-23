@@ -76,4 +76,3 @@ The redesign's report and mockups are in git history: `git show 5a0d2a2^:redesig
 - The fix-flow story guards the redraw at 300 ms in CI and at 12 §10's 150 ms elsewhere.
 - A `test:stories` run can fail when Vite optimises a dependency late (a fresh checkout, or mid-run in Chromium); rerun once.
 - On Windows, the first `pnpm check` after `pnpm-lock.yaml` changes can fail with `EPERM … .vitest-cache`: the suites clear the shared cache at once. Rerun once.
-- The visual baselines of Settings → Display and Privacy and of the form side by side may differ: last seen on 2026-12-21, from settings changes.

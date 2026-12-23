@@ -3,8 +3,8 @@ import { ArtefactKind, MachineCode } from '../analysis/common.ts'
 import { StageName } from '../analysis/stage.ts'
 import { contracts } from '../registry.ts'
 
-// SSE events of GET /v1/analyses/{id}/events, stored in `job_events.event`. URLs are never
-// embedded, so replays never hand out stale signatures; the client fetches them on stage.completed.
+// What the workers and the API write to `job_events.event`, an analysis' log. The app does not read
+// it: it polls GET /v1/analyses/{id} (04 "Following an analysis").
 
 export const StageStartedEvent = z
   .object({ type: z.literal('stage.started'), stage: StageName, at: z.iso.datetime() })

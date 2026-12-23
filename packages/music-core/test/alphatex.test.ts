@@ -236,7 +236,7 @@ describe('buildTab → alphaTab', () => {
     expect(buildTab(notes, beats, {}, { chords }).alphaTex).not.toContain('ch "')
   })
 
-  it('spells chord names for the key, following the playback transposition', () => {
+  it('spells chord names for the key', () => {
     const notes = makeNotes([{ onset_s: 0.5, offset_s: 1, pitch_midi: 63 }])
     const chords = {
       ...makeChords([
@@ -249,10 +249,6 @@ describe('buildTab → alphaTab', () => {
     const named = buildTab(notes, beats, {}, { chords, chordNames: true })
     expect(named.alphaTex).toContain('ch "Ebmaj7"')
     expect(named.alphaTex).toContain('ch "Bb7"')
-    // Up a semitone the song is in E major: sharps.
-    const up = buildTab(notes, beats, {}, { chords, chordNames: true, transpose: { semitones: 1 } })
-    expect(up.alphaTex).toContain('ch "Emaj7"')
-    expect(up.alphaTex).toContain('ch "B7"')
   })
 
   it('loads the dense synthetic part', () => {

@@ -1,1 +1,0 @@
-"""Lyrics transcription (Whisper)."""

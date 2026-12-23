@@ -22,7 +22,7 @@ Splitune runs in personal mode (`25-personal-mode.md`). Each spec states the cur
 | 01 | `01-system-architecture.md` | Components, trust boundaries, the analysis job end to end |
 | 02 | `02-repo-tooling-and-ci.md` | Monorepo, CI jobs and gates |
 | 03 | `03-data-model-and-storage.md` | Storage layout, cache and idempotency keys, retention, deletion |
-| 04 | `04-api-contract.md` | API conventions, errors, SSE events, internal routes |
+| 04 | `04-api-contract.md` | API conventions, errors, polling, internal routes |
 | 05 | `05-analysis-schema.md` | Confidence contract, corrections overlay, `recommended_view` |
 | 06 | `06-ml-pipeline-service.md` | ML stages, image islands, stem post-processing, fallbacks |
 | 07 | `07-music-algorithms.md` | music-core: beat grid, quantize, fret assignment, levels, transpose, exporters |

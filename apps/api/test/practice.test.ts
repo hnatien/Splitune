@@ -83,12 +83,21 @@ describe('corrections', () => {
     ])
   })
 
-  it('rejects ops the contract does not know', async () => {
+  it('names the ops the contract does not know and keeps the others of the batch', async () => {
+    const good = { client_op_id: randomUUID(), op: { op: 'delete_note', note_id: 'n000009' } }
+    const unknown = { client_op_id: randomUUID(), op: { op: 'rewrite_song' } }
+    const shapeless = { client_op_id: randomUUID(), op: null }
     const res = await alice.request('POST', `/v1/artefacts/${artefactId}/corrections`, {
-      ops: [{ client_op_id: randomUUID(), op: { op: 'rewrite_song' } }],
+      ops: [unknown, good, shapeless],
     })
-    expect(res.status).toBe(400)
-    expect((await json<{ code: string }>(res)).code).toBe('invalid_input')
+    expect(res.status).toBe(200)
+    expect(await json(res)).toEqual({
+      applied: [{ client_op_id: good.client_op_id, rev: 4 }],
+      rejected: [
+        { client_op_id: unknown.client_op_id, code: 'invalid_op' },
+        { client_op_id: shapeless.client_op_id, code: 'invalid_op' },
+      ],
+    })
   })
 
   it('answers 404 for another user’s artefact', async () => {

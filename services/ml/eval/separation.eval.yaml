@@ -8,6 +8,40 @@
 version: 1
 
 models:
+  # The map models of part-level separation until 2026-12-23. Songs never ran them; P1, P2g and P2v
+  # compare against them.
+  htdemucs_ft:
+    record: htdemucs-ft
+    filename: htdemucs_ft.yaml
+    provider: htdemucs_ft
+    arch: demucs
+    inference: {shifts: 1}
+    outputs: {bass: bass, drums: drums, vocals: vocals, other: other}
+  bs_roformer_viperx_1297:
+    record: bs-roformer-viperx-1297
+    filename: model_bs_roformer_ep_317_sdr_12.9755.ckpt
+    provider: "bs_roformer:viperx-1297"
+    arch: mdxc
+    inference: {overlap: 8, autocast: true}
+    outputs: {vocals: vocals, instrumental: null}
+  # Guitar-only 2-stem model (step 22 Phase 1 candidate, eval/results/p2g); outside
+  # audio-separator's catalogue, loaded from `config`.
+  mel_roformer_guitar_becruily:
+    record: mel-roformer-guitar-becruily
+    filename: mel_band_roformer_guitar_becruily.ckpt
+    config: mel_band_roformer_guitar_becruily.yaml
+    provider: "mel_roformer:guitar-becruily"
+    arch: mdxc
+    inference: {overlap: 8, autocast: true}
+    outputs: {guitar: guitar, other: null}
+  mel_roformer_kim_vocals:
+    record: mel-roformer-kim-vocals
+    filename: vocals_mel_band_roformer.ckpt
+    provider: "mel_roformer:kim-vocals"
+    arch: mdxc
+    inference: {overlap: 11, autocast: true}  # chunk 11.0 s
+    outputs: {vocals: vocals, other: null}
+
   # Phase 2: vocals heads. MSST runs Leap at audio.chunk_size 881,559; 881,664 is the nearest
   # multiple of the 512-sample STFT hop (audio-separator 0.44.5's chunk = hop * (dim_t - 1)).
   bs_roformer_leap_xe:

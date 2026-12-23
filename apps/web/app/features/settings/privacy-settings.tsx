@@ -7,6 +7,7 @@ import { client, clientFor, errorData } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { formatDateTime } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { forgetAccount } from '@/lib/own-media'
 import { type MeData, meQuery } from '@/lib/session'
 import { useOnline } from '@/lib/use-online'
 import { cn } from '@/lib/utils'
@@ -176,8 +177,12 @@ export function DeleteAccount({
   const passwordId = useId()
   const remove = useMutation({
     mutationFn: () => privacyClient.me.delete(),
-    // The sessions are gone: a full load leaves every cached query behind.
-    onSuccess: () => window.location.assign('/account-deleted'),
+    // The sessions are gone: a full load leaves every cached query behind, and what the service
+    // worker kept for offline use goes too.
+    onSuccess: async () => {
+      await forgetAccount().catch(() => undefined)
+      window.location.assign('/account-deleted')
+    },
     onError: (error) => {
       if (reauthRequired(error)) setStep('reauth')
     },

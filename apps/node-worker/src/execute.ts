@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { hostname } from 'node:os'
 import {
   assertCompatible,
   Beats,
@@ -11,7 +12,6 @@ import {
   StageRequest,
   Stems,
   Summary,
-  Tab,
 } from '@splitune/contracts'
 import { type Database, queue } from '@splitune/db'
 
@@ -36,9 +36,10 @@ import {
   type PrivacyServices,
 } from './privacy.ts'
 import type { ViewsConfig } from './views.ts'
+import { WORKER_VERSION } from './worker.ts'
 
 // Runs one claimed job. finalize: validate → stage.started → read artefacts → finalize → write
-// tab/render/summary → one transaction that records the result, ends the analysis and completes
+// summary (and fallback sections) → one transaction that records the result, ends the analysis and completes
 // the job (packages/db `finishStage`); same request rules as the Python executor; then the
 // analysis' product events (16 §2). delete_prefix: remove a deleted song's objects (03 "Retention
 // and deletion"). export_user_data / delete_account: privacy self-service (privacy.ts).
@@ -71,7 +72,6 @@ const MAX_JSON_BYTES = 64 * 1024 * 1024
 
 const FinalizeParams = z.object({
   instruments: z.array(Instrument).min(1),
-  fingering_mode: z.enum(['easiest', 'as_played']).optional(),
   // lite (23 §2): beats and chords only, so missing stems and notes are expected, not partial.
   profile: z.enum(['full', 'lite']).optional(),
   // song (29 §3.5): `instruments` are every planned part, the song's current part first; the
@@ -108,9 +108,10 @@ function parseRequest(job: Job): { request: Request; params: Params } {
 }
 
 // Inputs: beats (required), chords, stems, sections and notes.<instrument> (each optional: a
-// missing one means that stage failed or was skipped). Outputs: summary plus tab/render per
-// fretted instrument, and optionally sections (where the fallback goes; requests planned before
-// it have none). Inputs stay inside the user's prefix, outputs inside the analysis' prefix.
+// missing one means that stage failed or was skipped). Outputs: summary, and optionally sections
+// (where the fallback goes). A job queued before finalize stopped building tabs also names tab.*
+// and render.*: accepted, never written. Inputs stay inside the user's prefix, outputs inside the
+// analysis' prefix.
 function checkRequest(request: Request, params: Params, analysis: queue.AnalysisRef): void {
   if (request.user_id !== analysis.userId) throw new StageError('invalid_request', false)
   const allowedInputs = new Set([
@@ -120,18 +121,18 @@ function checkRequest(request: Request, params: Params, analysis: queue.Analysis
     'sections',
     ...params.instruments.map((i) => `notes.${i}`),
   ])
-  const requiredOutputs = new Set([
+  const allowedOutputs = new Set([
     'summary',
+    'sections',
     ...params.instruments
       .filter((i) => instrumentProfile(i).tab)
       .flatMap((i) => [`tab.${i}`, `render.${i}`]),
   ])
-  const outputs = Object.keys(request.outputs)
   if (
     !('beats' in request.inputs) ||
     !Object.keys(request.inputs).every((name) => allowedInputs.has(name)) ||
-    ![...requiredOutputs].every((name) => name in request.outputs) ||
-    !outputs.every((name) => requiredOutputs.has(name) || name === 'sections')
+    !('summary' in request.outputs) ||
+    !Object.keys(request.outputs).every((name) => allowedOutputs.has(name))
   ) {
     throw new StageError('invalid_request', false)
   }
@@ -189,24 +190,39 @@ async function loadInputs(services: Services, request: Request, params: Params) 
   if (beatsKey === undefined) throw new NothingToFinalize()
   const beats = await readArtefact(storage, beatsKey, Beats, 'beats')
   if (beats === undefined) throw new StageError('beats_missing', false)
-  const result: FinalizeInputs = { beats, notes: {} }
-  const chords = await readArtefact(storage, chordsKey, Chords, 'chords')
-  if (chords !== undefined) result.chords = chords
-  const stems = await readArtefact(storage, stemsKey, Stems, 'stems')
-  if (stems !== undefined) result.stems = stems
-  // Sections have a fallback: an artefact that can't be used counts as none, so finalize writes it.
-  const sections = await readArtefact(storage, sectionsKey, Sections, 'sections').catch(
-    (error: unknown) => {
+  const unusable: z.infer<typeof Instrument>[] = []
+  const result: FinalizeInputs = { beats, notes: {}, unusable }
+  // Everything but the beats is one part of the song: an artefact that can't be used counts as a
+  // stage that failed, so the rest of the song still reaches the learner.
+  const read = async <T extends z.ZodType>(
+    key: string | undefined,
+    schema: T,
+    kind: string,
+    onUnusable?: () => void,
+  ) => {
+    try {
+      return await readArtefact(storage, key, schema, kind)
+    } catch (error) {
       if (!(error instanceof StageError)) throw error
-      services.log.warn('sections artefact unusable', { error_code: error.code })
+      services.log.warn('artefact unusable', {
+        analysis_id: request.analysis_id,
+        kind,
+        error_code: error.code,
+      })
+      onUnusable?.()
       return undefined
-    },
-  )
+    }
+  }
+  const chords = await read(chordsKey, Chords, 'chords')
+  if (chords !== undefined) result.chords = chords
+  const stems = await read(stemsKey, Stems, 'stems')
+  if (stems !== undefined) result.stems = stems
+  const sections = await read(sectionsKey, Sections, 'sections')
   if (sections !== undefined) result.sections = sections
   for (const instrument of params.instruments) {
     const kind = `notes.${instrument}`
     const schema = instrumentProfile(instrument).notes?.schema === 'hits' ? DrumNotes : Notes
-    const notes = await readArtefact(storage, inputs[kind], schema, kind)
+    const notes = await read(inputs[kind], schema, kind, () => unusable.push(instrument))
     if (notes !== undefined) result.notes[instrument] = notes
   }
   return result
@@ -235,6 +251,7 @@ async function run(
   request: Request,
   params: Params,
   analysis: queue.AnalysisRef,
+  started: number,
 ): Promise<boolean> {
   let inputs: FinalizeInputs
   try {
@@ -250,7 +267,6 @@ async function run(
     inputs,
     {
       instruments: params.instruments,
-      ...(params.fingering_mode === undefined ? {} : { fingeringMode: params.fingering_mode }),
       ...(params.profile === undefined ? {} : { profile: params.profile }),
       ...(params.scope === undefined ? {} : { scope: params.scope }),
       ...(sectionsKey === undefined
@@ -262,30 +278,16 @@ async function run(
               createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
             },
           }),
+      onError: (what, error) =>
+        services.log.warn('finalize went on without an extra', {
+          analysis_id: analysis.id,
+          what,
+          error_code: errorName(error),
+        }),
     },
     services.views,
   )
   const written: queue.WrittenArtefact[] = []
-  for (const { instrument, tab, alphaTex } of result.tabs) {
-    const tabKey = request.outputs[`tab.${instrument}`] as string
-    const renderKey = request.outputs[`render.${instrument}`] as string
-    written.push(
-      await put(
-        services.storage,
-        tabKey,
-        `tab.${instrument}`,
-        JSON.stringify(Tab.parse(tab)),
-        'application/json',
-      ),
-      await put(
-        services.storage,
-        renderKey,
-        `render.${instrument}`,
-        alphaTex,
-        'text/plain; charset=utf-8',
-      ),
-    )
-  }
   if (result.sections !== undefined && sectionsKey !== undefined) {
     written.push(
       await put(
@@ -297,7 +299,7 @@ async function run(
       ),
     )
   }
-  // Summary last: a reader that sees it can fetch every tab it implies.
+  // Summary last: a reader that sees it can fetch the sections too.
   const { summary: summaryKey } = request.outputs
   written.push(
     await put(
@@ -317,6 +319,13 @@ async function run(
     written,
     modelRefs: [],
     primaryKind: 'summary',
+    metrics: {
+      wall_s: Math.round((Date.now() - started) / 10) / 100,
+      audio_s: inputs.beats.duration_s,
+      cache_hit: false,
+      host: hostname(),
+      version: WORKER_VERSION,
+    },
     // The requested instrument, or the song's current part, comes first (the API plans it so).
     analysisDone: {
       status: result.status,
@@ -397,7 +406,7 @@ export async function executeJob(
     checkRequest(request, params, analysis)
     await queue.markStageStarted(services.db, job, analysis, 'finalize')
     services.log.info('stage started', context)
-    const done = !lost && (await run(services, job, request, params, analysis))
+    const done = !lost && (await run(services, job, request, params, analysis, started))
     if (!done) {
       services.log.warn('lock lost; result discarded', context)
       return 'lost'

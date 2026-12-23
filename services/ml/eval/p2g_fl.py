@@ -42,13 +42,11 @@ POST = p2g.ROOT / "fl" / "posteriors"
 MATCH_S = 0.05
 
 VARIANTS: dict[str, p2g.Variant] = {
-    "fl-own": p2g.Variant(string_cue=2.0, cue_model="own", note="guitar-fl notes, Guitab's cue"),
-    "fl-nocue": p2g.Variant(string_cue=0.0, cue_model="own", note="guitar-fl notes, fret DP alone"),
-    "fl-union": p2g.Variant(
-        string_cue=2.0, cue_model="own", note="Guitab's notes plus guitar-fl's"
-    ),
+    "fl-own": p2g.Variant(string_cue=2.0, note="guitar-fl notes, Guitab's cue"),
+    "fl-nocue": p2g.Variant(string_cue=0.0, note="guitar-fl notes, fret DP alone"),
+    "fl-union": p2g.Variant(string_cue=2.0, note="Guitab's notes plus guitar-fl's"),
     "fl-confirm": p2g.Variant(
-        string_cue=2.0, cue_model="own", note="guitar-fl's notes; Guitab's string where it agrees"
+        string_cue=2.0, note="guitar-fl's notes; Guitab's string where it agrees"
     ),
 }
 p2g.VARIANTS.update(VARIANTS)
@@ -60,28 +58,27 @@ def fl_notes(item_id: str) -> list[tuple[float, float, int]]:
     return sorted(rows)
 
 
-def posterior(item: p2g.Item, document: dict[str, Any]) -> tuple[NDArray[np.float32], float, int]:
+def posterior(item: p2g.Item, document: dict[str, Any]) -> tuple[NDArray[np.float32], float]:
     """Guitab's tab posterior on the item's hard stem, as the shipped run saw it."""
     params = document["params"]
     cents = float(params.get("a4_cents") or 0.0)
-    shift = int(params.get("tuning_shift") or 0)
     path = POST / f"{item.id}.npz"
     if not path.is_file():
         mono = p2g.read(p2g.stem_path(item, "bs_roformer_sw", "hard")).mean(axis=1)
-        tab, _, stretch = get("guitab").posteriors(mono.astype(np.float32), cents - 100.0 * shift)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
+        tab, _, stretch = get("guitab").posteriors(mono.astype(np.float32), cents)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(path, tab=tab.astype(np.float16), stretch=stretch)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
     data = np.load(path)
-    return data["tab"].astype(np.float32), float(data["stretch"]), shift
+    return data["tab"].astype(np.float32), float(data["stretch"])
 
 
 def cue(
-    tab: NDArray[np.float32], stretch: float, shift: int, onset_s: float, pitch: int, frames: int
+    tab: NDArray[np.float32], stretch: float, onset_s: float, pitch: int, frames: int
 ) -> list[float] | None:
     start = max(0, round(onset_s * guitab.FPS * stretch))
     if start >= len(tab):
         return None
-    note = guitab.RawNote(0, start, start + 1, pitch + shift - guitab.OPEN_PITCH[0], 0.0, 0.0)
+    note = guitab.RawNote(0, start, start + 1, pitch - guitab.OPEN_PITCH[0], 0.0, 0.0)
     probs = guitab.string_probs(tab, note, frames)
     return list(probs) if any(probs) else None
 
@@ -118,10 +115,10 @@ def cmd_build(args: argparse.Namespace) -> int:
             continue
         document = json.loads(source.read_text(encoding="utf-8"))
         own = document["notes"]
-        tab, stretch, shift = posterior(item, document)
+        tab, stretch = posterior(item, document)
         fl = fl_notes(item.id)
         frames = args.frames
-        cues = [cue(tab, stretch, shift, on, pitch, frames) for on, _, pitch in fl]
+        cues = [cue(tab, stretch, on, pitch, frames) for on, _, pitch in fl]
         sets: dict[str, list[dict[str, Any]]] = {
             "fl-own": [event(k, *n, c) for k, (n, c) in enumerate(zip(fl, cues, strict=True))],
             "fl-nocue": [event(k, *n, None) for k, n in enumerate(fl)],

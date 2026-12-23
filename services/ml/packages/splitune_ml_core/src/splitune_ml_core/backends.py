@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -16,6 +17,8 @@ from .settings import Settings
 from .stage_api import StageDescription, StageJob, StageOutput
 from .stages import DESCRIBE_TIMEOUT_S, StageSpec
 
+log = logging.getLogger("splitune.backends")
+
 
 class Backend(Protocol):
     # False = no inputs are downloaded and no decoded audio is needed (mock mode).
@@ -27,7 +30,14 @@ class Backend(Protocol):
 
     def run(self, spec: StageSpec, job: StageJob) -> StageOutput: ...
 
+    def warm(self, spec: StageSpec) -> None: ...
+
     def close(self) -> None: ...
+
+
+# After these the process may be broken for good (a graphics-driver reset leaves CUDA unusable in
+# it, memory stays full): the retry gets a new one.
+RESTART_AFTER = {"internal_error", "model_oom", "separation_oom", "stems_unavailable"}
 
 
 class IslandBackend:
@@ -56,7 +66,8 @@ class IslandBackend:
     def describe(
         self, spec: StageSpec, params: dict[str, Any], inputs: dict[str, str]
     ) -> StageDescription:
-        result = self.island(spec.island).call(
+        result = self.call(
+            spec,
             "describe",
             {"stage": spec.name, "params": params, "inputs": inputs},
             DESCRIBE_TIMEOUT_S,
@@ -64,10 +75,23 @@ class IslandBackend:
         return StageDescription.model_validate(result)
 
     def run(self, spec: StageSpec, job: StageJob) -> StageOutput:
-        result = self.island(spec.island).call(
-            "run", {"job": job.model_dump(mode="json")}, spec.timeout_s
-        )
+        result = self.call(spec, "run", {"job": job.model_dump(mode="json")}, spec.timeout_s)
         return StageOutput.model_validate(result)
+
+    def warm(self, spec: StageSpec) -> None:
+        self.call(spec, "warm", {"stage": spec.name}, DESCRIBE_TIMEOUT_S)
+
+    def call(
+        self, spec: StageSpec, method: str, params: dict[str, Any], timeout_s: float
+    ) -> dict[str, Any]:
+        island = self.island(spec.island)
+        try:
+            return island.call(method, params, timeout_s)
+        except StageError as exc:
+            if exc.code in RESTART_AFTER:
+                log.warning("island restarted", extra={"island": island.name, "code": exc.code})
+                island.kill()
+            raise
 
     def close(self) -> None:
         for island in self._islands.values():
@@ -175,6 +199,9 @@ class FixtureBackend:
             metrics={"cpu_s": 0.0, "audio_s": probe.duration_s},
             facts={"audio_hash": probe.audio_hash, "duration_s": probe.duration_s},
         )
+
+    def warm(self, spec: StageSpec) -> None:
+        return None
 
     def download(self, job: StageJob) -> StageOutput:
         """url_import without the network: the probe fixture's length of quiet tone as the

@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { withEventMeta } from '@orpc/server'
 import {
   type Analysis as AnalysisSchema,
   type ArtefactIndexEntry,
-  type JobEvent,
+  analysisStalled,
   StageName,
   type StageState,
 } from '@splitune/contracts'
@@ -18,15 +17,22 @@ type StageRun = typeof stageRuns.$inferSelect
 type Detail = NonNullable<Awaited<ReturnType<ApiDeps['repos']['analyses']['detail']>>>
 type State = z.infer<typeof StageState>
 
-// Stream tuning (04 SSE): replay pages, a poll in case a NOTIFY is missed, and the 15 s cadence
-// of keep-alive comments (OpenAPIHandler option) and "waiting for the Mac" checks.
-const EVENT_PAGE = 200
-const POLL_MS = 5_000
-export const HEARTBEAT_MS = 15_000
 // Stages reused from a base analysis (Lite → Full upgrade) and the artefacts they wrote.
 const REUSED_STAGES = new Set(['decode', 'beats'])
 const REUSED_KINDS = new Set(['probe', 'beats'])
-const TERMINAL = new Set(['done', 'partial', 'failed', 'cancelled'])
+
+// What the analysis does instead of a stage that failed (06 §6), as the worker decides it
+// (stages.py `failure_fallback`); a stage that isn't here is critical and fails the analysis.
+// `tag` and `sections` are no longer planned; analyses made before that still have them.
+const STAGE_FALLBACK: Record<string, string> = {
+  tag: 'tagger_unavailable',
+  separate: 'stems_unavailable',
+  stem_post: 'stems_unavailable',
+  chords: 'chords_unavailable',
+  sections: 'sections_novelty',
+}
+const fallbackOf = (stage: string) =>
+  stage.startsWith('notes.') ? 'notes_unavailable' : STAGE_FALLBACK[stage]
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null)
 
@@ -81,7 +87,9 @@ export function toAnalysis(detail: Detail): z.infer<typeof AnalysisSchema> {
   for (const job of detail.jobs) {
     if (!StageName.safeParse(job.kind).success) continue
     const run = runs.get(job.kind as StageRun['stage'])
-    stages[job.kind] = run ? stateOfRun(run) : stateOfJob(job)
+    const state = run ? stateOfRun(run) : stateOfJob(job)
+    const fallback = state.status === 'failed' ? fallbackOf(job.kind) : undefined
+    stages[job.kind] = fallback === undefined ? state : { ...state, fallback_reason: fallback }
   }
   return {
     id: analysis.id,
@@ -93,6 +101,7 @@ export function toAnalysis(detail: Detail): z.infer<typeof AnalysisSchema> {
     progress: analysis.progress,
     pipeline_version: analysis.pipelineVersion,
     stages,
+    ...(detail.waitingFor === undefined ? {} : { waiting_for: detail.waitingFor }),
     artefacts: artefactIndex(detail),
     created_at: analysis.createdAt.toISOString(),
     finished_at: iso(analysis.finishedAt),
@@ -245,7 +254,8 @@ export const analyses = {
   // how an older song gets its other parts. Repeats with the same Idempotency-Key return the
   // same run. A re-run the
   // learner asks for uses an allowance; one after a Splitune model upgrade (a new pipeline
-  // version) or of a run whose stems the sweeper removed doesn't, and is never refused.
+  // version), of a run whose stems the sweeper removed or of one that is stuck (13 §4) doesn't,
+  // and is never refused.
   rerun: analysesLimited.analyses.rerun.handler(async ({ context, input }) => {
     const { deps, userId } = context
     const detail = await deps.repos.analyses.detail(userId, input.id)
@@ -260,78 +270,11 @@ export const analyses = {
       instrument:
         previous.analysisType === 'lite' ? (previous.requestedInstrument ?? undefined) : undefined,
       type: previous.analysisType === 'lite' ? 'lite' : 'full',
-      charged: previous.pipelineVersion === deps.config.pipelineVersion && !stemsPurged,
+      charged:
+        previous.pipelineVersion === deps.config.pipelineVersion &&
+        !stemsPurged &&
+        !analysisStalled(toAnalysis(detail)),
       idempotencyKey: () => analysisKey([userId, 'rerun', previous.id, request]),
     })
   }),
-
-  // SSE (04 "SSE event shapes"): replays the analysis' events after Last-Event-ID, then streams
-  // new ones as NOTIFY job_events (or the poll) reports them, until `analysis.done`.
-  events: authed.analyses.events.handler(async ({ context, input, lastEventId, signal }) => {
-    const { deps, userId } = context
-    const parsed = Number.parseInt(lastEventId ?? '0', 10)
-    const after = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0
-    // Ownership is checked before the stream starts, so a stranger gets a plain 404.
-    const page = await deps.repos.analyses.events(userId, input.id, after, EVENT_PAGE)
-    if (!page) throw apiError('not_found')
-    return streamEvents(deps, userId, input.id, after, page, signal)
-  }),
-}
-
-type EventPage = NonNullable<Awaited<ReturnType<ApiDeps['repos']['analyses']['events']>>>
-
-async function* streamEvents(
-  deps: ApiDeps,
-  userId: string,
-  analysisId: string,
-  start: number,
-  first: EventPage,
-  signal: AbortSignal | undefined,
-) {
-  let after = start
-  let page: EventPage | undefined = first
-  let wake: (() => void) | undefined
-  let woken = false
-  const unsubscribe = deps.events.subscribe(analysisId, () => {
-    woken = true
-    wake?.()
-  })
-  let checkedWaiting = 0
-  try {
-    while (page) {
-      for (const row of page.rows) {
-        after = row.id
-        const event = row.event as z.infer<typeof JobEvent>
-        yield withEventMeta(event, { id: String(row.id) })
-        if (event.type === 'analysis.done') return
-      }
-      if (page.rows.length < EVENT_PAGE) {
-        // Ended without analysis.done (e.g. cancelled): nothing more will come.
-        if (TERMINAL.has(page.status)) return
-        if (Date.now() - checkedWaiting >= HEARTBEAT_MS) {
-          checkedWaiting = Date.now()
-          await deps.repos.analyses.noteWaiting(userId, analysisId)
-        }
-        if (!woken) {
-          await new Promise<void>((resolve) => {
-            const done = () => {
-              clearTimeout(timer)
-              signal?.removeEventListener('abort', done)
-              resolve()
-            }
-            const timer = setTimeout(done, POLL_MS)
-            wake = done
-            signal?.addEventListener('abort', done, { once: true })
-          })
-          wake = undefined
-        }
-        woken = false
-        if (signal?.aborted) return
-      }
-      // Undefined once the analysis is gone (its song was deleted): the stream ends.
-      page = await deps.repos.analyses.events(userId, analysisId, after, EVENT_PAGE)
-    }
-  } finally {
-    unsubscribe()
-  }
 }

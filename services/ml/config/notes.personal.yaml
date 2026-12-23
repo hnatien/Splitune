@@ -11,9 +11,10 @@ instruments:
     # per-string probabilities as the fret DP's string cue, roughly doubles Tab F1. Bends come
     # from Basic Pitch's contour on the same stem (guitab.with_bends).
     # Step 27 (eval/results/p2g/2026-11-06-final.md): note ends ring on while the string stays
-    # active (held-out onset+offset F1 +0.06/+0.16/+0.25, onsets and frets unchanged), bends from
-    # a 2-frame glide (30 → 34 of 52 held-out bends, precision 0.94 → 0.87) and half/full-step-down
-    # detection from open strings (0 false positives on standard items).
+    # active (held-out onset+offset F1 +0.06/+0.16/+0.25, onsets and frets unchanged) and bends
+    # from a 2-frame glide (30 → 34 of 52 held-out bends, precision 0.94 → 0.87). Its check for a
+    # guitar tuned a half or full step down is gone (2026-12-23): 10 s per song, and none
+    # of the 7 tuned-down stems found; the learner picks the tuning (07 §6.1).
     # 2026-12-18 (eval/results/p2g/2026-12-18-guitar-fl.md): the notes come from the guitar-fl
     # CRNN and take their strings from Guitab E25 (stage_notes/guitab_fl.py). Held out on the
     # hard-band stems against Guitab's own notes, onset F1: GuitarSet player 05 0.888 against
@@ -26,7 +27,6 @@ instruments:
       bends: true
       extend_threshold: 0.2
       bend_min_glide_frames: 2
-      downtune: true
   bass:
     # ≈30 Hz floor (06 §4) and a ceiling well above a 4-string's 24th fret (G5 ≈ 784 Hz is rare).
     # 2026-12-17, P2b (eval/results/p2b/2026-12-17-candidates.md): the onset/offset-regression

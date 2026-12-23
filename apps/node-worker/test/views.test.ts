@@ -37,7 +37,7 @@ describe('recommended_view rule (05-analysis-schema.md)', () => {
     expect(view(rest)).toEqual(['chords_only', ['notes_unavailable']])
     const summary = recommendView(rest, views)
     expect(summary.note_confidence_mean).toBe(0)
-    expect(summary.fraction_low_conf).toBe(0)
+    expect(summary).not.toHaveProperty('fraction_low_conf')
   })
 
   it('2. instrument outside the notation set → chords_only, notation_not_supported', () => {

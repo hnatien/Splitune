@@ -25,29 +25,34 @@ Flow (`27` §3.3): the press of "Try an example song" opens `/start`, one screen
 - **Client steps:**
   1. Pick the file.
   2. Decode locally (Mediabunny over WebCodecs, `decodeAudioData` fallback up to 200 MB, else "Preview after upload") for the waveform and checks. Nothing plays before the analysis finishes.
-  3. Pre-flight (`preflight.ts`): too long and too large block; very quiet (RMS < −35 dBFS), clipping (> 0.1 % of samples at full scale) and mostly silence (> 50 % of 100 ms windows below −50 dBFS) warn. Speech and live-recording detection (`import.speech`, `import.live`) are not built.
+  3. Pre-flight (`preflight.ts`): too long and too large block, a recording too; very quiet (RMS < −35 dBFS), clipping (> 0.1 % of samples at full scale) and mostly silence (> 50 % of 100 ms windows below −50 dBFS) warn. Speech and live-recording detection (`import.speech`, `import.live`) are not built.
   4. SHA-256 in a Worker (`hash-wasm`, streamed so 500 MB never sits in memory); `GET /v1/uploads/lookup` finds a byte-identical upload by this user (notice: Open it · Import anyway). A re-encode of the same recording becomes a second song (`03` "Invariants"). Two simultaneous imports of the same file make one song; "Import anyway" makes a second.
   5. `POST /v1/songs`, `POST /v1/uploads`, then multipart upload to object storage by signed part URLs (3 in parallel, backoff retries, `refreshParts` for expired signatures, waits for `online`), `uploads.complete`, `POST /v1/analyses`. Offline at the click: `import.offline`, and the import starts when the connection returns.
-  6. The waiting screen (`27` §3.7.3) follows the event stream (`04`).
+  6. The waiting screen (`27` §3.7.3) follows the analysis (`04` "Following an analysis").
 - **No part is asked for** (`29` §6): `instrument` is optional on `POST /v1/songs` and `import-url`; the default is `users.primary_instrument`, else guitar. Handedness is a profile setting.
 - **Resume after reload:** IndexedDB holds the ids, acknowledged parts with ETags and the File; only missing parts upload. Browsers that refuse a File in IndexedDB (Safari private browsing, Playwright's ephemeral WebKit) keep the record without it, and the practice page asks for the same file again (checked by size and SHA-256).
+  - Retry goes on from the step that failed: parts that arrived are not sent again, and a failed `complete` or analysis start calls just that again. One upload that can't go on never holds up the others.
+  - One tab sends an upload (Web Locks, `24` §3); in the others, and on another device while the upload is under an hour old (`Song.uploading`), the song says it is being uploaded elsewhere.
+  - Parts are kept for 7 days. After that the app says so and asks for the file again; the song stays.
+- **Cancel upload** (the waiting screen) stops the parts, aborts the multipart upload and deletes the song, which has nothing else. Creating the upload failed: the empty song is deleted too.
 - **Server:** `uploaded` → ffprobe in a sandboxed worker (container, duration, codecs, bomb checks; `17`) → `validated` → analysis admission (entitlement and allowance; `14`, `23`) → pipeline (`06`).
 
 ## 3. Record yourself (Design E)
-`getUserMedia` with processing off → MediaRecorder (first supported of WebM/Opus, MP4/AAC, WebM, Ogg/Opus) → the import pipeline with `source_kind: 'recording'`. Level meter from an AnalyserNode, 4-beat count-in at 100 BPM with an optional click, review in `<audio>`, then "Use this recording".
+`getUserMedia` with processing off → MediaRecorder (first supported of WebM/Opus, MP4/AAC, WebM, Ogg/Opus) → the import pipeline with `source_kind: 'recording'`. Level meter from an AnalyserNode, 4-beat count-in at 100 BPM with an optional click, review in `<audio>`, then "Use this recording". A take that was not added is kept while the learner looks at another tab; closing the dialog asks first ("Discard this recording?").
 
 ## 4. Waiting for the analysis (`29` §6)
 A song shows only its progress until its analysis has finished, then opens complete on its current part (the first present part if that one is absent).
 
 | Moment | UI |
 |---|---|
-| Upload in progress | Waiting screen, "Uploading 42 %"; an interrupted upload asks for the file again |
+| Upload in progress | Waiting screen, "Uploading 42 %" and Cancel upload; an interrupted upload asks for the file again |
 | Queued or running | Overall bar with ETA and the steps; "Processing machine offline…" while queued behind an offline machine |
+| Running, and no stage has started or finished for 30 minutes (longer than any stage may take) | "This is taking longer than it should" and Analyse again, here and in the library; it doesn't use an analysis |
 | `done` or `partial` | Practice screen opens once, complete |
 | `failed` or `cancelled` | Practice screen with the failure message and Try again (`27` §3.11) |
 | Finished song analysed again | Stays practisable on its finished analysis and moves to the new one when that has finished (`27` §3.7.7) |
 
-ETA is the median stage time of recent runs (`GET` system stats, all users) for every stage not yet finished. Never a fake progress bar. The mixer loads stems as they land (artefact routes take a codec variant).
+ETA (`lib/stage-times.ts`, the one calculation) comes from recent runs of every stage not yet finished (`GET` system stats, all users): its seconds per minute of song times the song's length, else its median. Stages are laid out as the pipeline runs them (`06` §1), so work that overlaps is counted once. Never a fake progress bar.
 
 ## 5. Library (M14)
 - Songs with last practised, tempo reached per clip and status (ready, partial, stems expired).
@@ -56,10 +61,10 @@ ETA is the median stage time of recent runs (`GET` system stats, all users) for 
 - Practice sessions and attempts arrive as batches from the device outbox with client ids, so retries are idempotent.
 
 ## 6. URL import with local video (6a)
-1. Add song, Link tab → `POST /v1/songs/import-url { url, instrument?, download_video }`.
-2. The worker `url_import` stage downloads with `yt-dlp` (Deno + `yt-dlp-ejs`), stores `raw/` audio (plus `video.mp4` ≤ 720p if requested), then the normal pipeline runs. SSE shows "Downloading…" before "Analysing…".
+1. Add song, Link tab → `POST /v1/songs/import-url { url, instrument?, download_video }`. A link already in the library is shown as a duplicate file is: Open it · Add anyway.
+2. The worker `url_import` stage downloads with `yt-dlp` (Deno + `yt-dlp-ejs`), stores `raw/` audio (plus `video.mp4` ≤ 720p if requested), then the normal pipeline runs. The waiting screen says "Downloading" first.
 3. The practice screen plays a `<video muted playsinline>` from a signed URL (15 minutes; `video-url.ts`), slaved to the audio clock (`video-sync.ts`): `playbackRate` follows the engine, re-seek on loop wrap and when drift > 80 ms, rate nudged ±2 % for smaller drift. Notation may overlay the video.
-4. Failure (geo-blocked, private, extractor broken): plain message with "upload a file".
+4. Failure (geo-blocked, private, extractor broken, or the site asking for proof that we are not a bot: `url_bot_check`): plain message with "upload a file".
 
 There is no YouTube IFrame embed and none is planned: its script needs `https://www.youtube.com` in `script-src`. The contract's `putYoutube`, `deleteYoutube` and `putSyncPoints` are not routed.
 
@@ -69,7 +74,9 @@ Copy lives in `27` §5.6. Detection and offers:
 | Failure | Detection | Offer |
 |---|---|---|
 | Unsupported or corrupt file | decode or ffprobe error | Another format; record yourself |
-| Too long or large | client limits | Trim tip |
+| Too long or large | client limits, before the upload | Trim tip |
+| The song itself can't be analysed (too long or large, unreadable, unsupported link, no beat) | the failed stage's code | Another file; never Try again, which would end the same way |
+| A stem doesn't load | two more tries, then the song plays without it | The missing part by name, Try again |
 | Low quality | pre-flight, `presence.bleed_suspected` | Continue with "rough" labels |
 | Cap reached | API 402-style error | Practise existing songs (always free); upgrade; reset date |
 | Offline | `navigator.onLine`, fetch failures | Queue the import; practise saved songs |

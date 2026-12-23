@@ -894,11 +894,11 @@ SEPARATORS = ("bs_roformer_sw", "htdemucs_6s", *COMPOSITES)
 
 def separate_one(name: str, mixture: Path, out: Path) -> float:
     """Runs one configured model (or a composite) into `out`; returns its GPU seconds."""
-    from stage_separation import config, models  # torch + audio-separator: only here
+    from splitune_eval import sepmap
+    from stage_separation import models  # torch + audio-separator: only here
 
-    cfg = config.load()
     if name not in COMPOSITES:
-        result = models.separate(name, cfg.models[name], mixture, out)
+        result = models.separate(name, sepmap.spec(name), mixture, out)
         return result.seconds
     first, second = COMPOSITES[name]
     if name == "ens_sw_6s":
@@ -923,8 +923,8 @@ def separate_one(name: str, mixture: Path, out: Path) -> float:
                 n = min(len(x), len(y))
                 write(out / f"{stem}.wav", (x[:n] + y[:n]) * np.float32(0.5))
         return seconds
-    vocal = models.separate(first, cfg.models[first], mixture, out / "stage1")
-    rest = models.separate(second, cfg.models[second], vocal.files["other"], out)
+    vocal = models.separate(first, sepmap.spec(first), mixture, out / "stage1")
+    rest = models.separate(second, sepmap.spec(second), vocal.files["other"], out)
     if "vocals" in vocal.files:
         write(out / "vocals.wav", read_stereo(vocal.files["vocals"]))
     return vocal.seconds + rest.seconds
@@ -968,10 +968,10 @@ def bypass_decision(chain: dict[str, Any], item: dict[str, Any]) -> dict[str, An
     check = chain.get("solo_check")
     if check is None:
         return None
-    from stage_separation import config
+    from splitune_eval import sepmap
     from stage_separation.separate import solo_bypass
 
-    spec = config.load().models[check["model"]]
+    spec = sepmap.spec(check["model"])
     folder = stem_dir(item, check["model"])
     files = {
         name: folder / f"{name}.wav" for name in spec.outputs if (folder / f"{name}.wav").is_file()
@@ -1497,75 +1497,6 @@ def cmd_detail(args: argparse.Namespace) -> int:
                 f"{args.name} {condition} {item['id']}: {len(detailed.notes)} notes {seconds:.1f}s",
                 flush=True,
             )
-    return 0
-
-
-ARIA_PYTHON = Path("D:/venvs/aria/Scripts/python.exe")
-ARIA_CHECKPOINT = DATA / "_models" / "aria" / "piano-medium-double-1.0.safetensors"
-
-
-def run_external(name: str, command: list[str], args: argparse.Namespace) -> None:
-    """An eval-only model script (`command` + JOBS.json, a list of [audio, MIDI]) on every input,
-    then its MIDI as a detail run (`DETAIL/<name>/...`): notes with velocity, scores 1.0 (these
-    models report none), sustain from CC64."""
-    jobs: list[tuple[str, str]] = []
-    targets: list[tuple[Path, Path]] = []
-    for item in load_items(args.tier):
-        for condition in args.condition:
-            source = input_audio(item, condition)
-            dest = DETAIL / name / condition / f"{item['id']}.json"
-            midi = ROOT / f"{name}-midi" / condition / f"{item['id']}.mid"
-            if dest.is_file() or not source.is_file():
-                continue
-            jobs.append((str(source), str(midi)))
-            targets.append((midi, dest))
-    job_file = ROOT / f"{name}-jobs.json"
-    write_json(job_file, jobs)
-    env = {**os.environ, "TQDM_DISABLE": "1"}
-    subprocess.run([*command, str(job_file)], check=True, env=env)
-    for midi, dest in targets:
-        timing = json.loads(midi.with_suffix(".json").read_text(encoding="utf-8"))
-        notes: list[list[float]] = []
-        pedal: list[tuple[float, float]] = []
-        if midi.is_file():
-            data = pretty_midi.PrettyMIDI(str(midi))
-            notes = [
-                [a, b, p, v, 1.0, 1.0, 1.0] for a, b, p, v in midi_notes(data) if 21 <= p <= 108
-            ]
-            pedal = midi_pedal(data)
-        write_json(
-            dest,
-            {"notes": notes, "pedal": pedal, "seconds": timing["seconds"], "audio_s": WINDOW_S},
-        )
-
-
-def cmd_aria(args: argparse.Namespace) -> int:
-    """Aria-AMT (eval/aria_amt.py in its own venv) → detail run `aria`."""
-    command = [str(ARIA_PYTHON), "-I", str(EVAL / "aria_amt.py"), str(ARIA_CHECKPOINT)]
-    run_external("aria", command, args)
-    return 0
-
-
-HFT_REPO = DATA / "_models" / "hft"
-MUSCRIPTOR_PYTHON = Path("D:/venvs/muscriptor/Scripts/python.exe")
-MUSCRIPTOR_WEIGHTS = DATA / "_models" / "muscriptor"
-
-
-def cmd_hft(args: argparse.Namespace) -> int:
-    """hFT-Transformer (eval/hft_amt.py, this venv) → detail run `hft`."""
-    run_external("hft", [sys.executable, str(EVAL / "hft_amt.py"), str(HFT_REPO)], args)
-    return 0
-
-
-def cmd_muscriptor(args: argparse.Namespace) -> int:
-    """MuScriptor (eval/muscriptor_amt.py in its own venv) → detail run `muscriptor-<size>`."""
-    command = [
-        str(MUSCRIPTOR_PYTHON),
-        "-I",
-        str(EVAL / "muscriptor_amt.py"),
-        str(MUSCRIPTOR_WEIGHTS / args.size),
-    ]
-    run_external(f"muscriptor-{args.size}", command, args)
     return 0
 
 
@@ -2135,19 +2066,6 @@ def main() -> int:
     p.add_argument("--segment", type=float, default=16.0)
     p.add_argument("--hop", type=float, default=8.0)
     p.set_defaults(fn=cmd_detail)
-    p = sub.add_parser("aria")
-    p.add_argument("--tier", nargs="+", choices=TIERS, default=list(TIERS))
-    p.add_argument("--condition", nargs="+", choices=INPUTS, default=["stem", "clean"])
-    p.set_defaults(fn=cmd_aria)
-    p = sub.add_parser("hft")
-    p.add_argument("--tier", nargs="+", choices=TIERS, default=list(TIERS))
-    p.add_argument("--condition", nargs="+", choices=INPUTS, default=["stem", "clean"])
-    p.set_defaults(fn=cmd_hft)
-    p = sub.add_parser("muscriptor")
-    p.add_argument("--size", choices=["small", "medium", "large"], default="large")
-    p.add_argument("--tier", nargs="+", choices=TIERS, default=list(TIERS))
-    p.add_argument("--condition", nargs="+", choices=INPUTS, default=["mixture", "stem"])
-    p.set_defaults(fn=cmd_muscriptor)
     p = sub.add_parser("calibrate")
     p.add_argument("--chain", choices=list(CHAINS), required=True)
     p.add_argument("--transcriber", choices=list(TRANSCRIBER_RECORDS), default="transkun")

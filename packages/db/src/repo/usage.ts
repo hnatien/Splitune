@@ -52,15 +52,5 @@ export function usageRepo(db: Database) {
           .where(eq(usageLedger.userId, userId))
           .groupBy(usageLedger.kind, usageLedger.periodStart),
       ),
-
-    // Failed or fallback-only runs never count (23-plans-free-and-paid.md §2).
-    refundAnalysis: (userId: string, analysisId: string) =>
-      withUser(db, userId, async (tx) => {
-        const rows = await tx
-          .delete(usageLedger)
-          .where(and(eq(usageLedger.userId, userId), eq(usageLedger.analysisId, analysisId)))
-          .returning({ id: usageLedger.id })
-        return rows.length
-      }),
   }
 }

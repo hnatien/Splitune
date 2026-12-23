@@ -11,7 +11,6 @@ sections_novelty).
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import cache
@@ -23,6 +22,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 from splitune_ml_core import contracts
 from splitune_ml_core.errors import StageError
+from splitune_ml_core.keys import beat_grid_hash
 from splitune_ml_core.paths import ML_ROOT
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
 
@@ -80,7 +80,7 @@ def describe(params: dict[str, Any], inputs: dict[str, str] | None = None) -> St
     return StageDescription(
         model_refs=[allin1.model_ref(str(effective["model"]))],
         # The boundaries snap to this beat grid, so the key follows it.
-        params={**effective, "beats": hashlib.sha256(beats.encode()).hexdigest()},
+        params={**effective, "beats": beat_grid_hash(contracts.Beats.model_validate_json(beats))},
     )
 
 

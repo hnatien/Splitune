@@ -42,7 +42,7 @@ profiles: [personal]
 notes: >-
   Step 29 keys-fallback candidate. Per X-LANCE's train.py (checkpoint type
   roformer_syn_frozenall, dummy training) it is BS-Roformer-SW's backbone with SW's 'other' mask
-  estimator, unchanged; eval/weights_check.py compares the tensors. The YAML is ours (eval/model-
+  estimator, unchanged; weights_check.py, in git until 2026-12-23, compares the tensors. The YAML is ours (eval/model-
   configs/): X-LANCE's model params equal SW's except num_stems 1. ans.py also runs a denoise pre-
   pass and a whole-track fp16 pass; step 29 runs it windowed like SW without the denoise pass
   (owner's default, 2026-11-07). In-sample for moisesdb-p1.

@@ -589,8 +589,8 @@ describe('daily digest', () => {
     analysesByStatus: [{ status: 'done' as const, count: 5 }],
     backlog: [{ runner: 'python' as const, queued: 3, oldestS: 1800 }],
     workers: [
-      { worker_id: 'ml-mac', runner: 'python', heartbeat_age_s: 7200 },
-      { worker_id: 'node-mac', runner: 'node', heartbeat_age_s: 10 },
+      { worker_id: 'ml-mac', runner: 'python', version: 'aaa', heartbeat_age_s: 7200 },
+      { worker_id: 'node-mac', runner: 'node', version: 'bbb', heartbeat_age_s: 10 },
     ],
     waitingEvents: 4,
     databaseBytes: 50_000_000,
@@ -630,7 +630,7 @@ describe('daily digest', () => {
       ...facts,
       failedJobs: [],
       failedSchedules: [],
-      workers: [{ worker_id: 'node-pc', runner: 'node', heartbeat_age_s: 30 }],
+      workers: [{ worker_id: 'node-pc', runner: 'node', version: 'bbb', heartbeat_age_s: 30 }],
       backlog: [{ runner: 'python' as const, queued: 1, oldestS: 1801 }],
     }
     const small = { ...sizes, bucket_bytes: 0 }
@@ -659,6 +659,19 @@ describe('daily digest', () => {
     const never = renderDigest({ ...quiet, backlog: [], lastDump: null }, small, null, day)
     expect(never.text).toContain('WARNING: no dump has ever finished')
     expect(never.warnings).toEqual(['no database dump has ever finished'])
+  })
+
+  it('warns when the online workers run different code', () => {
+    const online = (worker_id: string, version: string) => ({
+      worker_id,
+      runner: 'python',
+      version,
+      heartbeat_age_s: 10,
+    })
+    const mixed = { ...facts, workers: [online('ml-mac', 'aaa'), online('ml-pc', 'bbb')] }
+    const { text, warnings } = renderDigest(mixed, sizes, null, '2026-12-23')
+    expect(warnings).toContain('workers run different code versions')
+    expect(text).toContain('ml-pc (python): online, last heartbeat 0 min ago, code bbb')
   })
 
   it('runs without email: records its findings and logs a structured warning', async () => {

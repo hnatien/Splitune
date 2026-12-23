@@ -7,9 +7,9 @@ import {
 import { type PedalSpan, type PianoNoteRef, toPianoAlphaTex } from '../export/alphatex-piano.ts'
 import { createBeatGrid, PPQ, tickToTime, timeToTick } from '../grid/beatgrid.ts'
 import { type PianoLevel, pianoAtLevel } from '../level/piano.ts'
-import { type QuantizeOptions, quantizeNotes } from '../quantize/quantize.ts'
+import { quantizeNotes, swingAfterFixes } from '../quantize/quantize.ts'
 import type { Beats, Chords, CorrectionOp, Notes } from '../types.ts'
-import { type Hand, type HandSplitOptions, splitHands } from './hands.ts'
+import { type Hand, splitHands } from './hands.ts'
 
 // The piano counterpart of buildTab (21 V4), called by the web Worker. The result is
 // renderer-independent: a falling-notes roll reads the times, the grand staff its alphaTex.
@@ -23,8 +23,7 @@ export interface PianoCorrections {
 export interface BuildPianoOptions {
   chords?: Chords
   bands?: BandThresholds
-  quantize?: QuantizeOptions
-  hands?: HandSplitOptions
+  swingBars?: readonly number[] // the song's (songSwingBars, on the beats given); default: this part's own
   /** The notes shown (level/piano.ts): everything, or the melody over block chords. */
   level?: PianoLevel
   title?: string
@@ -40,7 +39,7 @@ export interface PianoNote {
   t1: number
   confidence: number
   band: 'high' | 'medium' | 'low'
-  residualFlagged: boolean // onset far from the grid (> 60 ms)
+  residualFlagged: boolean // onset far from the grid (RESIDUAL_FLAG_SHARE)
   generated?: true // a block-chord note of the simplified level: not in notes.piano
 }
 
@@ -75,7 +74,11 @@ export function buildPianoScore(
       : applyChordCorrections(options.chords, corrections.chords ?? [])
   const effNotes = applyNoteCorrections(notes, corrections.notes ?? [])
   const source = effNotes.value.notes
-  const quantized = quantizeNotes(source, grid, options.quantize)
+  const quantized = quantizeNotes(
+    source,
+    grid,
+    swingAfterFixes(beats, effBeats.value, options.swingBars),
+  )
 
   // A key sounds once at a time: a note ends where the next one on the same key starts.
   const order = source
@@ -107,7 +110,6 @@ export function buildPianoScore(
           pitch: n.pitch_midi,
           onTick: (quantized.notes[i] as (typeof quantized.notes)[number]).onTick,
         })),
-        options.hands,
       )
   const transcribed = order.map((i): PianoNote => {
     const note = source[i] as Notes['notes'][number]

@@ -32,16 +32,17 @@ const SWING_DURATIONS: Duration[] = [
   { ticks: 320, token: '8', props: ['tu 3'], unit: 320 },
 ]
 
+// Both ends round to the nearest point the bar's grid can write, so one tick off the grid moves a
+// boundary instead of losing the whole score; neighbours share the boundary, so bars still add up.
 export function split(pos: number, length: number, swing: boolean): Duration[] {
   const table = swing ? SWING_DURATIONS : STRAIGHT_DURATIONS
+  const unit = Math.min(...table.map((d) => d.ticks))
   const out: Duration[] = []
-  let p = pos
-  let remaining = length
+  let p = Math.round(pos / unit) * unit
+  let remaining = Math.round((pos + length) / unit) * unit - p
   while (remaining > 0) {
-    const d = table.find((x) => x.ticks <= remaining && p % x.unit === 0)
-    if (d === undefined) {
-      throw new Error(`alphaTex: cannot express ${remaining} ticks at ${p} (swing=${swing})`)
-    }
+    // Never undefined: from a multiple of the smallest value, that value always fits.
+    const d = table.find((x) => x.ticks <= remaining && p % x.unit === 0) as Duration
     out.push(d)
     p += d.ticks
     remaining -= d.ticks

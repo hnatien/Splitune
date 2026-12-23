@@ -145,6 +145,66 @@ describe('buildDrumScore', () => {
     )
   })
 
+  // A bar of straight eighths on `time` with kick and snare, at 120 BPM from bar `b`.
+  const bar = (b: number, time: number, kicks: number[], snares: number[], swung = false) => {
+    const t = 0.5 + b * 2
+    return [
+      ...kicks.map((beat) => [36, t + beat * 0.5] as const),
+      ...snares.map((beat) => [38, t + beat * 0.5] as const),
+      ...[0, 1, 2, 3].flatMap((beat) => [
+        [time, t + beat * 0.5] as const,
+        [time, t + (beat + (swung ? 2 / 3 : 0.5)) * 0.5] as const,
+      ]),
+    ]
+  }
+  const fill = (b: number) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [47, 0.5 + b * 2 + k * 0.25] as const)
+
+  it('writes the groove into a swung fill bar of a mostly straight song, and the other way', () => {
+    // A fill bar that swings: toms on the beat and the swung eighth.
+    const swungFill = (b: number) =>
+      [0, 1, 2, 3].flatMap((beat) => [
+        [47, 0.5 + b * 2 + beat * 0.5] as const,
+        [47, 0.5 + b * 2 + (beat + 2 / 3) * 0.5] as const,
+      ])
+    const beats = makeBeats({ bars: 6 })
+    const straight = [0, 1, 2, 4, 5].flatMap((b) => bar(b, 42, [0, 2], [1, 3]))
+    const swung = [0, 1, 2, 4, 5].flatMap((b) => bar(b, 42, [0, 2], [1, 3], true))
+    for (const [rows, swings, eighth] of [
+      [[...straight, ...swungFill(3)], true, 640],
+      [[...swung, ...fill(3)], false, 480],
+    ] as const) {
+      const groove = buildDrumScore(makeDrums([...rows]), beats, {}, { level: 'core_groove' })
+      rendered(groove)
+      expect(groove.fillBars).toEqual([3])
+      expect(groove.swingBars.includes(3)).toBe(swings)
+      const hats = groove.hits.filter((h) => h.bar === 3 && h.gmNote === 42)
+      expect(hats.map((h) => h.tick)).toEqual([0, eighth, 0, eighth, 0, eighth, 0, eighth])
+    }
+  })
+
+  it('keeps a section with its own repeated pattern, and gives its fill that pattern back', () => {
+    const beats = makeBeats({ bars: 16 })
+    const verse = (b: number) => bar(b, 42, [0, 2], [1, 3])
+    const bridge = (b: number) => bar(b, 51, [0.5, 1.5], [2]) // on the ride, half time
+    const song = makeDrums(
+      Array.from({ length: 16 }, (_, b) =>
+        b === 3 || b === 10 ? fill(b) : b >= 8 && b < 12 ? bridge(b) : verse(b),
+      ).flat(),
+    )
+    const groove = buildDrumScore(song, beats, {}, { level: 'core_groove' })
+    rendered(groove)
+    expect(groove.fillBars).toEqual([3, 10])
+    const keys = (b: number) => [
+      ...new Set(
+        groove.hits.filter((h) => h.bar === b).map((h) => `${h.gmNote}@${h.beat}.${h.tick}`),
+      ),
+    ]
+    expect(groove.hits.filter((h) => h.bar === 9).every((h) => !h.generated)).toBe(true)
+    expect(keys(10).sort()).toEqual(keys(9).sort())
+    expect(keys(3).sort()).toEqual(keys(2).sort())
+  })
+
   it('applies beat corrections and rejects other instruments', () => {
     const shifted = buildDrumScore(song.drums, song.beats, {
       beats: [{ op: 'shift_downbeat', by_beats: 1 }],

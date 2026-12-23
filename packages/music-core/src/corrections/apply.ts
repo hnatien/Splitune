@@ -38,10 +38,22 @@ export const TAKEN_BACK = 'undo:mark_correct'
 
 const NO_PINS: ReadonlyMap<string, FretPin> = new Map()
 
+// The bend and the audio's string cue were measured for the transcribed pitch: they go when the
+// learner changes it and come back with it.
+function withPitchCues(note: Note, pitch: number, original: Note | undefined): Note {
+  const { bend_cents: _bend, string_probs: _probs, ...rest } = note
+  const out: Note = { ...rest, pitch_midi: pitch }
+  if (pitch !== original?.pitch_midi) return out
+  if (original.bend_cents !== undefined) out.bend_cents = original.bend_cents
+  if (original.string_probs !== undefined) out.string_probs = original.string_probs
+  return out
+}
+
 export function applyNoteCorrections(notes: Notes, ops: readonly CorrectionOp[]): AppliedNotes {
   if (ops.length === 0) return { value: notes, skipped: [], pins: NO_PINS }
   const byId = new Map<string, Note>(notes.notes.map((n) => [n.id, n]))
   const pins = new Map<string, FretPin>()
+  const transcribed = (id: string) => notes.notes.find((n) => n.id === id)
   const skipped: number[] = []
   ops.forEach((op, index) => {
     switch (op.op) {
@@ -55,14 +67,18 @@ export function applyNoteCorrections(notes: Notes, ops: readonly CorrectionOp[])
         if (pitch_midi !== undefined || onset_s !== undefined || offset_s !== undefined) {
           const onset = onset_s ?? note.onset_s
           byId.set(note.id, {
-            ...note,
-            pitch_midi: pitch_midi ?? note.pitch_midi,
+            ...(pitch_midi === undefined
+              ? note
+              : withPitchCues(note, pitch_midi, transcribed(op.note_id))),
             onset_s: onset,
             offset_s: Math.max(onset, offset_s ?? note.offset_s),
             confidence: 1,
           })
         }
         if (string !== undefined && fret !== undefined) pins.set(note.id, { string, fret })
+        // A pin names the place of one pitch: a new pitch, or an undo that puts the old one back,
+        // leaves the note without one.
+        else if (pitch_midi !== undefined) pins.delete(note.id)
         return
       }
       case 'add_note': {
@@ -83,11 +99,10 @@ export function applyNoteCorrections(notes: Notes, ops: readonly CorrectionOp[])
         return
       }
       case 'report_wrong': {
+        if (op.comment !== TAKEN_BACK) return
         const note = byId.get(op.entity_id)
-        const transcribed = notes.notes.find((n) => n.id === op.entity_id)
-        if (op.comment === TAKEN_BACK && note && transcribed) {
-          byId.set(note.id, { ...note, confidence: transcribed.confidence })
-        }
+        const original = transcribed(op.entity_id)
+        if (note && original) byId.set(note.id, { ...note, confidence: original.confidence })
         return
       }
       default:
@@ -158,11 +173,32 @@ export function applyChordCorrections(
   return { value: { ...chords, segments }, skipped }
 }
 
+// Indices of beat ops that another op takes back. Undoing "tempo is half" appends "tempo is
+// double"; running both would not give the first grid back (the dropped beats return as midpoints,
+// under new ids), so the pair is left out instead. The same for a downbeat moved there and back.
+function takenBack(ops: readonly CorrectionOp[]): Set<number> {
+  const out = new Set<number>()
+  ops.forEach((op, index) => {
+    if (op.op !== 'tempo_octave' && op.op !== 'shift_downbeat') return
+    const undoes = (earlier: CorrectionOp) =>
+      op.op === 'tempo_octave'
+        ? earlier.op === 'tempo_octave' && earlier.factor !== op.factor
+        : earlier.op === 'shift_downbeat' && earlier.by_beats === -op.by_beats
+    const pair = ops.findLastIndex((e, i) => i < index && !out.has(i) && undoes(e))
+    if (pair < 0) return
+    out.add(pair)
+    out.add(index)
+  })
+  return out
+}
+
 export function applyBeatCorrections(beats: Beats, ops: readonly CorrectionOp[]): Applied<Beats> {
   if (ops.length === 0) return { value: beats, skipped: [] }
   let value = beats
   const skipped: number[] = []
+  const undone = takenBack(ops)
   ops.forEach((op, index) => {
+    if (undone.has(index)) return
     if (op.op === 'shift_downbeat') value = shiftDownbeat(value, op.by_beats)
     else if (op.op === 'tempo_octave') value = tempoOctave(value, op.factor)
     else if (op.op === 'nudge_beat') {

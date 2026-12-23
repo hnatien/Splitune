@@ -4,13 +4,14 @@ import hashlib
 import json
 import logging
 import signal
+import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
 from splitune_ml_core import artefacts, contracts
 from splitune_ml_core.errors import StageError
-from splitune_ml_core.keys import cache_key, is_safe_key
+from splitune_ml_core.keys import beat_grid_hash, cache_key, is_safe_key
 from splitune_ml_core.logs import JsonFormatter, redact
 from splitune_ml_core.paths import CONTRACT_FIXTURES_DIR
 from splitune_ml_core.settings import find_env_files
@@ -184,3 +185,32 @@ def test_a_missing_splitune_env_file_fails_instead_of_falling_back(
     monkeypatch.setenv("SPLITUNE_ENV_FILE", str(tmp_path / ".env.worker"))
     with pytest.raises(FileNotFoundError):
         find_env_files(tmp_path)
+
+
+def test_a_stage_revision_enters_the_cache_key_from_2_on() -> None:
+    def key(revision: int) -> str:
+        return cache_key(
+            scope="global",
+            audio_id="f" * 64,
+            stage="beats",
+            model_refs=[REF],
+            params={},
+            revision=revision,
+        )
+
+    without = cache_key(
+        scope="global", audio_id="f" * 64, stage="beats", model_refs=[REF], params={}
+    )
+    assert key(1) == without
+    assert len({key(1), key(2), key(3)}) == 3
+
+
+def test_the_beat_grid_hash_ignores_the_header_of_beats_json() -> None:
+    """Audit S2: it covered the analysis id and date, so no other analysis reused the chords."""
+    document = json.loads((CONTRACT_FIXTURES_DIR / "beats.json").read_text(encoding="utf-8"))
+    beats = contracts.Beats.model_validate(document)
+    again = beats.model_copy(update={"analysis_id": str(uuid.uuid4()), "artefact_version": 7})
+    assert beat_grid_hash(again) == beat_grid_hash(beats)
+    moved = json.loads(json.dumps(document))
+    moved["beats"][0]["t"] += 0.01
+    assert beat_grid_hash(contracts.Beats.model_validate(moved)) != beat_grid_hash(beats)

@@ -1,9 +1,10 @@
 """The ML worker: `uv run splitune-ml-worker`.
 
 Slots claim jobs from Postgres (`runner = 'python'`) and run them through a backend: one GPU slot
-for torch-island stages and up to two CPU slots (25-personal-mode.md §5). Idle slots sleep until
-`NOTIFY jobs_python` or the 5 s poll. Each running job heartbeats every 15 s; the worker writes its
-`worker_heartbeats` row every 30 s and re-queues stale jobs of crashed workers.
+for the heavy torch-island stages, a second for the light ones, and up to two CPU slots
+(25-personal-mode.md §5). A slot with nothing to claim loads its stages' models, then sleeps
+until `NOTIFY jobs_python` or the 5 s poll. Each running job heartbeats every 15 s; the worker
+writes its `worker_heartbeats` row every 30 s and re-queues stale jobs of crashed workers.
 """
 
 from __future__ import annotations
@@ -11,48 +12,40 @@ from __future__ import annotations
 import logging
 import os
 import signal
-import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from types import FrameType
 
 import psycopg
 from psycopg import sql
 
-from . import __version__, cache, register
+from . import cache, register
 from . import queue as q
 from .backends import Backend, FixtureBackend, IslandBackend
+from .contracts import PIPELINE_PROTOCOL
 from .db import connect, create_pool
+from .errors import StageError
 from .executor import Services, execute
 from .logs import configure_logging
 from .settings import Settings, load_settings
-from .stages import Slot, kinds_for
+from .stages import STAGES, kinds_for
 from .storage import Storage
+from .version import CODE_VERSION
 
 log = logging.getLogger("splitune.worker")
 
-
-def code_version() -> str:
-    """worker_heartbeats.version: the checkout's commit, so a worker's code can be compared with
-    the app's deploy (status.md "Production"); the package version where git can't tell."""
-    try:
-        done = subprocess.run(
-            ["git", "rev-parse", "--short=12", "HEAD"],
-            cwd=Path(__file__).parent,
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return __version__
-    return done.stdout.strip() or __version__
+UNPLANNED = {"tag", "sections"}
 
 
-CODE_VERSION = code_version()
+def keep_awake() -> None:
+    """Restarts Windows' sleep timer, so the PC doesn't sleep in the middle of a song (25 §6)."""
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.kernel32.SetThreadExecutionState(0x00000001)  # ES_SYSTEM_REQUIRED
 
 
 class Wakeup:
@@ -86,6 +79,7 @@ class SlotState:
     current_job: int | None = None
     processed: int = 0
     results: dict[str, int] = field(default_factory=dict[str, int])
+    cold: list[str] = field(default_factory=list[str])  # kinds whose models are not loaded yet
 
 
 class Worker:
@@ -97,7 +91,7 @@ class Worker:
         self.settings = settings
         url = settings.database_url.get_secret_value()
         self._url = url
-        slots = settings.gpu_slots + settings.cpu_slots
+        slots = settings.gpu_slots + settings.light_slots + settings.cpu_slots
         self.pool = create_pool(url, max_size=slots + 2)
         self.services = Services(settings, self.pool, Storage.from_settings(settings))
         if backend_factory is None:
@@ -111,10 +105,17 @@ class Worker:
         self.stop = threading.Event()
         self.wakeup = Wakeup()
         self.slots: list[SlotState] = []
-        for kind, count in (("gpu", settings.gpu_slots), ("cpu", settings.cpu_slots)):
-            slot_kind: Slot = "gpu" if kind == "gpu" else "cpu"
+        light = settings.light_slots
+        gpu = kinds_for("gpu", light=False) if light else kinds_for("gpu")
+        for name, count, kinds in (
+            ("gpu", settings.gpu_slots, gpu),
+            ("light", light, kinds_for("gpu", light=True)),
+            ("cpu", settings.cpu_slots, kinds_for("cpu")),
+        ):
             for i in range(count):
-                self.slots.append(SlotState(f"{kind}{i}", kinds_for(slot_kind)))
+                # Kinds the API no longer plans load only if a job for them turns up.
+                cold = [k for k in kinds if k not in UNPLANNED] if settings.warm_models else []
+                self.slots.append(SlotState(f"{name}{i}", kinds, cold=cold))
         self._threads: list[threading.Thread] = []
 
     def lock_id(self, slot: SlotState) -> str:
@@ -123,7 +124,9 @@ class Worker:
     # --- slots ------------------------------------------------------------------------------
 
     def _job_heartbeat(self, job_id: int, lock_id: str, done: threading.Event) -> None:
+        keep_awake()
         while not done.wait(self.settings.job_heartbeat_s):
+            keep_awake()
             try:
                 with self.pool.connection() as conn:
                     if not q.heartbeat(conn, job_id, lock_id):
@@ -131,6 +134,19 @@ class Worker:
                         return
             except psycopg.Error:
                 log.warning("job heartbeat failed", extra={"job_id": job_id})
+
+    def warm(self, backend: Backend, slot: SlotState) -> None:
+        """One of the slot's stages loads its models, then the slot looks for work again. A failure
+        is only logged: the stage reports it when a song needs it."""
+        kind = slot.cold.pop(0)
+        started = time.monotonic()
+        try:
+            backend.warm(STAGES[kind])
+        except StageError as exc:
+            log.warning("warming failed", extra={"stage": kind, "error_code": exc.code})
+            return
+        seconds = round(time.monotonic() - started, 1)
+        log.info("stage warmed", extra={"slot": slot.name, "stage": kind, "wall_s": seconds})
 
     def run_slot(self, slot: SlotState) -> None:
         backend = self._backend_factory()
@@ -148,7 +164,10 @@ class Worker:
                     self.stop.wait(self.settings.poll_interval_s)
                     continue
                 if job is None:
-                    self.wakeup.wait(seen, self.settings.poll_interval_s)
+                    if slot.cold:
+                        self.warm(backend, slot)
+                    else:
+                        self.wakeup.wait(seen, self.settings.poll_interval_s)
                     continue
                 slot.current_job = job.id
                 done = threading.Event()
@@ -169,7 +188,8 @@ class Worker:
                 slot.processed += 1
                 slot.results[status] = slot.results.get(status, 0) + 1
                 if status == "done":
-                    # Jobs that depended on this one may be runnable now; nothing NOTIFYs for that.
+                    # Jobs that depended on this one may be runnable now: don't wait for the NOTIFY
+                    # to come back through the database.
                     self.wakeup.notify()
                 self.evict_cache()
         finally:
@@ -227,15 +247,22 @@ class Worker:
         with self.pool.connection() as conn:
             conn.execute(
                 """
-                insert into worker_heartbeats (worker_id, runner, hostname, version, started_at,
-                                               heartbeat_at)
-                values (%s, 'python', %s, %s, now(), now())
+                insert into worker_heartbeats (worker_id, runner, hostname, version, protocol,
+                                               started_at, heartbeat_at)
+                values (%s, 'python', %s, %s, %s, now(), now())
                 on conflict (worker_id) do update
                   set hostname = excluded.hostname, version = excluded.version,
+                      protocol = excluded.protocol,
                       heartbeat_at = now(),
                       started_at = case when %s then now() else worker_heartbeats.started_at end
                 """,
-                [self.settings.worker_id, self.settings.ml_host, CODE_VERSION, first],
+                [
+                    self.settings.worker_id,
+                    self.settings.ml_host,
+                    CODE_VERSION,
+                    PIPELINE_PROTOCOL,
+                    first,
+                ],
             )
 
     def housekeeping(self) -> None:

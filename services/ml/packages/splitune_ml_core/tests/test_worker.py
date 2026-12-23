@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -14,15 +15,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import soundfile as sf  # pyright: ignore[reportMissingTypeStubs]
 from pydantic import TypeAdapter
 from splitune_ml_core import contracts, devtools
 from splitune_ml_core import queue as q
 from splitune_ml_core.backends import FixtureBackend
 from splitune_ml_core.db import Connection
+from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageJob, StageOutput
 from splitune_ml_core.stages import StageSpec
 from splitune_ml_core.storage import Storage
-from splitune_ml_core.worker import Worker
+from splitune_ml_core.worker import UNPLANNED, Worker
 
 from .conftest import SettingsFactory
 
@@ -149,7 +152,7 @@ def test_mock_chain_writes_fixtures_and_bookkeeping(
     pins = owner.execute(
         "select pinned_host, protocol from jobs where analysis_id = %s", [analysis_id]
     ).fetchall()
-    assert pins == [{"pinned_host": "test-host", "protocol": 1}] * 2
+    assert pins == [{"pinned_host": "test-host", "protocol": contracts.PIPELINE_PROTOCOL}] * 2
 
     rows = artefact_rows(owner, analysis_id)
     assert [r["kind"] for r in rows] == ["beats", "probe"]
@@ -161,6 +164,11 @@ def test_mock_chain_writes_fixtures_and_bookkeeping(
     runs = stage_runs(owner, analysis_id)
     assert {s: r["status"] for s, r in runs.items()} == {"decode": "done", "beats": "done"}
     assert all(len(r["cache_key"]) == 64 and r["finished_at"] for r in runs.values())
+    for run in runs.values():  # what explains a slow run afterwards (06 §7)
+        assert run["metrics"]["host"] == "test-host"
+        assert run["metrics"]["cache_hit"] is False
+        assert run["metrics"]["wall_s"] >= 0
+        assert run["metrics"]["version"]
     kinds = [(e["type"], e.get("stage", e.get("value"))) for e in events(owner, analysis_id)]
     assert kinds == [
         ("stage.started", "decode"),
@@ -185,8 +193,12 @@ def test_mock_chain_writes_fixtures_and_bookkeeping(
     ).fetchone()
     assert song is not None
     assert song["audio_hash"] == beats["audio_hash"]
-    heartbeat = owner.execute("select runner, hostname from worker_heartbeats").fetchall()
-    assert {"runner": "python", "hostname": "test-host"} in heartbeat
+    heartbeat = owner.execute("select runner, hostname, protocol from worker_heartbeats").fetchall()
+    assert {
+        "runner": "python",
+        "hostname": "test-host",
+        "protocol": contracts.PIPELINE_PROTOCOL,
+    } in heartbeat
 
 
 def test_invalid_requests_fail_permanently(
@@ -249,6 +261,8 @@ def test_rerun_hits_the_cache(
     check_artefacts(storage, reissued)
     keys = {s: r["cache_key"] for s, r in stage_runs(owner, second).items()}
     assert keys == {s: r["cache_key"] for s, r in stage_runs(owner, analysis_id).items()}
+    hits = {s: r["metrics"]["cache_hit"] for s, r in stage_runs(owner, second).items()}
+    assert hits == {"decode": True, "beats": True}
     results = {s.name: s.results for s in worker.slots}
     assert sum(sum(r.values()) for r in results.values()) == 6
 
@@ -322,12 +336,12 @@ def enqueue_separation(
     source: Path,
     instrument: str = "guitar",
 ) -> dict[str, int]:
-    """decode → tag → separate → stem_post, with the step-09 dependency edges."""
+    """decode → separate → stem_post, as a song-level analysis plans them (29 §3)."""
     source_key = devtools.upload_source(storage, user_id, source)
     ids: dict[str, int] = {}
-    edges = {"decode": [], "tag": ["decode"], "separate": ["tag"], "stem_post": ["separate"]}
+    edges = {"decode": [], "separate": ["decode"], "stem_post": ["separate"]}
     for stage, deps in edges.items():
-        params = {"instrument": instrument} if stage == "separate" else {}
+        params = {"scope": "song", "part": instrument} if stage == "separate" else {}
         ids[stage] = q.enqueue(
             owner,
             stage,
@@ -366,7 +380,7 @@ def test_mock_separation_chain_uploads_stem_audio(
     jobs = wait_for(owner, list(ids.values()))
     assert {s: jobs[i]["status"] for s, i in ids.items()} == dict.fromkeys(ids, "done")
     kinds = sorted(r["kind"] for r in artefact_rows(owner, analysis_id))
-    assert kinds == ["presence", "probe", "separation", "stems", "tags"]
+    assert kinds == ["presence", "probe", "separation", "stems"]
     key, stems = stems_document(storage, owner, analysis_id)
     directory = key.rpartition("/")[0]
     for stem in stems.stems:
@@ -374,7 +388,7 @@ def test_mock_separation_chain_uploads_stem_audio(
             info = storage.head(f"{directory}/{file.path}")
             assert info is not None, file.path
     completed = [e for e in events(owner, analysis_id) if e["type"] == "stage.completed"]
-    assert [e["stage"] for e in completed] == ["decode", "tag", "separate", "stem_post"]
+    assert [e["stage"] for e in completed] == ["decode", "separate", "stem_post"]
 
     # Another analysis of the same audio reuses stem_post's result: the audio is copied over.
     _, second = devtools.seed_analysis(owner, user_id)
@@ -418,14 +432,14 @@ def test_local_separation_chain_falls_back_then_gives_up(
     running: list[Worker],
     tmp_path: Path,
 ) -> None:
-    """Real islands. Without BS-Roformer-SW's weights the guitar chain falls back to htdemucs_6s
-    and still yields aligned stems, mix-minus and presence; with no separation weights at all,
+    """Real islands. Without BS-Roformer-SW's weights the chain falls back to htdemucs_6s
+    and still yields aligned stems and presence; with no separation weights at all,
     separate fails with stems_unavailable and stem_post is cancelled."""
     source = click_track(bpm=100, seconds=12)
     settings = make_settings(
         ML_MODE="local",
         ML_ISLAND_PYTHON=sys.executable,
-        ML_MODELS_DIR=str(models_subset(tmp_path, ["htdemucs-6s", "panns-cnn14"])),
+        ML_MODELS_DIR=str(models_subset(tmp_path, ["htdemucs-6s"])),
     )
     worker = start(running, Worker(settings))
     _, analysis_id = devtools.seed_analysis(owner, user_id)
@@ -434,9 +448,8 @@ def test_local_separation_chain_falls_back_then_gives_up(
     assert {s: jobs[i]["status"] for s, i in ids.items()} == dict.fromkeys(ids, "done")
     runs = stage_runs(owner, analysis_id)
     assert runs["separate"]["status"] == "fallback"
-    assert runs["tag"]["status"] == "done"
     key, stems = stems_document(storage, owner, analysis_id)
-    assert {s.stem_id for s in stems.stems} >= {"guitar", "mix_minus_guitar"}
+    assert {s.stem_id for s in stems.stems} >= {"drums"}
     assert {s.provider for s in stems.stems} == {"htdemucs_6s"}
     directory = key.rpartition("/")[0]
     for stem in stems.stems:
@@ -448,7 +461,7 @@ def test_local_separation_chain_falls_back_then_gives_up(
     empty = make_settings(
         ML_MODE="local",
         ML_ISLAND_PYTHON=sys.executable,
-        ML_MODELS_DIR=str(models_subset(tmp_path / "none", ["panns-cnn14"])),
+        ML_MODELS_DIR=str(models_subset(tmp_path / "none", [])),
     )
     start(running, Worker(empty))
     _, failed = devtools.seed_analysis(owner, user_id)
@@ -457,7 +470,6 @@ def test_local_separation_chain_falls_back_then_gives_up(
     outcome = {s: (jobs[i]["status"], jobs[i]["error_code"]) for s, i in ids.items()}
     assert outcome == {
         "decode": ("done", None),
-        "tag": ("done", None),
         "separate": ("failed", "stems_unavailable"),
         "stem_post": ("cancelled", "dependency_failed"),
     }
@@ -472,19 +484,24 @@ def test_local_chain_transcribes_and_recognizes_chords(
     storage: Storage,
     make_settings: SettingsFactory,
     user_id: str,
-    click_track: Any,
     running: list[Worker],
     tmp_path: Path,
 ) -> None:
-    """Real islands: the separation graph, then chords (beats + separation + stems) and
-    notes.guitar / notes.bass (separation + stems) with their optional inputs downloaded."""
-    # The tagger must hear bass, or separation drops the bass extra and notes.bass falls back.
-    source = click_track(bpm=100, seconds=12, plucked_bass=True)
+    """Real islands: the separation graph, then chords (beats + separation) and
+    notes.guitar / notes.bass (separation) with their optional inputs downloaded."""
+    # Real instruments: no separation model hears a guitar or bass in a synthetic clip, and an empty
+    # stem is never transcribed (`part_absent`).
+    root = Path(os.environ.get("SPLITUNE_DATASETS_DIR", "~/datasets")).expanduser()
+    band = root / "p2g/items/gs-05_Rock1-130-A_comp/mixture.easy.wav"
+    if not band.is_file():
+        pytest.skip("the P2g set is not built here (08 §3)")
+    source = tmp_path / "band.wav"
+    audio, rate = sf.read(str(band), frames=12 * 44100)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    sf.write(str(source), audio, rate)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
     models = models_subset(
         tmp_path,
         [
             "htdemucs-6s",
-            "panns-cnn14",
             "btc-large-voca",
             # notes.personal.yaml: guitab_fl takes its notes, strings and bends from three models.
             "kong-crnn-guitar-fl",
@@ -510,12 +527,10 @@ def test_local_chain_transcribes_and_recognizes_chords(
         analysis_id=analysis_id,
         depends_on=[ids["decode"]],
     ).id
-    # music_core key: the madmom key model is covered by the stage tests.
-    params = {"chords": {"key": "music_core"}}
     for stage, deps in (
-        ("chords", [beats, ids["stem_post"]]),
-        ("notes.guitar", [ids["stem_post"]]),
-        ("notes.bass", [ids["stem_post"]]),
+        ("chords", [beats, ids["separate"]]),
+        ("notes.guitar", [ids["separate"]]),
+        ("notes.bass", [ids["separate"]]),
     ):
         ids[stage] = q.enqueue(
             owner,
@@ -526,7 +541,6 @@ def test_local_chain_transcribes_and_recognizes_chords(
                 user_id=user_id,
                 analysis_id=analysis_id,
                 source_key=source_key,
-                params=params.get(stage, {}),
             ),
             analysis_id=analysis_id,
             depends_on=deps,
@@ -706,3 +720,48 @@ def test_a_skipped_stage_completes_its_job_without_an_artefact_and_unblocks_depe
     assert storage.head(notes["outputs"]["notes"]) is None
     about_bass = [e for e in events(owner, analysis_id) if e.get("stage") == "notes.bass"]
     assert about_bass == [{"type": "stage.started", "stage": "notes.bass", "at": ANY_TIME}]
+
+
+class WarmRecorder(FixtureBackend):
+    def __init__(self, warmed: list[str]) -> None:
+        super().__init__()
+        self.warmed = warmed
+
+    def warm(self, spec: StageSpec) -> None:
+        self.warmed.append(spec.name)
+        if spec.name == "beats":
+            raise StageError("weights_missing", retry=False)
+
+
+def test_an_idle_worker_loads_its_models_and_a_failed_one_does_not_stop_it(
+    owner: Connection,
+    storage: Storage,
+    make_settings: SettingsFactory,
+    user_id: str,
+    click_track: Any,
+    running: list[Worker],
+) -> None:
+    warmed: list[str] = []
+    settings = make_settings(ML_MODE="mock", ML_WARM_MODELS="true")
+    worker = start(running, Worker(settings, lambda: WarmRecorder(warmed)))
+    planned = {k for s in worker.slots for k in s.kinds} - UNPLANNED
+    deadline = time.monotonic() + 20
+    while set(warmed) != planned and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert set(warmed) == planned  # not the stages the API no longer plans
+    _, analysis_id = devtools.seed_analysis(owner, user_id)
+    ids = enqueue_chain(owner, storage, user_id, analysis_id, click_track())[:2]
+    jobs = wait_for(owner, list(ids))
+    assert {r["status"] for r in jobs.values()} == {"done"}
+
+
+def test_the_light_stages_get_a_slot_beside_the_heavy_one(make_settings: SettingsFactory) -> None:
+    worker = Worker(make_settings(ML_GPU_SLOTS="1", ML_GPU_LIGHT_SLOTS="1", ML_CPU_SLOTS="1"))
+    try:
+        kinds = {s.name: set(s.kinds) for s in worker.slots}
+    finally:
+        worker.pool.close()
+    assert set(kinds) == {"gpu0", "light0", "cpu0"}
+    assert {"separate", "notes.piano"} <= kinds["gpu0"]
+    assert {"beats", "chords", "notes.guitar", "notes.vocals", "notes.drums"} <= kinds["light0"]
+    assert not kinds["gpu0"] & kinds["light0"]

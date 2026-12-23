@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils'
 
 import { Button } from '@/ui/button'
 
-// Doc 26 §13: only for deleting a song or the account. The same floating layer as Dialog; the
-// confirm is `destructiveSolid`, the view's one fill.
+// Doc 26 §13: only for deleting a song or the account, or discarding a take that was not added.
+// The same floating layer as Dialog; the confirm is `destructiveSolid`, the view's one fill.
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />

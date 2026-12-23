@@ -22,7 +22,7 @@ training_data:
     source: https://github.com/KimberleyJensen/Mel-Band-Roformer-Vocal-Model
 tier: amber
 tier_reason: "permissive tag but undisclosed training data"
-used_in: [separate]
+used_in: [eval]
 profiles: [personal]
 notes: >-
   Multisong vocals 10.98 dB (MSST list).

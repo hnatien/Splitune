@@ -102,6 +102,7 @@ class Sung:
                 register.verify(register.model(record), directory)
 
                 def session(name: str) -> ort.InferenceSession:
+                    ort.set_seed(0)  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
                     return ort.InferenceSession(
                         str(directory / name),
                         sess_options=bp.session_options(4),
@@ -111,12 +112,17 @@ class Sung:
                 self._games[record] = sung.Game(session)
             return self._games[record]
 
+    def warm(self) -> None:
+        self._tracker()
+        self._boundaries(GAME_RECORD).restart()
+
     def transcribe_with_curve(
         self, mono: NDArray[np.float32], params: dict[str, Any]
     ) -> tuple[list[NoteEvent], Curve]:
         curve = self._tracker().curve(mono, RATE)
         if params["notes"] == "game":
             game = self._boundaries(game_record(params))
+            game.restart()
             spans: list[tuple[float, float, float]] = []
             for a, b in sung.stretches(curve, params, len(mono) / RATE):
                 piece = mono[round(a * RATE) : round(b * RATE)]

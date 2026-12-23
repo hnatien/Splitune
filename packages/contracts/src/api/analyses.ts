@@ -39,6 +39,9 @@ export const Analysis = z.object({
   progress: z.number().min(0).max(1),
   pipeline_version: z.string(),
   stages: z.record(z.string(), StageState),
+  // The runner a runnable job of a queued or running analysis is waiting for, because none of its
+  // workers has a fresh heartbeat (25 §5); absent otherwise.
+  waiting_for: z.enum(['python', 'node']).optional(),
   artefacts: z.array(ArtefactIndexEntry),
   created_at: z.iso.datetime(),
   finished_at: z.iso.datetime().nullable(),

@@ -96,7 +96,7 @@ class LocalRun:
         extra: dict[str, Any] | None = None,
     ) -> Path:
         """separation.json over separated stem files (instrument → wav), as `separate` writes it:
-        raw stems as 24-bit FLAC under cache/separated/<run>/, the target first. `extra` adds
+        raw stems as 24-bit FLAC under cache/separated/<run>/, `target` first. `extra` adds
         top-level fields (e.g. `solo_bypass`)."""
         run = hashlib.sha256(f"{d.audio_hash}:{provider}".encode()).hexdigest()[:32]
         entries: list[dict[str, Any]] = []
@@ -115,13 +115,13 @@ class LocalRun:
                 {
                     "name": instrument,
                     "instrument": instrument,
-                    "role": "target" if instrument == target else "extra",
+                    "role": "part",
                     "file": f"{run}/{instrument}.flac",
                     "sha256": hashlib.sha256(flac.read_bytes()).hexdigest(),
                     "frames": d.frames,
                 }
             )
-        entries.sort(key=lambda e: e["role"] != "target")
+        entries.sort(key=lambda e: e["instrument"] != target)
         document = contracts.Separation.model_validate(
             {
                 "schema_version": contracts.SCHEMA_VERSION,
@@ -135,11 +135,12 @@ class LocalRun:
                 "models": [],
                 "params": {"provider": provider},
                 "created_at": "2026-10-21T00:00:00Z",
-                "target": target,
+                "scope": "song",
                 "provider": provider,
-                "mix_minus": "subtract",
+                "mix_minus": "none",
                 "device": torch_device(),
                 "stems": entries,
+                "alignment_offset_samples": 0,
                 "failed_attempts": [],
                 **(extra or {}),
             }

@@ -199,7 +199,6 @@ export interface ChordShape {
   kind: ShapeKind
   // Index 0 = string 1 (high E). Fret relative to the capo; null = not played.
   frets: readonly (number | null)[]
-  difficulty: number // open 1, barre 3 (07-music-algorithms.md §7)
 }
 
 // Written low E → high E like chord charts; converted to string order on load.
@@ -232,9 +231,29 @@ const OPEN_SHAPES: Readonly<Record<string, readonly string[]>> = {
   'D:sus2': ['xx0230'],
   'D:sus4': ['xx0233'],
   'E:sus4': ['022200'],
+  'A:dim': ['x0121x'],
+  'D:dim': ['xx0131'],
+  'A:aug': ['x03221'],
+  'D:aug': ['xx0332'],
+  'E:aug': ['032110'],
+  'A:maj6': ['x02222'],
+  'C:maj6': ['x32210'],
+  'D:maj6': ['xx0202'],
+  'E:maj6': ['022120'],
+  'G:maj6': ['320000'],
+  'A:min6': ['x02212'],
+  'E:min6': ['022020'],
+  'D:min6': ['xx0201'],
+  'A:minmaj7': ['x02110'],
+  'E:minmaj7': ['021000'],
+  'A:dim7': ['x01212'],
+  'D:dim7': ['xx0101'],
+  'A:hdim7': ['x0101x'],
+  'D:hdim7': ['xx0111'],
 }
 
-// Movable barre shapes: root on string 6 (E shape, open root E) or string 5 (A shape, root A).
+// Movable shapes: root on string 6 (E shape, open root E), string 5 (A shape, root A) or string 4
+// (D shape, root D), for the chords people play without the low strings.
 const BARRE_SHAPES: Readonly<
   Record<string, readonly { root: number; chart: string; shape: string }[]>
 > = {
@@ -260,6 +279,22 @@ const BARRE_SHAPES: Readonly<
     { root: 9, chart: 'x02230', shape: 'A' },
   ],
   sus2: [{ root: 9, chart: 'x02200', shape: 'A' }],
+  dim: [{ root: 9, chart: 'x0121x', shape: 'A' }],
+  aug: [
+    { root: 9, chart: 'x03221', shape: 'A' },
+    { root: 2, chart: 'xx0332', shape: 'D' },
+  ],
+  maj6: [{ root: 9, chart: 'x02222', shape: 'A' }],
+  min6: [{ root: 9, chart: 'x02212', shape: 'A' }],
+  minmaj7: [{ root: 9, chart: 'x02110', shape: 'A' }],
+  dim7: [
+    { root: 9, chart: 'x01212', shape: 'A' },
+    { root: 2, chart: 'xx0101', shape: 'D' },
+  ],
+  hdim7: [
+    { root: 9, chart: 'x0101x', shape: 'A' },
+    { root: 2, chart: 'xx0111', shape: 'D' },
+  ],
 }
 
 const MAX_BARRE_FRET = 12
@@ -278,7 +313,6 @@ for (const [label, charts] of Object.entries(OPEN_SHAPES)) {
       name: label,
       kind: 'open',
       frets: chartToFrets(chart, 0),
-      difficulty: 1,
     })),
   )
 }
@@ -296,19 +330,9 @@ export function chordShapes(label: string): ChordShape[] {
       name: `${formatChord(parsed)} (${barre.shape}-shape barre, fret ${fret})`,
       kind: 'barre',
       frets: chartToFrets(barre.chart, fret),
-      difficulty: 3,
     })
   }
   return shapes
-}
-
-// Difficulty of the easiest shape: open 1, barre 3, anything without a shape 4; N/X cost 0.
-export function shapeDifficulty(label: string): number {
-  const parsed = parseChord(label)
-  if (parsed === null) return 4
-  if (parsed.kind !== 'chord') return 0
-  const shapes = chordShapes(label)
-  return shapes.length === 0 ? 4 : Math.min(...shapes.map((s) => s.difficulty))
 }
 
 export const STANDARD_GUITAR_TUNING: readonly number[] = [64, 59, 55, 50, 45, 40]
@@ -321,6 +345,27 @@ export function tuningOffset(tuningMidi: readonly number[]): number | null {
   return tuningMidi.every((p, i) => p - (STANDARD_GUITAR_TUNING[i] as number) === offset)
     ? offset
     : null
+}
+
+// The shapes a guitar tuned and capoed like this plays for a sounding chord, frets relative to the
+// capo. A drop tuning is the uniform one with string 6 lower, so its shapes are those that leave
+// string 6 out; any other tuning has none.
+export function shapesFor(
+  label: string,
+  {
+    capo = 0,
+    tuningMidi = STANDARD_GUITAR_TUNING,
+  }: { capo?: number; tuningMidi?: readonly number[] } = {},
+): ChordShape[] {
+  const uniform = tuningOffset(tuningMidi)
+  const top = (tuningMidi[0] ?? 0) - (STANDARD_GUITAR_TUNING[0] as number)
+  const low = (STANDARD_GUITAR_TUNING[5] as number) + top
+  const offset = uniform ?? tuningOffset([...tuningMidi.slice(0, 5), low])
+  if (offset === null || tuningMidi.length !== STANDARD_GUITAR_TUNING.length) return []
+  const parsed = parseChord(label)
+  if (parsed === null || parsed.kind !== 'chord') return []
+  const shapes = chordShapes(transposeChord(label, -(capo + offset)))
+  return uniform === null ? shapes.filter((shape) => shape.frets[5] === null) : shapes
 }
 
 const DISPLAY_SUFFIX: Readonly<Record<string, string>> = {

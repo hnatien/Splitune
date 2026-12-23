@@ -1,7 +1,7 @@
 """Island server: `python -m splitune_ml_core.island`, one long-lived process per environment.
 
 Speaks JSON lines on stdin/stdout so models load once and stay warm (06 §0). Requests are
-`{"id", "method", "params"}` with method `ping` | `describe` | `run`; replies are
+`{"id", "method", "params"}` with method `ping` | `warm` | `describe` | `run`; replies are
 `{"id", "result"}` or `{"id", "error": {"code", "retry"}}`. Anything a library prints goes to
 stderr: fd 1 is redirected there and the RPC uses a private duplicate of the original stdout.
 """
@@ -52,6 +52,13 @@ def _is_oom(exc: BaseException) -> bool:
 def handle(method: str, params: dict[str, Any]) -> dict[str, Any]:
     if method == "ping":
         return {"pid": os.getpid()}
+    if method == "warm":
+        # A module without `warm` has nothing to load beyond its imports.
+        module = _stage(str(params["stage"]))
+        warm = getattr(module, "warm", None)
+        if warm is not None:
+            warm()
+        return {}
     if method == "describe":
         name = str(params["stage"])
         inputs = cast(dict[str, str], params.get("inputs") or {})
@@ -64,8 +71,29 @@ def handle(method: str, params: dict[str, Any]) -> dict[str, Any]:
         return description.model_dump(mode="json")
     if method == "run":
         job = StageJob.model_validate(params["job"])
-        return _stage(job.stage).run(job).model_dump(mode="json")
+        _reset_vram_peak()
+        output = _stage(job.stage).run(job)
+        output.metrics.update(_vram_peak())
+        return output.model_dump(mode="json")
     raise StageError("unknown_method", retry=False)
+
+
+def _cuda() -> Any:
+    """torch.cuda when this process has used it; torch is never imported just to ask."""
+    torch = sys.modules.get("torch")
+    return torch.cuda if torch is not None and torch.cuda.is_initialized() else None
+
+
+def _reset_vram_peak() -> None:
+    cuda = _cuda()
+    if cuda is not None:
+        cuda.reset_peak_memory_stats()
+
+
+def _vram_peak() -> dict[str, float]:
+    """The most graphics memory the run held: two slots share the card (06 §7)."""
+    cuda = _cuda()
+    return {} if cuda is None else {"peak_vram_mb": round(cuda.max_memory_allocated() / 2**20)}
 
 
 def serve(requests: TextIO, replies: TextIO) -> None:

@@ -33,6 +33,14 @@ describe('pre-flight', () => {
     expect(issues.some(isBlocking)).toBe(false)
   })
 
+  it('blocks a song known to be too long even when it could not be decoded here', () => {
+    expect(preflight(1, undefined, 20 * 60 + 1)).toEqual([
+      { kind: 'too_long', durationS: 20 * 60 + 1 },
+    ])
+    expect(preflight(1, undefined, 20 * 60)).toEqual([])
+    expect(preflight(1, undefined)).toEqual([])
+  })
+
   it('blocks files over 20 minutes or 500 MB', () => {
     const long = { ...stats(tone(0.5), 1), durationS: 20 * 60 + 1 }
     expect(

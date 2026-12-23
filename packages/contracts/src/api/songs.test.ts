@@ -17,6 +17,17 @@ describe('PlayerState', () => {
     expect(PlayerState.parse({})).toEqual({})
   })
 
+  it("keeps a part's tuning and fingering, and refuses a tuning no instrument has", () => {
+    const state = {
+      parts: { bass: { tuning_midi: [43, 38, 33, 28, 23], fingering: 'as_played' } },
+    }
+    expect(PlayerState.parse(state)).toEqual(state)
+    expect(PlayerState.safeParse({ parts: { bass: { tuning_midi: [43, 38, 33] } } }).success).toBe(
+      false,
+    )
+    expect(PlayerState.safeParse({ parts: { bass: { fingering: 'hard' } } }).success).toBe(false)
+  })
+
   it('round-trips the view and the mix of each part', () => {
     const state = {
       speed_pct: 70,

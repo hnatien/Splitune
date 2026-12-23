@@ -9,6 +9,7 @@ import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { type UploadItem, useUploads } from '../import/upload-store'
 import type { AudioRequest, FetchAudio } from './practice-context'
 import { PracticePage } from './practice-page'
 import {
@@ -388,6 +389,31 @@ export const PartsFound: Story = {
   },
 }
 
+/** The newer analysis failed: the song stays as it was, the words say so instead of announcing new
+ * parts, and it can be tried again. */
+export const AnalysingAgainFailed: Story = {
+  render: screen(BAND_KINDS, { ...band(), finding: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    // Every part is there already: this run is not looking for others.
+    await expect(canvas.getByText(m['practice.analysing_again_banner']())).toBeVisible()
+    const key = orpc.songs.get.queryKey({ input: { id: SONG_ID } })
+    const song = cache?.getQueryData(key)
+    if (!song?.latest_analysis) throw new Error('no newer analysis')
+    cache?.setQueryData(key, {
+      ...song,
+      latest_analysis: { ...song.latest_analysis, status: 'failed' },
+    })
+    await appears(await page(canvasElement).findByText(m['analysis.again_failed']()))
+    await expect(page(canvasElement).queryByText(m['practice.parts_found']())).toBeNull()
+    await waitFor(() =>
+      expect(canvas.queryByText(m['practice.analysing_again_banner']())).toBeNull(),
+    )
+    await expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled()
+  },
+}
+
 /** The song was saved on piano and has none: it opens on the first part it has, and says so. */
 export const AbsentPart: Story = {
   render: screen(BAND_KINDS, { ...band(), instrument: 'piano' }),
@@ -410,7 +436,6 @@ const WAITING_PARTS: NonNullable<Patch['songLevel']> = {
 const LISTENING: NonNullable<Patch['songLevel']> = {
   ...WAITING_PARTS,
   beats: { status: 'running' },
-  tag: { status: 'pending' },
   separate: { status: 'pending' },
 }
 // Later: the stems exist, the guitar is written down, the bass is being transcribed, the voice
@@ -476,7 +501,7 @@ export const Waiting: Story = {
     const steps = within(
       canvasElement.querySelector('[data-slot=stage-list]') as HTMLElement,
     ).getAllByRole('listitem')
-    await expect(steps).toHaveLength(8)
+    await expect(steps).toHaveLength(7)
     // The list rises in.
     await waitFor(() => expect(canvas.getByText('Transcribing the parts')).toBeVisible())
     await expect(canvas.getAllByRole('link', { name: /library/i }).length).toBeGreaterThan(0)
@@ -586,12 +611,134 @@ export const WaitingOffline: Story = {
   },
 }
 
+/** Nothing has moved for half an hour (13 §4): no time is promised any more, and the song can be
+ * analysed again. */
+export const WaitingStalled: Story = {
+  render: screen(['beats'], {
+    running: true,
+    songLevel: WAITING_PARTS,
+    fresh: true,
+    quietMinutes: 31,
+  }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await appears(await canvas.findByText(m['analysis.stalled'](), undefined, { timeout: 10_000 }))
+    await expect(canvas.getByRole('button', { name: m['library.analyse_again']() })).toBeVisible()
+    await expect(canvas.queryByText(/min left/)).toBeNull()
+  },
+}
+
+/** Two polls apart, several stages can finish: they are announced together, once, and the end
+ * says only that it is done (26 §13). */
+export const WaitingAnnounces: Story = {
+  render: screen(['beats'], { running: true, songLevel: WAITING_PARTS, fresh: true }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('heading', { level: 1 }, { timeout: 10_000 })
+    const live = canvasElement.querySelector('[aria-live=polite]')
+    // What was done when the page opened is not news.
+    await expect(live).toBeEmptyDOMElement()
+    if (!cache) throw new Error('no cache')
+    seed(FOUND, { running: true, songLevel: WRITING, fresh: true })(cache)
+    await waitFor(() =>
+      expect(live).toHaveTextContent(
+        `${m['stage.separate']()}: ${m['stage.status.done']()}. ${m['stage.stem_post']()}: ${m['stage.status.done']()}`,
+      ),
+    )
+  },
+}
+
+const upload = (item: Partial<UploadItem>) => () => {
+  useUploads.getState().upsert(SONG_ID, {
+    title: 'Riff in A minor',
+    bytesUploaded: 21,
+    bytesTotal: 50,
+    ...item,
+  })
+  return () => useUploads.getState().remove(SONG_ID)
+}
+/** The song before it has an analysis: its file is all there will be. */
+const sending = () =>
+  function Render() {
+    return (
+      <AppStory
+        path={`/songs/${SONG_ID}/practice`}
+        seed={(client) => {
+          requests = []
+          seed([], { fresh: true })(client)
+          client.setQueryData(
+            orpc.songs.get.queryKey({ input: { id: SONG_ID } }),
+            (song) => song && { ...song, latest_analysis: null, finished_analysis: null },
+          )
+        }}
+      >
+        <PracticePage songId={SONG_ID} search={{}} fetchAudio={audio} />
+      </AppStory>
+    )
+  }
+const cancelButton = (canvasElement: HTMLElement) =>
+  within(canvasElement).findByRole('button', { name: m['upload.cancel']() }, { timeout: 10_000 })
+
+/** The file is on its way: how far, and the way to stop it. */
+export const Uploading: Story = {
+  beforeEach: upload({ phase: 'uploading' }),
+  render: sending(),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    await appears(await cancelButton(canvasElement))
+    // The header's pill says it too.
+    const main = within(canvasElement.querySelector('main') as HTMLElement)
+    await expect(main.getByText(/^Uploading 42/)).toBeVisible()
+  },
+}
+
+/** The upload stopped: go on with it, or let it go. */
+export const UploadFailed: Story = {
+  beforeEach: upload({ phase: 'failed', errorCode: 'upload_failed' }),
+  render: sending(),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    await appears(await cancelButton(canvasElement))
+    const failure = within(within(canvasElement).getByRole('alert'))
+    await expect(failure.getByText(m['upload.failed']())).toBeVisible()
+    // No analysis keeps going behind this page.
+    await expect(within(canvasElement).queryByText(m['practice.waiting_leave']())).toBeNull()
+    await expect(failure.getByRole('button', { name: m['common.retry']() })).toBeVisible()
+  },
+}
+
+/** Older than the 7 days parts are kept (13 §2): it says why, and asks for the file again. */
+export const UploadExpired: Story = {
+  beforeEach: upload({ phase: 'expired', bytesUploaded: 0 }),
+  render: sending(),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    await appears(await cancelButton(canvasElement))
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText(m['upload.expired']({ title: 'Riff in A minor' }))).toBeVisible()
+    await expect(canvas.getByRole('button', { name: m['upload.choose_file']() })).toBeVisible()
+  },
+}
+
+/** Another tab or device is sending the file: nothing to do here, and it is not "never uploaded". */
+export const UploadingElsewhere: Story = {
+  beforeEach: upload({ phase: 'elsewhere' }),
+  render: sending(),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await appears(await canvas.findByText(m['upload.elsewhere'](), undefined, { timeout: 10_000 }))
+    await expect(canvas.queryByRole('button', { name: m['upload.cancel']() })).toBeNull()
+  },
+}
+
 // Added while the machine is off: nothing has started.
 const QUEUED: NonNullable<Patch['songLevel']> = {
   ...WAITING_PARTS,
   decode: { status: 'pending' },
   beats: { status: 'pending' },
-  tag: { status: 'pending' },
   separate: { status: 'pending' },
   stem_post: { status: 'pending' },
   chords: { status: 'pending' },
@@ -734,6 +881,21 @@ export const WaitingThenChoose: Story = {
     await playable(canvasElement)
     await appears(await canvas.findByRole('button', { name: 'Part: Guitar' }))
     await expect(requests.filter((request) => request.kind === 'stem')).toHaveLength(4)
+  },
+}
+
+/** Reading the song again fails (a dropped connection): the learner keeps practising. */
+export const RereadFails: Story = {
+  render: screen(BAND_KINDS, band()),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const key = orpc.songs.get.queryKey({ input: { id: SONG_ID } })
+    // No server answers a story, so the read fails.
+    await cache?.invalidateQueries({ queryKey: key })
+    await waitFor(() => expect(cache?.getQueryState(key)?.status).toBe('error'))
+    await expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled()
+    await expect(canvas.queryByText(m['practice.load_failed']())).toBeNull()
   },
 }
 

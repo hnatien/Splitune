@@ -81,6 +81,7 @@ export function useFixPlayer({ subject, answering }: FixSession) {
 
   const guitar = data.instrument === 'guitar'
   const capo = music?.tab?.capo ?? 0
+  const tuning = music?.tab?.tuningMidi
   const events = useMemo((): SynthEvent[] => {
     if (!grid || !view || !subject || !hearsAnswer(hear)) return []
     const { start, end } = barRange(grid, subject.bar, subject.endBar)
@@ -92,7 +93,7 @@ export function useFixPlayer({ subject, answering }: FixSession) {
       const from = Math.max(subject.segment.t0, start)
       const until = Math.min(subject.segment.t1, end)
       const play = (chord: { label: string; bass?: string | undefined }, a: number, b: number) =>
-        chordEvents(chordVoicing(chord.label, { bass: chord.bass, guitar, capo }), beats, {
+        chordEvents(chordVoicing(chord.label, { bass: chord.bass, guitar, capo, tuning }), beats, {
           start: a,
           end: b,
         })
@@ -105,7 +106,6 @@ export function useFixPlayer({ subject, answering }: FixSession) {
     const notes = view.notes.filter((n) => n.onset >= start && n.onset < end)
     if (subject.kind !== 'note') return noteEvents(notes)
     const { note, place, answers } = subject
-    const tuning = music?.tab?.tuningMidi ?? []
     const { chosen, draft } = answering
     // The bar as it would be with this answer, so a note is heard in its phrase.
     return noteEvents(
@@ -114,7 +114,7 @@ export function useFixPlayer({ subject, answering }: FixSession) {
         if (chosen === 'gone') return []
         const to =
           chosen === OWN ? (draft.place ?? place) : answers.find((a) => a.id === chosen)?.place
-        const open = to && tuning[to.string - 1]
+        const open = to && tuning?.[to.string - 1]
         return [
           {
             ...n,
@@ -124,7 +124,7 @@ export function useFixPlayer({ subject, answering }: FixSession) {
         ]
       }),
     )
-  }, [grid, view, subject, answering, hear, music, guitar, capo])
+  }, [grid, view, subject, answering, hear, guitar, capo, tuning])
   useEffect(() => synth.setEvents(events), [synth, events])
 
   const ready = practice.audioStatus === 'ready' && state !== 'loading'

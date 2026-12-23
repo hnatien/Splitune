@@ -105,6 +105,10 @@ def _load() -> Any:
         return _model
 
 
+def warm() -> None:
+    _load()
+
+
 def encode(seq: Any) -> Any:
     """PM2S's encode_note_sequence: (1, n, 4) pitch, onset, duration, velocity → features."""
     import torch

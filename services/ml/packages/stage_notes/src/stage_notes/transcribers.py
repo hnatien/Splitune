@@ -50,6 +50,10 @@ class NoteTranscriber(Protocol):
 
     def model_ref(self) -> contracts.ModelRef: ...
 
+    def warm(self) -> None:
+        """Loads the models."""
+        ...
+
     def transcribe(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]: ...
 
 
@@ -119,25 +123,21 @@ BASIC_PITCH_DEFAULTS: dict[str, Any] = {
     "energy_tol": bp.ENERGY_TOL,
     "confidence_frames": 3,
     "a4_compensation": False,
-    # Open-string tuning suggestion (needs a4_compensation; tuning.suggest_tuning). Thresholds:
-    # the most sensitive setting without a false positive on the P2g standard-tuning cases.
+    # Open-string tuning suggestion (needs a4_compensation; tuning.suggest_tuning).
     "tuning_suggestion": False,
-    "tuning_min_low_notes": 1,
+    "tuning_min_low_share": 0.01,
     "tuning_min_confidence": 0.3,
     "tuning_min_duration_s": 0.1,
     # Bends from the pitch contour (bends.py): the smallest bend kept and how long it must glide.
     "bends": False,
     "bend_min_cents": 75.0,
     "bend_min_glide_frames": 3,
-    # Per-note string probabilities for the fret DP from the audio (strings.py, the stage adds
-    # them to guitar notes).
-    "string_cue": False,
 }
 A4_MIN_CENTS = 5.0  # smaller offsets are within the estimator's error (median 6 cents, step 22)
 
 
 class BasicPitch:
-    """Basic Pitch 0.4.0 on its bundled nmp.onnx (ONNX Runtime CPU, two threads per CPU slot).
+    """Basic Pitch 0.4.0 on its bundled nmp.onnx (ONNX Runtime CPU).
     Confidence = mean onset posterior over the note's first 3 frames (06 §4)."""
 
     name = "basic_pitch"
@@ -157,10 +157,13 @@ class BasicPitch:
                 (path,) = register.verify(register.model(self.record), models_dir() / "basic-pitch")
                 self._session = ort.InferenceSession(
                     str(path),
-                    sess_options=bp.session_options(2),
+                    sess_options=bp.session_options(),
                     providers=["CPUExecutionProvider"],
                 )
             return self._session
+
+    def warm(self) -> None:
+        self.session()
 
     def posteriors(self, mono: NDArray[np.float32]) -> bp.Posteriors:
         audio = np.asarray(resample_poly(mono, 1, 2), dtype=np.float32)  # 44.1 → 22.05 kHz
@@ -241,26 +244,6 @@ def load_config(path: Path | None = None) -> NotesConfig:
     return NotesConfig.model_validate(yaml.safe_load(target.read_text(encoding="utf-8")))
 
 
-BASIC_PITCH_MONO_DEFAULTS: dict[str, Any] = {**BASIC_PITCH_DEFAULTS, "melodia_trick": False}
-
-
-class BasicPitchMono(BasicPitch):
-    """Basic Pitch held to one note at a time (23 Phase 2: the quick win measured against `sung`):
-    where notes overlap the more confident one keeps its length."""
-
-    name = "basic_pitch_mono"
-    defaults = BASIC_PITCH_MONO_DEFAULTS
-
-    def transcribe(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]:
-        from . import sung
-
-        found = super().transcribe(mono, params)
-        kept = sung.monophonic(
-            [sung.SungNote(e.onset_s, e.offset_s, e.pitch_midi, e.confidence_raw) for e in found]
-        )
-        return [NoteEvent(n.onset_s, n.offset_s, n.pitch_midi, 80, n.confidence_raw) for n in kept]
-
-
 _instances: dict[str, NoteTranscriber] = {}
 _instances_lock = threading.Lock()
 
@@ -271,8 +254,6 @@ def get(name: str) -> NoteTranscriber:
         if name not in _instances:
             if name == "basic_pitch":
                 _instances[name] = BasicPitch()
-            elif name == "basic_pitch_mono":
-                _instances[name] = BasicPitchMono()
             elif name == "guitab":
                 from .guitab import Guitab
 

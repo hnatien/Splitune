@@ -9,6 +9,15 @@ import { reloadMe } from '@/lib/reload-me'
 import type { MeData } from '@/lib/session'
 import { track } from '@/lib/track'
 import { useOnline } from '@/lib/use-online'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/ui/alert-dialog'
 import { Button } from '@/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/ui/dialog'
 import { DropZone } from '@/ui/drop-zone'
@@ -22,10 +31,11 @@ import { nextTier, type Trigger } from '../billing/plans'
 import { UpgradeSheet } from '../billing/upgrade-sheet'
 import { type AddTab, rememberTab, usePendingFile } from './add-song-state'
 import { AnalysisChoice, type AnalysisKind, analysisAvailability } from './analysis-choice'
-import { FileRow } from './file-row'
+import { DuplicateNotice, FileRow, issueText } from './file-row'
 import { hashFile } from './hash'
 import { isImportableUrl, LINK_FIELD_ID, LinkPanel, type LinkRequest } from './link-panel'
-import { RecordPanel } from './record-panel'
+import { isBlocking, preflight } from './preflight'
+import { RecordPanel, type Take } from './record-panel'
 import { DuplicateSongError, startImport } from './upload-manager'
 import { usePickedFile } from './use-picked-file'
 
@@ -38,7 +48,14 @@ const titleOf = (file: File) =>
     .slice(0, 200) || file.name
 
 /** What stops a submit, so it can say so beside the cause and move focus there. */
-type Problem = 'no_file' | 'file' | 'duplicate' | 'link' | 'no_recording' | 'allowance'
+type Problem =
+  | 'no_file'
+  | 'file'
+  | 'duplicate'
+  | 'link'
+  | 'no_recording'
+  | 'recording'
+  | 'allowance'
 
 // Add song (27 §3.6; AddSong and Phone-Add). The tabs stay above the scrolling body so a scroll
 // to what a submit points at never hides them. The primary is never disabled in advance: pressed
@@ -64,9 +81,16 @@ export default function AddSongDialog({
   const file = usePickedFile()
   const [title, setTitle] = useState('')
   const [artist, setArtist] = useState('')
-  const [recording, setRecording] = useState<File | undefined>()
+  const [take, setTake] = useState<Take>()
+  const recording = typeof take === 'object' ? take : undefined
+  const recordingIssue =
+    recording && preflight(recording.file.size, undefined, recording.durationS).find(isBlocking)
   const [link, setLink] = useState<LinkRequest>({ url: '', downloadVideo: true })
+  // The song that already came from this link, as the server recognised it.
+  const [linkDuplicate, setLinkDuplicate] = useState<string | undefined>()
   const [allowDuplicate, setAllowDuplicate] = useState(false)
+  // Closing with a take that isn't in the library yet asks first (27 §3.6): it can't be redone.
+  const [discarding, setDiscarding] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
@@ -116,11 +140,15 @@ export default function AddSongDialog({
             : undefined
       : tab === 'record'
         ? recording
-          ? undefined
+          ? recordingIssue
+            ? 'recording'
+            : undefined
           : 'no_recording'
-        : isImportableUrl(link.url)
-          ? undefined
-          : 'link'
+        : !isImportableUrl(link.url)
+          ? 'link'
+          : linkDuplicate
+            ? 'duplicate'
+            : undefined
 
   /** Moves focus to what needs the learner: the field, the file's way out, the allowance. */
   const focusProblem = (found: Problem) => {
@@ -132,8 +160,10 @@ export default function AddSongDialog({
         '[data-analysis] [data-slot=choice-row]:not([data-disabled]), [data-analysis] [data-slot=inline-error] button',
       no_file: '[data-slot=drop-zone] button',
       file: '[data-slot=file-card] [data-slot=inline-error] button',
-      duplicate: '[data-slot=file-card] [data-slot=inline-error] button',
+      duplicate:
+        '[data-slot=file-card] [data-slot=inline-error] button, [data-link] [data-slot=inline-error] button',
       no_recording: '[data-record] button',
+      recording: '[data-record] [data-again]',
     }
     const target = root.querySelector<HTMLElement>(selector[found])
     target?.focus()
@@ -148,9 +178,9 @@ export default function AddSongDialog({
     if (pressed > 0 && problem) focusProblem(problem)
   }, [pressed])
 
-  const submit = async () => {
+  const submit = async ({ sameLink = false } = {}) => {
     setFailure(undefined)
-    if (problem) {
+    if (problem && !sameLink) {
       setAttempted(true)
       setPressed((count) => count + 1)
       return
@@ -167,13 +197,19 @@ export default function AddSongDialog({
           url: link.url.trim(),
           type,
           download_video: link.downloadVideo,
+          ...(sameLink ? { allow_duplicate: true } : {}),
         })
+        if ('duplicate_of_song_id' in accepted) {
+          setLinkDuplicate(accepted.duplicate_of_song_id)
+          setPressed((count) => count + 1)
+          return
+        }
         void reloadMe(queryClient)
         track('link_import_started', { type })
         await navigate({ to: '/songs/$songId/practice', params: { songId: accepted.song_id } })
         return
       }
-      const source = tab === 'record' ? recording : file.picked?.file
+      const source = tab === 'record' ? recording?.file : file.picked?.file
       const sha256 = tab === 'record' ? undefined : file.picked?.sha256
       if (!source) return
       const songId = await startImport({
@@ -217,9 +253,11 @@ export default function AddSongDialog({
   ]
   const show = (kind: Problem) => attempted && problem === kind
 
+  const close = () => (take ? setDiscarding(true) : onClose())
+
   return (
     <>
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <Dialog open onOpenChange={(open) => !open && close()}>
         <DialogContent
           data-slot="add-song"
           initialFocus={() =>
@@ -319,11 +357,26 @@ export default function AddSongDialog({
                   </>
                 )}
               </TabsContent>
-              <TabsContent value="link">
-                <LinkPanel value={link} onChange={setLink} checked={show('link')} />
+              <TabsContent value="link" data-link className="flex flex-col gap-4">
+                <LinkPanel
+                  value={link}
+                  onChange={(next) => {
+                    if (next.url !== link.url) setLinkDuplicate(undefined)
+                    setLink(next)
+                  }}
+                  checked={show('link')}
+                />
+                {linkDuplicate && (
+                  <DuplicateNotice
+                    songId={linkDuplicate}
+                    onAddAnyway={() => void submit({ sameLink: true })}
+                  />
+                )}
               </TabsContent>
-              <TabsContent value="record" data-record className="flex flex-col gap-4">
-                <RecordPanel onRecording={setRecording} onUseTab={changeTab} />
+              {/* Kept while another tab is open: a take must not go with a look at the others. */}
+              <TabsContent value="record" keepMounted data-record className="flex flex-col gap-4">
+                <RecordPanel active={tab === 'record'} onTake={setTake} onUseTab={changeTab} />
+                {recordingIssue && <InlineError title={issueText(recordingIssue)} />}
                 {show('no_recording') && <InlineError title={m['import.need_recording']()} />}
               </TabsContent>
               <div className="mt-6 flex flex-col gap-5 border-t border-border pt-4">
@@ -375,7 +428,7 @@ export default function AddSongDialog({
             <Button
               variant="primary"
               loading={submitting || reading}
-              onClick={submit}
+              onClick={() => void submit()}
               className="max-sm:w-full max-sm:[--face:3rem]"
             >
               {primaryLabel}
@@ -383,6 +436,20 @@ export default function AddSongDialog({
           </div>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{m['import.discard_take_title']()}</AlertDialogTitle>
+            <AlertDialogDescription>{m['import.discard_take_body']()}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="max-sm:flex-col">
+            <AlertDialogCancel>{m['import.keep_take']()}</AlertDialogCancel>
+            <Button variant="destructiveSolid" onClick={onClose}>
+              {m['import.discard_take']()}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <UpgradeSheet
         open={upgrade !== undefined}
         onClose={() => setUpgrade(undefined)}

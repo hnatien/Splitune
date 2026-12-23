@@ -1,11 +1,12 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { RotateCwIcon } from 'lucide-react'
-import { useState } from 'react'
-import { client } from '@/lib/api'
+import { orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import { stageFailureMessage } from '@/lib/reasons'
+import { canRetry, endingFailure, stageFailureMessage } from '@/lib/reasons'
 import { Button, buttonVariants } from '@/ui/button'
 import { InlineError } from '@/ui/status-message'
+import { useAnalyse } from '../library/use-analyse'
 import { analysisFailures } from './analysis-status'
 import { usePractice } from './practice-context'
 
@@ -16,27 +17,20 @@ import { usePractice } from './practice-context'
 export function AnalysisNotice({ compact = false }: { compact?: boolean }) {
   const { data } = usePractice()
   const { song, upload, analysis } = data
-  const [retrying, setRetrying] = useState(false)
   const status = analysis.data?.status
   const failed = status === 'failed' || status === 'cancelled'
 
-  const retry = async () => {
-    if (!analysis.data) return
-    setRetrying(true)
-    try {
-      await client.analyses.rerun({ id: analysis.data.id })
-      await song.refetch()
-    } finally {
-      setRetrying(false)
-    }
-  }
-
   const notice = failed ? (
-    <Failure retrying={retrying} onRetry={retry} />
+    <Failure />
   ) : (
     !analysis.data &&
     !upload &&
-    song.isSuccess && <InlineError tone="info" title={m['practice.not_uploaded']()} />
+    song.isSuccess &&
+    (song.data.uploading ? (
+      <Elsewhere songId={song.data.id} />
+    ) : (
+      <InlineError tone="info" title={m['practice.not_uploaded']()} />
+    ))
   )
   if (compact) {
     return (
@@ -52,27 +46,44 @@ export function AnalysisNotice({ compact = false }: { compact?: boolean }) {
   )
 }
 
-// Reasons that lie in the file itself: running the analysis again can't fix them, another file can.
-const UNREADABLE = new Set(['unsupported_media', 'decode_failed', 'decode_timeout', 'audio_empty'])
+/** Another tab or device is sending the file (13 §2): the song opens here once it is in. */
+function Elsewhere({ songId }: { songId: string }) {
+  useQuery({
+    ...orpc.songs.get.queryOptions({ input: { id: songId } }),
+    refetchInterval: 10_000,
+  })
+  return <InlineError tone="info" title={m['upload.elsewhere']()} />
+}
 
-// A failed run (27 §3.11): the reason and that it used no analysis, then what can fix it.
+// A failed run (27 §3.11): the reason and that it used no analysis, then what can fix it: running
+// it again, or another file when the reason lies in this one.
 // The song's own audio still plays, so Play stays the screen's filled control.
-function Failure({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
-  const { data } = usePractice()
-  const failure = analysisFailures(data)[0]
+function Failure() {
+  const { songId, data } = usePractice()
+  const analyse = useAnalyse(songId, data.analysis.data?.id)
+  const failures = analysisFailures(data)
+  const failure = endingFailure(failures)
   const said = failure ? stageFailureMessage(failure) : ''
   // The catch-all already names what failed in the title.
   const reason = said === m['analysis.failed']() ? '' : said
   const unused = m['library.didnt_use']()
   const description = reason.endsWith(unused) ? reason : [reason, unused].filter(Boolean).join(' ')
-  const unreadable = UNREADABLE.has(failure?.errorCode ?? '')
   return (
     <InlineError
       title={m['analysis.failed_title']()}
       description={description}
       actions={
         <>
-          {unreadable ? (
+          {canRetry(failures) ? (
+            <Button
+              variant="outline"
+              loading={analyse.isPending}
+              onClick={() => analyse.mutate('rerun')}
+            >
+              <RotateCwIcon aria-hidden />
+              {m['common.try_again']()}
+            </Button>
+          ) : (
             <Link
               to="/library"
               search={{ add: 'file' }}
@@ -80,11 +91,6 @@ function Failure({ retrying, onRetry }: { retrying: boolean; onRetry: () => void
             >
               {m['import.choose_another']()}
             </Link>
-          ) : (
-            <Button variant="outline" loading={retrying} onClick={onRetry}>
-              <RotateCwIcon aria-hidden />
-              {m['common.try_again']()}
-            </Button>
           )}
           <Link to="/library" className={buttonVariants({ variant: 'quiet' })}>
             {m['practice.back_to_library']()}

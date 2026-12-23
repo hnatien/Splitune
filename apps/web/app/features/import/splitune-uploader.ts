@@ -1,12 +1,12 @@
 import { BasePlugin, type PluginOpts, type Uppy } from '@uppy/core'
 import type { Body, Meta, UppyFile } from '@uppy/core/utils'
 import type { ApiClient } from '@/lib/api'
-import type { UploadDb } from './upload-db'
 
 // Uppy uploader for Splitune's presigned multipart flow (04 "Uploads", 17 §3). The API creates
 // and completes the S3 multipart upload and signs every part with its exact Content-Length; the
 // browser only PUTs parts and reads each part's ETag (bucket CORS exposes it). Acknowledged parts
-// go to IndexedDB as they land, so a reload resumes with the missing ones.
+// are handed to the manager as they land, so a retry or a reload sends only the missing ones.
+// Completing is the manager's too: it can fail, and be repeated, on its own.
 //
 // Uppy 6's AwsS3 plugin signs CreateMultipartUpload/CompleteMultipartUpload for the browser to
 // call itself; that would move the server-side part check out of the API, hence this plugin.
@@ -14,14 +14,23 @@ import type { UploadDb } from './upload-db'
 export type UploadMeta = Meta & { uploadId: string; partSize: number }
 
 type PartUrl = { n: number; url: string }
+export type UploadedPart = { n: number; etag: string }
+
+/** Where the acknowledged parts of an upload are kept. */
+export type PartStore = {
+  parts(uploadId: string): readonly UploadedPart[]
+  add(uploadId: string, part: UploadedPart): void
+}
 
 type Options = PluginOpts & {
   api: ApiClient
-  store: UploadDb
+  store: PartStore
   /** Part URLs the create call already returned, by upload id (used once, then refreshed). */
   initialUrls: Map<string, PartUrl[]>
   /** Parallel part PUTs per file. */
   concurrency?: number
+  /** The first wait before a part is tried again; it doubles each time. */
+  backoffMs?: number
 }
 
 const MAX_ATTEMPTS = 4
@@ -91,7 +100,7 @@ export class SplituneUploader extends BasePlugin<Options, UploadMeta, Body> {
     this.uppy.removeUploader(this.#upload)
   }
 
-  /** Stops a file's transfer; acknowledged parts stay in IndexedDB. */
+  /** Stops a file's transfer; acknowledged parts stay in the store. */
   abort(fileId: string) {
     this.#controllers.get(fileId)?.abort()
   }
@@ -107,22 +116,25 @@ export class SplituneUploader extends BasePlugin<Options, UploadMeta, Body> {
       await this.#transfer(file, controller.signal)
       this.uppy.emit('upload-success', this.uppy.getFile(file.id), { status: 200, uploadURL: '' })
     } catch (error) {
-      if (error instanceof UploadAbortedError) return
-      this.uppy.emit('upload-error', this.uppy.getFile(file.id), error as Error)
+      // Stopped, whether by the learner or by one part that failed for good: the other parts under
+      // way stop too, so a retry never sends one twice.
+      const reason = controller.signal.aborted ? new UploadAbortedError() : (error as Error)
+      controller.abort()
+      this.uppy.emit('upload-error', this.uppy.getFile(file.id), reason)
     } finally {
       this.#controllers.delete(file.id)
     }
   }
 
   async #transfer(file: UppyFile<UploadMeta, Body>, signal: AbortSignal) {
-    const { api, store, initialUrls, concurrency = 3 } = this.opts
+    const { api, store, initialUrls, concurrency = 3, backoffMs = BACKOFF_MS } = this.opts
     const { uploadId, partSize } = file.meta
     const data = file.data as Blob
     const total = data.size
     const partCount = Math.ceil(total / partSize)
     const sizeOf = (n: number) => (n < partCount ? partSize : total - (partCount - 1) * partSize)
 
-    const done = new Map((await store.get(uploadId))?.parts.map((p) => [p.n, p.etag]) ?? [])
+    const done = new Set(store.parts(uploadId).map((p) => p.n))
     const missing = Array.from({ length: partCount }, (_, i) => i + 1).filter((n) => !done.has(n))
     const urls = new Map((initialUrls.get(uploadId) ?? []).map((p) => [p.n, p.url]))
     initialUrls.delete(uploadId)
@@ -137,7 +149,7 @@ export class SplituneUploader extends BasePlugin<Options, UploadMeta, Body> {
     const started = Date.now()
     const report = () => {
       let bytes = 0
-      for (const n of done.keys()) bytes += sizeOf(n)
+      for (const n of done) bytes += sizeOf(n)
       for (const value of loaded.values()) bytes += value
       this.uppy.emit('upload-progress', this.uppy.getFile(file.id), {
         uploadStarted: started,
@@ -169,25 +181,22 @@ export class SplituneUploader extends BasePlugin<Options, UploadMeta, Body> {
               signal,
             )
             loaded.delete(n)
-            done.set(n, etag)
-            await store.addPart(uploadId, { n, etag })
+            done.add(n)
+            store.add(uploadId, { n, etag })
             report()
             break
           } catch (error) {
             loaded.delete(n)
             if (error instanceof UploadAbortedError || attempt >= MAX_ATTEMPTS) throw error
-            // An expired or missing signature is re-signed; anything else is retried with backoff.
-            if (error instanceof PartError && error.status === 403) await refresh([n])
-            else await wait(BACKOFF_MS * 2 ** (attempt - 1))
+            // An expired or missing signature is re-signed. So is a part storage no longer has a
+            // place for (404): the answer says why (expired, or cancelled on another device).
+            // Anything else is retried with backoff.
+            if (error instanceof PartError && [403, 404].includes(error.status)) await refresh([n])
+            else await wait(backoffMs * 2 ** (attempt - 1))
           }
         }
       }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
-
-    await api.uploads.complete({
-      id: uploadId,
-      parts: [...done.entries()].sort(([a], [b]) => a - b).map(([n, etag]) => ({ n, etag })),
-    })
   }
 }

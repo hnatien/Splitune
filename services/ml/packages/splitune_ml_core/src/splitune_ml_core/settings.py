@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -66,6 +67,14 @@ class Settings(BaseSettings):
     gpu_slots: int = Field(
         default=1, ge=0, le=4, validation_alias=AliasChoices("ML_GPU_SLOTS", "ML_MPS_SLOTS")
     )
+    # A second GPU slot, for the stages that need little of the card (StageSpec.light): it writes
+    # chords and three parts while the first writes piano and bass. Unset = 1 beside a GPU slot; 0
+    # on macOS, where both would share the system's memory.
+    gpu_light_slots: int | None = Field(
+        default=None, ge=0, le=2, validation_alias="ML_GPU_LIGHT_SLOTS"
+    )
+    # Load the models while there is nothing to do, so the first song doesn't wait for them.
+    warm_models: bool = Field(default=True, validation_alias="ML_WARM_MODELS")
     cpu_slots: int = Field(default=2, ge=0, le=8, validation_alias="ML_CPU_SLOTS")
     # auto = CUDA when available, else MPS, else CPU.
     torch_device: Literal["auto", "cuda", "mps", "cpu"] = Field(
@@ -73,8 +82,12 @@ class Settings(BaseSettings):
     )
 
     @property
-    def mps_slots(self) -> int:
-        return self.gpu_slots
+    def light_slots(self) -> int:
+        if self.gpu_slots == 0:
+            return 0
+        if self.gpu_light_slots is not None:
+            return self.gpu_light_slots
+        return 0 if sys.platform == "darwin" else 1
 
     # Decoded FLAC intermediates and per-job scratch space stay on the Mac's disk.
     cache_dir: Path = Field(default=Path("~/.cache/splitune/ml"), validation_alias="ML_CACHE_DIR")

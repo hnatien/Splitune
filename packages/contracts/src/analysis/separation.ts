@@ -14,6 +14,8 @@ export const SeparatedStem = z
     file: z.string().regex(/^[a-z0-9]{16,64}\/[a-z0-9][a-z0-9_.-]{0,63}\.(flac|wav)$/),
     sha256: Sha256Hex,
     frames: z.number().int().positive(), // 44.1 kHz stereo frames
+    // The part isn't in the song (06 §4). Absent in documents from before `separate` measured it.
+    empty: z.boolean().optional(),
   })
   .register(contracts, { id: 'SeparatedStem' })
 
@@ -23,8 +25,9 @@ export const SeparationAttempt = z
 
 // Written by the `separate` stage: which model of the fallback chain produced the raw stems
 // (config/separation.personal.yaml) and where they are. `stem_post` turns them into stems.json.
-// `scope` (absent = `part`): a part-level run separates for one learner instrument, the `target`;
-// a song-level run (29 §3.2) keeps every stem as a `part`, has no target and writes no mix-minus.
+// Every run is song-level (29 §3.2): it keeps every stem as a `part`, has no target and writes no
+// mix-minus. `scope: 'part'` (or none), `target` and the other roles and mix-minus modes are only
+// in stored documents of runs for one learner instrument, which ended on 2026-12-23.
 export const Separation = ArtefactHeader.extend({
   artefact: z.literal('separation'),
   scope: z.enum(['part', 'song']).optional(),
@@ -33,6 +36,9 @@ export const Separation = ArtefactHeader.extend({
   mix_minus: z.enum(['subtract', 'complement', 'none']),
   device: z.enum(['cuda', 'mps', 'cpu']),
   stems: z.array(SeparatedStem).min(1),
+  // Samples the raw stems lag the mixture, one value for the run; what reads the stems shifts them
+  // by it. Absent in documents from before `separate` measured it.
+  alignment_offset_samples: z.number().int().optional(),
   failed_attempts: z.array(SeparationAttempt), // earlier models of the chain, in order
   // Solo-instrument check (step 24, piano): energy of a fast model's drums, bass and vocals outputs
   // relative to the mixture. `applied` = below the configured threshold: the song is the target

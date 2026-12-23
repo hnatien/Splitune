@@ -15,7 +15,7 @@ type Level = z.infer<typeof PracticeLevel>
 export interface NotesStage {
   // Artefacts the notes.<instrument> stage reads besides the audio. Drums also read the downbeats
   // for the crash/ride default (stage_notes.drum_kit).
-  reads: readonly ('separation' | 'stems' | 'beats')[]
+  reads: readonly ('separation' | 'beats')[]
   // What it writes: Notes, or DrumNotes for hits.
   schema: 'notes' | 'hits'
   // Planned only while this flag is on.
@@ -34,7 +34,7 @@ export interface InstrumentProfile {
   defaultLevel: Level
 }
 
-const PITCHED: NotesStage = { reads: ['separation', 'stems'], schema: 'notes' }
+const PITCHED: NotesStage = { reads: ['separation'], schema: 'notes' }
 const CHORD_LEVELS: readonly Level[] = ['chords_only', 'simplified', 'as_transcribed']
 
 export const INSTRUMENTS = {
@@ -62,7 +62,7 @@ export const INSTRUMENTS = {
   },
   // Drums: the main groove, the hi-hat in eighths, or every hit.
   drums: {
-    notes: { reads: ['separation', 'stems', 'beats'], schema: 'hits', flag: 'v1.drums' },
+    notes: { reads: ['separation', 'beats'], schema: 'hits', flag: 'v1.drums' },
     tab: false,
     score: 'drums',
     levels: ['core_groove', 'simplified', 'as_transcribed'],

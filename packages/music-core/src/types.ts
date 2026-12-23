@@ -17,5 +17,4 @@ export type TabEvent = z.infer<typeof C.TabEvent>
 export type TabLevel = z.infer<typeof C.TabLevel>
 export type AltFingering = z.infer<typeof C.AltFingering>
 export type ConfidenceBand = z.infer<typeof C.ConfidenceBand>
-export type CalibrationTable = z.infer<typeof C.CalibrationTable>
 export type Key = z.infer<typeof C.Key>

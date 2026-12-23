@@ -22,7 +22,7 @@ const AnalysisNotice = lazy(() =>
 // nothing runs into the song map or transport.
 
 export function GlanceView() {
-  const { view, audio, grid, player, tapBar, data, options } = usePractice()
+  const { view, audio, grid, player, tapBar, data } = usePractice()
   const voicings = usePianoVoicings()
   const [now, setNow] = useState({ chord: '', label: '', index: -1, next: '', bar: 0, beat: 1 })
   const last = useRef('')
@@ -90,7 +90,6 @@ export function GlanceView() {
                 className="aspect-[60/72] h-[min(calc(var(--read-chord-current)*0.9),30cqi)] shrink-0 text-ink"
                 label={now.label}
                 name={now.chord}
-                capo={options.capo}
               />
             )}
           </div>

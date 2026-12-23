@@ -1,6 +1,6 @@
 import { Instrument, StageName } from '@splitune/contracts'
-import { and, asc, desc, eq, ilike, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
-import { type Database, withUser } from '../client.ts'
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
+import { type Database, type Transaction, withUser } from '../client.ts'
 import { enqueue } from '../jobs/queue.ts'
 import {
   analyses,
@@ -68,6 +68,8 @@ export interface LibraryEntry {
   } | null
   // An analysis of the song has finished (done or partial), whatever the latest one is doing.
   hasFinishedAnalysis: boolean
+  // Its first upload is under way (uploadingAmong).
+  uploading: boolean
   // Stems of the latest finished (done or partial) analysis: playable, all expired, or none.
   stems: 'available' | 'expired' | 'none'
   // The clip with the best clean tempo (bars are 0-based bar_index).
@@ -139,6 +141,25 @@ export const DELETE_PREFIX_JOB = 'delete_prefix'
 // loses its lock, but it may still upload outputs before it notices. A second cleanup pass after
 // the longest stage timeout (separate: 25 min) removes those.
 export const CLEANUP_REPEAT_AFTER_S = 30 * 60
+
+// A pending upload counts as under way for as long as its first part URLs last (03: 1 h). After
+// that nothing says whether a device is still sending, so the song reads as an unfinished upload.
+export const UPLOADING_WITHIN_S = 60 * 60
+
+async function uploadingAmong(tx: Transaction, userId: string, songIds: string[]) {
+  const rows = await tx
+    .selectDistinct({ songId: uploads.songId })
+    .from(uploads)
+    .where(
+      and(
+        eq(uploads.userId, userId),
+        inArray(uploads.songId, songIds),
+        eq(uploads.status, 'pending'),
+        gte(uploads.createdAt, new Date(Date.now() - UPLOADING_WITHIN_S * 1000)),
+      ),
+    )
+  return new Set(rows.map((row) => row.songId))
+}
 
 // Never-opened songs sort after opened ones; the epoch stands in for "never" so the order and the
 // cursor comparison use one expression.
@@ -278,6 +299,11 @@ export function songsRepo(db: Database) {
                     inArray(stageRuns.stage, [...REUSED_STAGES]),
                   ),
                 )
+        const neverAnalysed = songIds.filter((id) => !latest.some((a) => a.songId === id))
+        const uploading =
+          neverAnalysed.length === 0
+            ? new Set<string | null>()
+            : await uploadingAmong(tx, userId, neverAnalysed)
         const finishedIds = finished.map((a) => a.id)
         const stems =
           finishedIds.length === 0
@@ -341,6 +367,7 @@ export function songsRepo(db: Database) {
             parts: Instrument.options.filter((instrument) => instrument in partViews),
             latestAnalysis,
             hasFinishedAnalysis: finishedId !== undefined,
+            uploading: uploading.has(song.id),
             stems: stemRow === undefined ? 'none' : stemRow.live ? 'available' : 'expired',
             bestClean:
               clip?.tempoPct == null
@@ -400,6 +427,9 @@ export function songsRepo(db: Database) {
           song,
           latestAnalysis,
           finishedAnalysis,
+          uploading:
+            latestAnalysis === undefined &&
+            (await uploadingAmong(tx, userId, [songId])).has(songId),
           youtube: youtube ? { videoId: youtube.videoId, syncPoints: points } : undefined,
         }
       }),
@@ -413,6 +443,24 @@ export function songsRepo(db: Database) {
           .where(and(eq(songs.userId, userId), eq(songs.audioHash, audioHash)))
         return row
       }),
+
+    // The links the user's songs came from, newest first, for the duplicate notice of a link
+    // import (13 §1). A failed import doesn't count: adding the link again is how it is retried.
+    importedLinks: (userId: string) =>
+      withUser(db, userId, (tx) =>
+        tx
+          .select({ songId: songs.id, url: songs.sourceUrl })
+          .from(songs)
+          .where(
+            and(
+              eq(songs.userId, userId),
+              eq(songs.sourceKind, 'url'),
+              isNotNull(songs.sourceUrl),
+              ne(songs.status, 'failed'),
+            ),
+          )
+          .orderBy(desc(songs.createdAt)),
+      ),
 
     update: (userId: string, songId: string, patch: SongPatch) =>
       withUser(db, userId, async (tx) => {

@@ -14,6 +14,7 @@ import logging
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,12 +36,14 @@ from .settings import Settings
 from .stage_api import StageDescription, StageJob, StageOutput
 from .stages import STAGES, StageSpec
 from .storage import Storage
+from .version import CODE_VERSION
 
 log = logging.getLogger("splitune.executor")
 
 # Upload policy of the API (≤500 MB); decode refuses anything larger.
 MAX_SOURCE_BYTES = 500 * 1024 * 1024
 MAX_JSON_BYTES = 64 * 1024 * 1024
+UPLOADS_AT_ONCE = 3
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,7 @@ class Outcome:
     facts: dict[str, Any]
     cache_hit: bool
     skip_reason: str | None = None  # stage_runs.error_code of a skipped stage
+    fallback_reason: str | None = None
 
 
 def _now() -> str:
@@ -423,10 +427,14 @@ def upload_blobs(
     if referenced != set(out.blobs):
         raise StageError("stage_output_missing", retry=False)
     anchor = request.outputs[spec.primary]
-    for relative, path in sorted(out.blobs.items()):
-        key = artefacts.blob_key(anchor, relative)
+
+    def put(blob: tuple[str, str]) -> None:
+        relative, path = blob
         content_type = artefacts.BLOB_TYPES[Path(relative).suffix]
-        artefacts.put_atomic(services.storage, key, Path(path), content_type)
+        services.storage.put_file(artefacts.blob_key(anchor, relative), Path(path), content_type)
+
+    with ThreadPoolExecutor(max_workers=UPLOADS_AT_ONCE) as pool:
+        list(pool.map(put, sorted(out.blobs.items())))
 
 
 def cached_facts(
@@ -453,6 +461,8 @@ def mark_started(
             values (%s, %s, 'running', '[]'::jsonb, %s, %s, now())
             on conflict (analysis_id, stage) do update
               set status = 'running', attempts = excluded.attempts, error_code = null,
+                  metrics = case when stage_runs.error_code is null then null
+                    else jsonb_build_object('previous_error', stage_runs.error_code) end,
                   started_at = now(), finished_at = null
             """,
             [analysis.id, request.stage, request.cache_key or "", job.attempts],
@@ -492,9 +502,12 @@ def finish(
     key: str,
     outcome: Outcome,
     host: str,
+    wall_s: float,
 ) -> bool:
     """Records the result and completes the job atomically. False = lock lost (rolled back).
-    `host` is this worker's ML_HOST, which decode pins the analysis' python jobs to."""
+    `host` is this worker's ML_HOST, which decode pins the analysis' python jobs to, and which
+    `separate` pins them to again: an analysis that reuses an earlier decode has no pin yet, and the
+    raw stems are on this machine only."""
     try:
         with conn.transaction():
             lock_analysis(conn, analysis)
@@ -512,7 +525,8 @@ def finish(
                 """
                 update stage_runs
                 set status = %s, model_refs = %s, cache_key = %s, error_code = %s,
-                    gpu_seconds = %s, finished_at = now()
+                    gpu_seconds = %s, metrics = coalesce(metrics, '{}'::jsonb) || %s,
+                    finished_at = now()
                 where analysis_id = %s and stage = %s
                 """,
                 [
@@ -523,6 +537,7 @@ def finish(
                     key,
                     outcome.skip_reason,
                     gpu_s,
+                    Jsonb(run_metrics(outcome, host, wall_s)),
                     analysis.id,
                     spec.name,
                 ],
@@ -530,6 +545,8 @@ def finish(
             if spec.name == "decode":
                 update_song(conn, analysis, outcome.facts)
                 q.pin_host(conn, analysis.id, host)
+            if spec.name == "separate":
+                q.pin_host(conn, analysis.id, host, move=True)
             if spec.name == "url_import":
                 update_imported_song(conn, analysis, outcome.facts)
             # A skipped stage neither completed nor failed: its stage run says so, and the
@@ -555,6 +572,20 @@ def finish(
     except _LockLostError:
         return False
     return True
+
+
+def run_metrics(outcome: Outcome, host: str, wall_s: float) -> dict[str, Any]:
+    """`stage_runs.metrics`: what explains a slow or odd run afterwards (06 §7)."""
+    metrics: dict[str, Any] = {
+        "wall_s": round(wall_s, 2),
+        "cache_hit": outcome.cache_hit,
+        "host": host,
+        "version": CODE_VERSION,
+        **{k: round(v, 2) for k, v in outcome.metrics.items()},
+    }
+    if outcome.fallback_reason is not None:
+        metrics["fallback_reason"] = outcome.fallback_reason
+    return metrics
 
 
 class _LockLostError(Exception):
@@ -672,6 +703,7 @@ def compute_key(
         model_refs=description.model_refs,
         params=description.params,
         device=description.device,
+        revision=STAGES[request.stage].revision,
     )
 
 
@@ -728,7 +760,7 @@ def run_raw_stage(
         raise StageError("stage_output_missing", retry=False)
     for name, path in sorted(out.files.items()):
         content_type = RAW_TYPES.get(Path(path).suffix, "application/octet-stream")
-        artefacts.put_atomic(services.storage, request.outputs[name], Path(path), content_type)
+        services.storage.put_file(request.outputs[name], Path(path), content_type)
     return Outcome(
         status=out.status,
         model_refs=out.model_refs,
@@ -736,6 +768,7 @@ def run_raw_stage(
         metrics=out.metrics,
         facts=out.facts,
         cache_hit=False,
+        fallback_reason=out.fallback_reason,
     )
 
 
@@ -816,6 +849,7 @@ def run_stage(
         metrics=out.metrics,
         facts=out.facts,
         cache_hit=False,
+        fallback_reason=out.fallback_reason,
     )
 
 
@@ -845,7 +879,15 @@ def execute(services: Services, backend: Backend, job: q.Job, lock_id: str) -> s
         key, outcome = run_stage(services, backend, request, spec, analysis, workdir)
         with services.pool.connection() as conn:
             done = finish(
-                conn, job, lock_id, analysis, spec, key, outcome, services.settings.ml_host
+                conn,
+                job,
+                lock_id,
+                analysis,
+                spec,
+                key,
+                outcome,
+                services.settings.ml_host,
+                time.monotonic() - started,
             )
         if not done:
             log.warning("lock lost; result discarded", extra=context)

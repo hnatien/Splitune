@@ -15,31 +15,19 @@ import {
   Separation,
   Stems,
   Summary,
-  Tab,
-  Tags,
 } from '@splitune/contracts'
 import { analysisPrefix } from '@splitune/storage'
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest'
 import type { z } from 'zod'
-import {
-  type Caller,
-  caller,
-  createTestApi,
-  type SseMessage,
-  sha256Hex,
-  signIn,
-  sseMessages,
-  userIdOf,
-} from './helpers.ts'
+import { type Caller, caller, createTestApi, sha256Hex, signIn, userIdOf } from './helpers.ts'
 
-// Acceptance (step 09): upload → POST /v1/analyses → SSE in dependency order → analysis.done →
+// Acceptance (step 09): upload → POST /v1/analyses → stages in dependency order → done →
 // artefact URLs that download valid JSON and audio, with the real Mac workers in ML_MODE=mock
 // (services/ml worker via uv, apps/node-worker via node) against this test database.
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url))
 const api = createTestApi()
 let alice: Caller
-let aliceCookie: string
 let aliceId: string
 const workers: ChildProcess[] = []
 const cacheDir = mkdtempSync(join(tmpdir(), 'splitune-pipeline-'))
@@ -105,7 +93,7 @@ async function stopWorkers(): Promise<void> {
 }
 
 beforeAll(async () => {
-  aliceCookie = await signIn(api)
+  const aliceCookie = await signIn(api)
   alice = caller(api, aliceCookie)
   aliceId = await userIdOf(api, aliceCookie)
   await api.db.$client.query('delete from worker_heartbeats')
@@ -145,36 +133,42 @@ async function uploadSong(): Promise<string> {
   return song_id
 }
 
-function stream(analysisId: string) {
-  const controller = new AbortController()
-  const response = api.app.request(`/v1/analyses/${analysisId}/events`, {
-    headers: { cookie: aliceCookie },
-    signal: controller.signal,
-  })
-  return { response, close: () => controller.abort() }
+type Followed = { status: string; waiting_for?: string }
+
+// What the browser does (04): asks for the analysis until it says what is waited for.
+async function poll(analysisId: string, until: (analysis: Followed) => boolean) {
+  for (;;) {
+    const analysis = await json<Followed>(await alice.request('GET', `/v1/analyses/${analysisId}`))
+    if (until(analysis)) return analysis
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
 }
 
-async function* events(res: Response): AsyncGenerator<Event> {
-  for await (const message of sseMessages(res)) yield JobEvent.parse((message as SseMessage).data)
+const ended = ({ status }: Followed) => !['queued', 'running'].includes(status)
+
+// What the workers logged, in order.
+async function eventsOf(analysisId: string): Promise<Event[]> {
+  const { rows } = await api.db.$client.query(
+    'select event from job_events where analysis_id = $1 order by id',
+    [analysisId],
+  )
+  return rows.map((row: { event: unknown }) => JobEvent.parse(row.event))
 }
 
 // Edges of the full graph (pipeline.ts), hard and soft: with every stage succeeding, a stage
 // starts only after all of these completed.
 const NEEDS: Record<string, string[]> = {
   beats: ['decode'],
-  tag: ['decode'],
-  separate: ['decode', 'tag'],
-  stem_post: ['separate', 'tag'],
-  chords: ['beats', 'stem_post'],
-  'notes.guitar': ['decode', 'stem_post'],
-  'notes.bass': ['decode', 'stem_post'],
-  'notes.piano': ['decode', 'stem_post'],
-  'notes.drums': ['decode', 'stem_post', 'beats'],
-  'notes.vocals': ['decode', 'stem_post'],
-  sections: ['decode', 'beats', 'stem_post'],
+  separate: ['decode'],
+  stem_post: ['separate'],
+  chords: ['beats', 'separate'],
+  'notes.guitar': ['decode', 'separate'],
+  'notes.bass': ['decode', 'separate'],
+  'notes.piano': ['decode', 'separate'],
+  'notes.drums': ['decode', 'separate', 'beats'],
+  'notes.vocals': ['decode', 'separate'],
   finalize: [
     'beats',
-    'tag',
     'separate',
     'stem_post',
     'chords',
@@ -183,14 +177,12 @@ const NEEDS: Record<string, string[]> = {
     'notes.piano',
     'notes.drums',
     'notes.vocals',
-    'sections',
   ],
 }
 
 const SCHEMAS: Record<string, z.ZodType> = {
   probe: Probe,
   beats: Beats,
-  tags: Tags,
   separation: Separation,
   stems: Stems,
   presence: Presence,
@@ -202,8 +194,6 @@ const SCHEMAS: Record<string, z.ZodType> = {
   'notes.drums': DrumNotes,
   'notes.vocals': Notes,
   summary: Summary,
-  'tab.guitar': Tab,
-  'tab.bass': Tab,
 }
 
 const MACHINE = /^[a-z][a-z0-9_.]*$/
@@ -219,7 +209,7 @@ function freeText(value: unknown): string[] {
 }
 
 describe('analysis pipeline with mock-mode workers', () => {
-  it('queues while the Mac is offline, then streams every stage to analysis.done', async () => {
+  it('queues while the Mac is offline, then runs every stage to the end', async () => {
     const songId = await uploadSong()
     const { analysis_id: id } = await json<{ analysis_id: string }>(
       await alice.request('POST', '/v1/analyses', {
@@ -228,19 +218,12 @@ describe('analysis pipeline with mock-mode workers', () => {
         type: 'full',
       }),
     )
-    const sse = stream(id)
-    const seen: Event[] = []
-    try {
-      const res = await sse.response
-      expect(res.status).toBe(200)
-      for await (const event of events(res)) {
-        seen.push(event)
-        // The workers start only after the client was told it is waiting for them.
-        if (event.type === 'analysis.waiting') startWorkers()
-      }
-    } finally {
-      sse.close()
-    }
+    // The workers start only after the client was told it is waiting for them.
+    const waiting = await poll(id, (analysis) => analysis.waiting_for !== undefined)
+    expect(waiting).toMatchObject({ status: 'queued', waiting_for: 'python' })
+    startWorkers()
+    expect(await poll(id, ended)).not.toHaveProperty('waiting_for')
+    const seen = await eventsOf(id)
     expect(seen[0]).toMatchObject({ type: 'analysis.waiting', runner: 'python' })
     expect(seen.at(-1)).toMatchObject({ type: 'analysis.done', status: 'done' })
 
@@ -268,7 +251,6 @@ describe('analysis pipeline with mock-mode workers', () => {
       [
         'decode',
         'beats',
-        'tag',
         'separate',
         'stem_post',
         'chords',
@@ -277,7 +259,6 @@ describe('analysis pipeline with mock-mode workers', () => {
         'notes.piano',
         'notes.drums',
         'notes.vocals',
-        'sections',
         'finalize',
       ].sort(),
     )
@@ -299,10 +280,6 @@ describe('analysis pipeline with mock-mode workers', () => {
       )
       const res = await fetch(url)
       expect(res.status, artefact.kind).toBe(200)
-      if (artefact.kind.startsWith('render.')) {
-        expect((await res.text()).length).toBeGreaterThan(0)
-        continue
-      }
       const schema = SCHEMAS[artefact.kind]
       expect(schema, artefact.kind).toBeDefined()
       schema?.parse(await res.json())
@@ -382,13 +359,8 @@ describe('analysis pipeline with mock-mode workers', () => {
         download_video: false,
       }),
     )
-    const sse = stream(analysis_id)
-    const seen: Event[] = []
-    try {
-      for await (const event of events(await sse.response)) seen.push(event)
-    } finally {
-      sse.close()
-    }
+    await poll(analysis_id, ended)
+    const seen = await eventsOf(analysis_id)
     const stages = seen.flatMap((e) => (e.type === 'stage.completed' ? [e.stage] : []))
     expect(stages).toEqual(['url_import', 'decode', 'beats', 'chords', 'finalize'])
     expect(seen.at(-1)).toMatchObject({ type: 'analysis.done', status: 'done' })

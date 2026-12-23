@@ -8,7 +8,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from .contracts import ModelRef
+from .contracts import Beats, ModelRef
 
 # Same rules as packages/storage `assertSafeKey`: ASCII [A-Za-z0-9_.-] segments, none `.`/`..`.
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -40,18 +40,30 @@ def cache_key(
     model_refs: Sequence[ModelRef],
     params: dict[str, Any],
     device: str | None = None,
+    revision: int = 1,
 ) -> str:
     """sha256(scope ‖ audio ‖ stage ‖ model_id@version ‖ weights_sha256 ‖ canonical_json(params)
-    [‖ device]).
+    [‖ device] [‖ revision]).
 
     `scope` is "global" (personal mode) or the user id. `audio_id` is the audio_hash, or for
     decode (which produces it) the sha256 of the source file. `device` is the device class and
     precision of a stage whose output depends on them (e.g. "cuda-fp16"); stages that don't
-    (CPU-only ones) pass None and keep the key they had before it existed. Parts are
-    newline-separated so adjacent fields can't run into each other.
+    (CPU-only ones) pass None and keep the key they had before it existed. `revision` is
+    `StageSpec.revision`, in the key from 2 on. Parts are newline-separated so adjacent fields
+    can't run into each other.
     """
     models = sorted(f"{m.model_id}@{m.version}:{m.weights_sha256}" for m in model_refs)
     parts = [scope, audio_id, stage, ",".join(models), canonical_json(params)]
     if device is not None:
         parts.append(device)
+    if revision > 1:
+        parts.append(f"r{revision}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
+def beat_grid_hash(beats: Beats) -> str:
+    """What the stages that read beats.json put in their params: the grid alone. The file's own hash
+     changes with every analysis (ids and dates in the header), so chords never came from the cache
+    ."""
+    grid = beats.model_dump(mode="json", include={"beats", "bpm", "meter"})
+    return hashlib.sha256(canonical_json(grid).encode()).hexdigest()

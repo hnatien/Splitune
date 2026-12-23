@@ -1,11 +1,14 @@
 import type { LibrarySong } from '@splitune/contracts'
 import { useQuery } from '@tanstack/react-query'
 import type { z } from 'zod'
+import { useAnalysisEvents } from '@/lib/analysis-events'
 import { orpc } from '@/lib/api'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
-import { stageFailureMessage } from '@/lib/reasons'
-import { currentStage, remainingSeconds, stageLabel } from '@/lib/stages'
+import { canRetry, endingFailure, stageFailureMessage, stageFailures } from '@/lib/reasons'
+import { currentStage, etaMinutes, remainingSeconds } from '@/lib/stage-times'
+import { stageLabel } from '@/lib/stages'
+import { useStalled } from '@/lib/use-stalled'
 import type { StatusKind } from '@/ui/status'
 import { isUploading, uploadPercent, useUploads } from '../import/upload-store'
 import { statsQuery } from './queries'
@@ -23,6 +26,10 @@ export type SongState = {
   progress?: number
   /** What it means or what to do next, in one sentence. */
   detail: string | undefined
+  /** The way on that runs the analysis again, when the song needs one. */
+  action?: string | undefined
+  /** Analysing it again can start (nothing is running, or what runs is stuck) and can help. */
+  canAnalyse: boolean
 }
 
 // A song's state in words (27 §3.5). A song that is ready says nothing: being on the shelf in
@@ -42,39 +49,68 @@ export function useSongState(
   const upload = useUploads((s) => s.items[song.id])
   const status = cardStatus(song, isUploading(upload))
   const analysisId = song.latest_analysis?.id
-  // A practisable song being analysed again says so in one fixed line: no stage is read for it.
-  const live = isInProgress(status) && status.kind !== 'ready'
+  const live = isInProgress(status)
+  useAnalysisEvents(live ? analysisId : undefined, song.id)
   const analysis = useQuery({
     ...orpc.analyses.get.queryOptions({ input: { id: analysisId ?? '' } }),
     enabled: Boolean(analysisId) && (live || status.kind === 'failed'),
-    refetchInterval: live ? 5_000 : false,
   }).data
-  const stats = useQuery({ ...statsQuery, enabled: live }).data
+  const stats = useQuery({ ...statsQuery, enabled: live && status.kind !== 'ready' }).data
+  // An offline machine leaves a run waiting, not stuck: another one would wait beside it.
+  const stopped = useStalled(live ? analysis : undefined)
+  const stalled = stopped && !workerOffline
+  const failures = stageFailures(analysis)
+  const canAnalyse =
+    song.latest_analysis !== null &&
+    (!live || stalled) &&
+    (status.kind !== 'failed' || canRetry(failures))
+  const base = { status, canAnalyse }
 
   if (unavailable) {
-    return { status, kind: 'offline', words: m['library.needs_connection'](), detail: undefined }
+    return {
+      ...base,
+      kind: 'offline',
+      words: m['library.needs_connection'](),
+      detail: undefined,
+    }
+  }
+  if (stalled) {
+    return {
+      ...base,
+      kind: 'attention',
+      words: m['library.status.stalled'](),
+      detail: m['analysis.stalled'](),
+      action: m['library.analyse_again'](),
+    }
   }
   switch (status.kind) {
     case 'uploading': {
       const pct = upload ? uploadPercent(upload) : 0
       return {
-        status,
+        ...base,
         kind: 'working',
         words: m['upload.uploading']({ pct: formatPercent(pct) }),
         progress: pct / 100,
         detail: m['library.opens_when_ready'](),
       }
     }
+    case 'uploading_elsewhere':
+      return {
+        ...base,
+        kind: 'working',
+        words: m['library.status.elsewhere'](),
+        detail: m['library.opens_when_ready'](),
+      }
     case 'upload_unfinished':
       return {
-        status,
+        ...base,
         kind: 'paused',
         words: m['library.status.upload_unfinished'](),
         detail: undefined,
       }
     case 'queued':
       return {
-        status,
+        ...base,
         kind: 'queued',
         words: m['library.status.queued'](),
         detail: workerOffline ? m['library.queued_offline']() : m['library.opens_when_ready'](),
@@ -82,9 +118,10 @@ export function useSongState(
     case 'downloading':
     case 'analysing': {
       const stage = analysis && currentStage(analysis)
-      const left = analysis && remainingSeconds(analysis, stats?.stages ?? [])
+      const left =
+        analysis && etaMinutes(remainingSeconds(analysis, stats?.stages ?? [], song.duration_s))
       return {
-        status,
+        ...base,
         kind: 'working',
         words: stage
           ? stageLabel(stage)
@@ -97,41 +134,41 @@ export function useSongState(
         detail:
           left === undefined
             ? m['library.opens_when_ready']()
-            : m['analysis.eta']({ minutes: String(Math.max(1, Math.ceil(left / 60))) }),
+            : m['analysis.eta']({ minutes: left }),
       }
     }
     case 'failed': {
-      const failed =
-        analysis && Object.entries(analysis.stages).find(([, s]) => s.status === 'failed')
-      const reason = failed
-        ? stageFailureMessage({ stage: failed[0], errorCode: failed[1].error_code })
-        : analysis && m['analysis.failed']()
+      const unused = m['library.didnt_use']()
+      const failure = endingFailure(failures)
+      const reason = failure ? stageFailureMessage(failure) : analysis && m['analysis.failed']()
       return {
-        status,
+        ...base,
         kind: 'failed',
         words: m['library.status.failed'](),
-        detail: [reason, m['library.didnt_use']()].filter(Boolean).join(' '),
+        detail: reason?.endsWith(unused) ? reason : [reason, unused].filter(Boolean).join(' '),
+        action: canAnalyse ? m['library.try_again']() : undefined,
       }
     }
     case 'stems_expired':
       return {
-        status,
+        ...base,
         kind: 'expired',
         words: m['library.status.stems_expired'](),
         detail: m['practice.stems_expired'](),
+        action: m['library.recreate_stems'](),
       }
     case 'chords_only':
       return {
-        status,
+        ...base,
         kind: 'partial',
         words: m['library.status.chords_only'](),
         detail: m['library.add_stems'](),
       }
     case 'partial':
-      return { status, kind: 'attention', words: m['library.status.partial'](), detail: undefined }
+      return { ...base, kind: 'attention', words: m['library.status.partial'](), detail: undefined }
     default:
       return {
-        status,
+        ...base,
         kind: 'ready',
         words: undefined,
         detail:
@@ -139,7 +176,9 @@ export function useSongState(
             ? m['library.finding_parts']()
             : status.again === 'analysis'
               ? m['library.analysing_again']()
-              : undefined,
+              : status.again === 'failed'
+                ? m['analysis.again_failed']()
+                : undefined,
       }
   }
 }

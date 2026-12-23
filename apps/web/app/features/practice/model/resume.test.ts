@@ -3,7 +3,14 @@ import type { Beats } from '@splitune/music-core'
 import { describe, expect, it } from 'vitest'
 import { practiceGrid } from './grid'
 import { barRange } from './loops'
-import { partSaved, planResume, type ResumeInput, savedView } from './resume'
+import {
+  partSaved,
+  planResume,
+  type ResumeInput,
+  savedTabChoices,
+  savedView,
+  tabChoices,
+} from './resume'
 
 const grid = practiceGrid(beats as Beats)
 
@@ -35,6 +42,23 @@ const plan = (input: Partial<ResumeInput>) =>
     clips: [],
     ...input,
   })
+
+describe('the tuning and fingering of a part', () => {
+  it('comes back as it was saved, for that part only', () => {
+    const chosen = { tuningMidi: [43, 38, 33, 28, 23], fingeringMode: 'as_played' as const }
+    const saved = { parts: { bass: tabChoices(chosen) } }
+    expect(saved.parts.bass).toEqual({
+      tuning_midi: [43, 38, 33, 28, 23],
+      fingering: 'as_played',
+    })
+    expect(savedTabChoices(saved, 'bass')).toEqual(chosen)
+    expect(savedTabChoices(saved, 'guitar')).toEqual({})
+  })
+
+  it('writes nothing for a part whose tab was left as it came', () => {
+    expect(tabChoices({ fingeringMode: 'easiest' })).toEqual({})
+  })
+})
 
 describe('planResume', () => {
   it('starts fresh with nothing saved or asked for', () => {

@@ -1,7 +1,7 @@
 import { type BandThresholds, DEFAULT_BANDS } from '../calibration/lookup.ts'
 import { type BeatGrid, beatLabel, PPQ, timeToTick } from '../grid/beatgrid.ts'
 import { parseChord, simplifyToTriad } from '../harmony/chordtools.ts'
-import { STRAIGHT_STEP } from '../quantize/quantize.ts'
+import { snapTickToGrid } from '../quantize/quantize.ts'
 import type { ChordSegment } from '../types.ts'
 
 // Level simplification (07-music-algorithms.md §6). Deterministic; the UI explains each rule.
@@ -54,6 +54,7 @@ export function bassRoots(
   grid: BeatGrid,
   bassNotes: readonly { pitch: number; onTick: number }[],
   range: { lowest: number; highest: number },
+  swingBars: readonly number[] = [],
 ): RootNote[] {
   const out: RootNote[] = []
   for (const segment of segments) {
@@ -81,11 +82,13 @@ export function bassRoots(
       Math.abs(pitch + 12 - reference) < Math.abs(pitch - reference)
     )
       pitch += 12
-    const segmentEnd = Math.max(Math.round(endTick / STRAIGHT_STEP) * STRAIGHT_STEP, 0)
+    // On the grid of the bar the chord ends in: a straight 1/16 cannot be written in a swing bar.
+    const segmentEnd = Math.max(snapTickToGrid(grid, endTick, swingBars).tick, 0)
     beats.forEach((b, k) => {
       const onTick = b * PPQ
       const next = beats[k + 1]
-      const offTick = Math.max(onTick + STRAIGHT_STEP, next === undefined ? segmentEnd : next * PPQ)
+      const { step } = snapTickToGrid(grid, onTick, swingBars)
+      const offTick = Math.max(onTick + step, next === undefined ? segmentEnd : next * PPQ)
       out.push({
         id: `root:${segment.id}@${beatLabel(grid, b).bar}`,
         segmentId: segment.id,

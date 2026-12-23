@@ -79,6 +79,9 @@ class YourMT3:
                 self._model = model_helper.load_model_checkpoint(args=ARGS, device="cpu").to(device)
             return self._model
 
+    def warm(self) -> None:
+        self._load()
+
     def transcribe(self, mono: NDArray[np.float32], params: dict[str, Any]) -> list[NoteEvent]:
         wanted = set(PROGRAMS[str(params["instrument"])])
         return [

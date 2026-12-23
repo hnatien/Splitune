@@ -1,29 +1,25 @@
 {
   "guitar": {
     "reads": [
-      "separation",
-      "stems"
+      "separation"
     ],
     "schema": "notes"
   },
   "bass": {
     "reads": [
-      "separation",
-      "stems"
+      "separation"
     ],
     "schema": "notes"
   },
   "piano": {
     "reads": [
-      "separation",
-      "stems"
+      "separation"
     ],
     "schema": "notes"
   },
   "drums": {
     "reads": [
       "separation",
-      "stems",
       "beats"
     ],
     "schema": "hits",
@@ -31,8 +27,7 @@
   },
   "vocals": {
     "reads": [
-      "separation",
-      "stems"
+      "separation"
     ],
     "schema": "notes"
   }

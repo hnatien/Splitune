@@ -17,21 +17,11 @@ export interface HandInputNote {
   onTick: number // quantized onset; notes sharing it form one group
 }
 
-export interface HandSplitOptions {
-  reach?: number // semitones one hand covers without cost
-  reachCost?: number // per semitone beyond `reach`
-  crowdCost?: number // per note beyond five in one hand
-  moveCost?: number // per octave the split moves between groups a beat apart
-  habitCost?: number // per octave between the split and middle C
-}
-
-const DEFAULTS: Required<HandSplitOptions> = {
-  reach: 12,
-  reachCost: 1,
-  crowdCost: 10,
-  moveCost: 2,
-  habitCost: 0.25,
-}
+const REACH = 12 // semitones one hand covers without cost
+const REACH_COST = 1 // per semitone beyond REACH
+const CROWD_COST = 10 // per note beyond five in one hand
+const MOVE_COST = 2 // per octave the split moves between groups a beat apart
+const HABIT_COST = 0.25 // per octave between the split and middle C
 
 const MIDDLE_C = 60
 // Split pitches: a note goes left when its pitch is below the split. 21 = all right, 109 = all left.
@@ -39,35 +29,29 @@ const LOWEST_SPLIT = 21
 const HIGHEST_SPLIT = 109
 const FINGERS = 5
 
-function handCost(pitches: readonly number[], o: Required<HandSplitOptions>): number {
+function handCost(pitches: readonly number[]): number {
   if (pitches.length === 0) return 0
   const span = (pitches.at(-1) as number) - (pitches[0] as number)
-  return (
-    Math.max(0, span - o.reach) * o.reachCost + Math.max(0, pitches.length - FINGERS) * o.crowdCost
-  )
+  return Math.max(0, span - REACH) * REACH_COST + Math.max(0, pitches.length - FINGERS) * CROWD_COST
 }
 
 // Cost of each split for one group (pitches sorted low to high).
-function groupCosts(pitches: readonly number[], o: Required<HandSplitOptions>): Float64Array {
+function groupCosts(pitches: readonly number[]): Float64Array {
   // Splits only differ by how many notes fall below them: price each cut once.
   const byCut = Array.from(
     { length: pitches.length + 1 },
-    (_, cut) => handCost(pitches.slice(0, cut), o) + handCost(pitches.slice(cut), o),
+    (_, cut) => handCost(pitches.slice(0, cut)) + handCost(pitches.slice(cut)),
   )
   const costs = new Float64Array(HIGHEST_SPLIT - LOWEST_SPLIT + 1)
   let cut = 0 // pitches[0..cut) are below the split
   for (let s = LOWEST_SPLIT; s <= HIGHEST_SPLIT; s++) {
     while (cut < pitches.length && (pitches[cut] as number) < s) cut++
-    costs[s - LOWEST_SPLIT] = (byCut[cut] as number) + (Math.abs(s - MIDDLE_C) / 12) * o.habitCost
+    costs[s - LOWEST_SPLIT] = (byCut[cut] as number) + (Math.abs(s - MIDDLE_C) / 12) * HABIT_COST
   }
   return costs
 }
 
-export function splitHands(
-  notes: readonly HandInputNote[],
-  options: HandSplitOptions = {},
-): Map<string, Hand> {
-  const o = { ...DEFAULTS, ...options }
+export function splitHands(notes: readonly HandInputNote[]): Map<string, Hand> {
   const byTick = new Map<number, HandInputNote[]>()
   for (const n of notes) byTick.set(n.onTick, [...(byTick.get(n.onTick) ?? []), n])
   const ticks = [...byTick.keys()].sort((a, b) => a - b)
@@ -78,16 +62,13 @@ export function splitHands(
   const back: Int16Array[] = []
   let total: Float64Array = new Float64Array(states)
   groups.forEach((group, g) => {
-    const own = groupCosts(
-      group.map((n) => n.pitch),
-      o,
-    )
+    const own = groupCosts(group.map((n) => n.pitch))
     if (g === 0) {
       total = own
       return
     }
     const beats = ((ticks[g] as number) - (ticks[g - 1] as number)) / PPQ
-    const move = o.moveCost / 12 / (1 + beats)
+    const move = MOVE_COST / 12 / (1 + beats)
     // min over p of total[p] + |s - p| * move, as two linear sweeps (staying wins ties).
     const next = Float64Array.from(total)
     const from = Int16Array.from({ length: states }, (_, s) => s)

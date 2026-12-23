@@ -1,4 +1,4 @@
-import { eventIterator, oc } from '@orpc/contract'
+import { oc } from '@orpc/contract'
 import { z } from 'zod'
 import { Analysis, AnalysisAccepted, CreateAnalysisInput } from './analyses.ts'
 import { ArtefactUrlInput, ArtefactUrlOutput } from './artefacts.ts'
@@ -10,7 +10,6 @@ import {
   ListCorrectionsOutput,
 } from './corrections.ts'
 import { AnalysisCapDetails, ERROR_STATUS, type ErrorCode } from './errors.ts'
-import { JobEvent } from './events.ts'
 import {
   ClaimExampleInput,
   ClaimExampleOutput,
@@ -143,10 +142,6 @@ export const contract = {
       .input(CreateAnalysisInput)
       .output(AnalysisAccepted),
     get: base.route({ method: 'GET', path: '/v1/analyses/{id}' }).input(IdInput).output(Analysis),
-    events: base
-      .route({ method: 'GET', path: '/v1/analyses/{id}/events' })
-      .input(IdInput)
-      .output(eventIterator(JobEvent)),
     rerun: base
       .route({ method: 'POST', path: '/v1/analyses/{id}/rerun', successStatus: 202 })
       .input(IdInput)

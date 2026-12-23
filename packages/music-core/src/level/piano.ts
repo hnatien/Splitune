@@ -5,11 +5,12 @@ import type { ChordSegment } from '../types.ts'
 // Piano levels for the notes (21 V13, step 19). Deterministic; the UI explains each rule.
 // - as_transcribed: every note, in the hand it was given.
 // - simplified:
-//   - Right hand: the melody only. Each note moves to its nearest beat, and the highest note on a
-//     beat is the melody; the rest of the hand is dropped.
+//   - Right hand: the melody only. Each note moves to its nearest beat; the note played nearest to
+//     a beat is the melody there, the highest of those played together. The rest is dropped.
 //   - Left hand: block chords from the chord labels, each a root-position triad around C3,
 //     struck where its chord starts and again every two beats and at each bar line. Where the
-//     song has no chord labels the left hand keeps its lowest note on each beat instead.
+//     song has no chord labels the left hand keeps the note nearest to each beat instead, the
+//     lowest of those played together.
 //   - Rhythm: every note is a quarter or a half note. A note lasts two beats when it was held
 //     that long (to the nearest beat), there is room before the next note of its hand and the
 //     bar line is not in the way; otherwise one.
@@ -39,7 +40,10 @@ const HALF = 2
 /** Whether the bar line falls right after beat `beat` (a note there can't last two beats). */
 const endsBar = (grid: BeatGrid, beat: number) => beatLabel(grid, beat + 1).beat === 1
 
-/** One note per beat, the outermost of the hand (`pick`), as quarter and half notes. */
+/**
+ * One note per beat, as quarter and half notes: the one played nearest to it, so a high passing
+ * note off the beat does not take a melody note's place; `pick` decides between equals.
+ */
 function lineOnBeats<T extends PianoLevelNote>(
   notes: readonly T[],
   grid: BeatGrid,
@@ -49,7 +53,12 @@ function lineOnBeats<T extends PianoLevelNote>(
   for (const note of notes) {
     const beat = Math.round(note.onTick / PPQ) + 0 // + 0 turns -0 into 0
     const held = byBeat.get(beat)
-    byBeat.set(beat, held === undefined ? note : pick(held, note))
+    const nearer =
+      held === undefined
+        ? -1
+        : Math.abs(note.onTick - beat * PPQ) - Math.abs(held.onTick - beat * PPQ)
+    if (held === undefined || nearer < 0) byBeat.set(beat, note)
+    else if (nearer === 0) byBeat.set(beat, pick(held, note))
   }
   const beats = [...byBeat.keys()].sort((a, b) => a - b)
   return beats.map((beat, i) => {

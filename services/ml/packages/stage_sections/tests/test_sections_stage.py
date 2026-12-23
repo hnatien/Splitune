@@ -4,7 +4,6 @@ weights)."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -16,6 +15,7 @@ import pytest
 from splitune_ml_core import contracts, register
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.islands import IslandProcess, island_env, island_python
+from splitune_ml_core.keys import beat_grid_hash
 from splitune_ml_core.stage_api import StageJob, StageOutput
 from stage_sections import allin1, stage
 from stage_sections.snap import RawSegment
@@ -150,7 +150,7 @@ def test_params_and_cache_key(tmp_path: Path) -> None:
         "demucs_fp16": False,
         "min_bars": 1,
         "confidence_window_s": 0.5,
-        "beats": hashlib.sha256(beats.read_bytes()).hexdigest(),
+        "beats": beat_grid_hash(contracts.Beats.model_validate_json(beats.read_text())),
     }
     assert [r.model_id for r in described.model_refs] == ["allin1/harmonix_all"]
     other = _write(tmp_path / "other.json", beats_doc(41.0, bpm=100.0))

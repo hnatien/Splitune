@@ -24,7 +24,7 @@ export const Meter = z
 export const Beats = ArtefactHeader.extend({
   artefact: z.literal('beats'),
   beats: z.array(Beat),
-  bpm: z.number().positive(), // median inter-beat interval
+  bpm: z.number().positive(), // over the steady stretches (06 §4)
   bpm_curve: z.array(z.tuple([z.number(), z.number()])).optional(), // (t, bpm) for drifting live takes
   meter: Meter,
   tempo_octave_ambiguous: z.boolean(), // drives the half/double toggle (M7)

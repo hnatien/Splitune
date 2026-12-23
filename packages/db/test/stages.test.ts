@@ -11,7 +11,17 @@ import {
 } from '../src/index.ts'
 import { asRole, createUser, seedUserGraph, testDb } from './helpers.ts'
 
-const { claim, enqueue, finishStage, loadAnalysis, markStageStarted, recordStageFailure } = queue
+const {
+  claim,
+  enqueue,
+  finishStage,
+  loadAnalysis,
+  markStageStarted,
+  recordStageFailure,
+  requeueStale,
+  settleFailedJobs,
+  stageTimings,
+} = queue
 const db = testDb(4)
 
 let alice: string
@@ -79,6 +89,7 @@ describe('stage bookkeeping as node_worker', () => {
         written: [summary(key)],
         modelRefs: [],
         primaryKind: 'summary',
+        metrics: { wall_s: 1.5, cache_hit: false, host: 'mac' },
         analysisDone: {
           status: 'partial',
           summaryKind: 'summary',
@@ -99,6 +110,7 @@ describe('stage bookkeeping as node_worker', () => {
       .where(and(eq(stageRuns.analysisId, analysisId), eq(stageRuns.stage, 'finalize')))
     expect(run?.status).toBe('done')
     expect(run?.finishedAt).not.toBeNull()
+    expect(run?.metrics).toEqual({ wall_s: 1.5, cache_hit: false, host: 'mac' })
     const [done] = await db.select().from(analyses).where(eq(analyses.id, analysisId))
     expect(done).toMatchObject({
       status: 'partial',
@@ -199,6 +211,68 @@ describe('stage bookkeeping as node_worker', () => {
     ])
   })
 
+  // Audit R1: the sweep that fails such a job touches the jobs table only, so the song read
+  // "analysing" for good.
+  it('ends the analysis of a finalize job whose worker died on its last attempt', async () => {
+    const { job, analysis } = await claimedFinalize()
+    await asRole(db, 'node_worker', (tx) => markStageStarted(tx, job, analysis, 'finalize'))
+    await db
+      .update(jobs)
+      .set({ attempts: 3, maxAttempts: 3, heartbeatAt: sql`now() - interval '10 minutes'` })
+      .where(eq(jobs.id, job.id))
+    await asRole(db, 'node_worker', (tx) => requeueStale(tx))
+    expect(await asRole(db, 'node_worker', (tx) => settleFailedJobs(tx))).toEqual([job.id])
+    const [run] = await db
+      .select()
+      .from(stageRuns)
+      .where(and(eq(stageRuns.analysisId, analysisId), eq(stageRuns.stage, 'finalize')))
+    expect(run?.status).toBe('failed')
+    const [row] = await db.select().from(analyses).where(eq(analyses.id, analysisId))
+    expect(row?.status).toBe('failed')
+    const ended = (await eventsOf()).filter((e) => e.type !== 'stage.started')
+    expect(ended.map((e) => e.type)).toEqual(['stage.failed', 'analysis.done'])
+    // A second sweep, or another worker's, finds nothing left to say.
+    expect(await asRole(db, 'node_worker', (tx) => settleFailedJobs(tx))).toEqual([])
+  })
+
+  it('reports a dead Python stage without ending the analysis finalize can still finish', async () => {
+    await db.delete(stageRuns).where(eq(stageRuns.stage, 'chords'))
+    const job = await enqueue(db, 'chords', 'python', {}, { analysisId })
+    await db.update(jobs).set({ status: 'failed', errorCode: 'stale' }).where(eq(jobs.id, job.id))
+    expect(await asRole(db, 'node_worker', (tx) => settleFailedJobs(tx))).toEqual([job.id])
+    expect(await eventsOf()).toMatchObject([
+      { type: 'stage.failed', stage: 'chords', error_code: 'stale' },
+    ])
+    const [row] = await db.select().from(analyses).where(eq(analyses.id, analysisId))
+    expect(row?.status).toBe('running')
+    await db.delete(stageRuns).where(eq(stageRuns.stage, 'chords'))
+  })
+
+  it('times a stage per minute of song, from runs that did the work', async () => {
+    const others = [await createUser(db), await createUser(db), await createUser(db)]
+    const metrics = [
+      { wall_s: 30, audio_s: 180, cache_hit: false },
+      { wall_s: 20, audio_s: 60, cache_hit: false },
+      { wall_s: 0.1, audio_s: 180, cache_hit: true },
+    ]
+    for (const [i, user] of others.entries()) {
+      const id = (await seedUserGraph(db, user)).analysis.id
+      await db.insert(stageRuns).values({
+        analysisId: id,
+        stage: 'finalize',
+        status: 'done',
+        modelRefs: [],
+        cacheKey: '',
+        metrics: metrics[i],
+        startedAt: sql`now() - interval '10 seconds'`,
+        finishedAt: sql`now()`,
+      })
+    }
+    const timing = (await stageTimings(db)).find((t) => t.stage === 'finalize')
+    expect(timing?.runs).toBe(3)
+    expect(timing?.secondsPerMinute).toBeCloseTo(15) // the median of 10 and 20
+  })
+
   it('upserts the worker heartbeat row', async () => {
     const worker = { workerId: 'node-test', runner: 'node' as const, hostname: 'mac', version: '1' }
     await asRole(db, 'node_worker', (tx) => queue.writeWorkerHeartbeat(tx, worker, { first: true }))
@@ -226,7 +300,7 @@ describe('job_events ids', () => {
       [id, userId],
     ) as Promise<{ rows: { id: string }[] }>
 
-  // SSE streams page through an analysis' events by id: an event committed after a higher id was
+  // Readers page through an analysis' events by id: an event committed after a higher id was
   // already visible would be skipped (migration 0007).
   it('follow commit order within an analysis, and only block that analysis', async () => {
     const bob = await createUser(db)

@@ -47,6 +47,7 @@
         "taken_down",
         "internal_error",
         "url_download_failed",
+        "url_bot_check",
         "pipeline_unavailable"
       ]
     }

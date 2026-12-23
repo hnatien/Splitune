@@ -7,30 +7,26 @@ export interface JobListener {
   close(): Promise<void>
 }
 
-// Channel of the job_events trigger (migration 0006); the payload is the event's analysis id.
-export const JOB_EVENTS_CHANNEL = 'job_events'
-
-// LISTEN on a dedicated connection (pooled connections can't hold a LISTEN). `onNotify` gets each
-// NOTIFY's payload; `onError` gets a dropped connection, after which the caller reconnects and
-// relies on its poll interval meanwhile.
-async function listenOn(
+// Workers wake up on NOTIFY jobs_<runner>, on a dedicated connection (pooled connections can't hold
+// a LISTEN). `onError` gets a dropped connection, after which the caller reconnects and relies on
+// its poll interval meanwhile.
+export async function listenForJobs(
   url: string,
-  channel: string,
-  applicationName: string,
-  keepAlive: boolean,
-  onNotify: (payload: string) => void,
+  runner: JobRunner,
+  onNotify: () => void,
   onError: (error: Error) => void,
 ): Promise<JobListener> {
   const client = new pg.Client({
     connectionString: url,
-    application_name: applicationName,
+    application_name: `${runner}-listener`,
     // An idle LISTEN sends nothing, so without keepalive a dead socket would never error.
-    ...(keepAlive ? { keepAlive, keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS } : {}),
+    keepAlive: true,
+    keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS,
   })
-  client.on('notification', (message) => onNotify(message.payload ?? ''))
+  client.on('notification', () => onNotify())
   client.on('error', onError)
   await client.connect()
-  await client.query(`LISTEN ${channel}`)
+  await client.query(`LISTEN ${channelFor(runner)}`)
   return {
     close: async () => {
       client.removeAllListeners('error')
@@ -38,23 +34,4 @@ async function listenOn(
       await client.end()
     },
   }
-}
-
-// Workers (on the Mac, with keepalive): wake up on NOTIFY jobs_<runner>.
-export function listenForJobs(
-  url: string,
-  runner: JobRunner,
-  onNotify: () => void,
-  onError: (error: Error) => void,
-): Promise<JobListener> {
-  return listenOn(url, channelFor(runner), `${runner}-listener`, true, () => onNotify(), onError)
-}
-
-// API SSE streams: wake up when an event of `analysisId` was written.
-export function listenForJobEvents(
-  url: string,
-  onEvent: (analysisId: string) => void,
-  onError: (error: Error) => void,
-): Promise<JobListener> {
-  return listenOn(url, JOB_EVENTS_CHANNEL, 'api-events-listener', false, onEvent, onError)
 }

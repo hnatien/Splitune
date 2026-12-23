@@ -7,7 +7,6 @@ import {
   PPQ,
   positionOfTick,
   shiftDownbeat,
-  snapToBar,
   tempoOctave,
   tickOfPosition,
   tickToTime,
@@ -90,23 +89,6 @@ describe('bar/beat labels', () => {
     const grid = createBeatGrid(beats)
     expect(tickOfPosition(grid, { bar: 1, beat: 3, tick: 10 })).toBe(6 * PPQ + 10)
     expect(tickOfPosition(grid, { bar: 2, beat: 1, tick: 0 })).toBe(7 * PPQ)
-  })
-})
-
-describe('snapToBar', () => {
-  const grid = createBeatGrid(makeBeats({ bars: 3, start: 0 }))
-
-  it('snaps to the nearest, previous or next downbeat', () => {
-    expect(snapToBar(grid, 2.9)).toMatchObject({ t: 2, bar: 1, beat: 1 })
-    expect(snapToBar(grid, 3.1)).toMatchObject({ t: 4, bar: 2, beat: 1 })
-    expect(snapToBar(grid, 3.1, { direction: 'floor' })).toMatchObject({ t: 2, bar: 1 })
-    expect(snapToBar(grid, 2.1, { direction: 'ceil' })).toMatchObject({ t: 4, bar: 2 })
-    expect(snapToBar(grid, 2, { direction: 'ceil' })).toMatchObject({ t: 2, bar: 1 })
-  })
-
-  it('snaps into the anacrusis when asked for a pickup', () => {
-    expect(snapToBar(grid, 3.6, { pickup: true })).toMatchObject({ t: 3.5, bar: 1, beat: 4 })
-    expect(snapToBar(grid, 3.2, { pickup: true })).toMatchObject({ t: 4, bar: 2, beat: 1 })
   })
 })
 

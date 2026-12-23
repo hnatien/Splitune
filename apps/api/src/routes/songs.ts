@@ -19,6 +19,7 @@ import { admitAnalysis, reserving } from '../admission.ts'
 import { apiError } from '../errors.ts'
 import { analysisKey, CONFIG_PROFILE, planAnalysis } from '../pipeline.ts'
 import { type ApiDeps, authed, userRateLimit } from '../procedures.ts'
+import { sourceKey } from '../source-url.ts'
 import { artefactIndex, recordRequested, requestedInstrument, toAnalysis } from './analyses.ts'
 
 type SongOut = z.infer<typeof SongSchema>
@@ -63,6 +64,7 @@ const toLibrarySong = (entry: LibraryEntry): LibrarySongOut => ({
       entry.latestAnalysis.recommendedView,
   },
   has_finished_analysis: entry.hasFinishedAnalysis,
+  ...(entry.uploading ? { uploading: true } : {}),
   stems: entry.stems,
   best_clean: entry.bestClean && {
     tempo_pct: entry.bestClean.tempoPct,
@@ -174,6 +176,7 @@ export const songs = {
       : undefined
     const detail: z.infer<typeof SongDetailSchema> = {
       ...toSong(song),
+      ...(opened.uploading ? { uploading: true } : {}),
       latest_analysis: latest ? toAnalysis(latest) : null,
       finished_analysis: finished ? toAnalysis(finished) : null,
       artefacts: latest ? artefactIndex(latest) : [],
@@ -204,13 +207,28 @@ export const songs = {
     return toSong(song)
   }),
 
+  // Also how an upload is cancelled (13 §2): the song, its record and what storage holds go in one
+  // call, so a cancel that is repeated or cut short leaves nothing half done.
   delete: authed.songs.delete.handler(async ({ context, input }) => {
-    const { userId } = context
-    const deleted = await context.deps.repos.songs.delete(userId, input.id, (objects) => [
+    const { userId, deps } = context
+    const pending = await deps.repos.uploads.pendingOf(userId, input.id)
+    const deleted = await deps.repos.songs.delete(userId, input.id, (objects) => [
       ...objects.uploadIds.map((id) => uploadPrefix(userId, id)),
       ...objects.analysisIds.map((id) => analysisPrefix(userId, id)),
     ])
     if (!deleted) throw apiError('not_found')
+    for (const upload of pending) {
+      try {
+        await deps.storage.abortMultipartUpload(
+          upload.objectKey,
+          upload.multipartUploadId as string,
+        )
+      } catch (error) {
+        // The song is gone either way; NoSuchUpload means storage has nothing left of it.
+        const name = error instanceof Error ? error.name : ''
+        if (name !== 'NoSuchUpload') context.log.warn({ err_name: name }, 'multipart abort failed')
+      }
+    }
   }),
 
   // The song's own audio (original upload or download) or a URL import's video (13 §6a).
@@ -228,8 +246,9 @@ export const songs = {
 
   // URL import (25 §4): the song (source_kind url, placeholder title until the download names it)
   // and its analysis, url_import first, in one transaction. Progress and the download's errors
-  // (url_unsupported, url_download_failed, too_long, file_too_large) arrive on the analysis' SSE
-  // stream.
+  // (url_unsupported, url_download_failed, url_bot_check, too_long, file_too_large) are on the
+  // analysis' url_import stage. A link one of the learner's songs came from is answered with that
+  // song, like a duplicate file, unless they want it again.
   importUrl: authed
     .use(userRateLimit('analyses'))
     .songs.importUrl.handler(async ({ context, input }) => {
@@ -239,6 +258,12 @@ export const songs = {
         throw apiError('url_unsupported', { details: { reason: 'import_disabled' } })
       }
       if (!importable(input.url)) throw apiError('url_unsupported')
+      if (!input.allow_duplicate) {
+        const key = sourceKey(input.url)
+        const known = await deps.repos.songs.importedLinks(userId)
+        const duplicate = known.find(({ url }) => url !== null && sourceKey(url) === key)
+        if (duplicate) return { duplicate_of_song_id: duplicate.songId }
+      }
       const flags = await deps.flags.all()
       const instrument = await firstPart(deps, userId, input.instrument)
       const admission = await admitAnalysis(deps, userId, input.type)

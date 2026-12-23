@@ -19,6 +19,7 @@ export interface AlphaTexEvent {
   string?: number
   fret?: number // absolute (from the nut)
   bendCents?: number // the note's largest bend, written as a bend up and hold
+  graceOf?: number | undefined // written as a grace note (`{gr}`) before the notes on this tick
 }
 
 export interface AlphaTexChord {
@@ -44,7 +45,7 @@ export interface AlphaTexNoteRef {
   noteId: string
   bar: number // alphaTab bar index (0 = first rendered bar)
   voice: number // always 0: one voice per staff
-  beat: number // beat index within the voice
+  beat: number // beat index within the voice (grace beats count)
   note: number // index within the beat's notes, in the order written (Beat.notes order)
   string: number
 }
@@ -65,9 +66,24 @@ function bend(cents: number | undefined): string {
 }
 
 export function toAlphaTex(input: AlphaTexInput): AlphaTexResult {
-  const placed = input.events.filter((e) => e.string !== undefined && e.fret !== undefined)
+  const written = input.events.filter((e) => e.string !== undefined && e.fret !== undefined)
+  const mainTicks = new Set(written.filter((e) => e.graceOf === undefined).map((e) => e.onTick))
+  // A grace note whose main note has no place on the neck takes that note's tick itself.
+  const placed = written.map((e) =>
+    e.graceOf === undefined || mainTicks.has(e.graceOf)
+      ? e
+      : { ...e, onTick: e.graceOf, graceOf: undefined },
+  )
   const onsets = new Map<number, AlphaTexEvent[]>()
-  for (const e of placed) onsets.set(e.onTick, [...(onsets.get(e.onTick) ?? []), e])
+  const graces = new Map<number, Map<number, AlphaTexEvent[]>>() // main tick → own tick → notes
+  for (const e of placed) {
+    if (e.graceOf === undefined) {
+      onsets.set(e.onTick, [...(onsets.get(e.onTick) ?? []), e])
+      continue
+    }
+    const before = graces.get(e.graceOf) ?? new Map<number, AlphaTexEvent[]>()
+    graces.set(e.graceOf, before.set(e.onTick, [...(before.get(e.onTick) ?? []), e]))
+  }
   const chordAt = new Map<number, string>()
   if (input.chordNames === true) for (const c of input.chords) chordAt.set(c.onTick, c.name)
   const ticks = [...onsets.keys(), ...chordAt.keys()]
@@ -115,14 +131,31 @@ export function toAlphaTex(input: AlphaTexInput): AlphaTexResult {
         notes.length === 0 ? slotStart : Math.min(slotEnd, Math.max(...notes.map((e) => e.offTick)))
       sounding = notes.filter((e) => e.offTick > slotEnd)
       const chord = chordAt.get(slotStart)
+      const mapNotes = (list: readonly AlphaTexEvent[]) => {
+        list.forEach((e, note) => {
+          noteMap.push({
+            noteId: e.noteId,
+            bar: barNumber,
+            voice: 0,
+            beat: beatIndex,
+            note,
+            string: e.string as number,
+          })
+        })
+      }
+      const fretted = (e: AlphaTexEvent) =>
+        `${(e.fret as number) - input.capo}.${e.string}${bend(e.bendCents)}`
+      const before = [...(graces.get(slotStart) ?? [])].sort(([a], [b]) => a - b)
+      for (const [, list] of before) {
+        mapNotes(list)
+        const content = list.map(fretted).join(' ')
+        tokens.push(`${list.length > 1 ? `(${content})` : content}.32 {gr}`)
+        beatIndex++
+      }
       const pieces: { d: Duration; content: string; first: boolean }[] = []
       split(slotStart - bar.startTick, soundEnd - slotStart, isSwing).forEach((d, i) => {
         const content = notes
-          .map((e) =>
-            i === 0 && fresh.length > 0
-              ? `${(e.fret as number) - input.capo}.${e.string}${bend(e.bendCents)}`
-              : `-.${e.string}`,
-          )
+          .map((e) => (i === 0 && fresh.length > 0 ? fretted(e) : `-.${e.string}`))
           .join(' ')
         pieces.push({
           d,
@@ -136,18 +169,7 @@ export function toAlphaTex(input: AlphaTexInput): AlphaTexResult {
       pieces.forEach((piece, i) => {
         const props = [...piece.d.props]
         if (i === 0 && chord !== undefined) props.push(`ch ${quote(chord)}`)
-        if (piece.first) {
-          fresh.forEach((e, note) => {
-            noteMap.push({
-              noteId: e.noteId,
-              bar: barNumber,
-              voice: 0,
-              beat: beatIndex,
-              note,
-              string: e.string as number,
-            })
-          })
-        }
+        if (piece.first) mapNotes(fresh)
         tokens.push(
           `${piece.content}.${piece.d.token}${props.length > 0 ? ` {${props.join(' ')}}` : ''}`,
         )

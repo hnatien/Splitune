@@ -40,6 +40,8 @@ export interface MusicOptions {
   capo: number
   level: z.infer<typeof PracticeLevel>
   fingeringMode: Fingering
+  /** The open strings the learner picked, string 1 first; none follows the analysis (07 §6.1). */
+  tuningMidi?: readonly number[] | undefined
 }
 
 export interface MusicInput {
@@ -49,6 +51,8 @@ export interface MusicInput {
   notes?: Notes | DrumNotes | undefined
   ops: { beats: CorrectionOp[]; chords: CorrectionOp[]; notes: CorrectionOp[] }
   beatsRev: number
+  /** The song's swing bars (summary.swing_bars), so every part reads the same ones (07 §2.3). */
+  swingBars?: readonly number[] | undefined
   options: MusicOptions
 }
 
@@ -97,6 +101,8 @@ export interface MusicOutput {
       })
     | undefined
   bands: BandThresholds
+  /** The chords' own: another model writes them, calibrated by itself. */
+  chordBands: BandThresholds
   /** Every pitch class's name in the song's key (C major's without one): E♭, not D#. */
   noteNames: string[]
 }
@@ -113,6 +119,8 @@ function melodyLevel(input: MusicInput): MelodyLevel {
 
 export function computeMusic(input: MusicInput): MusicOutput {
   const bands = recordedBands(input.notes)
+  const chordBands = recordedBands(input.chords)
+  const swing = input.swingBars ? { swingBars: input.swingBars } : {}
   if (input.notes && 'hits' in input.notes) return drumMusic(input, input.notes, bands)
   const notes = input.notes
   const instrument = notes?.instrument
@@ -135,6 +143,8 @@ export function computeMusic(input: MusicInput): MusicOutput {
         capo: input.options.capo,
         level,
         fingeringMode: input.options.fingeringMode,
+        ...(input.options.tuningMidi ? { tuningMidi: input.options.tuningMidi } : {}),
+        ...swing,
         bands,
         // Chord names sit over the bar where they change, as in every tab players know.
         chordNames: true,
@@ -145,6 +155,7 @@ export function computeMusic(input: MusicInput): MusicOutput {
       chords: built.effective.chords,
       displayChords: built.displayChords,
       bands,
+      chordBands,
       noteNames: namesFor(built.effective.chords),
       tab: {
         alphaTex: built.alphaTex,
@@ -160,7 +171,7 @@ export function computeMusic(input: MusicInput): MusicOutput {
     }
   }
   const corrections = { notes: input.ops.notes, beats: input.ops.beats, chords: input.ops.chords }
-  const extra = input.chords ? { chords: input.chords } : {}
+  const extra = { ...(input.chords ? { chords: input.chords } : {}), ...swing }
   const melody =
     notes && instrument === 'vocals'
       ? buildMelody(notes, input.beats, corrections, { ...extra, bands, level: melodyLevel(input) })
@@ -217,6 +228,7 @@ export function computeMusic(input: MusicInput): MusicOutput {
         }
       : {}),
     bands,
+    chordBands,
     noteNames: namesFor(chords),
   }
 }
@@ -228,7 +240,16 @@ function drumMusic(input: MusicInput, drums: DrumNotes, bands: BandThresholds): 
   const level = (
     levels.includes(input.options.level) ? input.options.level : defaultLevel
   ) as DrumLevel
-  const score = buildDrumScore(drums, input.beats, { beats: input.ops.beats }, { bands, level })
+  const score = buildDrumScore(
+    drums,
+    input.beats,
+    { beats: input.ops.beats },
+    {
+      bands,
+      level,
+      ...(input.swingBars ? { swingBars: input.swingBars } : {}),
+    },
+  )
   const chords = input.chords && applyChordCorrections(input.chords, input.ops.chords).value
   return {
     beats: score.effective.beats,
@@ -245,6 +266,7 @@ function drumMusic(input: MusicInput, drums: DrumNotes, bands: BandThresholds): 
       },
     },
     bands,
+    chordBands: recordedBands(input.chords),
     noteNames: namesFor(chords),
   }
 }

@@ -7,7 +7,7 @@ title: System architecture
 How the parts fit together and the rules that keep D6 (server/client split) and D7 (per-user data) true by construction. Running topology: `25-personal-mode.md` §5. Stack choices: `00-tech-stack.md`.
 
 ## 1. Parts (personal mode)
-- **`app`** (Railway): web SSR + API in one server (`apps/web/app/server/api.ts` mounts the API), SSE, webhooks. Postgres 18 (Railway). Cloudflare R2 bucket `splitune-media`.
+- **`app`** (Railway): web SSR + API in one server (`apps/web/app/server/api.ts` mounts the API), webhooks. Postgres 18 (Railway). Cloudflare R2 bucket `splitune-media`.
 - **Workers** on the owner's Mac/Windows PC: ML worker (Python) and Node worker (finalize, cleanup). They claim jobs from the Postgres queue (`packages/db/README.md`) and reach Postgres through Railway's TCP proxy with restricted roles.
 - **Browser/PWA:** audio engine, `music-core` Worker, alphaTab Worker. Uploads go straight to R2 by presigned URL, never through the API.
 
@@ -25,8 +25,8 @@ Every API handler resolves the resource through the session's `user_id`; every p
 - **Partial failure** uses `jobs.soft_depends_on` (the dependency must have finished, not succeeded; it never cancels): `tag → separate/stem_post`, `stem_post → chords/notes.*/sections` and everything `→ finalize` are soft, so a failed separation leaves chords and notes running on the mixture. Critical stages (`url_import`, `decode`, `beats`) are hard edges: when one fails, the queue cancels its dependents. `finalize` always runs last and ends the analysis `failed` when no beats were recorded.
 - **Optional inputs count only when an artefact row records their object**, so a failed or cancelled upstream stage reads as unavailable even if an earlier attempt left an object behind.
 - **Stage contract:** every stage is idempotent (fixed output keys; a re-run overwrites identical content). Skip logic and cache keys: `03` "Keys". Stage list and fallbacks: `06-ml-pipeline-service.md`.
-- **The analysis never aborts on a non-critical stage failure;** `summary` says what is missing. Partial results stream over SSE to the waiting screen, but the practice screen opens only after the whole analysis finishes (`29` §4).
-- **Realtime:** a trigger does `NOTIFY job_events, '<analysis_id>'` on every event insert. The API keeps one `LISTEN` connection, opened with the first SSE subscriber and closed with the last (no idle connection while Railway sleeps), plus a 5 s poll per stream. Event semantics: `04`.
+- **The analysis never aborts on a non-critical stage failure;** `summary` says what is missing. The waiting screen shows results as stages finish, but the practice screen opens only after the whole analysis finishes (`29` §4).
+- **Progress reaches the app by polling** `GET /v1/analyses/{id}` (`04` "Following an analysis"). `job_events` is the pipeline's written record (the workers' stage events, `NOTIFY` on insert); the app does not read it.
 
 ## 4. Client/server split (D6)
 | Concern | Where |
@@ -45,5 +45,5 @@ Practice data (loops, attempts, corrections) syncs with idempotent batched POSTs
 | Failure | Behaviour |
 |---|---|
 | Separation fails | Chords and notes run on the mixture (§3); the library shows "Chords only" |
-| No worker online | The API writes `analysis.waiting` (`04`); jobs wait in the queue |
+| No worker online | The analysis says which runner it waits for (`waiting_for`, `04`); jobs wait in the queue |
 | API down | Loaded songs keep playing; the sync queue holds edits |

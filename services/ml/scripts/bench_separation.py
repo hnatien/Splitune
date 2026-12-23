@@ -24,10 +24,8 @@ from splitune_ml_core.islands import island_python
 
 MODELS = [
     "htdemucs_6s",
-    "htdemucs_ft",
     "bs_roformer_sw",
-    "bs_roformer_viperx_1297",
-    "mel_roformer_kim_vocals",
+    "mega53_keys",
 ]
 
 

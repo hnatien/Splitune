@@ -1,6 +1,11 @@
 import { instrumentProfile, SCHEMA_VERSION } from '@splitune/contracts'
 import { correctBassOctaves } from './bass/octave.ts'
-import { type BandThresholds, confidenceBand, DEFAULT_BANDS } from './calibration/lookup.ts'
+import {
+  type BandThresholds,
+  confidenceBand,
+  DEFAULT_BANDS,
+  recordedBands,
+} from './calibration/lookup.ts'
 import {
   applyBeatCorrections,
   applyChordCorrections,
@@ -11,11 +16,11 @@ import { type AlphaTexNoteRef, toAlphaTex } from './export/alphatex.ts'
 import { type FingeringMode, type FretWeights, fretConfig } from './fret/config.ts'
 import { assignFrets, type FretStep } from './fret/dp.ts'
 import { createBeatGrid, positionOfTick, tickToTime } from './grid/beatgrid.ts'
-import { chordDisplayName, parseChord, pcOfName, transposeNoteName } from './harmony/chordtools.ts'
+import { chordDisplayName, parseChord, pcOfName } from './harmony/chordtools.ts'
 import { keyNoteNames } from './harmony/key.ts'
 import { bassRoots, type LevelNote, simplifyChords, simplifyGuitar } from './level/simplify.ts'
-import { type QuantizeOptions, quantizeNotes, snapTimeToGrid } from './quantize/quantize.ts'
-import { resolveShapes, transposeSegments } from './transpose/transpose.ts'
+import { quantizeNotes, snapTimeToGrid, swingAfterFixes } from './quantize/quantize.ts'
+import { spreadOnsets } from './quantize/spread.ts'
 import type {
   Beats,
   ChordSegment,
@@ -45,16 +50,14 @@ export interface BuildTabOptions {
   maxSpan?: number
   fingeringMode?: FingeringMode
   level?: TabLevel
-  transpose?: { semitones: number; keepShapes?: boolean }
-  bands?: BandThresholds
+  bands?: BandThresholds // the notes' (recordedBands); chords are judged by their own
   weights?: Partial<FretWeights>
-  quantize?: QuantizeOptions
-  lowBandEnergy?: Readonly<Record<string, number>> // bass octave correction, per note id
+  swingBars?: readonly number[] // the song's (songSwingBars, on the beats given); default: this part's own
   title?: string
   chordNames?: boolean // chord names as alphaTex beat text, "?" after low-confidence ones (default off)
 }
 
-export type BuildTabWarning = 'keep_shapes_unavailable' | 'unplayable_notes'
+export type BuildTabWarning = 'unplayable_notes'
 
 export interface BuildTabResult {
   tab: Tab
@@ -62,33 +65,36 @@ export interface BuildTabResult {
   alphaTexFirstBar: number
   noteMap: AlphaTexNoteRef[] // rendered alphaTab note (bar, voice, beat, note) → note id
   effective: { notes: Notes; beats: Beats; chords?: Chords }
-  displayChords: ChordSegment[] // labels as shown at this level and playback key
+  displayChords: ChordSegment[] // labels as shown at this level
   skippedCorrections: { notes: number[]; beats: number[]; chords: number[] }
-  residualFlagged: string[] // note ids whose onset is far from the grid (> 60 ms)
+  residualFlagged: string[] // note ids whose onset is far from the grid (RESIDUAL_FLAG_SHARE)
   warnings: BuildTabWarning[]
 }
 
-// The notes stage's tuning suggestion (notes.tuning.suggested, 07 §6.1) is used when the caller
-// gives no tuning and its confidence reaches this (step 22, services/ml/eval/results/p2g/).
-export const TUNING_SUGGESTION_MIN_CONFIDENCE = 0.3
+// The notes stage's tuning suggestion (notes.tuning.suggested, 07 §6.1) is used by itself only
+// from this confidence, which takes strong evidence such as a sustained low string. A wrong tuning
+// spoils every fret, so below it the learner is shown the suggestion and decides.
+export const TUNING_SUGGESTION_MIN_CONFIDENCE = 0.8
+// The string counts a tab can be written for (a bass's low B, a guitar's seventh string).
+const STRINGS = { bass: [4, 5], guitar: [6, 7] } as const
 // A note's bend shows in the tab from a quarter tone (alphaTex's bend unit) up to the contract's
 // two whole steps.
 const MIN_BEND_CENTS = 50
 const MAX_BEND_CENTS = 400
 
-// The tab's open strings: the caller's, else a confident suggestion for this instrument's string
-// count, else the instrument's standard tuning (undefined).
+// The tab's open strings: the caller's, else a confident suggestion with a string count this
+// instrument has, else the instrument's standard tuning (undefined).
 export function tabTuning(
   notes: Notes,
   tuningMidi?: readonly number[],
 ): readonly number[] | undefined {
   if (tuningMidi !== undefined) return tuningMidi
   const suggested = notes.tuning?.suggested
-  const strings = notes.instrument === 'bass' ? 4 : 6
+  const strings: readonly number[] = STRINGS[notes.instrument === 'bass' ? 'bass' : 'guitar']
   if (
     suggested === undefined ||
     suggested.confidence < TUNING_SUGGESTION_MIN_CONFIDENCE ||
-    suggested.tuning_midi.length !== strings
+    !strings.includes(suggested.tuning_midi.length)
   ) {
     return undefined
   }
@@ -99,6 +105,7 @@ interface PlacedNote extends LevelNote {
   pin?: FretPin
   stringProbs?: readonly number[]
   bendCents?: number
+  graceOf?: number // the tick of the main note this grace note leans on
   endTime: number
 }
 
@@ -122,10 +129,6 @@ export function buildTab(
     throw new RangeError(`level ${level} is not valid for ${instrument}`)
   }
   const fingeringMode = options.fingeringMode ?? 'easiest'
-  const semitones = options.transpose?.semitones ?? 0
-  if (!Number.isInteger(semitones) || Math.abs(semitones) > 12) {
-    throw new RangeError('transpose.semitones must be an integer in [-12, 12]')
-  }
   const bands = options.bands ?? DEFAULT_BANDS
   const warnings: BuildTabWarning[] = []
 
@@ -137,15 +140,10 @@ export function buildTab(
       : applyChordCorrections(options.chords, corrections.chords ?? [])
   const segments = effChords?.value.segments ?? []
 
-  const requestedCapo = options.capo ?? 0
-  const shapes = resolveShapes(requestedCapo, semitones, options.transpose?.keepShapes ?? true)
-  if (options.transpose?.keepShapes !== false && semitones !== 0 && !shapes.keepShapes) {
-    warnings.push('keep_shapes_unavailable')
-  }
   const configInput: Parameters<typeof fretConfig>[0] = {
     instrument,
     mode: fingeringMode,
-    capo: shapes.capo,
+    capo: options.capo ?? 0,
   }
   const tuningMidi = tabTuning(notes, options.tuningMidi)
   if (tuningMidi !== undefined) configInput.tuningMidi = tuningMidi
@@ -163,45 +161,65 @@ export function buildTab(
           notes: correctBassOctaves(notes.notes, segments, {
             lowestMidi: lowest,
             highestMidi: Math.max(...config.tuningMidi) + config.maxFret,
-            ...(options.lowBandEnergy === undefined
-              ? {}
-              : { lowBandEnergy: options.lowBandEnergy }),
           }),
         }
       : notes
   const effNotes = applyNoteCorrections(rawNotes, corrections.notes ?? [])
 
-  const quantized = quantizeNotes(effNotes.value.notes, grid, options.quantize)
-  const residualFlagged = quantized.notes.filter((q) => q.residualFlagged).map((q) => q.noteId)
+  const quantized = quantizeNotes(
+    effNotes.value.notes,
+    grid,
+    swingAfterFixes(beats, effBeats.value, options.swingBars),
+  )
+  // The easier levels keep one onset per beat or per chord, so only the full part is spread out.
+  const asPlayed = level === 'as_transcribed' || level === 'full'
+  const spread = asPlayed
+    ? spreadOnsets(
+        effNotes.value.notes.map((n) => n.onset_s),
+        quantized.notes.map((q) => q.onTick),
+        grid,
+        quantized.swingBars,
+      )
+    : new Map<number, never>()
+  const residualFlagged = quantized.notes
+    .filter((q, i) => q.residualFlagged && !spread.has(i))
+    .map((q) => q.noteId)
   const residualById = new Map(quantized.notes.map((q) => [q.noteId, q.residualMs]))
   const placed: PlacedNote[] = effNotes.value.notes.map((note, i) => {
     const q = quantized.notes[i] as (typeof quantized.notes)[number]
+    const moved = spread.get(i)
+    const onTick = moved?.onTick ?? q.onTick
+    const offTick = Math.max(q.offTick, onTick + 1)
+    if (moved !== undefined) {
+      residualById.set(note.id, (note.onset_s - tickToTime(grid, moved.graceOf ?? onTick)) * 1000)
+    }
     const out: PlacedNote = {
       id: note.id,
-      pitch: note.pitch_midi + semitones,
+      pitch: note.pitch_midi,
       confidence: note.confidence,
-      onTick: q.onTick,
-      offTick: q.offTick,
-      endTime: tickToTime(grid, q.offTick),
+      onTick,
+      offTick,
+      endTime: tickToTime(grid, offTick),
+      ...(moved?.graceOf === undefined ? {} : { graceOf: moved.graceOf }),
     }
     const pin = effNotes.pins.get(note.id)
-    // Pins and the audio string cue describe the sounding pitch; a transposition invalidates them.
-    if (pin !== undefined && semitones === 0) out.pin = pin
-    if (note.string_probs !== undefined && semitones === 0) out.stringProbs = note.string_probs
+    if (pin !== undefined) out.pin = pin
+    if (note.string_probs !== undefined) out.stringProbs = note.string_probs
     const bend = Math.max(0, ...(note.bend_cents ?? []).map(([, cents]) => cents))
     if (bend >= MIN_BEND_CENTS) out.bendCents = Math.min(Math.round(bend), MAX_BEND_CENTS)
     return out
   })
 
-  const displayChords = transposeSegments(simplifyChords(segments, level), semitones)
+  const displayChords = simplifyChords(segments, level)
   let levelNotes: PlacedNote[]
   if (level === 'roots') {
-    levelNotes = bassRoots(displayChords, grid, placed, { lowest, highest: lowest + 24 }).map(
-      (r) => ({
-        ...r,
-        endTime: tickToTime(grid, r.offTick),
-      }),
-    )
+    levelNotes = bassRoots(
+      displayChords,
+      grid,
+      placed,
+      { lowest, highest: lowest + 24 },
+      quantized.swingBars,
+    ).map((r) => ({ ...r, endTime: tickToTime(grid, r.offTick) }))
     for (const r of levelNotes) residualById.set(r.id, 0)
   } else if (instrument === 'guitar') {
     levelNotes = simplifyGuitar(
@@ -266,6 +284,7 @@ export function buildTab(
     if (a.altFingerings.length > 0) event.alt_fingerings = a.altFingerings
     if (a.unplayable) event.unplayable = true
     if (note.bendCents !== undefined) event.bend_cents = note.bendCents
+    if (note.graceOf !== undefined) event.grace = true
     events.push(event)
     clippedOff.set(a.noteId, offTick)
   }
@@ -291,17 +310,15 @@ export function buildTab(
   if (quantized.swingBars.length > 0) tab.swing_bars = quantized.swingBars
 
   const chordMarks: { onTick: number; name: string }[] = []
-  // Names follow the song's key (A♭ and B♭7 in E♭ major), moved with the playback transposition.
+  // Names follow the song's key (A♭ and B♭7 in E♭ major).
   const key = effChords?.value.key
-  const names =
-    key && pcOfName(key.tonic) !== null
-      ? keyNoteNames({ mode: key.mode, tonic: transposeNoteName(key.tonic, semitones) })
-      : undefined
+  const names = key && pcOfName(key.tonic) !== null ? keyNoteNames(key) : undefined
+  const chordBands = recordedBands(options.chords)
   for (const segment of displayChords) {
     const parsed = parseChord(segment.label)
     if (parsed === null || parsed.kind !== 'chord') continue
     // A low-confidence chord keeps its "?" above the tab, as on the chord strip (26 §5).
-    const unsure = confidenceBand(segment.confidence, bands) === 'low' ? '?' : ''
+    const unsure = confidenceBand(segment.confidence, chordBands) === 'low' ? '?' : ''
     const name = chordDisplayName(segment.label, segment.bass, names) + unsure
     if (chordMarks.at(-1)?.name === name) continue
     chordMarks.push({ onTick: snapTimeToGrid(grid, segment.t0, quantized.swingBars), name })
@@ -322,6 +339,7 @@ export function buildTab(
           ? {}
           : { string: a.string, fret: a.fret }),
         ...(note.bendCents === undefined ? {} : { bendCents: note.bendCents }),
+        ...(note.graceOf === undefined ? {} : { graceOf: note.graceOf }),
       }
     }),
     chords: chordMarks,

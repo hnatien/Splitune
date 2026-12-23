@@ -46,7 +46,7 @@ def notes(pitches: list[int], duration: float = 0.5, confidence: float = 0.8) ->
 
 def suggest(notes: list[NoteLike], instrument: str = "guitar") -> TuningSuggestion:
     return suggest_tuning(
-        notes, instrument, min_low_notes=1, min_confidence=0.3, min_duration_s=0.1
+        notes, instrument, min_low_share=0.01, min_confidence=0.3, min_duration_s=0.1
     )
 
 
@@ -74,3 +74,18 @@ def test_open_strings_decide_between_down_tunings() -> None:
 def test_bass_tunings() -> None:
     s = suggest(notes([26, 33, 38, 43, 26]), "bass")
     assert (s.name, s.tuning_midi) == ("drop_d", (43, 38, 33, 26))
+
+
+def test_a_few_bass_notes_in_the_guitar_stem_retune_nothing() -> None:
+    """Rock song of the 2026-12 audit (A2): 20 of 2,201 notes under low E were the bass's."""
+    guitar = notes([42, 46, 47, 51, 52, 56] * 60)  # nothing on an open string
+    assert suggest(guitar + notes([38] * 3)).name == "standard"
+    assert suggest(guitar + notes([38, 43, 48] * 5)).name == "full_step_down"
+
+
+def test_confidence_says_how_little_the_standard_open_strings_ring() -> None:
+    clear = suggest(notes([38, 43, 48, 53, 57, 62] * 4))
+    assert (clear.name, clear.confidence) == ("full_step_down", 1.0)
+    mixed = suggest(notes([38, 43, 48, 53, 57, 62] * 4 + [45, 50, 55] * 4))
+    assert mixed.name == "full_step_down"
+    assert 0 < mixed.confidence < 0.8  # shown to the learner, not applied
