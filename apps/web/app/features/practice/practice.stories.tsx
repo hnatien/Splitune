@@ -3480,7 +3480,26 @@ export const ClipDeleteUndo: Story = {
 
 const OTHER_SONG = '00000000-0000-4000-8000-0000000000ff'
 let openSong: (songId: string) => void = () => undefined
-let songSaves: { id: string; speed: number | undefined }[] = []
+/** What the screen saved of its songs, oldest first. */
+let songSaves: { id: string; speed: number | undefined; clip: string | null | undefined }[] = []
+const keepSongs = () => {
+  songSaves = []
+  answerLocally({
+    handles: ([group, procedure]) => group === 'songs' && procedure === 'update',
+    call: async (_path, input) => {
+      const { id, player_state } = input as {
+        id: string
+        player_state?: { speed_pct?: number; selected_loop_id?: string | null }
+      }
+      if (player_state) {
+        const { speed_pct: speed, selected_loop_id: clip } = player_state
+        songSaves.push({ id, speed, clip })
+      }
+      return {}
+    },
+  })
+  return () => answerLocally(undefined)
+}
 function TwoSongs() {
   const [songId, setSongId] = useState<string>(SONG_ID)
   openSong = setSongId
@@ -3490,21 +3509,7 @@ function TwoSongs() {
 /** Straight from one song's practice to another that is already loaded (the command palette): it
  * opens as that song was left, and what changes there is saved on it (13 §5). */
 export const AnotherSong: Story = {
-  beforeEach: () => {
-    songSaves = []
-    answerLocally({
-      handles: ([group, procedure]) => group === 'songs' && procedure === 'update',
-      call: async (_path, input) => {
-        const { id, player_state } = input as {
-          id: string
-          player_state?: { speed_pct?: number }
-        }
-        if (player_state) songSaves.push({ id, speed: player_state.speed_pct })
-        return {}
-      },
-    })
-    return () => answerLocally(undefined)
-  },
+  beforeEach: keepSongs,
   render: () => (
     <AppStory
       path={`/songs/${SONG_ID}/practice`}
@@ -3528,8 +3533,8 @@ export const AnotherSong: Story = {
   ),
   play: async ({ canvasElement }) => {
     await playable(canvasElement)
-    const last = (save: (typeof songSaves)[number]) =>
-      waitFor(() => expect(songSaves.at(-1)).toEqual(save), { timeout: 10_000 })
+    const last = (save: { id: string; speed: number }) =>
+      waitFor(() => expect(songSaves.at(-1)).toEqual({ ...save, clip: null }), { timeout: 10_000 })
     await last({ id: SONG_ID, speed: 100 })
     songSaves = []
     openSong(OTHER_SONG)
@@ -3538,5 +3543,40 @@ export const AnotherSong: Story = {
     await userEvent.keyboard(',')
     await last({ id: OTHER_SONG, speed: 75 })
     await expect(songSaves.filter(({ id }) => id === SONG_ID)).toEqual([])
+  },
+}
+
+/** What is left unsaved is sent as the page goes, the Fix page saves nothing of its own over it, and
+ * Practice comes back from there as it was: the clip looped and the speed (12 §4, 13 §5). */
+export const ThereAndBack: Story = {
+  beforeEach: keepSongs,
+  render: screen(ALL, { clips: [storyClip(1, 'Riff', 2, 3)] }),
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const clip = storyClip(1, 'Riff', 2, 3).id
+    await loopIsOn(canvasElement)
+    await waitFor(() => expect(songSaves.at(-1)).toEqual({ id: SONG_ID, speed: 100, clip }), {
+      timeout: 5_000,
+    })
+    await userEvent.keyboard(',')
+    window.dispatchEvent(new Event('pagehide'))
+    // At once: a change is otherwise sent a second after the last one.
+    await waitFor(() => expect(songSaves.at(-1)).toEqual({ id: SONG_ID, speed: 95, clip }), {
+      timeout: 500,
+    })
+    const saves = songSaves.length
+    await userEvent.keyboard('e')
+    const back = await canvas.findByRole(
+      'button',
+      { name: m['fix.back_to_practice']() },
+      { timeout: 20_000 },
+    )
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await expect(songSaves).toHaveLength(saves)
+    await userEvent.click(back)
+    await playable(canvasElement)
+    await expect(await loopIsOn(canvasElement)).toHaveAccessibleName('Loop: Bars 2–3')
+    await waitFor(() => expect(songSaves.length).toBeGreaterThan(saves), { timeout: 5_000 })
+    await expect(songSaves.at(-1)).toEqual({ id: SONG_ID, speed: 95, clip })
   },
 }
