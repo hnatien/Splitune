@@ -47,6 +47,13 @@ function setup(items: Clip[] = []) {
   }
 }
 
+/** A new clip that is on its way until the function is called with it. */
+function creating() {
+  let arrive: (saved: Clip) => void = () => undefined
+  create.mockReturnValue(new Promise<Clip>((resolve) => (arrive = resolve)))
+  return (saved: Clip) => arrive(saved)
+}
+
 describe('the clip a loop is kept in', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -90,10 +97,94 @@ describe('the clip a loop is kept in', () => {
     expect(looped).toEqual(['riff'])
   })
 
+  it('drops a loop cleared before it was saved, or while it is', async () => {
+    const { saver, looped } = setup()
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(200)
+    saver.select(null)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(create).not.toHaveBeenCalled()
+    const arrive = creating()
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    saver.select(null)
+    arrive(clip('new'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(looped).toEqual([null, null])
+    // The next loop is a clip of its own.
+    create.mockResolvedValue(clip('next'))
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(looped).toEqual([null, null, 'next'])
+  })
+
+  it('makes one clip of a loop changed while its first save is on its way', async () => {
+    const { saver, listed } = setup([clip('riff', { name: 'Riff' })])
+    saver.select('riff')
+    const arrive = creating()
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    saver.saveLoop(() => ({ ...BARS, end_bar: 7 }), SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    saver.saveLoop(() => ({ ...BARS, end_bar: 8 }), SETTINGS)
+    arrive(clip('new'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(listed()?.map((c) => c.id)).toEqual(['riff', 'new'])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls).toEqual([
+      [{ id: 'song', loop_id: 'new', ...BARS, end_bar: 7 }],
+      [{ id: 'song', loop_id: 'new', ...BARS, end_bar: 8 }],
+    ])
+  })
+
+  it('tries a new clip again when its first save failed', async () => {
+    const { saver, looped } = setup()
+    create.mockRejectedValueOnce(new TypeError('offline'))
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    saver.saveLoop(() => BARS, SETTINGS)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(looped).toEqual(['new'])
+  })
+
+  it('keeps what is set on a loop on its way for its own clip, not the one before', async () => {
+    const { saver, climb } = setup([clip('riff', { name: 'Riff' })])
+    saver.select('riff')
+    const arrive = creating()
+    saver.saveLoop(() => BARS, SETTINGS)
+    saver.saveSettings({ count_in_bars: 2 })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ count_in_bars: 2, rest_between: 'none' })
+    saver.saveSettings({ rest_between: 'bar' })
+    climb(trainerAt(75))
+    saver.saveLadder()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(update).not.toHaveBeenCalled()
+    arrive(clip('new', { count_in_bars: 2 }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(update.mock.calls).toEqual([
+      [{ id: 'song', loop_id: 'new', count_in_bars: 2, rest_between: 'bar' }],
+      [{ id: 'song', loop_id: 'new', trainer: trainerAt(75) }],
+    ])
+  })
+
+  it('leaves a clip as it was once it is named, before the list says so', async () => {
+    const { saver } = setup([clip('a')])
+    saver.select('a')
+    const naming = saver.name('Riff')
+    saver.saveLoop(() => BARS, SETTINGS)
+    await naming
+    await vi.advanceTimersByTimeAsync(500)
+    expect(update.mock.calls).toEqual([[{ id: 'song', loop_id: 'a', name: 'Riff' }]])
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the ladder until the loop’s clip has an id, then saves where it stands', async () => {
     const { saver, climb } = setup()
-    let arrive: (saved: Clip) => void = () => undefined
-    create.mockReturnValue(new Promise<Clip>((resolve) => (arrive = resolve)))
+    const arrive = creating()
     saver.saveLoop(() => BARS, SETTINGS)
     climb(trainerAt(70))
     saver.saveLadder()
@@ -115,13 +206,14 @@ describe('the clip a loop is kept in', () => {
     expect(listed()?.map((c) => c.trainer)).toEqual([trainerAt(80), null])
   })
 
-  it('saves a setting on the clip being looped, and nowhere without one', () => {
-    const { saver } = setup([clip('a')])
+  it('saves a setting on the clip being looped and in the list, and nowhere without one', () => {
+    const { saver, listed } = setup([clip('a')])
     saver.saveSettings({ rest_between: 'bar' })
     expect(update).not.toHaveBeenCalled()
     saver.select('a')
     saver.saveSettings({ rest_between: 'bar' })
     expect(update.mock.calls).toEqual([[{ id: 'song', loop_id: 'a', rest_between: 'bar' }]])
+    expect(listed()).toEqual([clip('a', { rest_between: 'bar' })])
   })
 
   it('stays quiet when a save fails, but says so of a name', async () => {

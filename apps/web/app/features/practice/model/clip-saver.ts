@@ -19,6 +19,17 @@ type LoopFields = Pick<
 /** What a clip starts with besides its bars. */
 type Settings = Pick<Clip, 'count_in_bars' | 'rest_between'>
 
+/** A loop that is to have a clip of its own and has none yet. */
+interface NewLoop {
+  /** What the clip starts with, as last set. */
+  settings: Settings
+  sending: boolean
+  /** Its bars were changed while it was being sent. */
+  changed: (() => LoopFields) | undefined
+  /** The learner cleared it, or picked a clip instead. */
+  dropped: boolean
+}
+
 const LOOP_DEBOUNCE_MS = 500
 const LADDER_DEBOUNCE_MS = 300
 
@@ -50,10 +61,14 @@ export function createClipSaver(
   },
 ) {
   let current: string | null = null
+  // Until this loop's clip is made, `current` is still the clip before it: what is set meanwhile
+  // waits for the new one.
+  let coming: NewLoop | undefined
+  let ladderWaits = false
   let loopTimer: ReturnType<typeof setTimeout> | undefined
   let ladderTimer: ReturnType<typeof setTimeout> | undefined
-  // The loop's clip may still be on its way to the server: its ladder is saved once it has an id.
-  let ladderWaits = false
+  // Names given here, which the list may not say yet: a named clip is never reused.
+  const named = new Set<string>()
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: listKey(songId) })
   const listed = () =>
@@ -62,13 +77,15 @@ export function createClipSaver(
   const saveLadder = () => {
     clearTimeout(ladderTimer)
     ladderTimer = setTimeout(() => {
-      ladderWaits = current === null
-      if (current === null) return
+      ladderWaits = current === null || coming !== undefined
+      if (current === null || coming) return
       void client.loops
         .update({ id: songId, loop_id: current, trainer: trainer() })
         .then((saved) =>
           patchClips(queryClient, songId, (items) =>
-            items.map((clip) => (clip.id === saved.id ? saved : clip)),
+            items.map((clip) =>
+              clip.id === saved.id ? { ...clip, trainer: saved.trainer } : clip,
+            ),
           ),
         )
         .catch(() => undefined)
@@ -81,42 +98,99 @@ export function createClipSaver(
     if (id !== null && ladderWaits) saveLadder()
   }
 
+  const saveSettings = (settings: Partial<Settings>) => {
+    if (coming) {
+      coming.settings = { ...coming.settings, ...settings }
+      return
+    }
+    const clip = listed()
+    if (!clip) return
+    // In the list at once: the clip may be left and picked again before the server answers.
+    patchClips(queryClient, songId, (items) =>
+      items.map((item) => (item.id === clip.id ? { ...item, ...settings } : item)),
+    )
+    void client.loops.update({ id: songId, loop_id: clip.id, ...settings }).then(refresh, refresh)
+  }
+
+  const updateLoop = (id: string, fields: () => LoopFields) => {
+    void client.loops
+      .update({ id: songId, loop_id: id, ...fields() })
+      .then(refresh)
+      .catch(() => undefined)
+  }
+
+  const createClip = async (loop: NewLoop, fields: () => LoopFields): Promise<void> => {
+    const { settings } = loop
+    loop.sending = true
+    loop.changed = undefined
+    const saved = await client.loops
+      .create({ id: songId, ...fields(), ...settings })
+      .catch(() => undefined)
+    loop.sending = false
+    if (loop.dropped) return void refresh()
+    const { changed } = loop
+    if (!saved) return changed && createClip(loop, changed)
+    coming = undefined
+    patchClips(queryClient, songId, (items) => [
+      ...items.filter((clip) => clip.id !== saved.id),
+      saved,
+    ])
+    use(saved.id)
+    const { count_in_bars, rest_between } = loop.settings
+    if (count_in_bars !== settings.count_in_bars || rest_between !== settings.rest_between) {
+      saveSettings(loop.settings)
+    }
+    if (changed) updateLoop(saved.id, changed)
+    else void refresh()
+  }
+
   return {
-    /** Loops a saved clip (a loop still to be saved is dropped for it), or none. */
+    /** Loops a saved clip, or none. A loop still to be saved is dropped for it. */
     select(id: string | null) {
-      if (id !== null) clearTimeout(loopTimer)
+      clearTimeout(loopTimer)
+      if (coming) coming.dropped = true
+      coming = undefined
       use(id)
     },
     /** Saves the loop once its bars have settled: in the unnamed clip being looped, else in a new
      * one that starts with `settings`. `fields` are read when it is sent. */
     saveLoop(fields: () => LoopFields, settings: Settings) {
-      const clip = listed()
-      const reuse = clip?.name === null ? clip.id : undefined
       clearTimeout(loopTimer)
+      const clip = listed()
+      if (!coming && clip?.name === null && !named.has(clip.id)) {
+        loopTimer = setTimeout(() => updateLoop(clip.id, fields), LOOP_DEBOUNCE_MS)
+        return
+      }
+      const loop: NewLoop = coming ?? {
+        settings,
+        sending: false,
+        changed: undefined,
+        dropped: false,
+      }
+      loop.settings = settings
+      coming = loop
       loopTimer = setTimeout(() => {
-        const request = reuse
-          ? client.loops.update({ id: songId, loop_id: reuse, ...fields() })
-          : client.loops.create({ id: songId, ...fields(), ...settings })
-        void request
-          .then((saved) => {
-            use(saved.id)
-            return refresh()
-          })
-          .catch(() => undefined)
+        if (loop.sending) loop.changed = fields
+        // Its clip was made while the bars settled.
+        else if (coming !== loop && current !== null) updateLoop(current, fields)
+        else void createClip(loop, fields)
       }, LOOP_DEBOUNCE_MS)
     },
     /** Saves the ladder as it stands shortly, or as soon as the loop has a clip. */
     saveLadder,
-    /** Saves a setting on the clip being looped, if there is one. */
-    saveSettings(settings: Partial<Settings>) {
-      const clip = listed()
-      if (!clip) return
-      void client.loops.update({ id: songId, loop_id: clip.id, ...settings }).catch(() => undefined)
-    },
+    /** Saves a setting on the clip being looped, or with the loop when it gets one. */
+    saveSettings,
     /** Names the clip being looped, which keeps it. Rejects when it could not be saved. */
     async name(name: string) {
-      if (current === null) return
-      await client.loops.update({ id: songId, loop_id: current, name })
+      const id = current
+      if (id === null) return
+      named.add(id)
+      try {
+        await client.loops.update({ id: songId, loop_id: id, name })
+      } catch (failure) {
+        named.delete(id)
+        throw failure
+      }
       void refresh()
     },
   }
