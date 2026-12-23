@@ -27,24 +27,24 @@ import {
   useSongAnalysis,
 } from './model/data'
 import type { Edit } from './model/edits'
-import { clearReturn, readReturn } from './model/fix-return'
+import { readReturn } from './model/fix-return'
 import type { PracticeGrid } from './model/grid'
 import type { LadderSettings, LadderView } from './model/ladder'
-import { barRange, type LoopRange, tapBar } from './model/loops'
-import { type Mix, type MixChannel, type MixPreset, presetMix } from './model/mixer'
+import { type LoopRange, tapBar } from './model/loops'
+import type { Mix, MixChannel, MixPreset } from './model/mixer'
 import type { MusicOptions, MusicOutput } from './model/music'
 import type { PartList } from './model/parts'
 import { type PlayerContext, type PlayerState, playerMachine } from './model/player-machine'
-import { createResumeWriter, type ResumeState } from './model/player-state'
 import { type Lane, PracticeAudio } from './model/practice-audio'
-import { endSession, flushPractice, noteInput, startSession } from './model/practice-sync'
-import { type PracticeSearch, planResume, savedView } from './model/resume'
+import { endSession, noteInput, startSession } from './model/practice-sync'
+import type { PracticeSearch } from './model/resume'
 import type { Layers } from './model/screen'
 import { createTransport, type Hud } from './model/transport'
 import type { MusicState } from './model/use-music'
 import type { ViewModel } from './model/view-model'
 import { usePracticeLoop } from './practice-loop'
 import { type Paper, usePracticePart } from './practice-part'
+import { usePracticeResume } from './practice-resume'
 import { type AudioStatus, type FetchAudio, usePracticeSound } from './practice-sound'
 import { INITIAL_UI, showHud, usePracticeUi } from './practice-store'
 
@@ -321,109 +321,20 @@ export function PracticeSession({
 
   const loop = usePracticeLoop({ songId, actor, player, grid })
 
-  // Resume (13 §5): search params first (bookmarkable), then the song's player_state.
-  const resumed = useRef(false)
-  const [isResumed, setIsResumed] = useState(false)
-  useEffect(() => {
-    const song = data.song.data
-    if (resumed.current || !song || !loop.clipsRead) return
-    // A saved clip or a ?loop= needs the bars, so wait for the beat grid when the song has one.
-    const left = fix ? undefined : handBack
-    if (
-      (song.player_state.selected_loop_id || search.loop || left?.loop) &&
-      !grid &&
-      data.entry.beats
-    )
-      return
-    resumed.current = true
-    setIsResumed(true)
-    const plan = planResume({
-      search,
-      saved: song.player_state,
-      instrument,
-      level: options.level,
-      channels: channels.length > 0,
-      grid,
-      clips: loop.clips,
-    })
-    const { level } = plan
-    if (level && !handBack) part.setOptions({ level })
-    part.restore(song.player_state)
-    const speed = handBack?.speedPct ?? plan.speed
-    if (speed !== undefined) actor.send({ type: 'SET_SPEED', pct: speed })
-    sound.setMix(
-      left
-        ? left.mix
-        : 'preset' in plan.mix
-          ? presetMix(channels, plan.mix.preset)
-          : plan.mix.saved,
-    )
-    if (!handBack && plan.view === 'tab') usePracticeUi.setState({ forceTab: true })
-    else if (!handBack && plan.view === 'chords') usePracticeUi.setState({ view: 'chords' })
-    // The Fix page's loop is the spot's (fix-player.ts); Practice comes back as left.
-    if (fix) return
-    if (left) {
-      const leftClip = left.clipId ? loop.clips.find((c) => c.id === left.clipId) : undefined
-      if (leftClip) loop.selectClip(leftClip)
-      else if (left.loop && grid) loop.setLoop(barRange(grid, left.loop.startBar, left.loop.endBar))
-      if (left.loop && !left.loopOn) actor.send({ type: 'SET_LOOP_ON', on: false })
-      // The clip's own speed gives way to the one the learner left at.
-      if (leftClip) actor.send({ type: 'SET_SPEED', pct: left.speedPct })
-      actor.send({ type: 'SEEK', seconds: left.positionS })
-      clearReturn(songId)
-      return
-    }
-    if (plan.loop && 'range' in plan.loop) {
-      loop.setLoop(plan.loop.range)
-    } else if (plan.loop) {
-      loop.selectClip(plan.loop.clip)
-    }
-    if (plan.seek !== undefined) actor.send({ type: 'SEEK', seconds: plan.seek })
+  const resumed = usePracticeResume({
+    songId,
+    search,
+    handBack,
+    fixing,
+    data,
+    audio,
+    actor,
+    busy,
+    grid,
+    sound,
+    part,
+    loop,
   })
-
-  // Resume state out: debounced whole-state PATCH, and a keepalive send when the page goes.
-  const [writer] = useState(() => createResumeWriter(songId))
-  const resumeView = usePracticeUi((s) => savedView(s.view, s.forceTab))
-  const own = {
-    ...(resumeView ? { view: resumeView } : {}),
-    ...(channels.length > 0 ? { mix: sound.mix } : {}),
-  }
-  // The view and the mix are kept per part (29 §5); the top-level pair is the part on screen. The
-  // tuning and the fingering are the part's alone.
-  const resumeState: ResumeState = {
-    speed_pct: player.speedPct,
-    ...own,
-    selected_loop_id: loop.clipId,
-    parts: part.saved(own),
-  }
-  const resumeKey = JSON.stringify(resumeState)
-  // The Fix page's loop and speed are the spot's, never the learner's to resume.
-  const writes = fix === undefined
-  useEffect(() => {
-    if (!resumed.current || !writes) return
-    writer.write(
-      { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
-      instrument,
-    )
-  }, [resumeKey, writer, audio, instrument, writes])
-  useEffect(() => {
-    if (!resumed.current || busy || !writes) return
-    writer.write(
-      { ...(JSON.parse(resumeKey) as ResumeState), position_s: audio.position() },
-      instrument,
-    )
-  }, [busy, resumeKey, writer, audio, instrument, writes])
-  useEffect(() => {
-    const leave = () => {
-      writer.flush()
-      void flushPractice()
-    }
-    window.addEventListener('pagehide', leave)
-    return () => {
-      window.removeEventListener('pagehide', leave)
-      leave()
-    }
-  }, [writer])
 
   // Engine events → machine, pass prompt and the visual beat counter.
   useEffect(() => {
@@ -526,7 +437,7 @@ export function PracticeSession({
     audioStatus: sound.status,
     missingStems: sound.missing,
     reloadAudio: sound.reload,
-    resumed: isResumed,
+    resumed,
     lanes: sound.lanes,
     state,
     player,
