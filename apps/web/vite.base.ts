@@ -3,12 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { alphaTab } from '@coderline/alphatab-vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
-// Shared by the app, Storybook and Vitest; vite.config.ts adds TanStack Start, Nitro and the
-// React Compiler.
+// Shared by the app, Storybook and Vitest, the React Compiler included, so a story tests the code
+// that ships; vite.config.ts adds TanStack Start and Nitro.
 //
 // Builds get a messages folder of their own: production writes one file per message (3,570) where dev
 // writes 15, and a build that swapped them under a running dev server hung it for over a minute.
@@ -51,6 +52,7 @@ export const sharedPlugins = () => [
   emptyFallbacks(),
   paraglide(),
   notation(),
+  babel({ presets: [reactCompilerPreset()] }),
 ]
 
 // Settings → About (27 §3.9): read from the provenance register at build time (eval-only
