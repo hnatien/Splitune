@@ -3,9 +3,10 @@ import chords from '@splitune/contracts/fixtures/chords.json'
 import summary from '@splitune/contracts/fixtures/summary.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { z } from 'zod'
-import { orpc } from '@/lib/api'
+import { answerLocally, orpc } from '@/lib/api'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { rgbOf, tokenColour } from '@/ui/fixtures'
@@ -3474,5 +3475,68 @@ export const ClipDeleteUndo: Story = {
     await expect(within(panel).getByRole('button', { name: /^Bridge bends/ })).toHaveTextContent(
       /bars 3–4 · best 65\s%/,
     )
+  },
+}
+
+const OTHER_SONG = '00000000-0000-4000-8000-0000000000ff'
+let openSong: (songId: string) => void = () => undefined
+let songSaves: { id: string; speed: number | undefined }[] = []
+function TwoSongs() {
+  const [songId, setSongId] = useState<string>(SONG_ID)
+  openSong = setSongId
+  return <PracticePage songId={songId} search={{}} fetchAudio={tone} />
+}
+
+/** Straight from one song's practice to another that is already loaded (the command palette): it
+ * opens as that song was left, and what changes there is saved on it (13 §5). */
+export const AnotherSong: Story = {
+  beforeEach: () => {
+    songSaves = []
+    answerLocally({
+      handles: ([group, procedure]) => group === 'songs' && procedure === 'update',
+      call: async (_path, input) => {
+        const { id, player_state } = input as {
+          id: string
+          player_state?: { speed_pct?: number }
+        }
+        if (player_state) songSaves.push({ id, speed: player_state.speed_pct })
+        return {}
+      },
+    })
+    return () => answerLocally(undefined)
+  },
+  render: () => (
+    <AppStory
+      path={`/songs/${SONG_ID}/practice`}
+      seed={(client) => {
+        seed(ALL)(client)
+        // The other song is the same one under its own id, left at 80 %.
+        const other = (value: unknown) =>
+          JSON.parse(JSON.stringify(value).replaceAll(SONG_ID, OTHER_SONG))
+        for (const { queryKey, state } of client.getQueryCache().getAll()) {
+          if (state.data === undefined || !JSON.stringify(queryKey).includes(SONG_ID)) continue
+          client.setQueryData(other(queryKey), other(state.data))
+        }
+        client.setQueryData(
+          orpc.songs.get.queryKey({ input: { id: OTHER_SONG } }),
+          (song) => song && { ...song, player_state: { speed_pct: 80 } },
+        )
+      }}
+    >
+      <TwoSongs />
+    </AppStory>
+  ),
+  play: async ({ canvasElement }) => {
+    await playable(canvasElement)
+    const last = (save: (typeof songSaves)[number]) =>
+      waitFor(() => expect(songSaves.at(-1)).toEqual(save), { timeout: 10_000 })
+    await last({ id: SONG_ID, speed: 100 })
+    songSaves = []
+    openSong(OTHER_SONG)
+    await last({ id: OTHER_SONG, speed: 80 })
+    await playable(canvasElement)
+    await userEvent.keyboard(',')
+    await last({ id: OTHER_SONG, speed: 75 })
+    await expect(songSaves.filter(({ id }) => id === SONG_ID)).toEqual([])
   },
 }

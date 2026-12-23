@@ -72,6 +72,7 @@ export function FixPage({
   }
   return (
     <PracticeSession
+      key={songId}
       songId={songId}
       search={{}}
       guest={guest}

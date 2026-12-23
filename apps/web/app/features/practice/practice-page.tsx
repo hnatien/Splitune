@@ -86,13 +86,7 @@ function useOpened(open: boolean): boolean {
 // touched, everything but the music and the controls used all session goes quiet (styles.css,
 // [data-quiet]).
 
-export function PracticePage({
-  songId,
-  search,
-  guest = false,
-  fetchAudio,
-  children,
-}: {
+interface PracticePageProps {
   songId: string
   search: PracticeSearch
   /** A visitor's example song (onboarding): exits to Home, no editor. */
@@ -101,7 +95,15 @@ export function PracticePage({
   /** The caller's own line above the song map and its dialogs (onboarding's guide and save
    * sheet). */
   children?: React.ReactNode
-}) {
+}
+
+/** Another song is a fresh practice screen: its player, its saves and its choice of part never
+ * carry over from the song before (13 §5). */
+export function PracticePage(props: PracticePageProps) {
+  return <SongPractice key={props.songId} {...props} />
+}
+
+function SongPractice({ songId, search, guest = false, fetchAudio, children }: PracticePageProps) {
   const source = useSongAnalysis(songId)
   const { song } = source
   // The learner's part is settled for this visit (chosen, or there was nothing to choose).
