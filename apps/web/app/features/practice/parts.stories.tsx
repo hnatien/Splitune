@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { orpc } from '@/lib/api'
+import { answerLocally, orpc } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
@@ -223,6 +223,65 @@ export const MixerFollows: Story = {
     await waitFor(() => expect(yours()).toHaveTextContent('Guitar'))
     await userEvent.keyboard('b')
     await waitFor(() => expect(yours()).toHaveTextContent('Bass'))
+  },
+}
+
+// What each part was left on, before this visit.
+const mixed = (gain_db: number) =>
+  Object.fromEntries(
+    ['bass', 'guitar', 'other', 'vocals'].map((stem) => [
+      stem,
+      { gain_db, muted: stem === 'other', solo: false },
+    ]),
+  )
+const LEFT_ON = {
+  guitar: { view: 'tab' as const, mix: mixed(0), tuning_midi: [63, 58, 54, 49, 44, 39] },
+  bass: { view: 'tab' as const, mix: mixed(-9), fingering: 'as_played' as const },
+  vocals: { view: 'chords_only' as const, mix: mixed(3) },
+}
+/** The song as the screen last saved it. */
+let savedSong: { instrument?: string; player_state?: { parts?: unknown } } | undefined
+const keepSong = () => {
+  savedSong = undefined
+  answerLocally({
+    handles: ([group, procedure], input) =>
+      group === 'songs' && procedure === 'update' && (input as { id?: string }).id === SONG_ID,
+    call: async (_path, input) => {
+      savedSong = input as typeof savedSong
+      return cache?.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
+    },
+  })
+  return () => answerLocally(undefined)
+}
+
+/** Every part keeps its own view, mix, tuning and fingering (29 §5): each save holds all of them,
+ * the ones the learner didn't open this time too, and a part comes back as it was left. */
+export const EachPartKept: Story = {
+  beforeEach: keepSong,
+  render: screen(BAND_KINDS, { ...band(), savedParts: LEFT_ON }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    const saved = (instrument: string, parts: unknown) =>
+      waitFor(
+        () => {
+          expect(savedSong?.instrument).toBe(instrument)
+          expect(savedSong?.player_state?.parts).toEqual(parts)
+        },
+        { timeout: 10_000 },
+      )
+    await userEvent.keyboard('b')
+    await canvas.findByRole('button', { name: 'Part: Bass' })
+    await saved('bass', LEFT_ON)
+    await userEvent.click(within(canvas.getByRole('group', { name: 'View' })).getByText('Chords'))
+    const changed = { ...LEFT_ON, bass: { ...LEFT_ON.bass, view: 'chords_only' } }
+    await saved('bass', changed)
+    await userEvent.keyboard('b')
+    await canvas.findByRole('button', { name: 'Part: Vocals' })
+    await saved('vocals', changed)
+    await userEvent.keyboard('b')
+    await canvas.findByRole('button', { name: 'Part: Guitar' })
+    await saved('guitar', changed)
   },
 }
 
