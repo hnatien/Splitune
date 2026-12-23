@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { answerLocally } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
-import { ALL, coarse, SONG_ID, seed, storyClip, tone } from './practice-story-data'
+import { ALL, coarse, SONG_ID, type StoryClip, seed, storyClip, tone } from './practice-story-data'
 
 // The Loop dialog (12 §1.1, 27 §3.7.4) on the contracts' 8-bar
 // fixture with bars 5–6 looped, at 1280 × 800 (every control in view, nothing scrolls), at 768 and
@@ -239,6 +240,72 @@ export const NoClips: Story = {
   play: async ({ canvasElement }) => {
     const { dialog } = await loopDialog(canvasElement)
     await expect(dialog.getByText(m['practice.clips_empty']())).toBeVisible()
+  },
+}
+/** The song's clips as the server keeps them, for a story that saves. */
+let stored: StoryClip[] = []
+const keepClips = async () => {
+  // A loop is saved 500 ms after its last change, also when its screen has gone: the story before
+  // this one saves its own first.
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  stored = []
+  answerLocally({
+    handles: ([group]) => group === 'loops',
+    call: async ([, procedure], input) => {
+      const { id: _song, loop_id, ...fields } = input as Partial<StoryClip> & { loop_id?: string }
+      if (procedure === 'list') return { items: [...stored] }
+      if (procedure === 'create') {
+        const clip = storyClip(stored.length + 1, null, 1, 1, fields)
+        stored = [...stored, clip]
+        return clip
+      }
+      const known = stored.find((clip) => clip.id === loop_id)
+      if (procedure !== 'update' || !known) throw new Error(`loops.${procedure}`)
+      const next = { ...known, ...fields }
+      stored = stored.map((clip) => (clip === known ? next : clip))
+      return next
+    },
+  })
+  return () => answerLocally(undefined)
+}
+/** The loop is kept as the learner works on it (12 §5): one unnamed clip takes every change of its
+ * bars, its rest, its count-in and its ladder; once it has a name, the next loop is another clip. */
+export const KeptAsItChanges: Story = {
+  beforeEach: keepClips,
+  render: screen({ tab: 'loop' }, []),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const { dialog } = await loopDialog(canvasElement)
+    const press = (name: string | RegExp) => userEvent.click(dialog.getByRole('button', { name }))
+    const saved = (clips: Partial<StoryClip>[]) =>
+      waitFor(() => expect(stored).toEqual(clips.map((clip) => expect.objectContaining(clip))), {
+        timeout: 5_000,
+      })
+    await press('4 bars')
+    await saved([{ name: null, start_bar: 0, end_bar: 3, end_beat: 4 }])
+    await appears(await dialog.findByRole('button', { name: m['practice.save_this_loop']() }))
+    await press('2 bars')
+    await saved([{ name: null, start_bar: 0, end_bar: 1 }])
+    await press(m['settings.rest_bar']())
+    await saved([{ end_bar: 1, rest_between: 'bar' }])
+    await userEvent.keyboard('i')
+    await saved([{ end_bar: 1, rest_between: 'bar', count_in_bars: 2 }])
+    const ladder = dialog.getByRole('switch', { name: /Speed ladder/ })
+    await userEvent.click(ladder)
+    await saved([{ trainer: expect.objectContaining({ start_pct: 70, current_pct: 70 }) }])
+    await userEvent.click(ladder)
+    await saved([{ rest_between: 'bar', count_in_bars: 2, trainer: null }])
+    await press(m['practice.save_this_loop']())
+    await userEvent.type(dialog.getByRole('textbox', { name: m['practice.clip_name']() }), 'Riff')
+    await press(m['practice.save_clip']())
+    await saved([{ name: 'Riff', end_bar: 1 }])
+    await appears(await dialog.findByRole('button', { name: /^Riff/ }))
+    await press(/^Next 2 bars/)
+    // The new loop keeps the rest and the count-in the player has.
+    await saved([
+      { name: 'Riff', start_bar: 0, end_bar: 1 },
+      { name: null, start_bar: 2, end_bar: 3, rest_between: 'bar', count_in_bars: 2 },
+    ])
   },
 }
 /** The learner listens without closing: Play in the foot plays and says Pause, Space does the
