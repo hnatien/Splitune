@@ -7,9 +7,10 @@ import {
   partSaved,
   planResume,
   type ResumeInput,
-  savedTabChoices,
+  rememberedParts,
+  savedParts,
   savedView,
-  tabChoices,
+  startOptions,
 } from './resume'
 
 const grid = practiceGrid(beats as Beats)
@@ -43,20 +44,37 @@ const plan = (input: Partial<ResumeInput>) =>
     ...input,
   })
 
-describe('the tuning and fingering of a part', () => {
-  it('comes back as it was saved, for that part only', () => {
-    const chosen = { tuningMidi: [43, 38, 33, 28, 23], fingeringMode: 'as_played' as const }
-    const saved = { parts: { bass: tabChoices(chosen) } }
-    expect(saved.parts.bass).toEqual({
-      tuning_midi: [43, 38, 33, 28, 23],
-      fingering: 'as_played',
+describe('what every part was left on (29 §5)', () => {
+  const mix = { bass: { gain_db: -9, muted: false, solo: false } }
+
+  it('comes back as it was saved, each part with its own', () => {
+    const saved = {
+      parts: {
+        guitar: { view: 'tab' as const },
+        bass: { mix, tuning_midi: [43, 38, 33, 28, 23], fingering: 'as_played' as const },
+      },
+    }
+    const memory = rememberedParts(saved)
+    expect(memory.bass).toEqual({
+      mix,
+      options: {
+        capo: 0,
+        level: 'full',
+        tuningMidi: [43, 38, 33, 28, 23],
+        fingeringMode: 'as_played',
+      },
     })
-    expect(savedTabChoices(saved, 'bass')).toEqual(chosen)
-    expect(savedTabChoices(saved, 'guitar')).toEqual({})
+    expect(memory.guitar).toEqual({ view: 'tab', options: startOptions('guitar') })
+    expect(savedParts(memory)).toEqual(saved.parts)
+    expect(rememberedParts({})).toEqual({})
   })
 
-  it('writes nothing for a part whose tab was left as it came', () => {
-    expect(tabChoices({ fingeringMode: 'easiest' })).toEqual({})
+  it('saves no level or capo, and nothing for a tab that was left as it came', () => {
+    const options = { ...startOptions('guitar'), capo: 3, level: 'simplified' as const }
+    expect(savedParts({ guitar: { view: 'tab', options }, vocals: {} })).toEqual({
+      guitar: { view: 'tab' },
+      vocals: {},
+    })
   })
 })
 

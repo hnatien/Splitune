@@ -60,7 +60,7 @@ export function FixPage({
   songId: string
   search: FixSearch
   guest?: boolean
-  /** Stories' stand-in for the network (practice-context.tsx). */
+  /** Stories' stand-in for the network (practice-sound.ts). */
   fetchAudio?: FetchAudio
 }) {
   const source = useSongAnalysis(songId)

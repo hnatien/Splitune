@@ -19,13 +19,14 @@ type Level = z.infer<typeof PracticeLevel>
 type Clip = z.infer<typeof LoopClip>
 
 type Saved = z.infer<typeof PlayerState>
+type Part = z.infer<typeof Instrument>
 
 /** The saved state as one part reads it (29 §5): its own view and mix from `parts`. `opening`:
  * the part the song opens on also takes the top-level view and mix, which is what state saved
  * before parts holds. */
 export function partSaved(
   saved: Saved,
-  instrument: z.infer<typeof Instrument>,
+  instrument: Part,
   opening: boolean,
 ): Pick<Saved, 'view' | 'mix'> {
   const own = saved.parts?.[instrument]
@@ -36,10 +37,7 @@ export function partSaved(
 type TabChoices = Pick<MusicOptions, 'tuningMidi' | 'fingeringMode'>
 
 /** The tuning and fingering a part was left on (07 §6.1); level and capo start afresh. */
-export function savedTabChoices(
-  saved: Saved,
-  instrument: z.infer<typeof Instrument>,
-): Partial<TabChoices> {
+export function savedTabChoices(saved: Saved, instrument: Part): Partial<TabChoices> {
   const own = saved.parts?.[instrument]
   return {
     ...(own?.tuning_midi ? { tuningMidi: own.tuning_midi } : {}),
@@ -48,10 +46,49 @@ export function savedTabChoices(
 }
 
 /** The same choices as player_state keeps them; what was never chosen is left out. */
-export const tabChoices = ({ tuningMidi, fingeringMode }: TabChoices) => ({
+const tabChoices = ({ tuningMidi, fingeringMode }: TabChoices) => ({
   ...(tuningMidi ? { tuning_midi: [...tuningMidi] } : {}),
   ...(fingeringMode === 'easiest' ? {} : { fingering: fingeringMode }),
 })
+
+/** What a part's tab is written with until the learner chooses. */
+export const startOptions = (part: Part): MusicOptions => ({
+  capo: 0,
+  level: instrumentProfile(part).defaultLevel,
+  fingeringMode: 'easiest',
+})
+
+/** What a part was left on (29 §5): its view, mix, tuning and fingering, which are saved, and its
+ * level and capo, for this visit only. */
+export interface PartMemory extends Pick<Saved, 'view' | 'mix'> {
+  options?: MusicOptions
+}
+export type PartsMemory = Partial<Record<Part, PartMemory>>
+
+/** Every part's memory from the saved state. */
+export const rememberedParts = (saved: Saved): PartsMemory =>
+  Object.fromEntries(
+    (Object.keys(saved.parts ?? {}) as Part[]).map((part) => {
+      const { view, mix } = partSaved(saved, part, false)
+      return [
+        part,
+        {
+          ...(view ? { view } : {}),
+          ...(mix ? { mix } : {}),
+          options: { ...startOptions(part), ...savedTabChoices(saved, part) },
+        },
+      ]
+    }),
+  )
+
+/** The same memory as player_state keeps it. */
+export const savedParts = (memory: PartsMemory): NonNullable<Saved['parts']> =>
+  Object.fromEntries(
+    Object.entries(memory).map(([part, { options, ...kept }]) => [
+      part,
+      { ...kept, ...(options ? tabChoices(options) : {}) },
+    ]),
+  )
 
 export interface PracticeSearch {
   view?: 'tab' | 'chords' | undefined
@@ -69,7 +106,7 @@ export interface PracticeSearch {
 export interface ResumeInput {
   search: PracticeSearch
   saved: z.infer<typeof PlayerState>
-  instrument: z.infer<typeof Instrument>
+  instrument: Part
   /** The level the toggle holds now (the default of the instrument assumed before the song). */
   level: Level
   /** The stems' channels are listed, so a preset can be applied to them. */

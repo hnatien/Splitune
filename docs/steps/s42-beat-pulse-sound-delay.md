@@ -15,7 +15,7 @@ Read `docs/steps/00-shared-context.md` first, including "Redesign steps" (decisi
 
 ## What exists
 - The transport draws one pip per beat and fills the current one on every beat, at any tempo. `ui/beat-pulse.tsx` (downbeat square, a ring on "now", 14 / 20 / 22 / 26 px) is used only on the public pages.
-- Settings → Display & practice has a Sound delay stepper: `soundDelayMs`, `MAX_SOUND_DELAY_MS = 150` in `display-store.ts`, read by `practice-context.tsx`. The engine clamps the same way (`MAX_DISPLAY_OFFSET = 0.15`, `setDisplayOffset` in `packages/audio-engine/src/engine.ts`), so nothing beyond ±150 ms reaches the playhead.
+- Settings → Display & practice has a Sound delay stepper: `soundDelayMs`, `MAX_SOUND_DELAY_MS = 150` in `display-store.ts`, read by `practice-sound.ts`. The engine clamps the same way (`MAX_DISPLAY_OFFSET = 0.15`, `setDisplayOffset` in `packages/audio-engine/src/engine.ts`), so nothing beyond ±150 ms reaches the playhead.
 - Nothing vibrates, and nothing uses `AudioContext.outputLatency` for a warning.
 
 ## Goal
