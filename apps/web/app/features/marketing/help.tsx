@@ -23,7 +23,7 @@ import { Reveal } from './reveal'
 import { useCurrentSection } from './use-current-section'
 
 // Help (27 §3.2): how the product behaves, asked before signing up, in the bands of the public
-// pages (27 §3.1). A page of answers, so everything but the close stands on the leading edge. It
+// pages (27 §3.2). A page of answers, so everything but the close stands on the leading edge. It
 // opens on "will it run here?", checked with the app's own probe (lib/capabilities.ts, the one
 // that sends a browser to /unsupported), as the card under the title. Then the questions by
 // topic, beside a rail that names the topic being read. Every answer states what the code does

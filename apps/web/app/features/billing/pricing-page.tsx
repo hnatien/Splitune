@@ -45,7 +45,7 @@ import {
 import { checkoutUrl, DEFAULT_INTERVAL, type Interval, type PaidTierName, tierOfMe } from './plans'
 import { TierMark } from './tier-mark'
 
-// Pricing (27 §3.2; 23 §3 and §5), in the bands of the public pages (27 §3.1): it reads like
+// Pricing (27 §3.2; 23 §3 and §5), in the bands of the public pages (27 §3.2): it reads like
 // documentation. A plain title and one sentence, centred. The billing period is one choice for
 // both paid plans (monthly chosen, neither emphasised: no pre-selected annual, no discount badge).
 // Free, Plus and Ultra are three cards of one anatomy on the other grey, so the eye compares only

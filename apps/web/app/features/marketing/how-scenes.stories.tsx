@@ -19,7 +19,7 @@ import {
 
 // The public pages' pictures of the app (27 §3.2): How it works' figures, each held on the page's
 // clock and posed second by second (the page's own stories let the loops run). A figure that draws
-// something else on a phone has a story there; Home's stories cover its live player.
+// something else on a phone has a story there.
 const meta = {
   title: 'Screens/Marketing/Pictures',
   parameters: { viewport: { options: VIEWPORTS } },

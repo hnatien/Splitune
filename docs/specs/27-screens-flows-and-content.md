@@ -85,27 +85,35 @@ flowchart LR
 Each screen: its purpose, what it must hold and in what order, its states, and the decisions behind it. A built screen's exact sizes, columns and timings are in its code and stories, its sentences in `en.json`; change those there. Sizes given here are rules (CSS px, `26` §8).
 
 ### 3.1 Home `/` (marketing)
-- **Purpose:** the promise in one screen and the way to the example song.
-- **The public pages' system** (all eight public pages, `features/marketing/page-kit.tsx`; the patterns are claude.com's product pages', the material ours):
-  - **One column** (`SITE`) shared by the bar, every band and the footer. **Bands** are full width and alternate the page's two greys; a hero stands on the base ground and the close is black in both themes.
-  - **Head:** a heading, at most one paragraph, at most one action. No eyebrow, no number unless the order is the point, no ornament.
-  - **Containers, one job each:** **cell** (a fact or step in a row under a hairline) · **card** (a choice, or one thing set apart from its band) · **plate** (`Stage`: a flat ground in one stem's hue, `26` §4.8; what stands on it is shown in Light) · **sheet** (the app's own UI on a plate). Colour is in plates only.
-  - **Tabs over a stage** (`StageTabs`): a few views of one thing. Every view keeps its place in the page, so nothing under it moves on a choice; unchosen views are inert.
-  - **The one action** (`WayIn`): Try an example song, or Open your library when signed in, at the top and in the close.
-  - **The rail:** a long page's sections named beside the column, one ink mark on the section being read (`aria-current="location"`). It reports the reading and drives nothing.
-- **Motion for every public page:** `26` §10. Whatever loops is a picture of the product on the page's one clock with a pause beside it (WCAG 2.2.2) and draws only while on screen. Under reduced motion loops start paused and step a bar at a time.
-- **Hero:** headline, one-sentence intro, **Try an example song** beside How it works, small print; under them **the live player** (`live-player.tsx`): three parts as one radio group, the chosen one playing in practice's Notes view on a plate in its hue. No transport, only a pause. It is silent and says so.
-- **Bands, in order:** the tools you practise with (Mix · Tab · Loop, tagged "Example song") · how a session goes (four numbered steps and the keys that run one) · **where it struggles** (Instruments' own list) · common questions (six of Help's) · the close, over the piano.
-- **The piano** (`hero-piano.tsx`, `piano-geometry.ts`): drawn, not photographed. It plays the example riff on the page's clock, each key in its hand's colour, unsure notes dashed.
-  - **Not played by the visitor** (owner's call): no pointer, touch or letter key; the pause and the Sound switch are its only controls.
-  - **It sounds only when asked** (WCAG 1.4.2). The sound is made in the browser (`piano-tone.ts`, `piano-voice.ts`), so `media-src` and `connect-src` stay `'self'`.
-  - To assistive tech it is one image whose name says what it shows.
-- **Flashing:** fret and key flashes never exceed three a second.
-- **Honesty gates:** the page never promises what isn't built. Limits and answers are Instruments' and Help's own words, so Home cannot say more than they do.
-- **States:** signed out; signed in ("Open your library" in place of the guest pitch). LCP is the headline or the intro (≤ 2.5 s, `10` §9).
+- **Purpose:** a musician who has never heard of Splitune sees within seconds what it does to a song, and tries the example.
+- **One riff** runs down the whole page (`riff.ts`, bars 5–8, made for it and labelled so): what is heard, drawn and written in each section is the same music. The page is built in `features/marketing/home/`; from the page kit it takes only the column, the links, the questions and the way in.
+- **In order, one point each:**
+  1. **Hero**, "Pull your part out of the song": the claim and **Try an example song** over the split (`song-split.tsx`). A line crosses the mix once and leaves five instruments behind it; then guitar steps forward as the visitor's part. The instruments are one radio group; Original, Part loud and Minus-one are the app's own presets; Play sounds them.
+  2. **Read what you hear** (`read.tsx`): the guitar's waveform over its tab. Each pluck takes the guitar's colour and its number lands on its string. It rests on the two notes in doubt and on the likely notes for one, which can be tried.
+  3. **Slow down the hard bar** (`practise.tsx`): the speed is the largest thing on the page. The loop closes round bar 8, then the speed falls to 60 % and the bar widens with it. Play climbs back 10 % a pass, up to full speed; minus and plus (5 %) take over.
+  4. **Written for what you play** (`parts.tsx`): the same bars as five parts read them, each with its note-score range from `benchmarks-data.ts` and the way to its own example. Nothing moves.
+  5. **Before you bring a song**: four of Help's questions, in Help's words.
+  6. **The close** echoes the hero's layout: the claim on the left, the way in on the right. It stands on the page's own ground.
+- **Look:** the page is ink on one ground. Colour is an instrument's own hue and nothing else, and blue marks doubt as in the app. No plate, card, band, numbered step or picture that is not the product. Headings stand on the leading edge except the speed's, which is centred with its number; the words beside a heading share one left edge (`layout.ts`).
+- **Phone:** fewer bars at reading size, never smaller ones, cropped by the page's edge: two bars of the split, one of the tab, one and a half of the parts. Minus and plus stand either side of Play, where a thumb is.
+- **Motion:** `26` §10. Each picture plays once and rests, and none loops, so none needs a pause. A picture already on screen as the page opens, or with reduced motion, or without scripts, is its finished self; focus or a press ends a movement at once.
+- **Sound** (`player.ts`, `tones.ts`): only when asked, from a Play that turns into Pause (WCAG 1.4.2). One picture sounds at a time, and it stops when it leaves the screen or the tab is hidden. It is made in the browser off the main thread, so the page ships no audio file and `media-src` and `connect-src` stay `'self'`. The waveforms are measured from that sound (`peaks.ts`, held to it by `peaks.test.ts`).
+- **Honesty gates** (every public page): the page never promises what isn't built. Limits and answers are Help's own words, scores come from `benchmarks-data.ts`, and a picture that is not a learner's song says so.
+- **States:** signed out; signed in ("Open your library" in place of the example). LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates.
 
 ### 3.2 How it works, Instruments, Benchmarks, Pricing, Help, Legal
-All in the public pages' system (§3.1). Every claim states what the code does; nothing is a claim without a source in the code or `docs/specs`.
+Every claim states what the code does; nothing is a claim without a source in the code or `docs/specs`.
+
+**The system these pages share** (`features/marketing/page-kit.tsx`; the patterns are claude.com's product pages', the material ours):
+- **One column** (`SITE`) shared by the bar, every band and the footer. **Bands** are full width and alternate the page's two greys; a hero stands on the base ground and the close is black in both themes.
+- **Head:** a heading, at most one paragraph, at most one action. No eyebrow, no number unless the order is the point, no ornament.
+- **Containers, one job each:** **cell** (a fact or step in a row under a hairline) · **card** (a choice, or one thing set apart from its band) · **plate** (`Stage`: a flat ground in one stem's hue, `26` §4.8; what stands on it is shown in Light) · **sheet** (the app's own UI on a plate). Colour is in plates only.
+- **Tabs over a stage** (`StageTabs`): a few views of one thing. Every view keeps its place in the page, so nothing under it moves on a choice; unchosen views are inert.
+- **The one action** (`WayIn`, also Home's): Try an example song, or Open your library when signed in, at the top and in the close.
+- **The rail:** a long page's sections named beside the column, one ink mark on the section being read (`aria-current="location"`). It reports the reading and drives nothing.
+- **Motion:** `26` §10. Whatever loops is a picture of the product on the page's one clock with a pause beside it (WCAG 2.2.2) and draws only while on screen. Under reduced motion loops start paused and step a bar at a time. Fret flashes never exceed three a second.
+
+**The pages:**
 
 - **How it works** (`how-it-works.tsx`, `features/marketing/how/`): one song in four states, skimmed in a minute. Nothing follows the scroll.
   - **Four steps,** each a claim, two sentences and one figure on a plate: 1 Bring the song (`#how-step-1`) · 2 Every instrument gets its own track · 3 Your part is written out, with the three confidence marks told in words; no accuracy figure is stated here, a link goes to Benchmarks · 4 Practise the hard bars slowly (`#how-step-4`). Then four of Help's questions and the close.

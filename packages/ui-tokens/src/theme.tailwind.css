@@ -146,6 +146,11 @@
   --text-chapter--line-height: 1.08;
   --text-chapter--font-weight: 500;
   --text-chapter--letter-spacing: -0.03em;
+  /* One number as a picture (Home's practice speed, 27 §3.1): 304 px on a desktop, 128 on a phone. */
+  --text-figure: clamp(8rem, 1.5rem + 19vw, 19rem);
+  --text-figure--line-height: 0.8;
+  --text-figure--font-weight: 500;
+  --text-figure--letter-spacing: -0.035em;
   --text-show: clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem);
   --text-show--line-height: 1.04;
   --text-show--font-weight: 500;
@@ -374,7 +379,6 @@
   --color-hud-bg: var(--hud-bg);
   --color-hud-fg: var(--hud-fg);
   --color-stage: var(--stage);
-  --color-piano-felt: var(--piano-felt);
   --color-plate-teal: var(--plate-teal);
   --color-plate-violet: var(--plate-violet);
   --color-plate-lime: var(--plate-lime);

@@ -27,7 +27,7 @@ import { Reveal } from './reveal'
 
 // Benchmarks (27 §3.2): how each part scores, as measured. A visitor asks "how right will my
 // part be?", and the answer depends on the song, so no part gets one flattering number. In the
-// bands of the public pages (27 §3.1) and, for the figures, like a model card: almost everything
+// bands of the public pages (27 §3.2) and, for the figures, like a model card: almost everything
 // is a chart or a table, with one line of words under each. Four answers: every part on one scale
 // (the chart the page opens on), every test set (a table with a bar a row), what else a player
 // would notice (a table), and how it is measured beside what the numbers leave out. Every figure

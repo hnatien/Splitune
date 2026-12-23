@@ -1,10 +1,10 @@
-// The hero piano's tone (hero-piano.tsx), made here instead of downloaded: the page ships no audio
+// The piano of Home's riff (home/tones.ts), made here instead of downloaded: the page ships no audio
 // file and fetches none (27 §3.1). A note is modelled the way a struck string sounds. Its partials
 // are stretched sharp of the harmonic series (a stiff string's are), the hammer leaves out the
 // partials that have a node where it strikes, the high ones die away first, each has a quick decay
 // and a slow one under it, and two or three strings a hair apart beat against each other. A short
 // knock of the hammer starts it. Pure arithmetic, so the same key always gives the same samples;
-// piano-tone.worker.ts runs it off the main thread and piano-voice.ts plays the result.
+// home/tones.worker.ts runs it off the main thread.
 
 /** Rendered below the output rate: nothing in the model is above 14 kHz. */
 export const RENDER_RATE = 32_000

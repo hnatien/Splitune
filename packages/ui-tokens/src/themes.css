@@ -13,8 +13,8 @@
  * and tokens.test.ts holds the two copies equal. The filled control, selection, focus and "now"
  * (playhead, loop edges, current beat) are all the ink, step 12. Only the segmented bar is
  * selected by a fill (--segment: a lighter grey in Dark, white in Light); --wash only ever sits under an ink line. Colour is kept for meaning (status, stems, the
- * two hands) and never carries it alone. --stage and --piano-felt are Home's piano: the black it
- * is lit on and the felt behind its keys, the same in every appearance. The --plate-* colours are
+ * two hands) and never carries it alone. --stage is the black band a public page closes on,
+ * the same in every appearance. The --plate-* colours are
  * the flat grounds a public page stages the product on (§4.8): the stems' hues at a pastel
  * lightness, the same in every appearance, and what stands on one is always shown in Light.
  *
@@ -128,7 +128,6 @@
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
   --stage: oklch(0 0 0);
-  --piano-felt: oklch(0.4 0.13 25);
   --plate-teal: oklch(0.87 0.05 190);
   --plate-violet: oklch(0.87 0.05 300);
   --plate-lime: oklch(0.9 0.07 125);
@@ -242,7 +241,6 @@
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
   --stage: oklch(0 0 0);
-  --piano-felt: oklch(0.4 0.13 25);
   --plate-teal: oklch(0.87 0.05 190);
   --plate-violet: oklch(0.87 0.05 300);
   --plate-lime: oklch(0.9 0.07 125);
@@ -356,7 +354,6 @@
     --hud-fg: CanvasText;
     --scrim: transparent;
     --stage: Canvas;
-    --piano-felt: CanvasText;
     --plate-teal: Canvas;
     --plate-violet: Canvas;
     --plate-lime: Canvas;

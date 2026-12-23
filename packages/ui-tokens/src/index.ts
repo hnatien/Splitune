@@ -153,7 +153,6 @@ export const COMPONENT_TOKENS = [
   '--hud-bg',
   '--hud-fg',
   '--stage',
-  '--piano-felt',
   '--plate-teal',
   '--plate-violet',
   '--plate-lime',

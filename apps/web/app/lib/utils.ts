@@ -35,6 +35,7 @@ const twMerge = extendTailwindMerge({
         'statement',
         'headline',
         'show',
+        'figure',
         'chapter',
         'scene',
         'deck',

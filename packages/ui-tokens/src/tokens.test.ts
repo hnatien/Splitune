@@ -524,8 +524,10 @@ describe('static scales', () => {
     expect(theme('--text-scene')).toBe('clamp(1.5rem, 1.3rem + 0.9vw, 2rem)')
     expect(theme('--text-chapter')).toBe('clamp(2rem, 1.4rem + 2.6vw, 3.25rem)')
     expect(theme('--text-show')).toBe('clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem)')
+    // Home's speed, a number as a picture: 128 px on a phone, 304 px on a desktop.
+    expect(theme('--text-figure')).toBe('clamp(8rem, 1.5rem + 19vw, 19rem)')
     expect(
-      ['deck', 'scene', 'chapter', 'show'].map((step) => [
+      ['deck', 'scene', 'chapter', 'show', 'figure'].map((step) => [
         theme(`--text-${step}--font-weight`),
         theme(`--text-${step}--letter-spacing`),
       ]),
@@ -533,6 +535,7 @@ describe('static scales', () => {
       ['400', '-0.01em'],
       ['500', '-0.02em'],
       ['500', '-0.03em'],
+      ['500', '-0.035em'],
       ['500', '-0.035em'],
     ])
     // Tracking tightens with size and never passes −0.035em.

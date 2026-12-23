@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils'
 import { Sweep } from './demo-clock'
 import { BAR_S, chordOf, chordUnsure, guitarBar, type Level, LOOP_BARS } from './riff'
 
-// Product stills (27 §3.1–§3.2): the token-drawn tab with fixture data, for Home's practice
-// picture and the How it works scenes. Inert: a picture of the app, not a control. Desk reading
+// Product stills (27 §3.2): the token-drawn tab with fixture data, for Pricing's kinds of analysis
+// and the How it works scenes. Inert: a picture of the app, not a control. Desk reading
 // sizes on every device, cropped to fewer bars rather than shrunk below them or widening the page.
 
 /**

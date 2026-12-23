@@ -6,16 +6,10 @@ html body [data-slot="count-in"] {
   visibility: hidden;
 }
 
-/* The public pages' demo clock (27 §3.1): the playheads, the live part and the position readout
+/* The public pages' demo clock (27 §3.2): the playheads, the live part and the position readout
    move with it. `Sweep` sets its own visibility inline on every frame, so its line is hidden. */
 html body [data-slot="sweep"] > span,
 html body [data-slot="live-part"],
 html body [data-slot="demo-position"] {
-  visibility: hidden;
-}
-
-/* Home's piano plays the example from the demo clock: its falling notes and the keys under them
-   are at a different frame in every run, playing or paused, so the picture is left out. */
-html body [data-slot="hero-piano"] svg {
   visibility: hidden;
 }

@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 
-// A block of a public page that arrives once, as it is scrolled to (27 §3.1). The server renders it
+// A block of a public page that arrives once, as it is scrolled to (27 §3.2). The server renders it
 // visible, so nothing that can be seen ever disappears; under reduced motion, and without
 // IntersectionObserver, nothing is hidden at all.
 

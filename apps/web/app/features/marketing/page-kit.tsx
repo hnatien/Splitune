@@ -10,14 +10,15 @@ import { SEGMENT, SEGMENT_BOX, SEGMENT_TRACK } from '@/ui/segment'
 import { ExampleLink } from '../onboarding/example-link'
 import { Reveal } from './reveal'
 
-// The public pages' kit (27 §3): Home, How it works, Instruments, Pricing, Benchmarks, Help and
-// the legal pages are built from these parts and nothing else, on the patterns of claude.com's
+// The public pages' kit (27 §3): How it works, Instruments, Pricing, Benchmarks, Help and the
+// legal pages are built from these parts and nothing else, on the patterns of claude.com's
 // product pages (design_reference/claude-com). A page is a column of full-width bands on the
 // theme's two greys; a band opens with one head (a heading, a paragraph, one action) and
 // then shows the product. Four containers, each with one job: the cell (facts in a row, under a
 // hairline), the card (a choice or a thing set apart, on the other grey), the plate (a stage the
 // product stands on) and the sheet (the app's own UI, lifted off a plate). Only the product's
-// pictures loop, on the page's clock; everything else arrives once.
+// pictures loop, on the page's clock; everything else arrives once. Home (home/) takes only the
+// column, the links, the questions and the way in from here.
 
 /** The site's column: 90 rem, its margins growing from 20 to 64 px. */
 export const SITE = 'mx-auto w-full max-w-site px-5 sm:px-8 lg:px-12 xl:px-16'
@@ -37,30 +38,27 @@ const ROOM = 'py-24 sm:py-32 lg:py-40'
 
 /**
  * A band: one full-width section on one of the page's grounds, its content on the site's column.
- * `ink` is black in both themes. `after` is what follows the column at the band's full width.
+ * `ink` is black in both themes.
  */
 export function Band({
   labelledBy,
   ground = 'base',
   className,
-  after,
   children,
   ...props
 }: Omit<React.ComponentProps<'section'>, 'aria-labelledby'> & {
   labelledBy: string
   ground?: keyof typeof GROUNDS
-  after?: React.ReactNode
 }) {
   return (
     <section
       aria-labelledby={labelledBy}
       data-ground={ground}
       data-appearance={ground === 'ink' ? 'dark' : undefined}
-      className={cn(GROUNDS[ground], after ? 'flex flex-col overflow-hidden' : ROOM)}
+      className={cn(GROUNDS[ground], ROOM)}
       {...props}
     >
-      <div className={cn(SITE, after && ROOM, className)}>{children}</div>
-      {after}
+      <div className={cn(SITE, className)}>{children}</div>
     </section>
   )
 }
@@ -124,8 +122,7 @@ export function WayIn({ signedIn, className }: { signedIn: boolean; className?: 
 
 /**
  * The band a page closes on: black in both themes, the offer and the one action, centred.
- * `note` is a quiet line under the action (small print, or a link on) and `after` what stands
- * along the band's foot.
+ * `note` is a quiet line under the action (small print, or a link on).
  */
 export function Close({
   id,
@@ -133,22 +130,15 @@ export function Close({
   body,
   signedIn,
   note,
-  after,
 }: {
   id: string
   title: string
   body: string
   signedIn: boolean
   note?: React.ReactNode
-  after?: React.ReactNode
 }) {
   return (
-    <Band
-      labelledBy={id}
-      ground="ink"
-      after={after}
-      className={cn('flex flex-col items-center gap-10', after && 'pb-10 sm:pb-12 lg:pb-14')}
-    >
+    <Band labelledBy={id} ground="ink" className="flex flex-col items-center gap-10">
       <Head
         id={id}
         title={title}
@@ -337,10 +327,7 @@ export function OnPlate({
   )
 }
 
-/** The frame round a picture of the app: a hairline and the panel surface, nothing lifted. */
-export const FRAME = 'overflow-hidden rounded-dialog border border-border bg-panel'
-
-// A stage (26 §4.8, 27 §3.1): how a public page shows the product. A flat plate in one of the
+// A stage (26 §4.8): how a public page shows the product. A flat plate in one of the
 // stems' hues with staff lines drawn faintly across it, and the app's own UI standing on it. The
 // plate is the same colour in both themes, so what stands on it is always shown in Light.
 const PLATES = {
@@ -385,7 +372,7 @@ export function Stage({
   children?: React.ReactNode
 }) {
   // A stage that changes its plate keeps the old one over the new and fades it out (styles.css):
-  // only opacity moves, never a colour (27 §3.1).
+  // only opacity moves, never a colour (26 §10).
   const [shown, setShown] = useState(plate)
   const [before, setBefore] = useState<Plate>()
   if (plate !== shown) {
@@ -446,7 +433,7 @@ export function LinkArrow() {
 
 /**
  * A heading's words, each in its own span so they can fade in one after another as the block
- * that holds them arrives (styles.css, `.word`, on Home, Pricing and How it works). The spaces stand between
+ * that holds them arrives (styles.css, `.word`, on Pricing and How it works). The spaces stand between
  * the spans, so the heading reads, wraps and is named as one sentence.
  */
 export function Words({ text }: { text: string }) {

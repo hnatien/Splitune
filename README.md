@@ -234,6 +234,6 @@ A pnpm + Turborepo monorepo (`apps/`, `packages/`) with a Python uv workspace in
 <p align="center">
   <sub>
     A personal project, in active development.<br>
-    The colour art is AI-generated for the app's Home page. The tab and diagrams are plain text.
+    The colour art is AI-generated for the app. The tab and diagrams are plain text.
   </sub>
 </p>

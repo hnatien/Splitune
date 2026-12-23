@@ -205,20 +205,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   border: 0;
 }
 
-/* The lamp is over the middle of the keyboard: the keys run off into the dark at both ends. */
-.hero-piano::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(
-    to right,
-    var(--stage) 8%,
-    transparent 26%,
-    transparent 74%,
-    var(--stage) 92%
-  );
-}
 /* A chapter on the other ground: the page's two greys change places for everything in it, so a
    tile is still a grey away from what it stands on and what a tile holds still reads on it. */
 .ground-alt {
@@ -290,6 +276,26 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   from {
     opacity: 0;
     transform: translateY(-0.375rem);
+  }
+}
+
+/* Home's tab (27 §3.1, home/read.tsx): each pluck takes its colour in turn, and its fret number
+   drops from it onto its string. `--n` is the eighth it falls on, `--drop` the string. */
+[data-play="wait"] :is(.pluck, .note, .answer) {
+  opacity: 0;
+}
+[data-play="go"] :is(.pluck, .answer) {
+  animation: site-fade var(--duration-base) var(--ease-standard) backwards;
+  animation-delay: calc(var(--n) * var(--stagger) * 3);
+}
+[data-play="go"] .note {
+  animation: note-land var(--duration-glide) var(--ease-glide) backwards;
+  animation-delay: calc(var(--n) * var(--stagger) * 3);
+}
+@keyframes note-land {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * (var(--drop) * var(--row) + 3rem)));
   }
 }
 
