@@ -39,6 +39,7 @@ const practice = {
   loopPhrase: vi.fn(),
   setSpeed: vi.fn(),
   setLoop: vi.fn(),
+  setCountIn: vi.fn(),
   markPass: vi.fn(),
   togglePlay: vi.fn(),
   restart: vi.fn(),
@@ -343,13 +344,13 @@ describe('input mapper: count-in, marks and the keys named in the HUD', () => {
 
   it('I steps the count-in: off, 1 bar, 2 bars, off', () => {
     press('i')
-    expect(practice.send).toHaveBeenLastCalledWith({ type: 'SET_COUNT_IN', on: true, bars: 1 })
+    expect(practice.setCountIn).toHaveBeenLastCalledWith(1)
     practice.player.countIn = true
     press('i')
-    expect(practice.send).toHaveBeenLastCalledWith({ type: 'SET_COUNT_IN', on: true, bars: 2 })
+    expect(practice.setCountIn).toHaveBeenLastCalledWith(2)
     practice.player.countInBars = 2
     press('i')
-    expect(practice.send).toHaveBeenLastCalledWith({ type: 'SET_COUNT_IN', on: false })
+    expect(practice.setCountIn).toHaveBeenLastCalledWith(0)
     expect(usePracticeUi.getState().hud.message).toBe('Count-in off')
   })
 

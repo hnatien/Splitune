@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, XIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { z } from 'zod'
-import { client, orpc } from '@/lib/api'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -27,7 +26,7 @@ import { deleteClip, renameClip, useHiddenClips } from './clip-actions'
 import { keyLabel } from './input-mapper'
 import { LadderCard } from './ladder-card'
 import { barsLabel, loopBars } from './loop-actions'
-import { barRange, type LoopRange, restSeconds } from './model/loops'
+import { barRange, type LoopRange } from './model/loops'
 import type { RestBetween } from './model/player-machine'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
@@ -96,7 +95,7 @@ export function LoopDialog() {
             data-slot="loop-column"
             className="flex min-h-0 flex-col max-md:border-t max-md:border-border lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 max-md:[&>section:first-child]:pt-4"
           >
-            {loop && <EachRepeat loop={loop} />}
+            {loop && <EachRepeat />}
             <SavedClips />
           </div>
           {ladder && (
@@ -338,9 +337,9 @@ function Move({ loop }: { loop: LoopRange }) {
 }
 
 // What happens each time round: the pause between repeats, and the question after each pass.
-function EachRepeat({ loop }: { loop: LoopRange }) {
+function EachRepeat() {
   const practice = usePractice()
-  const { player, grid, send } = practice
+  const { player, send } = practice
   const passPrompt = usePracticeDefaults((s) => s.passPrompt)
   const update = usePracticeDefaults((s) => s.update)
   const rests: Record<RestBetween, string> = {
@@ -361,16 +360,7 @@ function EachRepeat({ loop }: { loop: LoopRange }) {
           value,
           label: rests[value],
         }))}
-        onChange={(rest) => {
-          send({ type: 'SET_REST', rest, restSeconds: restSeconds(grid ?? null, loop, rest) })
-          // The player has the new value already; a save that fails (offline) leaves the clip's
-          // stored one, as the loop's own saves do (practice-context), never an unhandled error.
-          if (practice.clip) {
-            void client.loops
-              .update({ id: practice.songId, loop_id: practice.clip.id, rest_between: rest })
-              .catch(() => undefined)
-          }
-        }}
+        onChange={practice.setRest}
       />
       <SwitchRow
         label={m['practice.ask_after_pass']()}
@@ -423,15 +413,10 @@ function SavedClips() {
             event.preventDefault()
             const trimmed = name.trim()
             if (!trimmed) return
-            void client.loops
-              .update({ id: practice.songId, loop_id: clip.id, name: trimmed })
-              .then(() => {
-                setNaming(false)
-                setName('')
-                return queryClient.invalidateQueries({
-                  queryKey: orpc.loops.list.queryKey({ input: { id: practice.songId } }),
-                })
-              })
+            void practice.nameClip(trimmed).then(() => {
+              setNaming(false)
+              setName('')
+            })
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Escape') return

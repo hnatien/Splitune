@@ -1,5 +1,5 @@
-import { FLAGS, instrumentProfile, type LoopClip } from '@splitune/contracts'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { instrumentProfile } from '@splitune/contracts'
+import { useQueryClient } from '@tanstack/react-query'
 import { useActorRef, useSelector } from '@xstate/react'
 import type * as React from 'react'
 import {
@@ -11,15 +11,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { z } from 'zod'
 import { client, errorCode, errorData, orpc } from '@/lib/api'
 import { usePlaybackActive } from '@/lib/app-state'
 import { usePracticeDefaults } from '@/lib/display-store'
-import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { apiErrorMessage } from '@/lib/reasons'
-import { meQuery } from '@/lib/session'
 import { track, trackCorrection } from '@/lib/track'
 import { uuidv7 } from '@/lib/uuid'
 import { toast } from '@/ui/toast'
@@ -27,6 +24,7 @@ import { localFile } from '../import/local-files'
 import { presetName } from './mix-copy'
 import { useMixerPrefs } from './mixer-prefs'
 import { audioSourceKey } from './model/audio-source'
+import type { Clip } from './model/clip-saver'
 import { confirmedEntities } from './model/confirmed'
 import {
   applyCorrection,
@@ -51,17 +49,9 @@ import type { Edit } from './model/edits'
 import { soundMix } from './model/fix-listen'
 import { clearReturn, readReturn } from './model/fix-return'
 import { type PracticeGrid, practiceGrid } from './model/grid'
-import {
-  defaultLadder,
-  fromTrainer,
-  type Ladder,
-  type LadderSettings,
-  type LadderView,
-  ladderView,
-  toTrainer,
-} from './model/ladder'
+import { type LadderSettings, type LadderView } from './model/ladder'
 import { loadStems } from './model/load-stems'
-import { barRange, clipBeats, type LoopRange, restSeconds, tapBar } from './model/loops'
+import { barRange, type LoopRange, tapBar } from './model/loops'
 import {
   defaultMix,
   limitToUnity,
@@ -79,14 +69,7 @@ import { nextPart, type PartList } from './model/parts'
 import { type PlayerContext, type PlayerState, playerMachine } from './model/player-machine'
 import { createResumeWriter, type ResumeState } from './model/player-state'
 import { type AudioInput, type Lane, PracticeAudio } from './model/practice-audio'
-import {
-  endSession,
-  flushPractice,
-  lastInput,
-  noteInput,
-  recordAttempt,
-  startSession,
-} from './model/practice-sync'
+import { endSession, flushPractice, noteInput, startSession } from './model/practice-sync'
 import {
   type PracticeSearch,
   partSaved,
@@ -100,13 +83,12 @@ import { createTransport, type Hud } from './model/transport'
 import { type MusicState, useMusic } from './model/use-music'
 import { buildViewModel, type Confirmed, type ViewModel } from './model/view-model'
 import { waveformSummary } from './model/waveform-summary'
+import { usePracticeLoop } from './practice-loop'
 import { INITIAL_UI, showHud, usePracticeUi } from './practice-store'
 
 // PracticeProvider (12 §2): the player machine, the audio adapter, the effective music from the
 // Worker and everything that persists (resume state, clips, passes, corrections). Components read
 // it through usePractice() and send intents; only the machine talks to the engine.
-
-type Clip = z.infer<typeof LoopClip>
 
 export type { PracticeSearch } from './model/resume'
 
@@ -172,6 +154,8 @@ export interface PracticeValue {
   /** Loops a saved clip as it was left: its bars, rest, count-in and speed ladder. `method`: the
    * learner picked it (16 §2 loop_created); none when it comes back on resume. */
   selectClip: (clip: Clip, method?: 'clip') => void
+  /** Names the clip being looped, which keeps it; rejects when it could not be saved. */
+  nameClip: (name: string) => Promise<void>
   /** The speed ladder is available (`v1.speed_trainer`, 16 §5). */
   ladderEnabled: boolean
   /** Where the loop's ladder stands (a move waiting for the seam already counts); null when off. */
@@ -181,6 +165,10 @@ export interface PracticeValue {
   tapBar: (bar: number) => void
   /** `method`: how the learner made a new loop (16 §2 loop_created); none for adjustments. */
   setLoop: (range: LoopRange | null, method?: 'tap' | 'numeric' | 'clip') => void
+  /** The rest between passes; the clip being looped keeps it. */
+  setRest: (rest: Clip['rest_between']) => void
+  /** Count-in in bars (0 = off); the clip being looped keeps it. */
+  setCountIn: (bars: number) => void
   togglePlay: () => void
   restart: () => void
   stepBar: (direction: 1 | -1) => void
@@ -748,181 +736,7 @@ export function PracticeSession({
     )
   }, [audio, channels, lanes, heard, stemsLoaded, songMuted])
 
-  // Loop clips (12 §5): the active loop is a clip so it survives a reload; an unnamed clip is
-  // reused for the next loop instead of piling up.
-  const clipsQuery = useQuery(orpc.loops.list.queryOptions({ input: { id: songId } }))
-  const clips = clipsQuery.data?.items ?? []
-  const [clipId, setClipId] = useState<string | null>(null)
-  const clip = clips.find((c) => c.id === clipId)
-  const [best, setBest] = useState<number | null>(null)
-  useEffect(() => setBest(clip?.best_clean_tempo_pct ?? null), [clip?.best_clean_tempo_pct])
-
-  // The speed ladder (12 §5, 21 V1): the machine holds it; the clip keeps it, place included, so
-  // a reload picks up on the same rung. Guests have no account flags: the declared default counts.
-  const me = useQuery(meQuery).data
-  const ladderEnabled = me?.flags['v1.speed_trainer'] ?? FLAGS['v1.speed_trainer'].default
-  /** The trainer to store now: a move waiting for the seam is already where the learner is. */
-  const trainerNow = () => {
-    const { ladder, speedPct, pendingSpeed } = actor.getSnapshot().context
-    return ladder ? toTrainer(ladder, pendingSpeed ?? speedPct) : null
-  }
-  const clipIdRef = useRef(clipId)
-  clipIdRef.current = clipId
-  const ladderTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // The loop's clip may still be on its way to the server: the ladder is saved once it has an id.
-  const ladderUnsaved = useRef(false)
-  const saveLadder = () => {
-    clearTimeout(ladderTimer.current)
-    ladderTimer.current = setTimeout(() => {
-      const loopId = clipIdRef.current
-      ladderUnsaved.current = !loopId
-      if (!loopId) return
-      void client.loops
-        .update({ id: songId, loop_id: loopId, trainer: trainerNow() })
-        .then((saved) =>
-          queryClient.setQueryData(
-            orpc.loops.list.queryKey({ input: { id: songId } }),
-            (list: { items: Clip[] } | undefined) =>
-              list && { items: list.items.map((c) => (c.id === saved.id ? saved : c)) },
-          ),
-        )
-        .catch(() => undefined)
-    }, 300)
-  }
-
-  useEffect(() => {
-    if (clipId && ladderUnsaved.current) saveLadder()
-  })
-
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const persistLoop = (range: LoopRange) => {
-    if (!grid) return
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => {
-      const fields = {
-        ...clipBeats(grid, range),
-        start_s: range.start,
-        end_s: range.end,
-        ...(ladderEnabled ? { trainer: trainerNow() } : {}),
-      }
-      const reuse = clip && clip.name === null ? clip.id : null
-      const request = reuse
-        ? client.loops.update({ id: songId, loop_id: reuse, ...fields })
-        : client.loops.create({
-            id: songId,
-            ...fields,
-            count_in_bars: player.countInBars,
-            rest_between: player.rest,
-          })
-      void request
-        .then((saved) => {
-          setClipId(saved.id)
-          return queryClient.invalidateQueries({
-            queryKey: orpc.loops.list.queryKey({ input: { id: songId } }),
-          })
-        })
-        .catch(() => undefined)
-    }, 500)
-  }
-
-  /** Puts the ladder on the loop and the speed on its rung (never above the goal). */
-  const applyLadder = (ladder: Ladder, speedPct: number) => {
-    const pct = Math.min(ladder.settings.end_pct, speedPct)
-    if (pct !== actor.getSnapshot().context.speedPct) {
-      actor.send({ type: 'SET_SPEED', pct })
-      showHud(m['ladder.hud_speed']({ speed: formatPercent(pct) }))
-    }
-    actor.send({ type: 'SET_LADDER', ladder })
-  }
-
-  const setLadder = (settings: LadderSettings | null) => {
-    const { ladder, speedPct } = actor.getSnapshot().context
-    if (!settings) {
-      actor.send({ type: 'SET_LADDER', ladder: null })
-    } else if (!ladder) {
-      // Turned on: the loop starts on the ladder's first rung.
-      applyLadder({ settings, clean: 0, misses: 0 }, settings.start_pct)
-    } else {
-      // Settings changed: the counts stay; the speed only moves when it falls off the ladder.
-      applyLadder(
-        { ...ladder, settings, clean: Math.min(ladder.clean, settings.plays_per_step) },
-        Math.max(settings.start_pct, speedPct),
-      )
-    }
-    saveLadder()
-  }
-
-  const setLoop = (range: LoopRange | null, method?: 'tap' | 'numeric' | 'clip') => {
-    const { loop: previous, speedPct } = actor.getSnapshot().context
-    actor.send({ type: 'SET_LOOP', loop: range })
-    if (range && method) {
-      track('loop_created', { method, bars: range.endBar - range.startBar + 1 })
-    }
-    usePracticeUi.setState({ promptPass: 0 })
-    if (range) {
-      actor.send({
-        type: 'SET_REST',
-        rest: player.rest,
-        restSeconds: restSeconds(grid ?? null, range, player.rest),
-      })
-      // A new loop gets the ladder when Settings say so (27 §3.9); it never speeds the learner
-      // up. A loop that is only moved or resized keeps what it had.
-      if (!previous && ladderEnabled && defaults.ladderNewLoops) {
-        const settings = defaultLadder(null, defaults.ladderCleanPasses, speedPct)
-        applyLadder({ settings, clean: 0, misses: 0 }, settings.start_pct)
-      }
-      persistLoop(range)
-      setBest(null)
-    } else {
-      actor.send({ type: 'SET_LADDER', ladder: null })
-      setClipId(null)
-    }
-  }
-
-  const selectClip = (saved: Clip, method?: 'clip') => {
-    if (method) track('loop_created', { method, bars: saved.end_bar - saved.start_bar + 1 })
-    clearTimeout(saveTimer.current)
-    setClipId(saved.id)
-    const range = {
-      startBar: saved.start_bar,
-      endBar: saved.end_bar,
-      start: saved.start_s,
-      end: saved.end_s,
-    }
-    actor.send({ type: 'SET_LOOP', loop: range })
-    actor.send({
-      type: 'SET_REST',
-      rest: saved.rest_between,
-      restSeconds: restSeconds(grid ?? null, range, saved.rest_between),
-    })
-    actor.send({
-      type: 'SET_COUNT_IN',
-      on: saved.count_in_bars > 0,
-      bars: Math.max(1, saved.count_in_bars),
-    })
-    usePracticeUi.setState({ promptPass: 0 })
-    if (saved.trainer && ladderEnabled) {
-      const { ladder, speedPct } = fromTrainer(saved.trainer)
-      applyLadder(ladder, speedPct)
-    } else {
-      actor.send({ type: 'SET_LADDER', ladder: null })
-    }
-  }
-
-  // The ladder moved the speed at a seam, or ended the loop at its goal: say so, keep the place.
-  const ladderMoves = player.ladderMoves.count
-  const ladderFinishes = player.ladderFinishes
-  const announced = useRef({ moves: 0, finishes: 0 })
-  useEffect(() => {
-    const context = actor.getSnapshot().context
-    if (ladderMoves > announced.current.moves) {
-      showHud(m['ladder.hud_speed']({ speed: formatPercent(context.speedPct) }))
-    }
-    if (ladderFinishes > announced.current.finishes) {
-      showHud(m['ladder.hud_goal']({ speed: formatPercent(context.speedPct) }))
-    }
-    announced.current = { moves: ladderMoves, finishes: ladderFinishes }
-  }, [ladderMoves, ladderFinishes, actor])
+  const loop = usePracticeLoop({ songId, actor, player, grid })
 
   // What each part was left on (29 §5): its view, mix, tuning and fingering, from the saved state
   // and from this visit; its level and capo for this visit only.
@@ -1065,7 +879,7 @@ export function PracticeSession({
   const [isResumed, setIsResumed] = useState(false)
   useEffect(() => {
     const song = data.song.data
-    if (resumed.current || !song || !clipsQuery.isFetched) return
+    if (resumed.current || !song || !loop.clipsRead) return
     // A saved clip or a ?loop= needs the bars, so wait for the beat grid when the song has one.
     const left = fix ? undefined : handBack
     if (
@@ -1091,7 +905,7 @@ export function PracticeSession({
       level: options.level,
       channels: channels.length > 0,
       grid,
-      clips,
+      clips: loop.clips,
     })
     const { level } = plan
     if (level && !handBack) setOptionsState((current) => ({ ...current, level }))
@@ -1113,9 +927,9 @@ export function PracticeSession({
     // The Fix page's loop is the spot's (fix-player.ts); Practice comes back as left.
     if (fix) return
     if (left) {
-      const leftClip = left.clipId ? clips.find((c) => c.id === left.clipId) : undefined
-      if (leftClip) selectClip(leftClip)
-      else if (left.loop && grid) setLoop(barRange(grid, left.loop.startBar, left.loop.endBar))
+      const leftClip = left.clipId ? loop.clips.find((c) => c.id === left.clipId) : undefined
+      if (leftClip) loop.selectClip(leftClip)
+      else if (left.loop && grid) loop.setLoop(barRange(grid, left.loop.startBar, left.loop.endBar))
       if (left.loop && !left.loopOn) actor.send({ type: 'SET_LOOP_ON', on: false })
       // The clip's own speed gives way to the one the learner left at.
       if (leftClip) actor.send({ type: 'SET_SPEED', pct: left.speedPct })
@@ -1124,9 +938,9 @@ export function PracticeSession({
       return
     }
     if (plan.loop && 'range' in plan.loop) {
-      setLoop(plan.loop.range)
+      loop.setLoop(plan.loop.range)
     } else if (plan.loop) {
-      selectClip(plan.loop.clip)
+      loop.selectClip(plan.loop.clip)
     }
     if (plan.seek !== undefined) actor.send({ type: 'SEEK', seconds: plan.seek })
   })
@@ -1143,7 +957,7 @@ export function PracticeSession({
   const resumeState: ResumeState = {
     speed_pct: player.speedPct,
     ...own,
-    selected_loop_id: clipId,
+    selected_loop_id: loop.clipId,
     parts: {
       ...Object.fromEntries(
         Object.entries(remembered.current).map(([part, { options: left, ...kept }]) => [
@@ -1245,14 +1059,6 @@ export function PracticeSession({
     showHud(presetName(preset))
   }
 
-  const setSpeed = (pct: number) => {
-    const clamped = Math.min(100, Math.max(50, Math.round(pct)))
-    actor.send({ type: 'SET_SPEED', pct: clamped })
-    track('speed_changed', { speed_pct: clamped, input_mode: lastInput() })
-    showHud(m['practice.hud_speed']({ speed: formatPercent(clamped) }))
-    if (player.ladder) saveLadder()
-  }
-
   const togglePlay = () => {
     actor.send({ type: 'TOGGLE' })
   }
@@ -1264,20 +1070,9 @@ export function PracticeSession({
       position: () => audio.position(),
       cue: (pitch) => audio.cue(pitch),
       hud: (hud) => showHud(hudText(hud)),
-      setLoop,
+      setLoop: loop.setLoop,
     },
   )
-
-  const markPass = (outcome: 'clean' | 'not_yet') => {
-    recordAttempt({ loopClipId: clip?.id, tempoPct: player.speedPct, outcome })
-    track('loop_pass_completed', { tempo_pct: player.speedPct, outcome, input_mode: lastInput() })
-    if (outcome === 'clean') setBest((previous) => Math.max(previous ?? 0, player.speedPct))
-    usePracticeUi.setState({ promptPass: 0 })
-    showHud(outcome === 'clean' ? m['practice.felt_clean']() : m['practice.not_yet']())
-    // The ladder counts the pass (and may move at the seam); a loop waiting for the answer goes on.
-    actor.send({ type: 'PASS_RATED', outcome })
-    if (player.ladder) saveLadder()
-  }
 
   const artefactFor = (kind: Edit['kind']) =>
     kind === 'chords' ? data.entry.chords : kind === 'notes' ? data.entry.notes : data.entry.beats
@@ -1347,19 +1142,14 @@ export function PracticeSession({
     },
     options,
     setOptions: (patch) => setOptionsState((current) => ({ ...current, ...patch })),
-    clips,
-    clip,
-    best,
-    selectClip,
-    ladderEnabled,
-    ladder:
-      player.ladder && player.loop
-        ? {
-            ...ladderView(player.ladder, player.pendingSpeed ?? player.speedPct),
-            speedPct: player.pendingSpeed ?? player.speedPct,
-          }
-        : null,
-    setLadder,
+    clips: loop.clips,
+    clip: loop.clip,
+    best: loop.best,
+    selectClip: loop.selectClip,
+    nameClip: loop.nameClip,
+    ladderEnabled: loop.ladderEnabled,
+    ladder: loop.ladder,
+    setLadder: loop.setLadder,
     tapBar: (bar) => {
       if (!grid) return
       noteInput('touch')
@@ -1371,16 +1161,18 @@ export function PracticeSession({
         actor.send({ type: 'SEEK', seconds: grid.barStart(bar) })
       }
       if (next.kind === 'active') {
-        setLoop(next.range, 'tap')
+        loop.setLoop(next.range, 'tap')
         showHud(hudText({ kind: 'loop', range: next.range }))
       }
     },
-    setLoop,
+    setLoop: loop.setLoop,
+    setRest: loop.setRest,
+    setCountIn: loop.setCountIn,
     togglePlay,
     restart: transport.restart,
     stepBar: transport.stepBar,
-    setSpeed,
-    markPass,
+    setSpeed: loop.setSpeed,
+    markPass: loop.markPass,
     edit,
     undo: () => {
       if (undoCorrection()) showHud(m['editor.undone']())

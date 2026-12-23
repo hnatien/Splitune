@@ -1,4 +1,3 @@
-import { client } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { barAt } from './model/grid'
 import type { LoopBars } from './model/keymap'
@@ -61,17 +60,6 @@ export function toggleLoop(practice: Practice) {
   loopBars(practice, 1)
 }
 
-/** Count-in in bars (0 = off). The clip being looped keeps it, as it keeps its rest; a save that
- * fails (offline) leaves the clip's stored value, never an unhandled error. */
-export function setCountIn(practice: Practice, bars: number) {
-  practice.send({ type: 'SET_COUNT_IN', on: bars > 0, ...(bars > 0 ? { bars } : {}) })
-  if (practice.clip) {
-    void client.loops
-      .update({ id: practice.songId, loop_id: practice.clip.id, count_in_bars: bars })
-      .catch(() => undefined)
-  }
-}
-
 /** I and the transport's Count-in: Off, then 1 bar, then 2 bars, said in the HUD. */
 export function cycleCountIn(practice: Practice) {
   const { player, layers } = practice
@@ -80,7 +68,7 @@ export function cycleCountIn(practice: Practice) {
     return
   }
   const bars = !player.countIn ? 1 : player.countInBars === 1 ? 2 : 0
-  setCountIn(practice, bars)
+  practice.setCountIn(bars)
   showHud(
     bars === 0
       ? m['practice.hud_count_in_off']()

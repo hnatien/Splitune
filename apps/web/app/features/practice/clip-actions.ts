@@ -1,30 +1,19 @@
-import type { LoopClip } from '@splitune/contracts'
 import type { QueryClient } from '@tanstack/react-query'
-import type { z } from 'zod'
 import { create } from 'zustand'
-import { client, orpc } from '@/lib/api'
+import { client } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { toast } from '@/ui/toast'
+import { type Clip, patchClips } from './model/clip-saver'
 
 // Rename and Delete for saved clips (27 §3.7.4, 26 §8, §13): both are undoable rather than
 // confirmed. A rename is optimistic with an Undo toast and rolls back if the server refuses. A
 // delete hides the clip at once and is sent when its Undo toast closes (or the page goes), so
 // Undo brings back the very same clip, best clean pass included.
 
-type Clip = z.infer<typeof LoopClip>
-
-const listKey = (songId: string) => orpc.loops.list.queryKey({ input: { id: songId } })
-
-function patchList(queryClient: QueryClient, songId: string, change: (items: Clip[]) => Clip[]) {
-  queryClient.setQueryData(listKey(songId), (list: { items: Clip[] } | undefined) =>
-    list ? { items: change(list.items) } : list,
-  )
-}
-
 const failed = () => toast.add({ title: m['practice.clip_failed'](), type: 'error' })
 
 function saveName(queryClient: QueryClient, clip: Clip, name: string, undoTo?: string) {
-  patchList(queryClient, clip.song_id, (items) =>
+  patchClips(queryClient, clip.song_id, (items) =>
     items.map((c) => (c.id === clip.id ? { ...c, name } : c)),
   )
   void client.loops.update({ id: clip.song_id, loop_id: clip.id, name }).then(
@@ -42,7 +31,7 @@ function saveName(queryClient: QueryClient, clip: Clip, name: string, undoTo?: s
       })
     },
     () => {
-      patchList(queryClient, clip.song_id, (items) =>
+      patchClips(queryClient, clip.song_id, (items) =>
         items.map((c) => (c.id === clip.id ? { ...c, name: clip.name } : c)),
       )
       failed()
@@ -76,7 +65,7 @@ export function deleteClip(queryClient: QueryClient, clip: Clip) {
     if (!waiting.delete(clip.id)) return
     void client.loops.delete({ id: clip.song_id, loop_id: clip.id }).then(
       () => {
-        patchList(queryClient, clip.song_id, (items) => items.filter((c) => c.id !== clip.id))
+        patchClips(queryClient, clip.song_id, (items) => items.filter((c) => c.id !== clip.id))
         show(clip.id)
       },
       () => {
