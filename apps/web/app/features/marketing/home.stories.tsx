@@ -203,13 +203,20 @@ const playSplit: Play = async ({ canvasElement }) => {
   await waitFor(() => expect(strength('keys')).toBe(1))
   await expect(preset('Original')).toHaveAttribute('aria-pressed', 'true')
 
-  // Sound only on Play, which is its own Pause.
-  await userEvent.click(within_.getByRole('button', { name: 'Play' }))
-  await waitFor(() => expect(Number(slot(picture, 'split-line').style.opacity)).toBe(1), {
-    timeout: 10_000,
-  })
-  await userEvent.click(within_.getByRole('button', { name: 'Pause' }))
-  await expect(await within_.findByRole('button', { name: 'Play' })).toBeVisible()
+  // Sound only on Play, which is its own Pause. A story's click is no user gesture: the runner's
+  // Chromium starts audio without one (vitest.config.ts), WebKit does not.
+  const probe = new AudioContext()
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  const audible = probe.state === 'running'
+  await probe.close()
+  if (audible) {
+    await userEvent.click(within_.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(Number(slot(picture, 'split-line').style.opacity)).toBe(1), {
+      timeout: 10_000,
+    })
+    await userEvent.click(within_.getByRole('button', { name: 'Pause' }))
+    await expect(await within_.findByRole('button', { name: 'Play' })).toBeVisible()
+  }
 
   // At the song's end the playhead still lies within the page: it once gave it a scroll bar.
   const hero = picture.closest('section') as HTMLElement
