@@ -24,7 +24,7 @@ const {
   STORIES_BROWSER_PORT: browserPort,
 } = process.env
 
-// Vitest serves the browser tests on 63315. On Windows that port can sit in a range Hyper-V
+// Vitest serves the browser tests on 23315. On Windows that port can sit in a range Hyper-V
 // reserved at boot (`netsh interface ipv4 show excludedportrange protocol=tcp`), and listening
 // then fails with EACCES: STORIES_BROWSER_PORT names another base port (WebKit takes the next one).
 const apiPort = (offset: number) =>
