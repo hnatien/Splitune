@@ -11,6 +11,9 @@ const desktop = devices['Desktop Chrome']
 
 export default defineConfig({
   testDir: './e2e/perf',
+  // Playwright empties its output folder first: in the shared one, CI's perf step deleted the E2E
+  // traces before they were uploaded.
+  outputDir: './test-results/perf',
   timeout: 300_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
