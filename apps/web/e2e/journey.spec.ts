@@ -99,10 +99,13 @@ test('a short file uploads, analyses and shows as ready', { tag: '@smoke' }, asy
 })
 
 test('an upload interrupted by a reload resumes instead of restarting', async () => {
-  // 21 MB → three 8 MiB parts. Parts 2 and 3 are held until the reload; part 1 lands first.
-  const held: string[] = []
-  await page.route(/localhost:8333\/.*partNumber=[23]/, (route) => {
-    held.push(route.request().url())
+  // 21 MB → three 8 MiB parts. The first try of parts 2 and 3 is held, so the reload cuts it off;
+  // part 1 lands first. Unrouting before the reload would let the held parts through.
+  const held = new Set<string>()
+  await page.route(/localhost:8333\/.*partNumber=[23]/, async (route) => {
+    const part = new URL(route.request().url()).searchParams.get('partNumber') ?? ''
+    if (held.has(part)) await route.continue()
+    else held.add(part)
   })
   const take = wav(240)
   await pickFile('Long take.wav', take)
@@ -128,7 +131,7 @@ test('an upload interrupted by a reload resumes instead of restarting', async ()
       { timeout: 60_000 },
     )
     .toBe(1)
-  await page.unroute(/localhost:8333\/.*partNumber=[23]/)
+  await expect.poll(() => held.size).toBe(2)
 
   const afterReload: string[] = []
   page.on('request', (request) => {
@@ -137,15 +140,10 @@ test('an upload interrupted by a reload resumes instead of restarting', async ()
   })
   await page.reload()
   // Browsers that can't keep the file in IndexedDB (WebKit's ephemeral contexts, like Safari
-  // private browsing) ask for the same file again; the others continue on their own.
+  // private browsing) ask for the same file again, after a moment of "Uploading"; the others
+  // continue on their own.
   const chooseAgain = page.getByRole('button', { name: 'Choose the file' })
-  await expect(
-    page
-      .getByText(/^Uploading/)
-      .or(chooseAgain)
-      .or(finished())
-      .first(),
-  ).toBeVisible()
+  await expect(chooseAgain.or(finished()).first()).toBeVisible({ timeout: 90_000 })
   if (await chooseAgain.isVisible()) {
     await page
       .locator('input[type=file]')
