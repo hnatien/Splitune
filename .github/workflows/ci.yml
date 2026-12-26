@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# A newer run replaces an older one of the same event only: a manual or nightly run on `dev` tests
+# more than a push does, and neither may cancel the other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Each concern is its own job, so a failure in one never skips the others: in one long job, any
