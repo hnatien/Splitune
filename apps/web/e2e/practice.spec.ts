@@ -339,6 +339,9 @@ test("at a phone's width the glance view follows the music", async () => {
     timeout: 30_000,
   })
   await expectAccessible(page)
+  // Widened after leaving: the desktop layout imports the legend's panel, and Firefox reports an
+  // import that the next test's navigation cancels.
+  await page.goto('about:blank')
   const size = test.info().project.use.viewport
   if (size) await page.setViewportSize(size)
 })
