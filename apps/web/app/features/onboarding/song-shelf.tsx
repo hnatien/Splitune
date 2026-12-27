@@ -186,17 +186,17 @@ function useLate(on: boolean): boolean {
   return late
 }
 
-/** The shelf's place while it loads (`shimmer`) or under a message, at the shelf's own size. */
+/** The shelf's place while it loads (`loading`) or under a message, at the shelf's own size. */
 export function ShelfFrame({
-  shimmer = false,
+  loading = false,
   children,
 }: {
-  shimmer?: boolean
+  loading?: boolean
   children?: React.ReactNode
 }) {
   return (
     <div className="relative">
-      <div aria-hidden className={cn(GRID, !shimmer && 'invisible')}>
+      <div aria-hidden className={cn(GRID, !loading && 'invisible')}>
         {[0, 1, 2].map((i) => (
           <div key={i} className={CARD}>
             <Skeleton className={cn(COVER, 'aspect-square rounded-cover')} />

@@ -82,7 +82,7 @@ export function StartPage({
             </ShelfFrame>
           ) : examples.isPending ? (
             <div role="status" aria-label={m['start.loading']()}>
-              <ShelfFrame shimmer={late} />
+              <ShelfFrame loading={late} />
             </div>
           ) : none ? (
             <ShelfFrame>
