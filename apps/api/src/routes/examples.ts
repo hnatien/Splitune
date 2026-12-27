@@ -57,7 +57,7 @@ export function toPublicExample(example: Example): z.infer<typeof ExampleSchema>
     level: example.level,
     loop: example.loop,
     speed_pct: example.speed_pct,
-    phrase: example.phrase,
+    cover: example.cover,
     song: {
       id: example.song_id,
       title: example.title,

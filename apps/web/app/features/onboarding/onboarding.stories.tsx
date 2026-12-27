@@ -35,38 +35,32 @@ const LIGHT = { appearance: 'light' } as const
 const songId = (index: number) =>
   `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`
 
-/** A phrase of even steps over the picture; `null` is a rest. Heights are eighths. */
-const line = (heights: (number | null)[], long = 0.8): ExampleSong['phrase'] =>
-  heights.flatMap((height, i) =>
-    height === null ? [] : [[i / heights.length, long / heights.length, height / 8] as const],
-  ) as ExampleSong['phrase']
-const RIFF = line([0, 3, 5, null, 0, 3, 6, 5, null, 0, 3, 5, null, 3, 0, null])
-const CHORDS = [0, 4, 7].flatMap((up) => line([up, up, up + 1, up + 1, up - 0.5, up - 0.5, up, up]))
-const TUNE = line([2, 3, 4, 6, 5, 4, 3, 5, 7, 8, 6, 5])
-const GROOVE = [
-  ...line([0, null, null, null, 0, 0, null, null], 0),
-  ...line([null, null, 3, null, null, null, 3, null], 0),
-  ...line(Array(8).fill(6), 0),
-]
-
 type Fixture = [
   id: string,
   title: string,
   artist: string,
   instrument: ExampleSong['instrument'],
   part: ExampleSong['part'],
-  phrase: ExampleSong['phrase'],
+  /** Its sleeve in public/examples; the ones without stand in with their instrument. */
+  cover?: string,
 ]
 /** One shelf per instrument, the easiest song first. */
 const SONGS: Fixture[] = [
-  ['heavens-door', "Knockin' on Heaven's Door", 'Bob Dylan', 'guitar', 'rhythm', CHORDS],
-  ['smoke', 'Smoke on the Water', 'Deep Purple', 'guitar', 'riff', RIFF],
-  ['hotel', 'Hotel California', 'Eagles', 'guitar', 'riff', TUNE],
-  ['stand-by-me', 'Stand by Me', 'Ben E. King', 'bass', 'bass_line', RIFF],
-  ['dust', 'Another One Bites the Dust', 'Queen', 'bass', 'bass_line', TUNE],
-  ['let-it-be', 'Let It Be', 'The Beatles', 'piano', 'piano_part', CHORDS],
-  ['billie-jean', 'Billie Jean', 'Michael Jackson', 'drums', 'drum_groove', GROOVE],
-  ['perfect', 'Perfect', 'Ed Sheeran', 'vocals', 'vocal_melody', TUNE],
+  [
+    'heavens-door',
+    "Knockin' on Heaven's Door",
+    'Bob Dylan',
+    'guitar',
+    'rhythm',
+    'knockin-on-heavens-door',
+  ],
+  ['nothing-else', 'Nothing Else Matters', 'Metallica', 'guitar', 'riff', 'nothing-else-matters'],
+  ['hotel', 'Hotel California', 'Eagles', 'guitar', 'riff', 'hotel-california'],
+  ['stand-by-me', 'Stand by Me', 'Ben E. King', 'bass', 'bass_line'],
+  ['dust', 'Another One Bites the Dust', 'Queen', 'bass', 'bass_line'],
+  ['let-it-be', 'Let It Be', 'The Beatles', 'piano', 'piano_part', 'let-it-be'],
+  ['billie-jean', 'Billie Jean', 'Michael Jackson', 'drums', 'drum_groove', 'billie-jean'],
+  ['perfect', 'Perfect', 'Ed Sheeran', 'vocals', 'vocal_melody', 'perfect'],
 ]
 const LEVELS = ['just_started', 'few_songs', 'returning'] as const
 
@@ -76,7 +70,7 @@ function withExamples(client: QueryClient) {
   const song = client.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
   if (!song) throw new Error('seed has no song')
   client.setQueryData(examplesQuery.queryKey, {
-    items: SONGS.map(([id, title, artist, instrument, part, phrase], index): ExampleSong => {
+    items: SONGS.map(([id, title, artist, instrument, part, cover], index): ExampleSong => {
       const place = SONGS.slice(0, index).filter((other) => other[3] === instrument).length
       return {
         id,
@@ -88,7 +82,7 @@ function withExamples(client: QueryClient) {
         level: LEVELS[place] ?? 'returning',
         loop: { start_bar: 2, end_bar: 5 },
         speed_pct: place === 0 ? 70 : 80,
-        phrase,
+        cover: cover ? `/examples/${cover}.webp` : null,
         song: {
           ...song,
           id: index === 0 ? SONG_ID : songId(index),
@@ -170,7 +164,7 @@ const songs = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>('[data-slot=song-card]')].map(
     (card) => card.querySelector('.text-title')?.textContent,
   )
-const GUITAR = ["Knockin' on Heaven's Door", 'Smoke on the Water', 'Hotel California']
+const GUITAR = ["Knockin' on Heaven's Door", 'Nothing Else Matters', 'Hotel California']
 const instrument = (root: HTMLElement, name: string) =>
   within(within(root).getByRole('group', { name: 'What do you play?' })).getByRole('button', {
     name,
@@ -278,7 +272,7 @@ export const StartSignedInFailed: Story = {
   },
 }
 
-/** Reduced motion: another shelf is simply there, every phrase lit, with nothing moving. */
+/** Reduced motion: another shelf is simply there, with nothing moving. */
 export const StartReducedMotion: Story = {
   render: start(),
   globals: { motion: 'reduce' },
@@ -354,7 +348,7 @@ const chooser =
 function Chooser({ signedIn }: { signedIn: boolean }) {
   const { data } = useQuery(examplesQuery)
   const [open, setOpen] = useState(true)
-  const example = data?.items.find((e) => e.id === 'smoke')
+  const example = data?.items.find((e) => e.id === 'nothing-else')
   if (!example) return null
   return (
     <ExampleChooser
@@ -379,7 +373,7 @@ const playChooser =
     await expect(sheet).toHaveAttribute('data-slot', slot)
     const inSheet = within(sheet)
     await expect(songs(sheet)).toEqual(GUITAR)
-    const now = inSheet.getByRole('button', { name: /^Smoke on the Water/ })
+    const now = inSheet.getByRole('button', { name: /^Nothing Else Matters/ })
     await expect(now).toHaveAttribute('aria-current', 'true')
     await expect(now).toHaveAccessibleName(/You're playing this$/)
     await expect(filled(sheet)).toEqual([])
@@ -404,7 +398,7 @@ export const ChooseSame: Story = {
   render: chooser(),
   play: async () => {
     const sheet = await chooserSheet()
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Smoke on the Water/ }))
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Nothing Else Matters/ }))
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
     await expect(location()).toBe(`/songs/${SONG_ID}/practice`)
   },

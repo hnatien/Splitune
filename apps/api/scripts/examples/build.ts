@@ -4,7 +4,7 @@
 // manifest is written (default apps/api/examples.json, the one the API ships). Needs the workers
 // running against the same database and bucket (`pnpm dev:all` locally). Only the manifest is
 // committed, never audio. Songs no longer in songs.ts leave the manifest; their files stay.
-//   --refresh   no analysis: title, level, loop and phrase again from the documents already built
+//   --refresh   no analysis: title, level, loop and cover again from the documents already built
 //
 // pnpm examples:build [--out <manifest>] [<per-file options>] <audio file> […] builds from files
 // instead and keeps the manifest's other examples. Options before a file apply to that file:
@@ -29,10 +29,11 @@ import { evaluateFlags } from '../../src/flags.ts'
 import { analysisKey, CONFIG_PROFILE, planAnalysis } from '../../src/pipeline.ts'
 import { toAnalysis } from '../../src/routes/analyses.ts'
 import { type SuggestedLoop, suggestLoop } from './loop.ts'
-import { phraseOf } from './phrase.ts'
 import { EXAMPLE_SONGS } from './songs.ts'
 
 const DEFAULT_OUT = join(import.meta.dirname, '../../examples.json')
+// Sleeves are the web app's own files, so they deploy with the manifest that names them.
+const COVERS = join(import.meta.dirname, '../../../web/public/examples')
 // Starting speed per level (13 §1): the easiest songs start slowest.
 const SPEEDS = { just_started: 70, few_songs: 80, returning: 80 }
 // Imports and light stages of a few songs overlap; the GPU stages still run one at a time.
@@ -326,7 +327,7 @@ async function build(request: Request): Promise<z.infer<typeof ManifestExample>>
   }
 }
 
-/** What the manifest says of a song beyond its analysis: names, level, and the phrase it opens on. */
+/** What the manifest says of a song beyond its analysis: names, level, cover, and the phrase it opens on. */
 function facts(request: Request, beats: z.infer<typeof Beats>, notesDoc: unknown) {
   // Drums are hits, every other part notes: both say when the part plays and how sure we are.
   const part = !notesDoc
@@ -346,7 +347,7 @@ function facts(request: Request, beats: z.infer<typeof Beats>, notesDoc: unknown
     level: request.level,
     loop,
     speed_pct: SPEEDS[request.level],
-    phrase: phraseOf(beats, loop, part),
+    cover: existsSync(join(COVERS, `${request.id}.webp`)) ? `/examples/${request.id}.webp` : null,
   }
 }
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { examplePractice } from './defaults'
 import { borrowsGuitar, type ExampleSong, examplesFor } from './examples'
-import { phrasePath } from './phrase-picture'
 
 const song = (patch: Partial<ExampleSong>) =>
   ({
@@ -56,16 +55,5 @@ describe('the shelf of an instrument', () => {
     expect(borrowsGuitar(examples, 'guitar')).toBe(false)
     expect(borrowsGuitar(examples, 'bass')).toBe(false)
     expect(borrowsGuitar(examples.slice(2), 'other')).toBe(false)
-  })
-})
-
-describe('phrasePath', () => {
-  it('draws high notes high, and a drum hit as a dot', () => {
-    expect(
-      phrasePath([
-        [0, 0.5, 1],
-        [0.5, 0, 0],
-      ]),
-    ).toBe('M14 0h472M514 100h0.1')
   })
 })

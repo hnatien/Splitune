@@ -10,8 +10,8 @@ import { Spinner } from '@/ui/spinner'
 import { InlineError } from '@/ui/status-message'
 import { FocusShell } from '../shell/focus-shell'
 import { claimGuestProgress } from './claim'
+import { ExampleCover } from './example-cover'
 import { examplesQuery } from './examples'
-import { PhrasePicture } from './phrase-picture'
 
 // /start/saved (27 §3.3 → "Next: import your own song"): where "Save your progress?" lands
 // once signed in. It claims what the visitor made on this device and confirms it once, in
@@ -30,7 +30,7 @@ export function SavedPage() {
     enabled: songId !== undefined,
   })
 
-  // The shelf's own picture of the song, so what was saved is recognised before it is read.
+  // The shelf's own cover of the song, so what was saved is recognised before it is read.
   const examples = useQuery({ ...examplesQuery, enabled: songId !== undefined })
   const example = examples.data?.items.find(
     ({ title, artist }) => title === song.data?.title && artist === song.data?.artist,
@@ -83,16 +83,13 @@ export function SavedPage() {
               (song.data ? (
                 <div
                   data-slot="saved-song"
-                  className="animate-rise-in flex flex-col gap-4 text-left sm:flex-row sm:items-center sm:gap-5"
+                  className="animate-rise-in mx-auto flex max-w-full items-center gap-4 text-left sm:gap-5"
                   style={{ animationDelay: 'calc(var(--stagger) * 3)' }}
                 >
                   {example && (
-                    <PhrasePicture
-                      example={example}
-                      className="h-36 shrink-0 rounded-tile sm:h-32 sm:w-56"
-                    />
+                    <ExampleCover example={example} className="size-28 shrink-0 sm:size-36" />
                   )}
-                  <span className="flex min-w-0 flex-1 flex-col items-start gap-3">
+                  <span className="flex min-w-0 flex-col items-start gap-3">
                     <span className="flex max-w-full min-w-0 flex-col gap-0.5">
                       <span className="truncate text-title">{song.data.title}</span>
                       {song.data.artist && (
@@ -112,7 +109,7 @@ export function SavedPage() {
                   </span>
                 </div>
               ) : (
-                <Skeleton className="h-52 rounded-tile sm:h-32" />
+                <Skeleton className="mx-auto h-28 w-full max-w-sm rounded-cover sm:h-36" />
               ))}
           </section>
         )}

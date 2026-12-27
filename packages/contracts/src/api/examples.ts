@@ -31,11 +31,8 @@ export const ExampleLoop = z
     message: 'a suggested loop is 1–4 bars',
   })
 
-// The phrase as its card draws it (27 §3.3): one mark per note or drum hit as [start, length,
-// height], each a share of the picture (height 0 is the lowest sound).
-export const ExamplePhrase = z
-  .array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]))
-  .max(400)
+// The song's record sleeve (27 §3.3), a file the web app serves itself.
+export const ExampleCover = z.string().regex(/^\/examples\/[a-z0-9][a-z0-9-]{0,62}\.webp$/)
 
 // What a visitor gets: the example as a ready song (the practice screen reads it like any other).
 export const Example = z.object({
@@ -50,7 +47,7 @@ export const Example = z.object({
   loop: ExampleLoop,
   // The speed the phrase starts at.
   speed_pct: z.number().int().min(50).max(100),
-  phrase: ExamplePhrase,
+  cover: ExampleCover.nullable(),
   song: SongDetail,
 })
 

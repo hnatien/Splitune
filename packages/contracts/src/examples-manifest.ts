@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ArtefactKind, Instrument, ModelRef, Sha256Hex } from './analysis/common.ts'
 import { StageState } from './analysis/manifest.ts'
 import { RecommendedView } from './analysis/summary.ts'
-import { ExampleId, ExampleLoop, ExamplePart, ExamplePhrase } from './api/examples.ts'
+import { ExampleCover, ExampleId, ExampleLoop, ExamplePart } from './api/examples.ts'
 import { Level } from './api/me.ts'
 
 // The examples.json manifest `pnpm examples:build` writes and the API ships (13 §1). Server-side
@@ -52,7 +52,7 @@ export const ManifestExample = z.object({
   level: Level,
   loop: ExampleLoop,
   speed_pct: z.number().int().min(50).max(100),
-  phrase: ExamplePhrase,
+  cover: ExampleCover.nullable(),
 })
 
 export const ExamplesManifest = z.object({

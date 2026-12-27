@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Example } from '@splitune/contracts'
@@ -51,10 +51,7 @@ const manifest: z.infer<typeof ExamplesManifest> = {
       })),
       loop: { start_bar: 2, end_bar: 5 },
       speed_pct: 80,
-      phrase: [
-        [0, 0.2, 0.5],
-        [0.5, 0.25, 1],
-      ],
+      cover: '/examples/riff.webp',
     },
   ],
 }
@@ -82,6 +79,17 @@ beforeAll(async () => {
 })
 
 afterAll(() => api.close())
+
+it('ships a sleeve for every song of the catalogue', () => {
+  const { examples } = JSON.parse(
+    readFileSync(join(import.meta.dirname, '../examples.json'), 'utf8'),
+  ) as z.infer<typeof ExamplesManifest>
+  const missing = examples.filter(
+    ({ cover }) => !cover || !existsSync(join(import.meta.dirname, '../../web/public', cover)),
+  )
+  expect(examples.length).toBeGreaterThan(0)
+  expect(missing.map((e) => e.id)).toEqual([])
+})
 
 describe('examples for visitors', () => {
   it('lists each example as a ready song with its finished analysis', async () => {

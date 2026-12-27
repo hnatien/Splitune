@@ -4,7 +4,8 @@ import type { z } from 'zod'
 // The example songs (13 §1): three for each instrument, one per level, easiest first. Each is a song
 // a learner of that instrument is likely to know and want, on the part it is known for, from its
 // artist's own upload. `loop` is the phrase practice opens on, in bars as the UI counts them
-// (1-based, at most four); without one the build suggests it from the analysis.
+// (1-based, at most four); without one the build suggests it from the analysis. The song's sleeve is
+// apps/web/public/examples/{id}.webp, 640 px square.
 
 export interface ExampleSource {
   id: string

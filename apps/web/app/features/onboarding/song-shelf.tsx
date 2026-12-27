@@ -10,9 +10,9 @@ import { Spinner } from '@/ui/spinner'
 import { InlineError } from '@/ui/status-message'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { INSTRUMENT_ICON } from '../library/instrument-icon'
+import { ExampleCover } from './example-cover'
 import { type ExampleSong, examplesFor } from './examples'
 import { useOpenExample } from './open-example'
-import { PhrasePicture } from './phrase-picture'
 
 // The example songs as a shelf (27 §3.3): what you play over three songs you know, the easiest
 // first. A song is one button and its press is the whole choice; it is also the gesture that lets
@@ -61,13 +61,15 @@ export function InstrumentSwitch({
   )
 }
 
-const GRID = 'm-0 grid list-none gap-x-6 gap-y-2 p-0 sm:grid-cols-3'
-const CARD = 'flex w-full items-center gap-x-3 gap-y-3 text-left sm:flex-col sm:items-stretch'
-const PICTURE =
-  'size-18 shrink-0 rounded-panel sm:h-[clamp(6rem,28dvh,16rem)] sm:w-full sm:rounded-tile'
-// Focus goes round the picture alone, PICTURE's own box: round the whole card it would cut the text.
-const PICTURE_FOCUS =
-  'relative after:pointer-events-none after:absolute after:top-0 after:left-0 after:size-18 after:rounded-panel focus-visible:outline-none focus-visible:after:outline-(length:--focus-width) focus-visible:after:outline-offset-3 focus-visible:after:outline-ring focus-visible:after:outline-solid sm:after:h-[clamp(6rem,28dvh,16rem)] sm:after:w-full sm:after:rounded-tile'
+// From 640 px a cover is as large as the column allows and the window's height leaves room for, so
+// the page never scrolls (27 §3.3).
+const GRID =
+  'm-0 grid list-none gap-x-6 gap-y-2 p-0 sm:grid-cols-[repeat(3,minmax(0,clamp(8rem,34dvh,19rem)))] sm:justify-center'
+const CARD = 'flex w-full items-center gap-3 text-left sm:flex-col sm:items-stretch'
+const COVER = 'size-18 shrink-0 sm:size-auto sm:w-full'
+// Focus goes round the cover alone, COVER's own box: round the whole card it would cut the text.
+const COVER_FOCUS =
+  'relative after:pointer-events-none after:absolute after:top-0 after:left-0 after:aspect-square after:w-18 after:rounded-cover focus-visible:outline-none focus-visible:after:outline-(length:--focus-width) focus-visible:after:outline-offset-3 focus-visible:after:outline-ring focus-visible:after:outline-solid sm:after:w-full'
 
 export function SongShelf({
   examples,
@@ -87,7 +89,7 @@ export function SongShelf({
   const [pressed, setPressed] = useState<string>()
   return (
     <div className="flex flex-col gap-4">
-      {/* Another instrument is another shelf: its pictures arrive and play anew. */}
+      {/* Another instrument is another shelf: its covers arrive anew. */}
       <ul key={instrument} className={cn(GRID, 'stagger-children')}>
         {examplesFor(examples, instrument).map((example, index) => (
           <li
@@ -97,7 +99,6 @@ export function SongShelf({
           >
             <SongCard
               example={example}
-              index={index}
               current={example.id === current}
               opening={opener.pending && pressed === example.id}
               disabled={opener.pending}
@@ -123,14 +124,12 @@ export function SongShelf({
 
 function SongCard({
   example,
-  index,
   current,
   opening,
   disabled,
   onPress,
 }: {
   example: ExampleSong
-  index: number
   current: boolean
   opening: boolean
   disabled: boolean
@@ -145,31 +144,34 @@ function SongCard({
       aria-current={current || undefined}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onPress}
-      className={cn(CARD, PICTURE_FOCUS, 'group/song')}
+      className={cn(CARD, COVER_FOCUS, 'group/song')}
     >
       <span className="relative block shrink-0">
-        <PhrasePicture example={example} index={index} className={PICTURE} />
-        <span
-          aria-hidden
-          className="absolute top-3.5 left-4 text-label-sm text-foreground max-sm:hidden"
-        >
-          {note}
-        </span>
+        <ExampleCover example={example} className={COVER} />
+        <PlayMark busy={busy} className="absolute right-3 bottom-3 size-11 max-sm:hidden" />
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-title">{example.title}</span>
-          <span className="truncate text-body-sm text-muted-foreground">{example.artist}</span>
-          <span className="text-caption text-muted-foreground sm:sr-only">{note}</span>
-        </span>
-        <span
-          aria-hidden
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-foreground inset-ring inset-ring-border-strong transition-colors duration-(--duration-fast) ease-standard group-hover/song:bg-primary group-hover/song:text-primary-foreground group-hover/song:inset-ring-transparent group-focus-visible/song:bg-primary group-focus-visible/song:text-primary-foreground sm:size-11 [&_svg]:size-4.5"
-        >
-          {busy ? <Spinner /> : <PlayIcon className="translate-x-px fill-current stroke-0" />}
-        </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-title">{example.title}</span>
+        <span className="truncate text-body-sm text-muted-foreground">{example.artist}</span>
+        <span className="text-caption text-muted-foreground">{note}</span>
       </span>
+      <PlayMark busy={busy} className="size-10 sm:hidden" />
     </button>
+  )
+}
+
+/** On the cover from 640 px, at the end of the row on phones. */
+function PlayMark({ busy, className }: { busy: boolean; className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full bg-background text-foreground inset-ring inset-ring-border-strong transition-colors duration-(--duration-fast) ease-standard group-hover/song:bg-primary group-hover/song:text-primary-foreground group-hover/song:inset-ring-transparent group-focus-visible/song:bg-primary group-focus-visible/song:text-primary-foreground [&_svg]:size-4.5',
+        className,
+      )}
+    >
+      {busy ? <Spinner /> : <PlayIcon className="translate-x-px fill-current stroke-0" />}
+    </span>
   )
 }
 
@@ -197,8 +199,8 @@ export function ShelfFrame({
       <div aria-hidden className={cn(GRID, !shimmer && 'invisible')}>
         {[0, 1, 2].map((i) => (
           <div key={i} className={CARD}>
-            <Skeleton className={PICTURE} />
-            <div className="flex min-h-18 flex-1 flex-col justify-center gap-1.5 sm:min-h-11">
+            <Skeleton className={cn(COVER, 'aspect-square rounded-cover')} />
+            <div className="flex min-h-18 flex-1 flex-col justify-center gap-1.5 sm:min-h-16">
               <Skeleton className="h-4.5 w-36" />
               <Skeleton className="h-3.5 w-20" />
             </div>

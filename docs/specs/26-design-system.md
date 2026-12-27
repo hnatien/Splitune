@@ -299,7 +299,7 @@ All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are
 | **ListGroup, ListRow** | A quiet group head over hairline rows. A row is media, a title, one meta line and an aside (a Status, one action, a ⋯ menu). The row's link stretches to the whole row. The current row has a 2 px ink edge on its leading side. |
 | **Status** | A glyph and words; each state has its own glyph shape. Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
-| **PhrasePicture** (`features/onboarding`) | An example song as a picture of the phrase it opens on: a rounded bar per note, high notes high, or a dot per drum hit, one row to a drum. Marks in the part's stem hue on a ground of 20 % of that hue in `--panel`, mixed in oklab. Decoration to assistive tech: the title beside it names the song |
+| **ExampleCover** (`features/onboarding`) | An example song's record sleeve, square, `rounded-cover`, with a hairline so a black or white sleeve keeps its edge on the page; its instrument stands in where there is none. Decoration to assistive tech: the title beside it names the song |
 | **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
 | **Transport** (`TransportButton`, `SpeedControl`, `VolumeControl`, `PassControl`) | Three groups (`27` §3.7.1): the tools (Loop, Mix, Count-in, Click), the position with Play, then speed and volume. Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. The speed steppers and readout share one capsule with a hairline edge; Loop is ink-edged while the loop is on. A control that holds a value shows it under its name (`TransportButton` `value`: `text-label-sm` over `text-caption`, the value in ink while pressed), and its accessible name joins the two ("Count-in: 1 bar"); `iconless` drops the glyph on phones, never the words. The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles **Mute** and **Solo** in words, a fader with a hairline tick at 0 dB and a plain-text readout in words directly after it. A container query sets the row: from 32 rem one line (rule · name · fader · readout · Mute · Solo); narrower, the fader and readout on a line of their own. Presets are one radio group of rows, each its name over its gloss with an edge at rest and a check when chosen. |
@@ -335,7 +335,7 @@ The kit is `features/marketing/page-kit.tsx`; what each page holds is `27` §3.2
 - **Questions** are native disclosures between hairlines, in one narrow column.
 - **The close** is the black band with the head and the way in alone, and at most one quiet line. Pricing and the legal pages have none.
 - **One clock:** every moving picture on a page reads one clock, pauses with the others and has a pause beside it (§10).
-- **The product is the picture.** No photography, stock illustration or icons used as pictures; the one exception is the sign-in page's photograph.
+- **The product is the picture.** No photography, stock illustration or icons used as pictures; the exceptions are the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5).
 - **Nothing is driven by the scroll,** and a height or width is never animated.
 
 ## 13. Feedback patterns
