@@ -65,3 +65,28 @@ def test_segments_merge_beats_and_report_top_k() -> None:
     assert segs[0].confidence == pytest.approx(0.76)
     assert segs[0].top_k[0] == ("C:maj", pytest.approx(0.76))
     assert len(segs[0].top_k) == 2
+
+
+def test_key_prior_favours_the_scale_the_song_is_in() -> None:
+    spans = fusion.intervals(np.array([1.0, 2.0, 3.0]), 4.0)
+    probs = np.full((4, 61), 0.001)
+    for i, (root, quality) in enumerate(((0, "maj"), (9, "min"), (5, "maj"), (7, "7"))):
+        probs[i, fusion.index_of("sevenths", root, quality)] = 0.9
+    prior = fusion.key_prior(fusion.log_normalize(np.log(probs)), spans, "sevenths", weight=2.0)
+    d_min = fusion.index_of("sevenths", 2, "min7")
+    assert prior[d_min] == pytest.approx(2.0, abs=0.05)
+    assert prior[fusion.index_of("sevenths", 2, "maj")] < 0.1  # F# is outside C major
+    assert prior[0] == pytest.approx(prior.max())  # N is neither helped nor hurt
+
+
+def test_no_chord_is_weighed_down_only_in_a_song_with_chords() -> None:
+    spans = fusion.intervals(np.array([1.0, 2.0, 3.0]), 4.0)
+    probs = np.full((4, 25), 0.01)
+    probs[:, 0] = [0.76, 0.76, 0.05, 0.05]
+    probs[2:, 1] = 0.72
+    mixed = fusion.weigh_no_chord(fusion.log_normalize(np.log(probs)), spans, 0.01)
+    assert mixed[0, 0] < mixed[0, 1]  # a weak chord beats a hesitant "no chord"
+    drums = np.full((4, 25), 0.001)
+    drums[:, 0] = 0.976
+    logp = fusion.log_normalize(np.log(drums))
+    np.testing.assert_array_equal(fusion.weigh_no_chord(logp, spans, 0.01), logp)

@@ -48,7 +48,7 @@ SYSTEMS = {"btc": ("majmin", "sevenths")}
 INPUTS = {
     "mixture": {"inputs": ["mixture"], "separation": False},
     "no_drums": {"inputs": ["no_drums"], "separation": True},
-    "fusion": {"inputs": ["mixture", "no_drums"], "separation": True},
+    "fusion": {"inputs": ["mixture", "no_drums"], "mixture_weight": 0.5, "separation": True},
 }
 METRICS = ("majmin", "sevenths", "majmin_inv")
 REPORTED = (
@@ -143,6 +143,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
                     "recognizer": system,
                     "vocabulary": vocab,
                     "inputs": INPUTS[source]["inputs"],
+                    "mixture_weight": INPUTS[source].get("mixture_weight", 0.25),
                     "bass_root_weight": 0.5,
                 }
                 out = local.run("chords", inputs, decoded, params)

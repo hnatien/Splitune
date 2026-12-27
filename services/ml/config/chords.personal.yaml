@@ -1,7 +1,7 @@
 # Chord recognition (06 §0 chords / key; Prototype 6 chooses, 08). Inputs present in the request
 # are fused per beat: the mixture, the no-drums stem (mixture − drums) and the bass-root prior when
 # separation kept drums / bass. Without a drums stem the mixture is used.
-version: 1
+version: 2
 
 # P6 (eval/results/p6): BTC sevenths on the no-drums stem. majmin WCSR 0.770 vs madmom's 0.787
 # (paired difference 0.018, SE 0.016, n 60), but it also decodes sevenths; music-core's key over
@@ -9,6 +9,11 @@ version: 1
 recognizer: btc
 vocabulary: sevenths  # sevenths | majmin; music-core simplifies for display
 
-inputs: [no_drums]  # P6: better alone than fused with the mixture
+# Tuned on GuitarSet progression 1 under drums (majmin 0.763 -> 0.80, sevenths 0.64 -> 0.69) and
+# measured on held-out sets in P8 (docs/audits/new-instruments.md §7).
+inputs: [mixture, no_drums]
+mixture_weight: 0.25  # the mixture's share; equal shares (P6) were worse than no_drums alone
+no_chord_weight: 0.01  # BTC calls sparse or extended comping "no chord"; silence still wins by more
+key_weight: 2.0  # log-prior for chords inside the song's scale
 bass_root_weight: 0.5  # 0 disables the bass-root prior; no gain or loss on 24 band songs (P6)
 change_penalty: 3.0  # log-penalty per chord change in the beat Viterbi

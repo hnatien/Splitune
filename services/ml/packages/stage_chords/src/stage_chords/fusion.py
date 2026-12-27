@@ -3,8 +3,9 @@
 Every recognizer reports per-frame probabilities over one of two shared vocabularies:
 `majmin` (N + 12 maj + 12 min) or `sevenths` (N + 12 x maj, min, 7, maj7, min7). Per beat the
 frame log-probabilities are averaged, the inputs (mixture, no-drums stem) are averaged in the log
-domain, a bass-root prior from the bass stem's low-register chroma is added, and a Viterbi pass
-with a chord-change penalty picks one label per beat. Consecutive beats with the same label form a
+domain, a bass-root prior from the bass stem's low-register chroma and a prior for the chords of
+the song's own key are added, and a Viterbi pass with a chord-change penalty picks one label per
+beat. Consecutive beats with the same label form a
 segment whose confidence is the mean fused posterior of that label.
 """
 
@@ -48,6 +49,9 @@ TO_SEVENTHS = {
 }
 TO_MAJMIN = {"maj": "maj", "min": "min", "7": "maj", "maj7": "maj", "min7": "min"}
 EPS = 1e-9
+NO_CHORDS_SHARE = 0.9  # a song with more "no chord" than this has none (drums or speech alone)
+MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
+KEY_SHARPNESS = 20.0  # how firmly the best-fitting key wins over its neighbours
 
 Float = NDArray[np.float64]
 
@@ -121,6 +125,37 @@ def bass_prior(chroma: Float, vocabulary: Vocabulary, weight: float, floor: floa
     prior[:, 0] = np.log(1.0 / 12)
     prior[:, 1:] = np.log(dist[:, root_of[1:]])
     return weight * (prior - np.log(1.0 / 12))
+
+
+def weigh_no_chord(logp: Float, spans: Float, weight: float) -> Float:
+    """Scales N's probability by `weight`, except in a song that is N nearly throughout: drums
+    alone must not turn into chords."""
+    lengths = spans[:, 1] - spans[:, 0]
+    if float(np.exp(logp[:, 0]) @ lengths) > NO_CHORDS_SHARE * float(lengths.sum()):
+        return logp
+    out = logp.copy()
+    out[:, 0] += np.log(weight)
+    return log_normalize(out)
+
+
+def key_prior(logp: Float, spans: Float, vocabulary: Vocabulary, weight: float) -> Float:
+    """(entries,) log prior for chords whose triad stays inside the song's scale. The scale is the
+    one that holds most of the evidence, softly, so a song between two keys favours both; a minor
+    key shares its relative major's scale. N gets the best chord's prior: a key says nothing about
+    silence."""
+    tones = templates("majmin")
+    rows = [index_of("majmin", r, q) for r in range(12) for q in QUALITIES[vocabulary]]
+    inside = np.zeros((12, len(rows)))
+    for tonic in range(12):
+        scale = np.zeros(12, dtype=np.bool_)
+        scale[[(tonic + step) % 12 for step in MAJOR_SCALE]] = True
+        inside[tonic] = ~(tones[rows] & ~scale).any(axis=1)
+    lengths = spans[:, 1] - spans[:, 0]
+    evidence = (np.exp(logp[:, 1:]) * lengths[:, None]).sum(axis=0) / max(lengths.sum(), EPS)
+    fit = inside @ evidence
+    keys = np.exp(KEY_SHARPNESS * (fit - fit.max()))
+    prior = weight * (keys / keys.sum()) @ inside
+    return np.concatenate([[prior.max()], prior])
 
 
 def viterbi(logp: Float, change_penalty: float) -> NDArray[np.int64]:

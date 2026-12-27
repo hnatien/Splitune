@@ -42,6 +42,9 @@ class ChordsConfig(BaseModel):
     inputs: list[Literal["mixture", "no_drums"]] = Field(min_length=1)
     bass_root_weight: float = Field(ge=0)
     change_penalty: float = Field(ge=0)
+    mixture_weight: float = Field(ge=0, le=1)
+    no_chord_weight: float = Field(gt=0, le=1)
+    key_weight: float = Field(ge=0)
 
 
 @cache
@@ -174,7 +177,13 @@ def run(job: StageJob) -> StageOutput:
     beat_logp = [
         fusion.beat_sync(recognizer.frame_probs(audio, vocabulary), spans) for _, audio in sources
     ]
-    logp = fusion.log_normalize(np.mean(beat_logp, axis=0))
+    mixture_weight = float(params["mixture_weight"])
+    shares = [mixture_weight if name == "mixture" else 1 - mixture_weight for name, _ in sources]
+    logp = np.average(beat_logp, axis=0, weights=shares if len(sources) > 1 else None)
+    # BTC says "no chord" for much sparse or extended comping (docs/audits/new-instruments.md §7).
+    logp = fusion.weigh_no_chord(
+        fusion.log_normalize(logp), spans, float(params["no_chord_weight"])
+    )
     fused = [name for name, _ in sources]
     bass = stem_of(separation, "bass")
     if bass is not None and float(params["bass_root_weight"]) > 0:
@@ -184,6 +193,10 @@ def run(job: StageJob) -> StageOutput:
                 logp + fusion.bass_prior(chroma, vocabulary, float(params["bass_root_weight"]))
             )
             fused.append("bass_root")
+    if float(params["key_weight"]) > 0:
+        logp = fusion.log_normalize(
+            logp + fusion.key_prior(logp, spans, vocabulary, float(params["key_weight"]))
+        )
     posterior = np.exp(logp)
     path = fusion.viterbi(logp, float(params["change_penalty"]))
     found = fusion.segments(spans, posterior, path, vocabulary)
