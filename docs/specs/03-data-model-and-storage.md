@@ -7,7 +7,7 @@ title: Data model and storage
 Postgres holds metadata, practice data, corrections, billing state and job state; object storage holds audio and analysis JSON (never large JSON in Postgres). Implements D7 (per-user private data). The schema is the code: `packages/db/src/schema/` (Drizzle; `analysis.ts`, `library.ts`, `practice.ts`, `queue.ts`, `billing.ts`, `auth.ts`, `compliance.ts`, `ops.ts`), migrations in `packages/db/migrations/` (forward-only; pending ones apply in one transaction). Queue protocol, role grants and SQL: `packages/db/README.md`. Wire enums come from `@splitune/contracts`, so database checks and the API accept the same values.
 
 ## Invariants
-- Everything user-derived is keyed by `user_id`; no table or bucket path is shared between users for derived content. Example songs are the exception because the content is Splitune's own (see Examples).
+- Everything user-derived is keyed by `user_id`; no table or bucket path is shared between users for derived content. Example songs are the exception: everyone gets the same builds (see Examples).
 - RLS is defence in depth behind the API's ownership checks. `withUser()` sets `app.user_id` and `SET LOCAL ROLE app`, so policies apply even when the API connects as the owner. `WITH CHECK` also requires the parent row to be visible (FK checks ignore RLS). Tables without `user_id` (`sync_points`, `stage_runs`, `jobs`) are scoped through their parent. Policies that need to read their own table go through a `SECURITY DEFINER` function (`app_owns_analysis()`).
 - `songs unique (user_id, audio_hash)`: one song per audio per user, whatever part it is on (`29` §4). A second user with the same file gets their own song, analysis and artefacts.
 - A second song of the same audio (different file of one recording, "Import anyway", second URL import) keeps `audio_hash` null: decode's update violates the key and the ML worker leaves the row as is. It still plays and analyses.
@@ -41,14 +41,14 @@ u/{user_id}/raw/{import_id}/source.bin        # URL import; decode sniffs the co
 u/{user_id}/raw/{import_id}/video.mp4         # optional; the raw sweeper keeps it while the song exists
 u/{user_id}/a/{analysis_id}/v{n}/...          # manifest, beats/chords/notes/summary JSON, stems/{stem_id}.m4a|webm (older: tab JSON, render/{instrument}.alphatex)
 u/{user_id}/rec/{recording_id}.webm
-assets/examples/{example_id}/{build}/...      # Splitune-owned example songs; build = UTC stamp, so a rebuild never overwrites cached files
+assets/examples/{example_id}/{build}/...      # shared example songs; build = UTC stamp, so a rebuild never overwrites cached files
 ```
 - Access is only through signed URLs issued after an ownership check (GET 15 min; PUT parts 1 h). No public buckets, no client listing. Encryption at rest is the provider default.
 - The sweeper (`15` §3) does all expiry; the bucket has no expiry rules (`25` §1).
 - Local SeaweedFS gets the CORS rules of `infra/r2/cors.json` from `infra/seaweedfs/cors.json` (applied by `seaweedfs-init`).
 
 ## Examples
-`apps/api/examples.json` (schema `ExamplesManifest`) lists the shared builds; the API ships it (or reads `EXAMPLES_MANIFEST`). Build-time analyses belong to the `system` user; runtime needs no system rows. `examples.claim` gives the learner a `songs` row (`source_kind 'example'`, `ready`), a finished `analyses` row (type `full`, never charged) and `artefacts` rows pointing at the shared `object_key`s with `expires_at` null. A restrictive RLS policy lets `app` insert artefacts only for `object_key LIKE 'assets/examples/%'`. Deleting the song deletes the rows; the shared objects stay. Two examples can be parts of one recording (`stitch-up` guitar and bass): the second claimed adds its analysis to the same song; a replay adds nothing. A user's own upload of the recording is reused as is.
+`apps/api/examples.json` (schema `ExamplesManifest`) lists the shared builds; the API ships it (or reads `EXAMPLES_MANIFEST`). Build-time analyses belong to the `system` user; runtime needs no system rows. `examples.claim` gives the learner a `songs` row (`source_kind 'example'`, `ready`), a finished `analyses` row (type `full`, never charged) and `artefacts` rows pointing at the shared `object_key`s with `expires_at` null. A restrictive RLS policy lets `app` insert artefacts only for `object_key LIKE 'assets/examples/%'`. Deleting the song deletes the rows; the shared objects stay. The analysis row is song-level with the manifest's `part_views` (29 §4). Two examples cut from one recording share a song: the second claimed adds its analysis to it; a replay adds nothing. A user's own upload of the recording is reused as is.
 
 ## Usage and billing
 - `usage_ledger` rows are reserved in the run's own transaction: `reserve()` takes `pg_advisory_xact_lock(hashtextextended('usage:'||user))`, counts, inserts, or throws `AllowanceExhaustedError` (everything rolls back). A repeated idempotent request is not charged. Deleting a song mid-run keeps the unit (`analysis_id` set null).

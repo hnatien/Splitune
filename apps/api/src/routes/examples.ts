@@ -37,7 +37,8 @@ export function toPublicExample(example: Example): z.infer<typeof ExampleSchema>
     song_id: example.song_id,
     version: 1,
     type: 'full',
-    requested_instrument: example.instrument,
+    // Song-level (29 §4): every part it has can be practised.
+    requested_instrument: null,
     status: 'done',
     progress: 1,
     pipeline_version: analysis.pipeline_version,
@@ -53,8 +54,10 @@ export function toPublicExample(example: Example): z.infer<typeof ExampleSchema>
     instrument: example.instrument,
     part: example.part,
     duration_s: example.duration_s,
+    level: example.level,
     loop: example.loop,
     speed_pct: example.speed_pct,
+    phrase: example.phrase,
     song: {
       id: example.song_id,
       title: example.title,
@@ -114,6 +117,7 @@ export const examples = {
           pipelineVersion: example.analysis.pipeline_version,
           configProfile: CONFIG_PROFILE,
           recommendedView: example.analysis.recommended_view,
+          partViews: example.analysis.part_views,
           idempotencyKey: `example:${example.id}:${example.build}`,
           finishedAt: new Date(example.analysis.finished_at),
         },

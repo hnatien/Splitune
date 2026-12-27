@@ -10,7 +10,7 @@ import {
 } from '@splitune/contracts'
 import type { z } from 'zod'
 import type { ApiClient, LocalProcedures } from '@/lib/api'
-import type { GuestLoop, GuestStore } from './guest-store'
+import type { GuestLoop, GuestPlayer, GuestStore } from './guest-store'
 
 // A visitor's example songs (13 §1), answered on the device: everything the practice screen
 // saves goes to the guest database until the first sign-in claims it. Registered once a
@@ -33,6 +33,16 @@ export function guestProcedures(examples: ExampleT[], store: GuestStore): LocalP
   const idOf = (input: unknown) => (input as { id?: unknown } | null)?.id
   const song = (id: unknown) => (typeof id === 'string' ? bySong.get(id) : undefined)
 
+  /** How the visitor left a song: its part and resume state, over the example's own. */
+  const playerOf = async (
+    songId: string,
+  ): Promise<Pick<GuestPlayer, 'player_state' | 'instrument'>> => {
+    const { song_id: _song, ...player } = (await store.all('players')).find(
+      (p) => p.song_id === songId,
+    ) ?? { song_id: songId, player_state: {} }
+    return player
+  }
+
   const loopsOf = async (songId: string) => {
     const [loops, attempts] = await Promise.all([store.all('loops'), store.all('attempts')])
     return loops
@@ -53,17 +63,21 @@ export function guestProcedures(examples: ExampleT[], store: GuestStore): LocalP
     'songs.get': async ({ id }: { id: string }) => {
       const example = song(id)
       if (!example) throw notFound()
-      const players = await store.all('players')
-      const saved = players.find((p) => p.song_id === id)?.player_state
-      return { ...example.song, player_state: saved ?? {} }
+      return { ...example.song, ...(await playerOf(id)) }
     },
     'songs.update': async (input: z.infer<typeof UpdateSongInput>) => {
       const example = song(input.id)
       if (!example) throw notFound()
-      if (input.player_state) {
-        await store.put('players', { song_id: input.id, player_state: input.player_state })
+      const { player_state, instrument } = await playerOf(input.id)
+      const part = input.instrument ?? instrument
+      const player = {
+        player_state: input.player_state ?? player_state,
+        ...(part ? { instrument: part } : {}),
       }
-      return { ...example.song, player_state: input.player_state ?? {} }
+      if (input.player_state || input.instrument) {
+        await store.put('players', { song_id: input.id, ...player })
+      }
+      return { ...example.song, ...player }
     },
     'songs.mediaUrl': async () => {
       throw notFound()

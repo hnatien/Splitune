@@ -2,7 +2,7 @@
 
 What is built and what is **still open**, as of **2026-12-27**. Decisions and pitfalls from each piece of work: `docs/progress-log.md`. Update a row when its step finishes.
 
-**Summary:** the MVP is built and deployed. Guitar, bass, piano, drums and vocals each open on their own notation with levels and an example song; "Something else" gets stems and chords. One Full analysis gives every part of a song. The black-and-white redesign covers every screen. Everything is on `dev`. Open steps: s18, s20, s41b, s42, s43, s45; s44 is deferred.
+**Summary:** the MVP is built and deployed. Guitar, bass, piano, drums and vocals each open on their own notation with levels and three example songs; "Something else" gets stems and chords. One Full analysis gives every part of a song. The black-and-white redesign covers every screen. Everything is on `dev`. Open steps: s18, s20, s41b, s42, s43, s45; s44 is deferred.
 
 ## Production
 Last checked on **2026-12-07**. `dev` has been pushed several times since (last on 2026-12-22, up to `b2cb0fc`) and a push deploys `app`, but nobody has checked the result here. Update this section whenever `dev` is pushed or a worker machine is updated (`railway deployment list --service app --json`; `worker_heartbeats` and `schedule_runs` read through the TCP proxy).
@@ -20,7 +20,7 @@ Last checked on **2026-12-07**. `dev` has been pushed several times since (last 
 
 ## Waiting on the owner
 - **Analysis flow (2026-12-23), in this order:** (1) update every worker machine (`19` §5 "Update workers"; the graph has a new pipeline protocol, so a worker left behind takes no new jobs), (2) deploy, (3) on the PC run `pnpm workers install` so the workers start at login and after a crash (not tried here: it registers a scheduled task that reads `.env.worker`).
-- **Release every instrument:** `dev` is pushed; check that the rest was done. (1) On each worker machine, from `services/ml`: `uv run --no-sync python scripts/fetch_models.py rmvpe game kong-bass kong-guitar`, then `git pull` and `pnpm workers restart`. (2) The example songs for piano, drums and vocals in the production bucket, with production storage variables: `node --env-file=<production env> apps/api/scripts/examples/sync.ts push D:/datasets/_w5/upload` (30 files, 8.4 MB; never deletes or overwrites). Songs analysed before keep their old notes until re-analysed.
+- **Release every instrument:** `dev` is pushed; check that the rest was done. (1) On each worker machine, from `services/ml`: `uv run --no-sync python scripts/fetch_models.py rmvpe game kong-bass kong-guitar`, then `git pull` and `pnpm workers restart`. (2) The example songs in the production bucket, before `dev` is pushed with their manifest (`25` §6): from this PC `pnpm examples:sync pull <folder>`, then `sync.ts push <folder>` with production's storage variables (never deletes or overwrites). Songs analysed before keep their old notes until re-analysed.
 - **Worker machines:** update the Mac (`git pull`, `uv sync` in `services/ml`, `pnpm workers restart`) or leave it off; on the PC also `uv sync --extra cuda` in `islands/legacy` for sections; set `PG_DUMP_DIR` on the machine that serves production, on a disk other than the source; optionally SMTP and `DIGEST_EMAIL_TO`.
 - **Decide:** whether raw uploads and URL videos expire (R2's 10 GB; Ultra's kept stems count too); whether an always-on alert for "every worker down" is worth a paid monitor; near-black and off-white grounds against pure black and white; the scope of s43 (its prompt lists the questions); s44's VAPID keys when it starts.
 - **Review:** two API changes made for the public pages (`apps/api/src/entitlements.ts`: a yearly plan's allowances reset each month; the plans endpoint carries the fair-use bounds); the sign-in page's choices (the hint "Keep it safe: there's no reset", the h1 that is no longer "Sign in").
@@ -45,7 +45,7 @@ Last checked on **2026-12-07**. `dev` has been pushed several times since (last 
 | s43 | Phone fit rule, pedal wizard, Stand view | Not started | Scope questions for the owner |
 | s44 | Notify when ready (Web Push) | Deferred | — |
 | s45 | Hardening and QA (WCAG gates, perf gate, visual matrix, G5) | Not started | — |
-| s49–s51b | Every part from one analysis, one song per audio, part switcher and waiting screen (doc 29) | Done | Rebuild the examples song-level (`pnpm examples:build`) to give them a switcher |
+| s49–s51b | Every part from one analysis, one song per audio, part switcher and waiting screen (doc 29) | Done | — |
 | s52–s56 | Pinned jobs and pipeline protocol, stem streaming, CI | Done | A 20-minute song and a native `dsp_smoke` build were never tried |
 
 ## Ad-hoc work
@@ -55,7 +55,7 @@ Work without a step prompt, all on `dev`; only what is open.
 |---|---|
 | Public pages (Home, How it works, Instruments, Pricing, Benchmarks, Help, legal) | Lighthouse and a real phone; Help's result line moves once in a browser that lacks a feature; Benchmarks has no visual row |
 | Sign-in and sign-up | Google and device checks above |
-| Example-song flow (`/start`) | The loop starting by itself was not seen locally: the example audio is missing from the local bucket |
+| Example songs (`/start`, 2026-12-27) | Fifteen famous songs built on this PC only: production's bucket needs their files before `dev` is pushed (`25` §6), and the owner's decision on streaming them to signed-out visitors. Not heard on a real phone |
 | Ultra plan | Production needs migration 0020 |
 | New instruments (2026-12-27) | None added: ukulele, saxophone, brass, strings and flute all missed their pass marks (`docs/audits/new-instruments.md`). Ukulele needs a better chord recognizer and a fresh test set. The better chord settings found on the way are on `dev` and reach a worker when it is updated |
 | Analysis flow (2026-12-23) | Beat accuracy on real studio songs has no labelled set; the Mac was not run; two machines at once and a graphics-driver reset were not tried. A re-analysed song does not keep its corrections (decide whether it should). Unused database columns (vendor cost, `workflow_run_id`, `progress`) can be dropped one release later |

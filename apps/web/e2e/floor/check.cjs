@@ -112,11 +112,11 @@ async function main() {
     result.unsupportedPage = true
     // Onboarding to a slowed loop of the example song: AudioWorklet, WASM SIMD, decode, alphaTab.
     await page.goto(`${APP}/start`)
-    await page.getByRole('button', { name: 'Start practising' }).click()
+    await page.locator('[data-slot=song-card]').first().click()
     // The press was the gesture, so the loop starts by itself (27 §3.3); a browser that still
     // holds the sound back gets "Press Play" instead, as in onboarding.spec.ts.
     const playing = page.getByRole('button', { name: 'Pause', exact: true })
-    const pressPlay = page.getByText(/Press Play or Space to start\.$/)
+    const pressPlay = page.getByText(/Press Play to start\.$/)
     const audioError = page.getByText("We couldn't load the audio for this song.")
     await until(
       async () =>

@@ -32,6 +32,7 @@ const copy = (audioHash: string): ExampleCopy => ({
     pipelineVersion: 'test',
     configProfile: 'personal',
     recommendedView: 'tab',
+    partViews: { guitar: 'tab', bass: 'tab' },
     idempotencyKey: `example:ill-fate:${audioHash}`,
     finishedAt: new Date('2026-10-22T15:30:00Z'),
   },
@@ -124,7 +125,7 @@ describe('examples.claim', () => {
     const bassBeats = await repo.artefacts.get(alice, second.artefactIds.get('beats') ?? '')
     expect(bassBeats?.objectKey).toContain('bass-line')
     const opened = await repo.songs.open(alice, first.song.id)
-    expect(opened?.latestAnalysis).toMatchObject({ version: 2, requestedInstrument: 'bass' })
+    expect(opened?.latestAnalysis).toMatchObject({ version: 2, requestedInstrument: null })
 
     // Replays of either claim add nothing and leave the song on the part it is on.
     const guitarAgain = await repo.examples.claim(alice, guitar, { playerState: {}, loops: [] })

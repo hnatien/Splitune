@@ -13,14 +13,13 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/ui/drawer'
-import { type Draft, ExampleChoices } from './example-choices'
 import { examplesQuery } from './examples'
 import type { ExampleChoice } from './open-example'
-import { useStepViewed } from './song-parts'
+import { InstrumentSwitch, SongShelf } from './song-shelf'
+import { useStepViewed } from './step-viewed'
 
-// Change, on an example song (27 §3.3): the choices /start offered, again, once the music is
-// playing, to try another part, level or song. A centred dialog from 640 px, a sheet from the
-// bottom on phones, like "Save your progress?".
+// Change, on an example song (27 §3.3): /start's shelf again, once the music is playing. A centred
+// dialog from 640 px, a sheet from the bottom on phones, like "Save your progress?".
 
 export function ExampleChooser({
   open,
@@ -35,20 +34,18 @@ export function ExampleChooser({
 }) {
   const wide = useMediaQuery('(min-width: 40rem)')
   const title = m['start.choose_title']()
-  const body = m['start.choose_body']()
+  const body = m['start.hint']()
   const choices = <Choices signedIn={signedIn} current={current} onClose={onClose} />
   if (wide) {
     return (
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
         <DialogContent
           closeLabel={m['system.close']()}
-          className="gap-5 sm:max-w-[min(48rem,calc(100%-2rem))] [@media(max-height:40rem)]:gap-3 [@media(max-height:40rem)]:p-4"
+          className="gap-5 sm:max-w-[min(56rem,calc(100%-2rem))] [@media(max-height:40rem)]:gap-3 [@media(max-height:40rem)]:p-4"
         >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription className="[@media(max-height:40rem)]:sr-only">
-              {body}
-            </DialogDescription>
+            <DialogDescription className="sr-only">{body}</DialogDescription>
           </DialogHeader>
           {choices}
         </DialogContent>
@@ -63,7 +60,6 @@ export function ExampleChooser({
       showSwipeHandle
     >
       <DrawerContent>
-        {/* Sized to fit a phone without scrolling (27 §3.3): the description is the dialog's alone. */}
         <div className="flex min-h-0 flex-col gap-3">
           <DrawerHeader className="flex-row items-center justify-between gap-3 text-left">
             <DrawerTitle>{title}</DrawerTitle>
@@ -91,20 +87,20 @@ function Choices({
   current: ExampleChoice
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState<Draft>({
-    instrument: current.instrument,
-    level: current.level,
-  })
+  const [instrument, setInstrument] = useState(current.instrument)
   const examples = useQuery(examplesQuery)
-  useStepViewed('instrument', { instrument: current.instrument, level: current.level })
+  useStepViewed('instrument', current.instrument)
   return (
-    <ExampleChoices
-      examples={examples.data?.items ?? []}
-      draft={draft}
-      onDraft={setDraft}
-      signedIn={signedIn}
-      same={current}
-      onSame={onClose}
-    />
+    <div className="flex flex-col gap-5">
+      <InstrumentSwitch value={instrument} onChange={setInstrument} />
+      <SongShelf
+        examples={examples.data?.items ?? []}
+        instrument={instrument}
+        signedIn={signedIn}
+        // The same song for another instrument is another part to practise, so it stays open to press.
+        current={instrument === current.instrument ? current.example.id : undefined}
+        onCurrent={onClose}
+      />
+    </div>
   )
 }

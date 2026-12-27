@@ -37,18 +37,3 @@ export function borrowsGuitar(examples: ExampleSong[], instrument: string | null
     examples.some((e) => e.instrument === 'guitar')
   )
 }
-
-/**
- * The example for the onboarding answers: of the instrument's examples, chords for someone who
- * just started and the riff otherwise. An instrument that borrows the guitar ones always gets the
- * chords: practice opens them chords only (defaults.ts `tabLevelFor`), whatever the level.
- */
-export function exampleFor(
-  examples: ExampleSong[],
-  instrument: string | null,
-  level: string | null,
-): ExampleSong | undefined {
-  const pool = examplesFor(examples, instrument)
-  const part = level === 'just_started' || borrowsGuitar(examples, instrument) ? 'rhythm' : 'riff'
-  return pool.find((e) => e.part === part) ?? pool[0]
-}

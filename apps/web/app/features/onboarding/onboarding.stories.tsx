@@ -6,7 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { primeAudio, takePrimedAudio } from '@/lib/audio-unlock'
 import { meQuery } from '@/lib/session'
-import { expectInkEdge, expectTargets } from '@/ui/story-kit'
+import { expectTargets } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { usePractice } from '../practice/practice-context'
 import { PracticePage } from '../practice/practice-page'
@@ -32,64 +32,72 @@ type Story = StoryObj<typeof meta>
 const noop = () => undefined
 const PHONE = { viewport: { value: 'mobile2', isRotated: false } }
 const LIGHT = { appearance: 'light' } as const
-const STITCH_UP = '00000000-0000-4000-8000-0000000000a2'
-const STITCH_UP_BASS = '00000000-0000-4000-8000-0000000000a3'
+const songId = (index: number) =>
+  `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`
 
-/** The examples as GET /v1/examples gives them: the practice fixture as six ready songs. */
+/** A phrase of even steps over the picture; `null` is a rest. Heights are eighths. */
+const line = (heights: (number | null)[], long = 0.8): ExampleSong['phrase'] =>
+  heights.flatMap((height, i) =>
+    height === null ? [] : [[i / heights.length, long / heights.length, height / 8] as const],
+  ) as ExampleSong['phrase']
+const RIFF = line([0, 3, 5, null, 0, 3, 6, 5, null, 0, 3, 5, null, 3, 0, null])
+const CHORDS = [0, 4, 7].flatMap((up) => line([up, up, up + 1, up + 1, up - 0.5, up - 0.5, up, up]))
+const TUNE = line([2, 3, 4, 6, 5, 4, 3, 5, 7, 8, 6, 5])
+const GROOVE = [
+  ...line([0, null, null, null, 0, 0, null, null], 0),
+  ...line([null, null, 3, null, null, null, 3, null], 0),
+  ...line(Array(8).fill(6), 0),
+]
+
+type Fixture = [
+  id: string,
+  title: string,
+  artist: string,
+  instrument: ExampleSong['instrument'],
+  part: ExampleSong['part'],
+  phrase: ExampleSong['phrase'],
+]
+/** One shelf per instrument, the easiest song first. */
+const SONGS: Fixture[] = [
+  ['heavens-door', "Knockin' on Heaven's Door", 'Bob Dylan', 'guitar', 'rhythm', CHORDS],
+  ['smoke', 'Smoke on the Water', 'Deep Purple', 'guitar', 'riff', RIFF],
+  ['hotel', 'Hotel California', 'Eagles', 'guitar', 'riff', TUNE],
+  ['stand-by-me', 'Stand by Me', 'Ben E. King', 'bass', 'bass_line', RIFF],
+  ['dust', 'Another One Bites the Dust', 'Queen', 'bass', 'bass_line', TUNE],
+  ['let-it-be', 'Let It Be', 'The Beatles', 'piano', 'piano_part', CHORDS],
+  ['billie-jean', 'Billie Jean', 'Michael Jackson', 'drums', 'drum_groove', GROOVE],
+  ['perfect', 'Perfect', 'Ed Sheeran', 'vocals', 'vocal_melody', TUNE],
+]
+const LEVELS = ['just_started', 'few_songs', 'returning'] as const
+
+/** The examples as GET /v1/examples gives them: the practice fixture as ready songs. */
 function withExamples(client: QueryClient) {
   seed(ALL)(client)
   const song = client.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
   if (!song) throw new Error('seed has no song')
-  const example = (
-    id: string,
-    title: string,
-    instrument: ExampleSong['instrument'],
-    part: ExampleSong['part'],
-    songId: string,
-  ): ExampleSong => ({
-    id,
-    title,
-    artist: 'Hollow Ground',
-    instrument,
-    part,
-    duration_s: 20.5,
-    loop: { start_bar: 2, end_bar: 5 },
-    speed_pct: { just_started: 70, few_songs: 80, returning: 80 },
-    song: { ...song, id: songId, title, artist: 'Hollow Ground', source_kind: 'example' },
-  })
   client.setQueryData(examplesQuery.queryKey, {
-    items: [
-      example('ill-fate', 'Ill Fate', 'guitar', 'riff', SONG_ID),
-      example('stitch-up', 'Stitch Up', 'guitar', 'rhythm', '00000000-0000-4000-8000-0000000000a2'),
-      example(
-        'stitch-up-bass',
-        'Stitch Up',
-        'bass',
-        'bass_line',
-        '00000000-0000-4000-8000-0000000000a3',
-      ),
-      example(
-        'tonight-piano',
-        'Tonight',
-        'piano',
-        'piano_part',
-        '00000000-0000-4000-8000-0000000000a4',
-      ),
-      example(
-        'alright-drums',
-        'Alright',
-        'drums',
-        'drum_groove',
-        '00000000-0000-4000-8000-0000000000a5',
-      ),
-      example(
-        'schoolboy-vocals',
-        'Schoolboy',
-        'vocals',
-        'vocal_melody',
-        '00000000-0000-4000-8000-0000000000a6',
-      ),
-    ],
+    items: SONGS.map(([id, title, artist, instrument, part, phrase], index): ExampleSong => {
+      const place = SONGS.slice(0, index).filter((other) => other[3] === instrument).length
+      return {
+        id,
+        title,
+        artist,
+        instrument,
+        part,
+        duration_s: 20.5,
+        level: LEVELS[place] ?? 'returning',
+        loop: { start_bar: 2, end_bar: 5 },
+        speed_pct: place === 0 ? 70 : 80,
+        phrase,
+        song: {
+          ...song,
+          id: index === 0 ? SONG_ID : songId(index),
+          title,
+          artist,
+          source_kind: 'example',
+        },
+      }
+    }),
   })
 }
 
@@ -134,7 +142,7 @@ function StartScreen({ initial, signedIn }: { initial: StartSearch; signedIn: bo
     <StartPage
       search={search}
       signedIn={signedIn}
-      profile={signedIn ? { instrument: 'guitar', level: 'returning' } : undefined}
+      profile={signedIn ? { instrument: 'bass' } : undefined}
       go={setSearch}
     />
   )
@@ -158,184 +166,109 @@ const start =
     </AppStory>
   )
 
-/** What practice will open on, as the card shows it: the song's title, then its facts. */
-const songFacts = (root: HTMLElement) => {
-  const facts = root.ownerDocument.querySelector<HTMLElement>('[data-slot=song-facts]')
-  if (!facts) throw new Error('no song facts')
-  return facts.textContent?.replace(/\s+/g, ' ') ?? ''
-}
-const expectSong = (root: HTMLElement, pattern: RegExp) =>
-  waitFor(() => expect(songFacts(root)).toMatch(new RegExp(pattern.source, 'i')))
-
-/** A picker in the card's toolbar, by its question and its current answer. */
-const picker = (root: HTMLElement, question: string, answer: string) =>
-  within(root).getByRole('button', { name: `${question} ${answer}` })
-
-/** No menu left, its closing fade included (it takes the pointer until it has finished). */
-const menuGone = () =>
-  waitFor(() => expect(document.querySelector('[data-slot=dropdown-menu-content]')).toBeNull())
-
-/** Opens a picker's menu, picks a choice, and the menu closes (claude-products §2). */
-async function choose(button: HTMLElement, option: RegExp) {
-  await menuGone()
-  await userEvent.click(button)
-  const menu = await within(document.body).findByRole('menu')
-  await userEvent.click(await within(menu).findByRole('menuitemradio', { name: option }))
-  await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
-}
-
-const INSTRUMENT = 'What do you play?'
-const LEVEL = 'How long have you been playing?'
+const songs = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('[data-slot=song-card]')].map(
+    (card) => card.querySelector('.text-title')?.textContent,
+  )
+const GUITAR = ["Knockin' on Heaven's Door", 'Smoke on the Water', 'Hotel California']
+const instrument = (root: HTMLElement, name: string) =>
+  within(within(root).getByRole('group', { name: 'What do you play?' })).getByRole('button', {
+    name,
+  })
 
 /**
- * A visitor's press on "Try an example song": two answers already given (guitar, just started:
- * 13 §1) and the one song they pick, so Start practising is the one action; it opens that song on
- * its loop and starting speed. No song is chosen by hand.
+ * A visitor's press on "Try an example song": the guitar shelf (13 §1), and a press on a song they
+ * know opens it on its loop and starting speed. Nothing is asked and nothing has to be confirmed,
+ * so no control is filled. Everything fits the screen.
  */
 export const Start: Story = {
   render: start(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('heading', { level: 1, name: 'Your first song' })).toBeVisible()
-    await expectSong(canvasElement, /^Stitch Up.*Guitar rhythm.*70 %/)
-    await expect(canvas.queryByRole('radiogroup')).toBeNull()
-    const instrument = picker(canvasElement, INSTRUMENT, 'Guitar')
-    const level = picker(canvasElement, LEVEL, 'Just started')
-    // Every instrument is offered, today's answer checked; Escape closes the menu.
-    await userEvent.click(instrument)
-    const menu = await within(document.body).findByRole('menu', undefined, { timeout: 5_000 })
-    const items = within(menu).getAllByRole('menuitemradio')
-    // Every instrument; the one without examples of its own says what it gets (13 §1).
-    await expect(items.map((item) => item.textContent)).toEqual([
+    await expect(
+      canvas.getByRole('heading', { level: 1, name: 'Pick a song you know' }),
+    ).toBeVisible()
+    await expect(songs(canvasElement)).toEqual(GUITAR)
+    const choices = within(canvas.getByRole('group', { name: 'What do you play?' }))
+    await expect(choices.getAllByRole('button').map((b) => b.innerText.trim())).toEqual([
       'Guitar',
       'Bass',
       'Piano',
       'Drums',
       'Vocals',
-      'Something elseGuitar songs, on their chords',
+      expect.stringMatching(/^(Something else|Other)$/),
     ])
-    await expect(items[0]).toHaveAttribute('aria-checked', 'true')
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
-    const play = canvas.getByRole('button', { name: 'Start practising' })
-    await expect(filled(canvasElement)).toEqual([play])
-    await waitFor(() => expectTargets([play, instrument, level]))
-    // Exactly the screen: nothing scrolls, and the toolbar is one line (27 §3.3).
-    await waitFor(() =>
-      expect(play.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
-    )
+    await expect(choices.getByRole('button', { name: 'Guitar', pressed: true })).toBeVisible()
+    await expect(filled(canvasElement)).toEqual([])
+    const first = canvas.getByRole('button', {
+      name: "Knockin' on Heaven's Door Bob Dylan Good first song",
+    })
+    await waitFor(() => expectTargets([first, ...choices.getAllByRole('button')]))
     await expectNoScroll(canvasElement)
-    const toolbar = [
-      ...(canvasElement.ownerDocument.querySelector('[data-slot=song-toolbar]')?.children ?? []),
-    ]
-    const tops = toolbar.map((el) => Math.round(el.getBoundingClientRect().top))
-    await expect(new Set(tops).size).toBe(1)
     for (const link of canvas.getAllByRole('link', { name: /^(Upload a file|File)$/ }))
       await expect(link).toHaveAttribute('href', '/auth/sign-up?next=%2Flibrary%3Fadd%3Dfile')
     await expect(canvas.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/')
     await expect(location()).toBe('/start')
-    await userEvent.click(play)
+    await userEvent.click(first)
     await expectLocation(
       new RegExp(
-        `^/songs/${STITCH_UP}/practice\\?(?=.*loop=3-6)(?=.*speed=70)(?=.*mix=your-part)(?=.*level=simplified)(?=.*example=stitch-up)(?=.*instrument=guitar)(?=.*played=just_started)`,
+        `^/songs/${SONG_ID}/practice\\?(?=.*loop=3-6)(?=.*speed=70)(?=.*mix=your-part)(?=.*level=simplified)(?=.*example=heavens-door)(?=.*instrument=guitar)`,
       ),
     )
   },
 }
 export const StartPhoneDaylight: Story = { ...Start, globals: { ...PHONE, ...LIGHT } }
 
-/**
- * Another answer picks again and the card follows; the menu closes on the pick, each choice says
- * what it means, and the level picker slides to its new place (transform only).
- */
-export const StartAnswers: Story = {
+/** Another instrument is another shelf, in its own hue; its song opens as written at its own speed. */
+export const StartInstruments: Story = {
   render: start(),
   play: async ({ canvasElement }) => {
-    // A wider answer: the level picker slides over as the menu closes.
-    const level = picker(canvasElement, LEVEL, 'Just started')
-    await userEvent.click(picker(canvasElement, INSTRUMENT, 'Guitar'))
-    await userEvent.click(
-      await within(document.body).findByRole('menuitemradio', { name: /^Something else/ }),
-    )
-    await waitFor(() => expect(level.getAnimations().length).toBeGreaterThan(0))
-    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
-    await choose(picker(canvasElement, INSTRUMENT, 'Something else'), /^Bass/)
-    await expectSong(canvasElement, /^Stitch Up.*Bass line/)
-    await userEvent.click(picker(canvasElement, LEVEL, 'Just started'))
-    await expect(
-      await within(document.body).findByRole('menuitemradio', { name: /^A few songs/ }),
-    ).toHaveTextContent('The part as played, a little slower')
-    await userEvent.keyboard('{Escape}')
-    await menuGone()
-    await choose(picker(canvasElement, LEVEL, 'Just started'), /^A few songs/)
-    await expectSong(canvasElement, /80 %/)
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Start practising' }))
-    await expectLocation(
-      new RegExp(
-        `^/songs/${STITCH_UP_BASS}/practice\\?(?=.*speed=80)(?=.*instrument=bass)(?=.*played=few_songs)`,
-      ),
-    )
-  },
-}
-
-/** Piano, drums and vocals each have an example of their own part; "Something else" a guitar one, on its chords. */
-export const StartEveryInstrument: Story = {
-  render: start(),
-  play: async ({ canvasElement }) => {
-    let current = 'Guitar'
-    for (const [name, label, song] of [
-      [/^Piano/, 'Piano', /^Tonight.*Piano part/],
-      [/^Drums/, 'Drums', /^Alright.*Drum groove/],
-      [/^Vocals/, 'Vocals', /^Schoolboy.*Vocal melody/],
-      [/^Something else/, 'Something else', /^Stitch Up.*Guitar chords/],
+    for (const [name, first] of [
+      ['Piano', 'Let It Be'],
+      ['Drums', 'Billie Jean'],
+      ['Vocals', 'Perfect'],
+      ['Bass', 'Stand by Me'],
     ] as const) {
-      await choose(picker(canvasElement, INSTRUMENT, current), name)
-      await expectSong(canvasElement, song)
-      current = label
+      await userEvent.click(instrument(canvasElement, name))
+      await waitFor(() => expect(songs(canvasElement)[0]).toBe(first))
     }
-    // Borrowing the guitar songs, every level gets their chords: the hints name only the speed.
-    await userEvent.click(picker(canvasElement, LEVEL, 'Just started'))
-    const levels = within(await within(document.body).findByRole('menu'))
-    await expect(levels.getByRole('menuitemradio', { name: /^Just started/ })).toHaveTextContent(
-      'Chords, slowed down',
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: /^Another One Bites the Dust/ }),
     )
-    await expect(levels.getByRole('menuitemradio', { name: /^Coming back/ })).toHaveTextContent(
-      'Chords, a little slower',
-    )
-    await userEvent.keyboard('{Escape}')
-    await menuGone()
-    await expect(
-      within(canvasElement).getByRole('button', { name: 'Start practising' }),
-    ).toBeEnabled()
+    await expectLocation(/practice\?(?=.*speed=80)(?=.*level=full)(?=.*instrument=bass)/)
   },
 }
 
-/** An instrument page's link names the instrument: its own example is the one picked. */
-export const StartForBass: Story = {
-  render: start({ initial: { instrument: 'bass' } }),
+/** "Something else" has no songs of its own: the guitar ones, on their chords, and it says so. */
+export const StartSomethingElse: Story = {
+  render: start({ initial: { instrument: 'other' } }),
   play: async ({ canvasElement }) => {
-    await expect(picker(canvasElement, INSTRUMENT, 'Bass')).toBeVisible()
-    await expectSong(canvasElement, /^Stitch Up.*Bass line/)
+    const canvas = within(canvasElement)
+    await expect(songs(canvasElement)).toEqual(GUITAR)
+    await expect(
+      canvas.getByText('Guitar songs, shown as chords you can play on anything.'),
+    ).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: /^Hotel California/ }))
+    await expectLocation(/practice\?(?=.*level=chords_only)(?=.*instrument=other)/)
   },
 }
 
 /**
- * Signed in: the answers come from Settings (guitar, returning: the riff), and Start practising
- * adds the example to the library first. That fails here (no API): say so, keep the answers.
+ * Signed in: the shelf of the instrument from Settings, and a press adds the song to the library
+ * first. That fails here (no API): say so, keep the shelf.
  */
 export const StartSignedInFailed: Story = {
   render: start({ signedIn: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(picker(canvasElement, LEVEL, 'Coming back')).toBeVisible()
-    await expectSong(canvasElement, /^Ill Fate/)
+    await expect(songs(canvasElement)[0]).toBe('Stand by Me')
     await expect(canvas.getByRole('link', { name: 'Back to library' })).toHaveAttribute(
       'href',
       '/library',
     )
     for (const link of canvas.getAllByRole('link', { name: /^(Upload a file|File)$/ }))
       await expect(link).toHaveAttribute('href', '/library?add=file')
-    await userEvent.click(canvas.getByRole('button', { name: 'Start practising' }))
+    await userEvent.click(canvas.getByRole('button', { name: /^Stand by Me/ }))
     await expectVisible(
       await canvas.findByText("We couldn't add the example song to your library.", undefined, {
         timeout: 10_000,
@@ -345,13 +278,13 @@ export const StartSignedInFailed: Story = {
   },
 }
 
-/** Reduced motion: a pick changes the card and the toolbar with nothing moving. */
+/** Reduced motion: another shelf is simply there, every phrase lit, with nothing moving. */
 export const StartReducedMotion: Story = {
   render: start(),
   globals: { motion: 'reduce' },
   play: async ({ canvasElement }) => {
-    await choose(picker(canvasElement, INSTRUMENT, 'Guitar'), /^Something else/)
-    await expectSong(canvasElement, /^Stitch Up/)
+    await userEvent.click(instrument(canvasElement, 'Drums'))
+    await waitFor(() => expect(songs(canvasElement)).toEqual(['Billie Jean']))
     const moving = canvasElement.ownerDocument
       .getAnimations()
       .filter((a) => Number(a.effect?.getComputedTiming().duration) > 0)
@@ -359,7 +292,7 @@ export const StartReducedMotion: Story = {
   },
 }
 
-/** While the list loads: nothing for half a second, then a placeholder of the choices' shape. */
+/** While the list loads: the shelf's place is kept, and shimmers only after half a second. */
 export const StartLoading: Story = {
   render: start({
     seedWith: (client) =>
@@ -370,8 +303,11 @@ export const StartLoading: Story = {
   }),
   play: async ({ canvasElement }) => {
     const status = within(canvasElement).getByRole('status', { name: 'Loading the example songs…' })
-    await expect(status.childElementCount).toBe(0)
-    await waitFor(() => expect(status.childElementCount).toBeGreaterThan(0))
+    const picture = () => status.querySelector('[data-slot=skeleton]') as Element
+    await expect(getComputedStyle(picture()).visibility).toBe('hidden')
+    const { height } = status.getBoundingClientRect()
+    await waitFor(() => expect(getComputedStyle(picture()).visibility).toBe('visible'))
+    await expect(status.getBoundingClientRect().height).toBe(height)
   },
 }
 
@@ -392,7 +328,7 @@ export const ExamplesFailed: Story = {
   },
 }
 
-/** No examples yet: say so where the song would be, with nothing to start; offer one's own. */
+/** No examples yet: say so where the songs would be; offer one's own. */
 export const ExamplesNone: Story = {
   render: start({
     seedWith: (client) => client.setQueryData(examplesQuery.queryKey, { items: [] }),
@@ -400,7 +336,7 @@ export const ExamplesNone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expectVisible(await canvas.findByText(/^Example songs are on their way\./))
-    await expect(canvas.queryByRole('button', { name: 'Start practising' })).toBeNull()
+    await expect(songs(canvasElement)).toEqual([])
     await expect(canvas.getAllByRole('link', { name: /^(Upload a file|File)$/ })).toHaveLength(1)
   },
 }
@@ -408,81 +344,51 @@ export const ExamplesNone: Story = {
 const chooser =
   ({ signedIn = false } = {}) =>
   () => (
-    <AppStory path={`/songs/${STITCH_UP}/practice`} seed={withExamples}>
+    <AppStory path={`/songs/${SONG_ID}/practice`} seed={withExamples}>
       <Chooser signedIn={signedIn} />
       <Location />
     </AppStory>
   )
 
-/** The sheet as the guide opens it: today's answers, on the example they suggested. */
+/** The sheet as the guide opens it: the shelf the song came from. */
 function Chooser({ signedIn }: { signedIn: boolean }) {
   const { data } = useQuery(examplesQuery)
-  const example = data?.items.find((e) => e.id === 'stitch-up')
+  const [open, setOpen] = useState(true)
+  const example = data?.items.find((e) => e.id === 'smoke')
   if (!example) return null
   return (
     <ExampleChooser
-      open
-      onClose={noop}
+      open={open}
+      onClose={() => setOpen(false)}
       signedIn={signedIn}
-      current={{ example, instrument: 'guitar', level: 'just_started' }}
+      current={{ example, instrument: 'guitar' }}
     />
   )
 }
+const chooserSheet = () => within(document.body).findByRole('dialog', { name: 'Pick another song' })
 
 /**
- * Change, on the example (27 §3.3): what you play and how long, each saying what it means, with
- * today's answers chosen, and the one song they pick (never chosen by hand). One filled action,
- * "Play this"; a song of one's own under it. `slot` is the dialog from 640 px, the sheet from the
- * bottom on a phone. Neither scrolls.
+ * Change, on an example song (27 §3.3): /start's shelf again, the song being practised marked. A
+ * press on another opens it. `slot` is the dialog from 640 px, the sheet from the bottom on a
+ * phone. Neither scrolls.
  */
 const playChooser =
   (slot: 'dialog-content' | 'drawer-popup'): NonNullable<Story['play']> =>
   async () => {
-    const sheet = await within(document.body).findByRole('dialog', { name: 'Change the example' })
+    const sheet = await chooserSheet()
     await expect(sheet).toHaveAttribute('data-slot', slot)
     const inSheet = within(sheet)
-    const guitar = inSheet.getByRole('radio', { name: /^Guitar/ })
-    await expect(guitar).toBeChecked()
-    await waitFor(() => expectInkEdge(guitar))
-    await expect(inSheet.getByRole('radio', { name: /^Just started/ })).toBeChecked()
-    await expectSong(sheet, /^Stitch Up.*Guitar rhythm/)
-    const tiles = inSheet
-      .getAllByRole('radio')
-      .filter((tile) => tile.getAttribute('data-slot') === 'instrument-tile')
-    await expect(tiles.map((tile) => tile.textContent)).toEqual([
-      'Guitar',
-      'Bass',
-      'Piano',
-      'Drums',
-      'Vocals',
-      'Something else',
-    ])
-    await expect(inSheet.getAllByRole('radio')).toHaveLength(9)
-    const play = inSheet.getByRole('button', { name: 'Play this' })
-    await expect(filled(sheet)).toEqual([play])
-    // The sheet never scrolls, and its action is in view (27 §3.3).
+    await expect(songs(sheet)).toEqual(GUITAR)
+    const now = inSheet.getByRole('button', { name: /^Smoke on the Water/ })
+    await expect(now).toHaveAttribute('aria-current', 'true')
+    await expect(now).toHaveAccessibleName(/You're playing this$/)
+    await expect(filled(sheet)).toEqual([])
     await expectNoScroll(sheet)
-    await waitFor(() =>
-      expect(play.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
-    )
-    await waitFor(() => expectTargets([play, ...inSheet.getAllByRole('radio')]))
-    // "Something else" borrows a guitar song: the sheet says why, and what each level changes.
-    await userEvent.click(inSheet.getByRole('radio', { name: /^Something else/ }))
-    await expectSong(sheet, /^Stitch Up.*Guitar chords/)
-    await expectVisible(inSheet.getByText('Guitar songs, on their chords'))
-    await expectVisible(inSheet.getByText('Chords, slowed down'))
-    // Another answer picks again; "Play this" opens it, playing (the press is the gesture).
-    await userEvent.click(inSheet.getByRole('radio', { name: /^Bass/ }))
-    await expectSong(sheet, /^Stitch Up.*Bass line/)
-    await userEvent.click(inSheet.getByRole('radio', { name: /^A few songs/ }))
-    await waitFor(() =>
-      expect(inSheet.getByText('The part as played, a little slower')).toBeVisible(),
-    )
-    await userEvent.click(play)
+    await waitFor(() => expectTargets(inSheet.getAllByRole('button', { name: /\w/ })))
+    await userEvent.click(instrument(sheet, 'Bass'))
+    await userEvent.click(await inSheet.findByRole('button', { name: /^Stand by Me/ }))
     await expectLocation(
-      new RegExp(
-        `^/songs/${STITCH_UP_BASS}/practice\\?(?=.*speed=80)(?=.*instrument=bass)(?=.*played=few_songs)`,
-      ),
+      new RegExp(`^/songs/${songId(3)}/practice\\?(?=.*speed=70)(?=.*instrument=bass)`),
     )
   }
 
@@ -493,19 +399,23 @@ export const ChoosePhone: Story = {
   play: playChooser('drawer-popup'),
 }
 
-/** Signed in: a song of one's own opens Add song; adding the example fails here (no API). */
+/** Pressing the song being practised only goes back to it. */
+export const ChooseSame: Story = {
+  render: chooser(),
+  play: async () => {
+    const sheet = await chooserSheet()
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Smoke on the Water/ }))
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+    await expect(location()).toBe(`/songs/${SONG_ID}/practice`)
+  },
+}
+
+/** Signed in, a song is added to the library first; that fails here (no API). */
 export const ChooseSignedIn: Story = {
   render: chooser({ signedIn: true }),
   play: async () => {
-    const sheet = within(
-      await within(document.body).findByRole('dialog', { name: 'Change the example' }),
-    )
-    await expect(sheet.getByRole('link', { name: 'Add song' })).toHaveAttribute(
-      'href',
-      '/library?add=file',
-    )
-    await userEvent.click(sheet.getByRole('radio', { name: /^Bass/ }))
-    await userEvent.click(sheet.getByRole('button', { name: 'Play this' }))
+    const sheet = within(await chooserSheet())
+    await userEvent.click(sheet.getByRole('button', { name: /^Hotel California/ }))
     await expectVisible(
       await sheet.findByText("We couldn't add the example song to your library.", undefined, {
         timeout: 10_000,
@@ -539,10 +449,7 @@ const guide =
         >
           <PlayerHandle />
           <PlayerHandle />
-          <OnboardingGuide
-            exampleId="ill-fate"
-            answers={{ instrument: 'guitar', level: 'just_started' }}
-          />
+          <OnboardingGuide exampleId="heavens-door" picked="guitar" />
         </PracticePage>
         <Location />
       </AppStory>
@@ -595,17 +502,17 @@ export const GuidePress: Story = {
   render: guide(),
   play: async () => {
     const body = within(document.body)
-    await stripSays(/^Bars 3–6 are looped at 70\s%\. Press Play or Space to start\.$/)
+    await stripSays(/^Bars 3–6 at 70\s%\. Press Play to start\.$/)
     await expect(body.getByRole('button', { name: 'Play' })).toBeEnabled()
     const change = body.getByRole('button', {
-      name: 'Change the example: Guitar, Just started, Ill Fate',
+      name: "Change the song: Guitar, Knockin' on Heaven's Door",
     })
     const hide = body.getByRole('button', { name: 'Hide the guide' })
     await expect(hide).toHaveAttribute('aria-keyshortcuts', 'Esc')
     await waitFor(() => expectTargets([change]))
     const line = await expectAboveMusic()
     await userEvent.click(body.getByRole('button', { name: 'Play' }))
-    await stripSays(/^Bars 3–6 go round at 70\s%\. Play along until you stop\.$/)
+    await stripSays(/^Bars 3–6 are looping at 70\s%\. Play along\.$/)
     // One height throughout, so nothing under it moves while the learner plays.
     await expect((strip() as HTMLElement).getBoundingClientRect().height).toBe(line.height)
     document.getElementById('main')?.focus()
@@ -641,11 +548,11 @@ export const GuideAutoplay: Story = {
   play: async () => {
     const body = within(document.body)
     if (soundAllowed()) {
-      await stripSays(/^Bars 3–6 go round at 70\s%/)
+      await stripSays(/^Bars 3–6 are looping at 70\s%/)
       await expect(body.getByRole('button', { name: 'Pause' })).toBeVisible()
       await userEvent.click(body.getByRole('button', { name: 'Pause' }))
     } else {
-      await stripSays(/Press Play or Space to start\.$/)
+      await stripSays(/Press Play to start\.$/)
     }
   },
 }
@@ -658,9 +565,9 @@ export const GuideRate: Story = {
     const body = within(document.body)
     await stripSays(/Press Play/)
     await userEvent.click(body.getByRole('button', { name: 'Play' }))
-    await stripSays(/go round/)
+    await stripSays(/are looping/)
     usePracticeUi.setState({ promptPass: 1 })
-    await stripSays(/^After each pass, tap Felt clean or Not yet\./)
+    await stripSays(/^Tap Felt clean or Not yet:/)
     await userEvent.click(body.getByRole('button', { name: 'Pause' }))
   },
 }
@@ -684,7 +591,7 @@ export const GuideSave: Story = {
     await waitFor(() => expect(player?.state).toBe('playing'))
     player?.send({ type: 'ENGINE.LOOP_WRAP' })
     // A pass is done but the music runs on: the strip doesn't ask.
-    await stripSays(/go round/)
+    await stripSays(/are looping/)
     await expect(strip()?.getAttribute('data-moment')).not.toBe('save')
     await userEvent.click(body.getByRole('button', { name: 'Pause' }))
     await stripSays(/^Pass done\. Save your loop and passes to an account\?$/)
@@ -696,15 +603,15 @@ export const GuideSave: Story = {
   },
 }
 
-/** Change opens the choices over the screen; Escape closes them and focus goes back to the page. */
+/** Change opens the shelf over the screen; Escape closes them and focus goes back to the page. */
 export const GuideChange: Story = {
   render: guide(),
   play: async () => {
     const body = within(document.body)
     await stripSays(/Press Play/)
-    await userEvent.click(body.getByRole('button', { name: /^Change the example/ }))
+    await userEvent.click(body.getByRole('button', { name: /^Change the song/ }))
     await expectVisible(
-      await body.findByRole('dialog', { name: 'Change the example' }, { timeout: 10_000 }),
+      await body.findByRole('dialog', { name: 'Pick another song' }, { timeout: 10_000 }),
     )
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
@@ -727,7 +634,7 @@ export const GuideReducedMotion: Story = {
   },
 }
 
-const SUMMARY = { title: 'Ill Fate', bars: '3–6', speed: '70 %', passes: 2 }
+const SUMMARY = { title: 'Hotel California', bars: '3–6', speed: '70 %', passes: 2 }
 
 const saveSheet = () => (
   <AppStory path={`/songs/${SONG_ID}/practice`}>
@@ -748,7 +655,7 @@ const playSave =
     const inSheet = within(sheet)
     await expect(sheet.querySelector('svg:not(button svg)')).toBeNull()
     // What is at stake comes first: the song, its loop, speed and passes.
-    const summary = within(inSheet.getByRole('region', { name: 'Ill Fate' }))
+    const summary = within(inSheet.getByRole('region', { name: 'Hotel California' }))
     await waitFor(() => expect(summary.getByText('3–6')).toBeVisible())
     await waitFor(() => expect(summary.getByText('70 %')).toBeVisible())
     await waitFor(() => expect(summary.getByText('2')).toBeVisible())
@@ -809,6 +716,10 @@ export const SaveProgressPhone: Story = {
 
 function claimed(client: QueryClient) {
   withExamples(client)
+  client.setQueryData(
+    orpc.songs.get.queryKey({ input: { id: SONG_ID } }),
+    (song) => song && { ...song, title: "Knockin' on Heaven's Door", artist: 'Bob Dylan' },
+  )
   client.setQueryData(['guest-claim'], [SONG_ID])
   client.setQueryData(meQuery.queryKey, ME)
 }

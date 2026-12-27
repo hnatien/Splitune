@@ -64,7 +64,6 @@ async function claim(queryClient: QueryClient): Promise<string[]> {
     const { song_id } = await client.examples.claim({
       id: example.id,
       ...(profile?.instrument ? { instrument: profile.instrument } : {}),
-      ...(profile?.level ? { level: profile.level } : {}),
       ...(own.player ? { player_state: own.player.player_state } : {}),
       loops: own.loops
         .slice(0, 100)
@@ -75,6 +74,11 @@ async function claim(queryClient: QueryClient): Promise<string[]> {
       attempts: ownAttempts,
       corrections: [...byKind].map(([kind, ops]) => ({ kind, ops: ops.slice(0, MAX_OPS) })),
     })
+    // The copy is made on the example's own part; the visitor may have left it on another.
+    const part = own.player?.instrument
+    if (part && part !== example.instrument) {
+      await client.songs.update({ id: song_id, instrument: part })
+    }
     claimed.push(song_id)
     await Promise.all([
       guestStore.delete(

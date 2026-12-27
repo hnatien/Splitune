@@ -1,4 +1,4 @@
-import { ExampleId, Instrument, Level } from '@splitune/contracts'
+import { ExampleId, Instrument } from '@splitune/contracts'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
 import { z } from 'zod'
@@ -30,11 +30,10 @@ const Search = z.object({
   at: z.coerce.number().min(0).optional().catch(undefined),
   // Opened from the library: ask which part to practise first (27 §3.7.8). Gone once answered.
   ask: z.literal('part').optional().catch(undefined),
-  // An example song opened from "Try an example song" (27 §3.3): which one, and the answers it was
-  // chosen for (what you play, how long you've played). The guide shows while they are here.
+  // An example song opened from "Try an example song" (27 §3.3): which one, and the
+  // instrument it was picked for. The guide shows while they are here.
   example: ExampleId.optional().catch(undefined),
   instrument: Instrument.optional().catch(undefined),
-  played: Level.optional().catch(undefined),
 })
 
 // The example flow only: the onboarding guide loads on demand, outside the route's JS budget
@@ -91,19 +90,16 @@ function PracticeRouteError({ reset }: { reset: () => void }) {
 
 function Practice() {
   const { songId } = Route.useParams()
-  const { example, instrument, played, ...search } = Route.useSearch()
+  const { example, instrument, ...search } = Route.useSearch()
   const { guest } = Route.useRouteContext()
   // Another example from the guide's Change sheet is a fresh practice screen on its own loop,
   // speed and level (27 §3.3), even when it is the same song for another instrument.
-  const key = example && `${example}:${instrument}:${played}`
+  const key = example && `${example}:${instrument}`
   return (
     <PracticePage key={key || undefined} songId={songId} search={search} guest={guest}>
       {example && (
         <Suspense fallback={null}>
-          <OnboardingGuide
-            exampleId={example}
-            answers={{ instrument: instrument ?? null, level: played ?? null }}
-          />
+          <OnboardingGuide exampleId={example} picked={instrument ?? null} />
         </Suspense>
       )}
     </PracticePage>

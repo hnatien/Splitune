@@ -18,7 +18,7 @@ A learner adds a song once, Splitune works out every part it can (guitar, bass, 
 ## 2. Terms
 - **Part:** `guitar`, `bass`, `piano`, `drums` or `vocals`: an instrument with a notes stage (`INSTRUMENTS` in `packages/contracts/src/instruments.ts`). `other` is a stem, not a part.
 - **Present part:** a part whose stem `stem_post` did not find empty.
-- **Song-level analysis:** Full, `requested_instrument` null. **Part-level analysis:** one instrument, as older songs, the examples and tests have; it keeps working and is never rewritten.
+- **Song-level analysis:** Full, `requested_instrument` null. **Part-level analysis:** one instrument, as older songs and tests have; it keeps working and is never rewritten.
 - **Current part:** `songs.instrument`, the part the practice screen opens on.
 
 ## 3. Pipeline
@@ -80,7 +80,7 @@ The stage decides in `describe`, before any model is looked up; `run` returns `s
 - **Idempotency key** of a song-level analysis: user, source, type, pipeline version, config profile. No instrument. The pipeline version is the deployed commit (`RAILWAY_GIT_COMMIT_SHA`), so a deploy makes re-analysing an older song free by the existing rule (23 §2: a re-run after a model upgrade never uses an allowance).
 - **Reuse:** a Lite → Full upgrade reuses decode and beats through `reusableStages`. A re-run (`analyses.rerun`) plans every stage and relies on the stage cache, so a stage whose code or model changed runs again and the others take seconds.
 - `usage_ledger.kind = 'extra_instrument'` has no writer; the value stays in the check constraint for old rows.
-- Examples: two of the three are one recording, so the second one claimed adds its analysis to the same song and moves it to its part (03). The published ones are still part-level analyses with one part each; the next `pnpm examples:build` makes them song-level. An example has no audio of its own to analyse again, so it never offers "Find the other parts" and shows no switcher.
+- Examples are song-level: every part of an example can be practised, by a visitor too (13 §1). An example has no audio of its own to analyse again, so it never offers "Find the other parts".
 
 ## 5. API (`packages/contracts/src/api`, `apps/api`)
 | Procedure | Rule |

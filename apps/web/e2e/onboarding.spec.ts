@@ -12,8 +12,7 @@ import {
 
 // Step 13 acceptance (prompt 13; 27 §3.3): a fresh browser reaches a slowed loop of an isolated
 // part from Home's "Try an example song" without signing in, in two scripted steps (three where the
-// browser holds the sound back): the press, then Start practising on /start, which picks the song
-// for the answers. On a phone-sized viewport in Chromium,
+// browser holds the sound back): the press, then a song on /start. On a phone-sized viewport in Chromium,
 // WebKit and Firefox (desktop Chromium and WebKit too); then signing in from "Save your progress?"
 // keeps the loop and the pass. The example is the one global-setup built through
 // `pnpm examples:build` with the mock-mode workers (the contracts' 8-bar fixture at 100 BPM).
@@ -54,27 +53,27 @@ test.afterAll(async () => {
 test('a fresh visitor reaches a slowed loop of their part without signing in', async () => {
   const info = test.info()
   const started = Date.now()
-  // 1. Land on Home and press "Try an example song": /start has the answers already given
-  // (guitar, just started) and the one song they pick, in one screen that does not scroll.
+  // 1. Land on Home and press "Try an example song": /start is a shelf of guitar songs, in
+  // one screen that does not scroll.
   await page.goto('/')
   await page.getByRole('main').getByRole('link', { name: 'Try an example song' }).first().click()
   await expect(page).toHaveURL(/\/start$/)
-  const start = page.getByRole('button', { name: 'Start practising' })
+  const start = page.getByRole('button', { name: /^E2E riff\b/ })
   await expect(start).toBeVisible({ timeout: 30_000 })
   expect(
     await page.evaluate(
       () => document.documentElement.scrollHeight <= document.documentElement.clientHeight,
     ),
   ).toBe(true)
-  // 2. Start practising opens it on its loop at the starting speed, with the part loud.
+  // 2. A press on the song opens it on its loop at the starting speed, with the part loud.
   await start.click()
   await expect(page).toHaveURL(
-    /\/songs\/[0-9a-f-]+\/practice\?(?=.*speed=70)(?=.*example=)(?=.*instrument=guitar)(?=.*played=just_started)/,
+    /\/songs\/[0-9a-f-]+\/practice\?(?=.*speed=70)(?=.*example=)(?=.*instrument=guitar)/,
   )
   const guide = page.locator('[data-slot=onboarding-guide] [role=status]')
   // The press was the gesture, so the loop starts by itself (27 §3.3). A browser that still
   // holds the sound back gets "press Play" after a moment instead: one more step.
-  await expect(guide).toHaveText(/ go round at 70\s%|Press Play or Space to start\.$/, {
+  await expect(guide).toHaveText(/ are looping at 70\s%|Press Play to start\.$/, {
     timeout: 90_000,
   })
   const steps = (await guide.innerText()).includes('Press Play') ? 3 : 2
@@ -83,7 +82,7 @@ test('a fresh visitor reaches a slowed loop of their part without signing in', a
     expect(info.project.name).not.toMatch(/chromium/i)
     await page.getByRole('button', { name: 'Play', exact: true }).click()
   }
-  await expect(guide).toHaveText(/^Bars \d+–\d+ go round at 70\s%/)
+  await expect(guide).toHaveText(/^Bars \d+–\d+ are looping at 70\s%/)
   await expect(loopRange()).toHaveText(/^Loop · bars \d+–\d+/)
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
@@ -141,9 +140,10 @@ test('signing up from "Save your progress?" keeps the loop and the pass', async 
   ])
   const me = (await (await page.request.get('/v1/me')).json()) as {
     primary_instrument: string
-    level: string
+    level: string | null
   }
-  expect(me).toMatchObject({ primary_instrument: 'guitar', level: 'just_started' })
+  // How long they have played is Settings' question: nothing here answers it for them.
+  expect(me).toMatchObject({ primary_instrument: 'guitar', level: null })
 
   // The next step: a song of their own.
   await expect(page.getByRole('link', { name: 'Add song' })).toBeVisible()

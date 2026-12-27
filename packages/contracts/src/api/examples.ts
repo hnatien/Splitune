@@ -14,8 +14,7 @@ import { PlayerState, SongDetail } from './songs.ts'
 
 export const ExampleId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
 
-// The phrase the example is chosen for (13 §1: guitar rhythm, guitar riff, bass line; since
-// 2026-12-17 a piano part, a drum groove and a vocal melody, one per instrument with notes).
+// What the phrase is (13 §1): the learner reads it on the song's card.
 export const ExamplePart = z.enum([
   'rhythm',
   'riff',
@@ -32,12 +31,11 @@ export const ExampleLoop = z
     message: 'a suggested loop is 1–4 bars',
   })
 
-// Starting speed per self-rated level (13 §1: 70 % for "just started").
-export const ExampleSpeeds = z.object({
-  just_started: z.number().int().min(50).max(100),
-  few_songs: z.number().int().min(50).max(100),
-  returning: z.number().int().min(50).max(100),
-})
+// The phrase as its card draws it (27 §3.3): one mark per note or drum hit as [start, length,
+// height], each a share of the picture (height 0 is the lowest sound).
+export const ExamplePhrase = z
+  .array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]))
+  .max(400)
 
 // What a visitor gets: the example as a ready song (the practice screen reads it like any other).
 export const Example = z.object({
@@ -47,8 +45,12 @@ export const Example = z.object({
   instrument: Instrument,
   part: ExamplePart,
   duration_s: z.number().positive(),
+  // How much playing the song asks for; it also sets how the part is written out (13 §1).
+  level: Level,
   loop: ExampleLoop,
-  speed_pct: ExampleSpeeds,
+  // The speed the phrase starts at.
+  speed_pct: z.number().int().min(50).max(100),
+  phrase: ExamplePhrase,
   song: SongDetail,
 })
 

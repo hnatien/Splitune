@@ -494,85 +494,72 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   }
 }
 
-/* Onboarding's song card (/start, song-split.tsx): the example as one mix that comes apart. The
-   lanes glide from the mix's row to their own on a no-bounce spring, one after another; then the
-   learner's lane comes up to full strength, the others step back, and the loop appears with a
-   playhead crossing it once. Transform and opacity only; nothing repeats. Under reduced motion
-   (every duration 0) the card is simply its last frame. */
-.song-split-lane {
-  animation: song-split-out calc(var(--duration-glide) * 1.6) var(--ease-glide) backwards;
-  animation-delay: calc(var(--duration-base) + var(--i, 0) * var(--stagger) * 2);
+/* An example song's picture (onboarding, phrase-picture.tsx): the phrase on a ground tinted with
+   its own stem's hue. The phrase plays once as the card arrives and again under the pointer: the
+   lit marks are uncovered from the left at an even pace over the same marks at rest, by a window
+   that slides in while its content slides back (transform only). At rest, and under reduced motion
+   (every duration 0), the whole phrase is lit. */
+.phrase-picture {
+  --inset: 24% 9% 20%;
+  /* Mixed in oklab: the greys have a hue of their own that oklch would turn the tint towards. */
+  background-color: color-mix(in oklab, currentColor 20%, var(--panel));
 }
-@keyframes song-split-out {
+.phrase-picture svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7px;
+  stroke-linecap: round;
+}
+.phrase-rest {
+  opacity: 0.35;
+}
+.phrase-lit,
+.phrase-lit-marks {
+  animation: calc(var(--duration-slower) * 5) linear backwards;
+  animation-delay: calc(var(--duration-slow) + var(--i, 0) * var(--stagger) * 4);
+}
+.phrase-lit {
+  animation-name: phrase-uncover;
+}
+.phrase-lit-marks {
+  animation-name: phrase-hold;
+}
+@media (hover: hover) {
+  [data-slot="song-card"]:hover .phrase-lit {
+    animation-name: phrase-uncover-again;
+    animation-delay: 0ms;
+  }
+  [data-slot="song-card"]:hover .phrase-lit-marks {
+    animation-name: phrase-hold-again;
+    animation-delay: 0ms;
+  }
+}
+@keyframes phrase-uncover {
   from {
-    transform: translateY(var(--from, 0));
+    transform: translateX(-100%);
   }
 }
-.song-split-label {
-  animation: song-split-fade var(--duration-slower) var(--ease-enter) backwards;
-  animation-delay: calc(var(--duration-glide) * 1.4 + var(--i, 0) * var(--stagger));
-}
-@keyframes song-split-fade {
+@keyframes phrase-hold {
   from {
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
-.song-split-lane:not([data-own]) .song-split-wave {
-  opacity: 0.5;
-  animation: song-split-step-back var(--duration-slower) var(--ease-standard) backwards;
-  animation-delay: calc(var(--duration-glide) * 1.8);
-}
-@keyframes song-split-step-back {
+@keyframes phrase-uncover-again {
   from {
-    opacity: 1;
+    transform: translateX(-100%);
   }
 }
-.song-split-lane[data-own] .song-split-wave {
-  animation: song-split-light calc(var(--duration-slower) * 1.5) var(--ease-standard) backwards;
-  animation-delay: calc(var(--duration-glide) * 1.8);
-}
-@keyframes song-split-light {
+@keyframes phrase-hold-again {
   from {
-    opacity: 0.35;
+    transform: translateX(100%);
   }
 }
-.song-split-loop {
-  transform-origin: left center;
-  animation: song-split-loop var(--duration-slower) var(--ease-glide) backwards;
-  animation-delay: calc(var(--duration-glide) * 2.4);
-}
-@keyframes song-split-loop {
-  from {
-    opacity: 0;
-    transform: scaleX(0.6);
+@media (width < 40rem) {
+  .phrase-picture {
+    --inset: 22% 14%;
   }
-}
-.song-split-playhead {
-  opacity: 0;
-  animation: song-split-sweep calc(var(--duration-slower) * 6) linear;
-  animation-delay: calc(var(--duration-glide) * 3);
-}
-@keyframes song-split-sweep {
-  0% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  96% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(calc(100% - 2px));
-  }
-}
-.song-split-glow {
-  opacity: 0.22;
-  animation: song-split-glow calc(var(--duration-glide) * 3) var(--ease-standard) backwards;
-  animation-delay: calc(var(--duration-glide) * 1.6);
-}
-@keyframes song-split-glow {
-  from {
-    opacity: 0;
+  .phrase-picture svg {
+    stroke-width: 4px;
   }
 }
 

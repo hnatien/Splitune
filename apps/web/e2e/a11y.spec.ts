@@ -71,15 +71,15 @@ test.describe('keyboard and pedal only', () => {
     const errors = collectErrors(page)
     expect(width).toBeGreaterThan(PHONE_WIDTH)
 
-    // Onboarding by Tab and Enter: Home's "Try an example song" opens /start, Start practising
-    // opens the example, and that key press starts the loop by itself (27 §3.3); where the browser
+    // Onboarding by Tab and Enter: Home's "Try an example song" opens /start, the first song
+    // opens, and that key press starts the loop by itself (27 §3.3); where the browser
     // holds the sound back, Play.
     await page.goto('/')
     await (await tabTo(page, /^Try an example song$/)).press('Enter')
     await expect(page).toHaveURL(/\/start$/)
-    await (await tabTo(page, /^Start practising$/)).press('Enter')
+    await (await tabTo(page, /^E2E riff/)).press('Enter')
     const guide = page.locator('[data-slot=onboarding-guide] [role=status]')
-    await expect(guide).toHaveText(/ go round at |Press Play or Space to start\.$/, {
+    await expect(guide).toHaveText(/ are looping at |Press Play to start\.$/, {
       timeout: 90_000,
     })
     if ((await guide.innerText()).includes('Press Play'))

@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { ArtefactKind, Instrument, ModelRef, Sha256Hex } from './analysis/common.ts'
 import { StageState } from './analysis/manifest.ts'
 import { RecommendedView } from './analysis/summary.ts'
-import { ExampleId, ExampleLoop, ExamplePart, ExampleSpeeds } from './api/examples.ts'
+import { ExampleId, ExampleLoop, ExamplePart, ExamplePhrase } from './api/examples.ts'
+import { Level } from './api/me.ts'
 
 // The examples.json manifest `pnpm examples:build` writes and the API ships (13 §1). Server-side
 // only: its own entry point (`@splitune/contracts/examples-manifest`), so the browser bundle never
@@ -31,6 +32,8 @@ export const ManifestExample = z.object({
   artist: z.string().min(1).max(200).nullable(),
   instrument: Instrument,
   part: ExamplePart,
+  // Where the recording came from: provenance only, never shown or fetched again.
+  source_url: z.url().nullable(),
   duration_s: z.number().positive(),
   audio_hash: Sha256Hex,
   // Stable ids the visitor's browser uses for the song and its analysis before an account exists.
@@ -39,13 +42,17 @@ export const ManifestExample = z.object({
     id: z.uuid(),
     pipeline_version: z.string().min(1),
     recommended_view: RecommendedView.nullable(),
+    // Every present part and its view (29 §4): the example is song-level, like any song.
+    part_views: z.partialRecord(Instrument, RecommendedView),
     stages: z.record(z.string(), StageState),
     created_at: z.iso.datetime(),
     finished_at: z.iso.datetime(),
   }),
   artefacts: z.array(ExampleArtefact).min(1),
+  level: Level,
   loop: ExampleLoop,
-  speed_pct: ExampleSpeeds,
+  speed_pct: z.number().int().min(50).max(100),
+  phrase: ExamplePhrase,
 })
 
 export const ExamplesManifest = z.object({

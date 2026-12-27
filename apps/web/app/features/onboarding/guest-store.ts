@@ -1,7 +1,6 @@
 import type {
   CorrectionOp,
   Instrument,
-  Level,
   LoopClip,
   PlayerState,
   PracticeAttemptInput,
@@ -10,7 +9,7 @@ import type {
 import type { z } from 'zod'
 import { markGuestProgress } from './marker'
 
-// What a visitor makes before signing up (13 §1): their onboarding answers, loops, passes,
+// What a visitor makes before signing up (13 §1): what they play, loops, passes,
 // edits and resume state on the example songs, in IndexedDB until the first sign-in claims them
 // (claim.ts); marker.ts flags that there is some. Without IndexedDB (some private modes) everything lives for the page only.
 
@@ -29,7 +28,6 @@ const KEY_PATH: Record<StoreName, string> = {
 export interface GuestProfile {
   id: 'me'
   instrument: z.infer<typeof Instrument> | null
-  level: z.infer<typeof Level> | null
   /** When the visitor first opened /start, for time-to-first-loop (16 §2). */
   landedAt: number
 }
@@ -38,6 +36,8 @@ export type GuestLoop = z.infer<typeof LoopClip>
 export interface GuestPlayer {
   song_id: string
   player_state: z.infer<typeof PlayerState>
+  /** The part it was left on; none on a record from before a visitor could switch parts. */
+  instrument?: z.infer<typeof Instrument>
 }
 export type GuestSession = z.infer<typeof PracticeSessionInput>
 export type GuestAttempt = z.infer<typeof PracticeAttemptInput>

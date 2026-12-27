@@ -18,7 +18,12 @@ export interface ExampleCopy {
   audioHash: string
   analysis: Pick<
     Analysis,
-    'pipelineVersion' | 'configProfile' | 'recommendedView' | 'idempotencyKey' | 'finishedAt'
+    | 'pipelineVersion'
+    | 'configProfile'
+    | 'recommendedView'
+    | 'partViews'
+    | 'idempotencyKey'
+    | 'finishedAt'
   >
   artefacts: Pick<
     ArtefactRow,
@@ -106,12 +111,13 @@ export function examplesRepo(db: Database) {
               version: (last?.version ?? 0) + 1,
               pipelineVersion: copy.analysis.pipelineVersion,
               configProfile: copy.analysis.configProfile,
-              requestedInstrument: copy.instrument,
+              requestedInstrument: null,
               analysisType: 'full',
               status: 'done',
               progress: 1,
               idempotencyKey: copy.analysis.idempotencyKey,
               recommendedView: copy.analysis.recommendedView,
+              partViews: copy.analysis.partViews,
               finishedAt: copy.analysis.finishedAt ?? now,
             })
             .returning({ id: analyses.id })

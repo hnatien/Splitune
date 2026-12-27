@@ -19,10 +19,10 @@ The app runs on Nitro's **node** preset as the Railway service `app` (`25`), wit
 | Route | Render mode | Content |
 |---|---|---|
 | `/`, `/pricing`, `/how-it-works`, `/instruments`, `/benchmarks`, `/help`, `/legal/*` | SSR + static cache | Public pages (`27` §3.1–3.2) |
-| `/start` | SSR shell, client onboarding | Instrument + level picker, example song |
+| `/start` | SSR shell, client onboarding | The example songs by instrument |
 | `/library` | `data-only` SSR | Songs list, usage meter; the first page is prefetched on the server and dehydrated |
 | `/import` | redirect | Goes to `/library?add=file`, `record` or `link`, which opens Add song over the library |
-| `/songs/$songId/practice` | `ssr: false` | Practice screen (typed search params in the route file: `view`, `loop`, `speed`, `mix`, `level`, `tab`, `at`; `example`, `instrument`, `played` for an example song) |
+| `/songs/$songId/practice` | `ssr: false` | Practice screen (typed search params in the route file: `view`, `loop`, `speed`, `mix`, `level`, `tab`, `at`; `example`, `instrument` for an example song) |
 | `/songs/$songId/edit` | `ssr: false` | The Fix page, at every width (`27` §3.8); `practice?tab=fix` redirects here |
 | `/settings/*` | `data-only` SSR | Account (profile and privacy are sections of it), billing, usage, display, keyboard, about |
 | `/auth/*` | SSR | Sign-in and sign-up |

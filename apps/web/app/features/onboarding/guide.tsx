@@ -1,32 +1,27 @@
-import type { Instrument, Level } from '@splitune/contracts'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCheckIcon, CloudUploadIcon, PlayIcon, RepeatIcon, XIcon } from 'lucide-react'
 import type * as React from 'react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { z } from 'zod'
 import { analytics } from '@/lib/analytics'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { Button } from '@/ui/button'
 import { Spinner } from '@/ui/spinner'
 import { usePractice } from '../practice/practice-context'
 import { usePracticeUi } from '../practice/practice-store'
-import { DEFAULT_INSTRUMENT, DEFAULT_LEVEL } from './defaults'
+import { DEFAULT_INSTRUMENT } from './defaults'
 import { examplesQuery } from './examples'
 import { guestStore } from './guest-store'
-import { instrumentLabel, levelLabel } from './song-choices'
-import { type Answers, useStepViewed } from './song-parts'
+import { useStepViewed } from './step-viewed'
 
 // The guide on an example song (27 §3.3, 13 §1; design_reference/claude-products §1–§3). One strip
 // in the page's flow above the song map, so it never covers the music, the transport or a control.
 // It says what is happening now and moves on by itself: getting the song ready, playing it (on its
 // own when the press that opened the screen unlocked audio, else "press Play"), the loop, how to
 // rate a pass, then "Save your progress?" once a pass is done and playback has stopped (never
-// mid-pass). Change opens the choices behind the song; the strip keeps one height throughout, so
+// mid-pass). Change opens the shelf the song came from; the strip keeps one height throughout, so
 // nothing under it moves while the learner plays.
-
-type InstrumentName = z.infer<typeof Instrument>
-type LevelName = z.infer<typeof Level>
 
 const BUSY = new Set(['countIn', 'playing', 'loopRest', 'assess'])
 /** How long the strip waits for the first loop to start by itself before it asks for Play. */
@@ -46,7 +41,7 @@ function refocusPage() {
   document.getElementById('main')?.focus({ preventScroll: true })
 }
 
-// The sign-in form loads when it is asked for, the choices when Change is pressed.
+// The sign-in form loads when it is asked for, the shelf when Change is pressed.
 const SaveSheet = lazy(() =>
   import('./save-sheet').then((module) => ({ default: module.SaveSheet })),
 )
@@ -54,13 +49,19 @@ const ExampleChooser = lazy(() =>
   import('./example-chooser').then((module) => ({ default: module.ExampleChooser })),
 )
 
-export function OnboardingGuide({ exampleId, answers }: { exampleId: string; answers: Answers }) {
+export function OnboardingGuide({
+  exampleId,
+  picked,
+}: {
+  exampleId: string
+  /** The shelf the song was picked from. */
+  picked: InstrumentName | null
+}) {
   const practice = usePractice()
   const { player, state, guest } = practice
   const examples = useQuery(examplesQuery)
   const example = examples.data?.items.find((e) => e.id === exampleId)
-  const instrument: InstrumentName = answers.instrument ?? DEFAULT_INSTRUMENT
-  const level: LevelName = answers.level ?? DEFAULT_LEVEL
+  const instrument = picked ?? example?.instrument ?? DEFAULT_INSTRUMENT
   // When the visitor first landed (time to the first slowed loop, 16 §2); events wait for it.
   const [landedAt, setLandedAt] = useState<number | undefined>()
   useEffect(() => {
@@ -85,8 +86,8 @@ export function OnboardingGuide({ exampleId, answers }: { exampleId: string; ans
     example !== undefined
   // Read once, as the screen opens: the press that led here unlocked audio (audio-unlock.ts).
   const [autoplay] = useState(() => practice.audio.unlocked)
-  useStepViewed('song', answers, known)
-  useStepViewed('loop', answers, known && played)
+  useStepViewed('song', picked, known)
+  useStepViewed('loop', picked, known && played)
   useEffect(() => {
     if (example) analytics.track('example_song_opened', { example_id: example.id })
   }, [example])
@@ -139,7 +140,7 @@ export function OnboardingGuide({ exampleId, answers }: { exampleId: string; ans
 
   // Saving is a visitor's question, asked once a pass is done and the music has stopped.
   const offerSave = guest && player.pass >= 1 && !BUSY.has(state) && !saveDeclined
-  useStepViewed('save', answers, known && offerSave)
+  useStepViewed('save', picked, known && offerSave)
 
   const moment: Moment | null = offerSave
     ? 'save'
@@ -198,7 +199,6 @@ export function OnboardingGuide({ exampleId, answers }: { exampleId: string; ans
       size="sm"
       aria-label={m['start.change_label']({
         instrument: instrumentLabel(instrument),
-        level: levelLabel(level),
         title: example.title,
       })}
       onClick={() => {
@@ -219,10 +219,10 @@ export function OnboardingGuide({ exampleId, answers }: { exampleId: string; ans
           data-moment={moment}
           className="shrink-0 px-2 pt-2 pb-1 sm:px-3"
         >
-          <div className="guide-strip flex min-h-16 items-center gap-3 rounded-panel bg-panel py-2 pr-1.5 pl-2 inset-ring inset-ring-border sm:gap-4 sm:pl-2.5">
+          <div className="guide-strip mx-auto flex min-h-14 max-w-2xl items-center gap-3 rounded-panel bg-panel py-1.5 pr-1.5 pl-4 inset-ring inset-ring-border sm:rounded-full sm:pl-2.5">
             <span
               aria-hidden
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-raised text-foreground inset-ring inset-ring-border [&_svg]:size-4 [&_svg]:stroke-[1.8]"
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-raised max-sm:hidden text-foreground inset-ring inset-ring-border [&_svg]:size-4 [&_svg]:stroke-[1.8]"
             >
               {moment === 'opening' ? <Spinner /> : MARK[moment]}
               {moment === 'press' && (
@@ -277,7 +277,7 @@ export function OnboardingGuide({ exampleId, answers }: { exampleId: string; ans
               refocusPage()
             }}
             signedIn={!guest}
-            current={{ example, instrument, level }}
+            current={{ example, instrument }}
           />
         </Suspense>
       )}

@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { openExample } from './helpers'
+import { exampleSong, openExample } from './helpers'
 
 // Step 13 acceptance (prompt 13): installable PWA, app shell offline after the first visit, and
 // a cached example song practised offline. Lighthouse 12 dropped its PWA category, so Chromium's
@@ -78,9 +78,7 @@ test('an example song played once practises offline, and the app shell opens off
     // /start offers the example again if its list is cached, else says it can't load it.
     await page.goto('/start')
     await expect(
-      page
-        .getByRole('button', { name: 'Start practising' })
-        .or(page.getByText("We couldn't load the example songs.")),
+      exampleSong(page).or(page.getByText("We couldn't load the example songs.")),
     ).toBeVisible({ timeout: 60_000 })
   } finally {
     await context.setOffline(false)

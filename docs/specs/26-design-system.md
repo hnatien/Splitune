@@ -169,8 +169,8 @@ Sizes and line heights are in `theme.tailwind.css`. A text role is 400 with the 
 | `text-deck` | the paragraph under a public page's title or a band's heading, at most 50ch |
 | `text-scene`, `text-chapter`, `text-show` | a tab's or card's title; a band's heading, at most 20ch (also the sign-in page's promise); a public page's title (fluid) |
 | `text-figure` | one number shown as a picture: Home's speed (`27` §3.1), 128 px on a phone to 304 px on a desktop. Never words |
-| `text-intro` | the line under the heading of `/start/saved` |
-| `text-statement` (600) | the heading of `/start/saved` from 640 px |
+| `text-intro` | none at the moment |
+| `text-statement` (600) | none at the moment |
 | `text-tile`, `text-headline` (600) | unused, kept: shared tokens are only added to |
 
 Nothing is set below 11 px. Tracking tightens with size. Every number that changes is `tabular-nums`. Sentence case; no uppercase or letter-spaced eyebrows.
@@ -257,14 +257,13 @@ The practice screen (`27` §3.7.1) moves only to say what changed, each move onc
 | The play deck | the screen arrived | rises 16 px and fades in once, on the loading screen; the real deck then stands in the same place without moving |
 | Count-in | the beat | the number steps in on each beat |
 
-Onboarding's `/start` (`27` §3.3) moves the same way, once each, with `transform` and `opacity` alone (`styles.css` "Onboarding's song card", `start-page.tsx` `useSlide`):
+Onboarding's `/start` (`27` §3.3) moves the same way, with `transform` and `opacity` alone (`styles.css` "An example song's picture"):
 
 | Motion | What it says | How |
 |---|---|---|
-| The song comes apart | what Splitune does to a song | the four lanes glide out of the mix's row on `ease-glide`, one after another; their names fade in, the others step back as the learner's lane comes up, the loop appears and a playhead crosses it once. It plays once per song, so it needs no pause; under reduced motion it is its last frame |
-| A picker's menu | the answers | opens upward from the toolbar and closes on a pick (the popover tokens) |
-| A picker changes width | a new answer | the controls after it slide from where they stood to their new place (measured before the change, moved by `transform`); the action at the row's end never moves |
-| A state resolves | loading, failed, empty, loaded | nothing moves: each state sits in a frame of the card's own size |
+| A phrase plays | what you are about to play | its marks light up from the left at an even pace, a window sliding in over the same marks at rest; once as the card arrives, card after card, and again under the pointer. It ends by itself, so it needs no pause; under reduced motion the phrase is simply lit |
+| Another instrument | another shelf | the switch's segment slides, the cards rise in, in the new hue |
+| A state resolves | loading, failed, empty, loaded | nothing moves: each state sits in a frame of the shelf's own size |
 
 ## 11. Iconography and brand marks
 
@@ -300,6 +299,7 @@ All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are
 | **ListGroup, ListRow** | A quiet group head over hairline rows. A row is media, a title, one meta line and an aside (a Status, one action, a ⋯ menu). The row's link stretches to the whole row. The current row has a 2 px ink edge on its leading side. |
 | **Status** | A glyph and words; each state has its own glyph shape. Hue only for ready and failed. |
 | **Stat** | A tabular figure over its label, no card. |
+| **PhrasePicture** (`features/onboarding`) | An example song as a picture of the phrase it opens on: a rounded bar per note, high notes high, or a dot per drum hit, one row to a drum. Marks in the part's stem hue on a ground of 20 % of that hue in `--panel`, mixed in oklab. Decoration to assistive tech: the title beside it names the song |
 | **SongCover, StartPoint** (`features/library`) | A song as a square picture (the video's still, or its waveform wrapped round its instrument; grey while it can't be played), and its waveform as a slider for where to start, ink before the playhead and `--waveform-peak` after it (27 §3.5). |
 | **Transport** (`TransportButton`, `SpeedControl`, `VolumeControl`, `PassControl`) | Three groups (`27` §3.7.1): the tools (Loop, Mix, Count-in, Click), the position with Play, then speed and volume. Quiet 48 px controls with no key printed on them (the tooltip names it); Play is the 64 px filled circle. The speed steppers and readout share one capsule with a hairline edge; Loop is ink-edged while the loop is on. A control that holds a value shows it under its name (`TransportButton` `value`: `text-label-sm` over `text-caption`, the value in ink while pressed), and its accessible name joins the two ("Count-in: 1 bar"); `iconless` drops the glyph on phones, never the words. The pass prompt sits in the transport, never on the notation. |
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles **Mute** and **Solo** in words, a fader with a hairline tick at 0 dB and a plain-text readout in words directly after it. A container query sets the row: from 32 rem one line (rule · name · fader · readout · Mute · Solo); narrower, the fader and readout on a line of their own. Presets are one radio group of rows, each its name over its gloss with an edge at rest and a check when chosen. |

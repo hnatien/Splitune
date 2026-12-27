@@ -255,9 +255,17 @@ export function PracticeSession({
       .catch(() => undefined)
     return () => {
       if (!fixPage) endSession()
-      void audio.dispose()
     }
   }, [songId, audio, queryClient])
+  // The audio closes a tick after the screen has gone: StrictMode's rehearsal of leaving (dev) comes
+  // back within it, and would otherwise close the context the example's press opened (27 §3.3).
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => {
+    clearTimeout(leaving.current)
+    return () => {
+      leaving.current = setTimeout(() => void audio.dispose())
+    }
+  }, [audio])
 
   const busy = BUSY.includes(state)
   const fixing = fix !== undefined
