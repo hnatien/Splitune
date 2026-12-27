@@ -29,3 +29,21 @@ Two routes give a player a part (`docs/specs/README.md` D11: notation is claimed
 | C1 | Onset F1 **with pitch** ≥ 0.70 on both P2v tiers. The onset-only gate the Melody view passes is not enough: that view draws the measured pitch curve under the notes, a staff does not |
 
 Already known when these were written: chords on 24 Slakh mixes score 0.758 majmin, and P2v's held-out onset+pitch F1 is 0.643 (real pop) and 0.607 (solo singer). B1 therefore uses other sets.
+
+## 2. Route B, first attempt: failed, and the rules for one retry
+
+Measured 2026-12-27 with the chord stage as shipped (`services/ml/eval/results/p8/2026-12-27-chords-1.md`):
+
+| set | items | majmin WCSR (95 % interval) | mark |
+|---|---:|---|---|
+| GuitarSet comping, progressions 2 and 3 | 120 | 0.721 (0.682 to 0.758) | **fail**, 0.75 |
+| POP909 as a band | 40 | 0.883 (0.854 to 0.911) | pass |
+
+B1 asks for both, so ukulele does not ship on these chords. By style: singer-songwriter 0.86, rock 0.86, bossa nova 0.75, jazz 0.58, funk 0.56. P6 passed at 0.770 on progression 1 alone; this set is harder and twice the size.
+
+One retry is allowed, with these rules written before anything was changed or measured for it:
+
+1. The chord stage may be improved on GuitarSet progression 1 only (P6's own set). No new weights.
+2. Then P8 runs **once** more, on the two sets above and on a third that nobody here has scored: the pieces of IDMT-SMT-Guitar part 4 with mostly major and minor chords (51 of 64: classical, country, folk, jazz, latin, metal, pop, reggae, ska, rock), under drums the same way.
+3. The mark stays 0.75 majmin on **each** of the three. GuitarSet's result is then a second look at the same songs and is reported as one; the IDMT result is a first look.
+4. If any set is under the mark, ukulele is rejected. There is no third attempt.
