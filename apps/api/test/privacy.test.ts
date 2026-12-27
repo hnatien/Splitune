@@ -203,6 +203,13 @@ describe('delete my account', () => {
     await until(async () =>
       (await sql('select 1 from users where id = $1', [user.id])).rowCount === 0 ? true : undefined,
     )
+    // The job empties its own payload last, once the prefix is verified empty (15 §4).
+    await until(async () =>
+      (await sql(`select 1 from jobs where payload::text like '%' || $1 || '%'`, [user.id]))
+        .rowCount === 0
+        ? true
+        : undefined,
+    )
     expect(await api.storage.exists(key)).toBe(false)
     expect(await api.storage.listKeys(userPrefix(user.id))).toEqual([])
     const leftovers = await sql(
