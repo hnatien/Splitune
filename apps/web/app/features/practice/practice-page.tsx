@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import type * as React from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -72,9 +72,9 @@ function useOpened(open: boolean): boolean {
 // PracticeRoute (12 §2, 27 §3.7, 29 §6): the song is read first. While its analysis is queued or
 // running the route is the arrival screen and nothing of practice is mounted: no provider, so no
 // audio engine and no stem, source audio or notes request. When the analysis has finished, a song
-// with several parts that has never been practised asks, on the same screen, which part the
-// learner plays (27 §3.7.8). Then (or at once, for a song practised before) it is the practice
-// screen, mounted once and complete, with the part's name in the bar to switch.
+// with several parts that was opened from the library, or has never been practised, asks on the
+// same screen which part the learner plays (27 §3.7.8). Then (or at once, for a practised song's
+// own address, a reload, or the way back from Fix) it is the practice screen, mounted once and complete, with the part's name in the bar to switch.
 //
 // The practice screen is one structure for every layout around one provider and three regions. The page is exactly the viewport. The top bar says where you are and what you are
 // looking at. The music runs from edge to edge under it, with the chords as type at its head. The
@@ -115,10 +115,26 @@ function SongPractice({ songId, search, guest = false, fetchAudio, children }: P
     // Skipped (a hidden tab, or another transition): the screen still arrived, only without the fade.
     transition.ready.catch(() => undefined)
   }, [])
+  const waiting = isWaiting(source)
+  const choosing = !arrived && !guest && awaitsPart(source, search.ask === 'part')
+  // The question is answered, or there is none: it leaves the address, so a reload, the way back
+  // from Fix and an analysis that finishes later stay on the practice screen.
+  const navigate = useNavigate({ from: '/songs/$songId/practice' })
+  const answered = search.ask !== undefined && song.isSuccess && !waiting && !choosing
+  useEffect(() => {
+    if (!answered) return
+    void navigate({
+      to: '/songs/$songId/practice',
+      params: { songId },
+      search: (current) => ({ ...current, ask: undefined }),
+      replace: true,
+      viewTransition: false,
+    })
+  }, [answered, navigate, songId])
   if (song.isPending) return <PracticeLoading slowText={m['practice.loading']()} />
   if (songFailed(source)) return <SongError song={song} guest={guest} />
   // One element for both, so the lanes watched while waiting are the parts chosen from.
-  if (isWaiting(source) || (!arrived && !guest && awaitsPart(source))) {
+  if (waiting || choosing) {
     return (
       <Suspense fallback={<PracticeLoading />}>
         <ArrivalRoute

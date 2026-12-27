@@ -5,6 +5,7 @@ import { practiceGrid } from './grid'
 import { barRange } from './loops'
 import {
   partSaved,
+  pickedState,
   planResume,
   type ResumeInput,
   rememberedParts,
@@ -74,6 +75,34 @@ describe('what every part was left on (29 §5)', () => {
     expect(savedParts({ guitar: { view: 'tab', options }, vocals: {} })).toEqual({
       guitar: { view: 'tab' },
       vocals: {},
+    })
+  })
+})
+
+describe('pickedState (27 §3.7.8)', () => {
+  const mix = { guitar: { gain_db: 0, muted: true, solo: false } }
+
+  it('starts a song never opened at the top', () => {
+    expect(pickedState({}, 'guitar', 'bass')).toEqual({ position_s: 0 })
+  })
+
+  it('keeps everything when the part is the one the song was left on', () => {
+    const saved = { position_s: 71, speed_pct: 80, view: 'tab' as const, mix }
+    expect(pickedState(saved, 'guitar', 'guitar')).toEqual(saved)
+  })
+
+  it("keeps the place, speed and clip for another part, but not the last part's view and mix", () => {
+    const song = { position_s: 71, speed_pct: 80, selected_loop_id: clip.id }
+    const picked = pickedState({ ...song, view: 'chords_only', mix }, 'guitar', 'bass')
+    expect(picked).toEqual({ ...song, parts: { guitar: { view: 'chords_only', mix } } })
+    expect(plan({ saved: picked, instrument: 'bass' }).mix).toEqual({ saved: undefined })
+  })
+
+  it('leaves what each part was left on as it is', () => {
+    const parts = { guitar: { view: 'tab' as const }, bass: { mix } }
+    expect(pickedState({ position_s: 5, view: 'tab', mix, parts }, 'guitar', 'bass')).toEqual({
+      position_s: 5,
+      parts,
     })
   })
 })

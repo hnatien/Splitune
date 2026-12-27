@@ -75,6 +75,7 @@ export function SongTile({
           <Link
             to="/songs/$songId/practice"
             params={{ songId: song.id }}
+            search={{ ask: 'part' }}
             title={song.title}
             data-slot="song-tile-title"
             onClick={markOpening}

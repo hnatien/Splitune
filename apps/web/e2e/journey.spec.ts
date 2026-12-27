@@ -1,5 +1,13 @@
 import { expect, type Page, test } from '@playwright/test'
-import { collectErrors, expectAccessible, expectNoHorizontalScroll, signIn, wav } from './helpers'
+import {
+  collectErrors,
+  expectAccessible,
+  expectNoHorizontalScroll,
+  partPicker,
+  passPartPicker,
+  signIn,
+  wav,
+} from './helpers'
 
 // The owner's way in (step 10, 27 §3.6): sign up → add a short audio file → the analysis runs →
 // practice opens and the song is on the library's stand; delete works; an upload survives a reload
@@ -96,6 +104,30 @@ test('a short file uploads, analyses and shows as ready', { tag: '@smoke' }, asy
   ).toBeVisible()
   await expectAccessible(page)
   await expectNoHorizontalScroll(page)
+})
+
+test('a practised song asks for the part again from the library, not on a reload', {
+  tag: '@smoke',
+}, async () => {
+  await page.removeLocatorHandler(partPicker(page))
+  await page.goto('/library')
+  const stand = page.getByRole('region', { name: 'Pick up where you left off' })
+  const picker = partPicker(page)
+  await stand.getByRole('link', { name: /^Resume/ }).click()
+  await expect(picker.getByRole('radio', { name: 'Guitar' })).toBeChecked()
+  await picker.getByRole('radio', { name: 'Bass' }).check()
+  await picker.getByRole('button', { name: 'Practise bass' }).click()
+  const bass = page.getByRole('button', { name: 'Part: Bass' })
+  await expect(bass).toBeVisible()
+  await expect(page).toHaveURL(/\/practice$/)
+  await page.reload()
+  await expect(bass).toBeVisible()
+  await expect(picker).toHaveCount(0)
+  // Back in the library and in again at once: the part just practised is the one chosen.
+  await page.getByRole('link', { name: 'Back to library' }).click()
+  await stand.getByRole('link', { name: /^Resume/ }).click()
+  await expect(picker.getByRole('radio', { name: 'Bass' })).toBeChecked()
+  await passPartPicker(page)
 })
 
 test('an upload interrupted by a reload resumes instead of restarting', async () => {

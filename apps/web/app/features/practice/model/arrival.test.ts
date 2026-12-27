@@ -274,23 +274,27 @@ describe('needsPart', () => {
   const song = { player_state: {} }
   const finished = { type: 'full', status: 'done', requested_instrument: null }
 
-  it('asks once: a finished song-level song that has never been practised', () => {
+  it('asks a finished song-level song that has never been practised', () => {
     expect(needsPart(song, finished)).toBe(true)
     expect(needsPart(song, { ...finished, status: 'partial' })).toBe(true)
   })
 
-  it('does not ask again once anything is saved for the song', () => {
-    expect(needsPart({ player_state: { position_s: 0 } }, finished)).toBe(false)
+  it('asks a practised song only when it was opened from the library', () => {
+    const practised = { player_state: { position_s: 71 } }
+    expect(needsPart(practised, finished)).toBe(false)
+    expect(needsPart(practised, finished, true)).toBe(true)
   })
 
   it('does not ask while the analysis runs or when it failed', () => {
     for (const status of ['queued', 'running', 'failed', 'cancelled']) {
       expect(needsPart(song, { ...finished, status })).toBe(false)
+      expect(needsPart(song, { ...finished, status }, true)).toBe(false)
     }
   })
 
   it('does not ask for a Lite song or one analysed for a single part', () => {
     expect(needsPart(song, { ...finished, type: 'lite' })).toBe(false)
+    expect(needsPart(song, { ...finished, type: 'lite' }, true)).toBe(false)
     expect(needsPart(song, { ...finished, requested_instrument: 'guitar' })).toBe(false)
   })
 

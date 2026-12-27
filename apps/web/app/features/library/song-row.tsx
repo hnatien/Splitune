@@ -50,6 +50,7 @@ export function SongRow({
         <Link
           to="/songs/$songId/practice"
           params={{ songId: song.id }}
+          search={{ ask: 'part' }}
           title={song.title}
           data-slot="song-tile-title"
           className="truncate text-label text-foreground underline-offset-4 after:absolute after:inset-0 group-hover/song:underline"

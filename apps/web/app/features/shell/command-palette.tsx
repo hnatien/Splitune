@@ -177,7 +177,12 @@ export default function CommandPalette() {
       label: song.title,
       context: [song.artist, instrumentLabel(song.instrument)].filter(Boolean).join(' · '),
       icon: <Icon aria-hidden />,
-      run: () => void navigate({ to: '/songs/$songId/practice', params: { songId: song.id } }),
+      run: () =>
+        void navigate({
+          to: '/songs/$songId/practice',
+          params: { songId: song.id },
+          search: { ask: 'part' },
+        }),
     })
   }
   const screen = Object.values(registered)

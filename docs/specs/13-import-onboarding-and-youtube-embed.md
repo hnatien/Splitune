@@ -57,7 +57,7 @@ ETA (`lib/stage-times.ts`, the one calculation) comes from recent runs of every 
 ## 5. Library (M14)
 - Songs with last practised, tempo reached per clip and status (ready, partial, stems expired).
 - Splitune never removes a song except by the learner or the stem-expiry sweeper (which keeps JSON and loops; "re-create stems").
-- Resume restores `songs.player_state`: speed, playback key, position and selected loop are song-wide; `parts` holds the view and mix per part. Search params win over saved state (bookmarkable); with `?loop=` resume waits for the beat grid. The web still writes top-level `view` and `mix` too.
+- Resume restores `songs.player_state`: speed, playback key, position and selected loop are song-wide; `parts` holds the view and mix per part. From the library the part is asked for first (`27` §3.7.8). Search params win over saved state (bookmarkable); with `?loop=` resume waits for the beat grid. The web still writes top-level `view` and `mix` too.
 - Practice sessions and attempts arrive as batches from the device outbox with client ids, so retries are idempotent.
 
 ## 6. URL import with local video (6a)

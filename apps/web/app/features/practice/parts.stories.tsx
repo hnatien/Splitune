@@ -10,6 +10,7 @@ import { appears } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { type UploadItem, useUploads } from '../import/upload-store'
+import type { PracticeSearch } from './model/resume'
 import { PracticePage } from './practice-page'
 import type { AudioRequest, FetchAudio } from './practice-sound'
 import {
@@ -59,7 +60,7 @@ function AfterMount({ children }: { children: React.ReactNode }) {
   return mounted ? children : null
 }
 
-const screen = (kinds: Kind[], patch: Patch, search: { loop?: string; speed?: number } = {}) =>
+const screen = (kinds: Kind[], patch: Patch, search: PracticeSearch = {}) =>
   function Render() {
     return (
       <AppStory
@@ -509,6 +510,12 @@ const WRITING: NonNullable<Patch['songLevel']> = {
   'notes.drums': { status: 'pending' },
   'notes.vocals': { status: 'pending' },
 }
+const ONLY_GUITAR: NonNullable<Patch['songLevel']> = {
+  'notes.bass': { status: 'skipped', error_code: 'part_absent' },
+  'notes.piano': { status: 'skipped', error_code: 'part_absent' },
+  'notes.drums': { status: 'skipped', error_code: 'part_absent' },
+  'notes.vocals': { status: 'skipped', error_code: 'part_absent' },
+}
 const FOUND: Kind[] = ['beats', 'chords', 'presence']
 /** The band song opened for the first time: every artefact, and where each instrument plays. */
 const FRESH_BAND: Kind[] = [...BAND_KINDS, 'presence']
@@ -916,6 +923,81 @@ export const ChooseThenPractice: Story = {
   },
 }
 
+// The library's way in: the address asks for the part, and the screen reads the address.
+const fromLibrary = (kinds: Kind[], patch: Patch) =>
+  function Render() {
+    return (
+      <AppStory
+        path={`/songs/${SONG_ID}/practice?ask=part`}
+        seed={(client) => {
+          requests = []
+          cache = client
+          seed(kinds, patch)(client)
+        }}
+        pages={({ search }) => (
+          <>
+            <output data-testid="address" className="sr-only">
+              {JSON.stringify(search)}
+            </output>
+            <PracticePage songId={SONG_ID} search={search as PracticeSearch} fetchAudio={audio} />
+          </>
+        )}
+      />
+    )
+  }
+const LEFT = {
+  position_s: 8,
+  speed_pct: 80,
+  view: 'chords_only' as const,
+  parts: { guitar: { view: 'chords_only' as const } },
+}
+const savedSongNow = () => cache?.getQueryData(orpc.songs.get.queryKey({ input: { id: SONG_ID } }))
+
+/** A song practised before asks again when it is opened from the library, with the part it was
+ * left on chosen. Another part opens at the place and speed the song was left at, on its own view,
+ * and the question leaves the address, so a reload doesn't ask. */
+export const ChooseAgain: Story = {
+  render: fromLibrary(FRESH_BAND, { ...band(), saved: LEFT }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const { canvas, radios } = await picker(canvasElement)
+    await expect(radios[0]).toBeChecked()
+    await noPractice(canvasElement)
+    await userEvent.click(radios[1] as HTMLElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Practise bass' }))
+    await playable(canvasElement)
+    await appears(await canvas.findByRole('button', { name: 'Part: Bass' }))
+    await waitFor(() => expect(canvas.getByTestId('address')).toHaveTextContent('{}'))
+    await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
+    await expect(savedSongNow()).toMatchObject({
+      instrument: 'bass',
+      player_state: { position_s: 8, speed_pct: 80, parts: LEFT.parts },
+    })
+    await expect(savedSongNow()?.player_state.view).toBeUndefined()
+  },
+}
+
+/** The same song at its own address (a reload, a bookmark) opens as it was left. */
+export const PractisedOpens: Story = {
+  render: screen(FRESH_BAND, { ...band(), saved: LEFT }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
+  },
+}
+
+/** A song with one part is not asked about from the library either, and the question goes. */
+export const OnePartFromLibrary: Story = {
+  render: fromLibrary(ALL, { saved: LEFT, songLevel: ONLY_GUITAR }),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await waitFor(() => expect(canvas.getByTestId('address')).toHaveTextContent('{}'))
+    await expect(canvas.queryByRole('radiogroup', { name: 'Choose your part' })).toBeNull()
+  },
+}
+
 /** The analysis finishes while the learner watches: the lanes they watched become the parts to
  * choose from, the bar gives way to the question, and nothing is played until they choose. */
 export const WaitingThenChoose: Story = {
@@ -963,12 +1045,7 @@ export const RereadFails: Story = {
 export const OnePartOpens: Story = {
   render: screen(ALL, {
     fresh: true,
-    songLevel: {
-      'notes.bass': { status: 'skipped', error_code: 'part_absent' },
-      'notes.piano': { status: 'skipped', error_code: 'part_absent' },
-      'notes.drums': { status: 'skipped', error_code: 'part_absent' },
-      'notes.vocals': { status: 'skipped', error_code: 'part_absent' },
-    },
+    songLevel: ONLY_GUITAR,
   }),
   globals: WIDE,
   play: async ({ canvasElement }) => {

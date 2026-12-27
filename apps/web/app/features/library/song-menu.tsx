@@ -108,7 +108,7 @@ export function SongMenu({
                 <Link
                   to="/songs/$songId/practice"
                   params={{ songId: song.id }}
-                  search={{ at: 0 }}
+                  search={{ at: 0, ask: 'part' }}
                 />
               }
             >

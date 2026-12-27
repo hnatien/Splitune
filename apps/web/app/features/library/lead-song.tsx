@@ -49,7 +49,7 @@ export function LeadSong({
   const [picked, setPicked] = useState<number | null>(null)
   const start = picked ?? stopped
   const moved = Math.round(start) !== Math.round(stopped)
-  const search = moved ? { at: Math.round(start) } : {}
+  const search = { ask: 'part' as const, ...(moved ? { at: Math.round(start) } : {}) }
   return (
     <section
       ref={area}

@@ -14,6 +14,7 @@ const DEBOUNCE_MS = 1000
 
 export function createResumeWriter(songId: string) {
   let pending: { player_state: ResumeState; instrument: Part } | undefined
+  let latest: typeof pending
   let timer: ReturnType<typeof setTimeout> | undefined
   const send = async () => {
     timer = undefined
@@ -29,9 +30,12 @@ export function createResumeWriter(songId: string) {
   return {
     write(state: ResumeState, instrument: Part) {
       pending = { player_state: state, instrument }
+      latest = pending
       clearTimeout(timer)
       timer = setTimeout(() => void send(), DEBOUNCE_MS)
     },
+    /** The last state written, sent or not: what the song is saved as. */
+    latest: () => latest,
     /** Sends now (pagehide): fetch keepalive outlives the page. */
     flush() {
       if (!pending) return

@@ -154,9 +154,9 @@ export function suggestedPart(
 }
 
 /**
- * The song should open on the part picker: it has never been practised (its saved player state is
- * the column's empty default) and its analysis is a finished song-level one, so there can be
- * parts to choose from. Whether there are two or more is known once the summary is read.
+ * The song should open on the part picker: it was opened from the library (`asked`) or has never
+ * been practised (its saved player state is the column's empty default), and its analysis is a
+ * finished song-level one, so there can be parts to choose from. Whether there are two or more is known once the summary is read.
  */
 export function needsPart(
   song: { player_state: object } | undefined,
@@ -164,8 +164,9 @@ export function needsPart(
     | { type: string; status: string; requested_instrument: string | null | undefined }
     | null
     | undefined,
+  asked = false,
 ): boolean {
-  if (!song || Object.keys(song.player_state).length > 0) return false
+  if (!song || (!asked && Object.keys(song.player_state).length > 0)) return false
   return (
     run != null &&
     run.type !== 'lite' &&

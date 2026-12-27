@@ -28,6 +28,8 @@ const Search = z.object({
   tab: z.enum(['loop', 'mix', 'progress', 'display', 'fix']).optional().catch(undefined),
   // Seconds into the song: the place picked on the library's waveform (27 §3.5).
   at: z.coerce.number().min(0).optional().catch(undefined),
+  // Opened from the library: ask which part to practise first (27 §3.7.8). Gone once answered.
+  ask: z.literal('part').optional().catch(undefined),
   // An example song opened from "Try an example song" (27 §3.3): which one, and the answers it was
   // chosen for (what you play, how long you've played). The guide shows while they are here.
   example: ExampleId.optional().catch(undefined),

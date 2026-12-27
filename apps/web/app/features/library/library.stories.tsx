@@ -301,12 +301,12 @@ const playPopulated: Story['play'] = async ({ canvasElement }) => {
   // A whole entry opens Practice; its menu is a 44 px target above it.
   await expect(canvas.getByRole('link', { name: /^Ballad with a capo/ })).toHaveAttribute(
     'href',
-    `/songs/${songId(4)}/practice`,
+    `/songs/${songId(4)}/practice?ask=part`,
   )
   await expectTargets(canvas.getAllByRole('button', { name: /^More for / }))
   // Resume is the page's one filled control (the play disc on a cover is only its hover).
   const resume = canvas.getByRole('link', { name: 'Resume at 1:11' })
-  await expect(resume).toHaveAttribute('href', `/songs/${songId(1)}/practice`)
+  await expect(resume).toHaveAttribute('href', `/songs/${songId(1)}/practice?ask=part`)
   const ink = document.createElement('span')
   ink.className = 'bg-primary'
   canvasElement.append(ink)
@@ -387,13 +387,13 @@ const playStartPoint: Story['play'] = async ({ canvasElement }) => {
   const move = (seconds: number) => fireEvent.change(slider, { target: { value: String(seconds) } })
   await move(120)
   const start = await canvas.findByRole('link', { name: 'Start from 2:00' })
-  await expect(start).toHaveAttribute('href', `/songs/${songId(1)}/practice?at=120`)
+  await expect(start).toHaveAttribute('href', `/songs/${songId(1)}/practice?ask=part&at=120`)
   await expect(slider).toHaveAttribute('aria-valuetext', '2:00 of 3:34')
   // Back near the place the learner stopped means exactly that place.
   await move(72)
   await expect(await canvas.findByRole('link', { name: 'Resume at 1:11' })).toHaveAttribute(
     'href',
-    `/songs/${songId(1)}/practice`,
+    `/songs/${songId(1)}/practice?ask=part`,
   )
   // The keyboard: arrows move it, and Enter starts.
   await move(150)
@@ -424,7 +424,7 @@ export const SongMenu: Story = {
     const menu = await within(document.body).findByRole('menu')
     const item = within(menu).getByRole('menuitem', { name: 'Practise from the start' })
     await waitFor(() => expect(item).toBeVisible())
-    await expect(item).toHaveAttribute('href', `/songs/${songId(4)}/practice?at=0`)
+    await expect(item).toHaveAttribute('href', `/songs/${songId(4)}/practice?at=0&ask=part`)
     await expect(Math.abs(menu.getBoundingClientRect().left - at.clientX)).toBeLessThan(24)
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())

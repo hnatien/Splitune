@@ -59,6 +59,8 @@ export type Patch = {
   leftHanded?: boolean
   /** The view saved on the last visit (resume, 13 §5). */
   savedView?: 'tab' | 'chords_only'
+  /** The whole saved state of the last visit, when more than one thing of it matters. */
+  saved?: z.infer<typeof PlayerState>
   /** What each part was left on (29 §5): its view, tuning and fingering. */
   savedParts?: z.infer<typeof PlayerState>['parts']
   /** A newer analysis is running while this finished one is practised (29 §6). */
@@ -852,6 +854,7 @@ export function seed(kinds: Kind[], patch: Patch = {}) {
       // A song that has been practised before, unless the story is about its first opening.
       player_state: patch.fresh ? {} : { position_s: 0 },
       ...(patch.savedView ? { player_state: { view: patch.savedView } } : {}),
+      ...(patch.saved ? { player_state: patch.saved } : {}),
       ...(patch.savedParts ? { player_state: { parts: patch.savedParts } } : {}),
       ...(patch.clips?.[0] ? { player_state: { selected_loop_id: patch.clips[0].id } } : {}),
       duration_s: 20.5,

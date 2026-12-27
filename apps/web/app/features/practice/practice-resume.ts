@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useSelector } from '@xstate/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ActorRefFrom } from 'xstate'
+import { orpc } from '@/lib/api'
 import type { PracticeData } from './model/data'
 import { clearReturn, type PracticeReturn } from './model/fix-return'
 import type { PracticeGrid } from './model/grid'
@@ -111,6 +113,7 @@ export function usePracticeResume({
   })
 
   // Out again: a debounced PATCH of the whole state, and a keepalive send when the page goes.
+  const queryClient = useQueryClient()
   const [writer] = useState(() => createResumeWriter(songId))
   const speedPct = useSelector(actor, (snapshot) => snapshot.context.speedPct)
   const view = usePracticeUi((s) => savedView(s.view, s.forceTab))
@@ -150,8 +153,16 @@ export function usePracticeResume({
     return () => {
       window.removeEventListener('pagehide', leave)
       leave()
+      // The song read earlier still holds the part and place it was opened with: opened again soon,
+      // it would ask and start from those.
+      const saved = writer.latest()
+      if (!saved) return
+      queryClient.setQueryData(
+        orpc.songs.get.queryKey({ input: { id: songId } }),
+        (old) => old && { ...old, ...saved },
+      )
     }
-  }, [writer])
+  }, [writer, queryClient, songId])
 
   return resumed
 }

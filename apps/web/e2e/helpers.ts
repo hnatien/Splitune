@@ -80,17 +80,19 @@ export async function signIn(page: Page, label: string): Promise<string> {
   await submitPastRateLimit(page, page.getByRole('button', { name: 'Create account' }))
   await expect(page).toHaveURL(/\/library/)
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
-  await page.addLocatorHandler(partPicker(page), async (picker) => {
-    await picker.getByRole('button', { name: /^Practise / }).click()
-  })
+  await passPartPicker(page)
   return username
 }
 
-// A song with several parts opens on the part picker the first time (27 §3.7.8), and the mock
+// A song with several parts opens on the part picker from the library (27 §3.7.8), and the mock
 // workers give every song every part. A spec about something else starts the part chosen already
-// (the learner's own instrument) whenever the picker is in its way; the picker itself is the
+// (the one the song is saved on) whenever the picker is in its way; the picker itself is the
 // stories' (parts.stories.tsx).
-const partPicker = (page: Page) => page.locator('[data-slot=part-picker]')
+export const partPicker = (page: Page) => page.locator('[data-slot=part-picker]')
+export const passPartPicker = (page: Page) =>
+  page.addLocatorHandler(partPicker(page), async (picker) => {
+    await picker.getByRole('button', { name: /^Practise / }).click()
+  })
 
 // WebKit logs a fetch to the app's own origin that a navigation cancels as "/localhost:3100/v1/…
 // due to access control checks": the API, and on a slower link the DSP's wasm and the page's own

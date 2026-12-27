@@ -34,6 +34,20 @@ export function partSaved(
   return opening ? { view: saved.view, mix: saved.mix } : {}
 }
 
+/** The saved state once the learner has picked `to` for a song saved on `from` (27 §3.7.8). The
+ * place, speed and clip are the song's and stay; the top-level view and mix were `from`'s, so they
+ * go under its name instead of opening the new part. A song never opened starts at the top. */
+export function pickedState(saved: Saved, from: Part, to: Part): Saved {
+  const { view, mix, ...song } = saved
+  const state = { ...song, position_s: song.position_s ?? 0 }
+  if (from === to) return { ...saved, ...state }
+  if (saved.parts?.[from] || (!view && !mix)) return state
+  return {
+    ...state,
+    parts: { ...saved.parts, [from]: { ...(view ? { view } : {}), ...(mix ? { mix } : {}) } },
+  }
+}
+
 type TabChoices = Pick<MusicOptions, 'tuningMidi' | 'fingeringMode'>
 
 /** The tuning and fingering a part was left on (07 §6.1); level and capo start afresh. */
@@ -101,6 +115,8 @@ export interface PracticeSearch {
   tab?: 'loop' | 'mix' | 'progress' | 'display' | 'fix' | undefined
   /** Where in the song to start, in seconds (the library's waveform); the saved place otherwise. */
   at?: number | undefined
+  /** Opened from the library: the part is asked for before the song opens (27 §3.7.8). */
+  ask?: 'part' | undefined
 }
 
 export interface ResumeInput {

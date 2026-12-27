@@ -47,6 +47,7 @@ import { artefactDocQuery, isWaiting, latestOf, type SongAnalysis } from './mode
 import { oneIn } from './model/frequency'
 import { type WaitingRow, waitingRows } from './model/getting-ready'
 import { partList } from './model/parts'
+import { pickedState } from './model/resume'
 import { PracticeLoading } from './practice-loading'
 import type { FetchAudio } from './practice-sound'
 
@@ -244,9 +245,8 @@ export function ArrivalRoute({
   const beats = useQuery(artefactDocQuery(latestOf(entries, 'beats'), Beats))
   const chords = useQuery(artefactDocQuery(latestOf(entries, 'chords'), Chords))
   const presence = useQuery(artefactDocQuery(latestOf(entries, 'presence'), Presence))
-  const summary = useQuery(
-    artefactDocQuery(waiting ? undefined : latestOf(entries, 'summary'), Summary),
-  )
+  const summaryEntry = latestOf(entries, 'summary')
+  const summary = useQuery(artefactDocQuery(waiting ? undefined : summaryEntry, Summary))
   const stemsEntry = waiting ? undefined : latestOf(entries, 'stems')
   const stems = useQuery(artefactDocQuery(stemsEntry?.purged_at ? undefined : stemsEntry, Stems))
 
@@ -327,9 +327,14 @@ export function ArrivalRoute({
   const songPart = song.data?.instrument ?? 'guitar'
   const [picked, setPicked] = useState<InstrumentName | null>(null)
   const selected = picked ?? (parts ? suggestedPart(parts, songPart) : undefined)
-  // Nothing to choose: one part (or none), or the summary can't be read. The song simply opens.
+  // Nothing to choose: one part (or none), or the summary can't be read (none was written, the
+  // read failed, or the device is offline). The song simply opens.
+  const unreadable =
+    summary.isError ||
+    (!summary.data && summary.fetchStatus === 'paused') ||
+    (!summaryEntry && !analysis.isLoading)
   const nothingToChoose =
-    !waiting && (summary.isError || (parts !== undefined && parts.parts.length < 2))
+    !waiting && (unreadable || (parts !== undefined && parts.parts.length < 2))
   useEffect(() => {
     if (nothingToChoose) onArrived()
   }, [nothingToChoose, onArrived])
@@ -367,20 +372,31 @@ export function ArrivalRoute({
   const start = () => {
     if (!selected) return
     preview.stop()
-    // The part is the song's from here on, and the song counts as opened: it is not asked again.
+    // The part is the song's from here on, and the song counts as opened. A read still on its way
+    // could answer with the part before, so it is dropped.
+    const songKey = orpc.songs.get.queryKey({ input: { id: songId } })
+    void queryClient.cancelQueries({ queryKey: songKey })
     queryClient.setQueryData(
-      orpc.songs.get.queryKey({ input: { id: songId } }),
+      songKey,
       (old: z.infer<typeof SongDetail> | undefined) =>
         old && {
           ...old,
           instrument: selected,
-          player_state: { ...old.player_state, position_s: old.player_state.position_s ?? 0 },
+          player_state: pickedState(old.player_state, old.instrument, selected),
         },
     )
-    void client.songs
-      .update({ id: songId, instrument: selected, player_state: { position_s: 0 } })
-      .then(() => queryClient.invalidateQueries({ queryKey: orpc.songs.list.key() }))
-      .catch(() => undefined)
+    // A practised song keeps what it was left at: only its part is sent.
+    const opened = Object.keys(song.data?.player_state ?? {}).length > 0
+    if (!opened || selected !== songPart) {
+      void client.songs
+        .update({
+          id: songId,
+          instrument: selected,
+          ...(opened ? {} : { player_state: { position_s: 0 } }),
+        })
+        .then(() => queryClient.invalidateQueries({ queryKey: orpc.songs.list.key() }))
+        .catch(() => undefined)
+    }
     onArrived()
   }
 

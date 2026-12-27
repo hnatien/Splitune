@@ -114,13 +114,13 @@ export const songFailed = ({ song }: SongAnalysis) =>
 
 /**
  * Whether the song's route asks which part the learner plays before it opens (27 §3.7.8): a
- * song-level analysis has finished and the song has never been practised (nothing is saved in
- * its player state). Whether it has more than one part is known only once its summary is read,
+ * song-level analysis has finished, and the song was opened from the library (`asked`) or has never
+ * been practised (nothing is saved in its player state). Whether it has more than one part is known only once its summary is read,
  * which the arrival route does.
  */
-export function awaitsPart({ song, analysis }: SongAnalysis) {
+export function awaitsPart({ song, analysis }: SongAnalysis, asked = false) {
   const data = song.data
-  return needsPart(data, analysis.data ?? data?.finished_analysis ?? data?.latest_analysis)
+  return needsPart(data, analysis.data ?? data?.finished_analysis ?? data?.latest_analysis, asked)
 }
 
 export type SongAnalysis = ReturnType<typeof useSongAnalysis>
