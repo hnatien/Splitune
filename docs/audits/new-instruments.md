@@ -100,3 +100,45 @@ Pilot on 62 windows of 30 s from Slakh2100 (`services/ml/eval/recorded_parts.py`
 - **Every family fails A2, by at least 0.20.** Even the clean part, with no separation at all, stays under the mark, so a better separator would not be enough: these instruments have no transcriber here that is good enough.
 - **Time.** 4.8 s per 30 s of audio is about 40 s for a 4-minute song. That fits A4 only for songs that have the instrument, so a detector would have to decide first; none was built.
 - **Limits of the pilot.** Slakh is synthesized and its samplers are plain, so real saxophones may do better or worse. Bowed strings and flute have 6 windows each: their scores are "not proven" as measurements, though nothing in them suggests a pass. The gate counts a "falsely present" part by the same presence rule the shipped stems use, which was not tuned for these outputs.
+
+## 7. Route B, the retry: failed again, on the set nobody had scored
+
+The chord stage was changed on GuitarSet progression 1 only (majmin 0.763 to 0.801 there, 0.795 when each player is held out in turn), committed (`0e6b8476`), then P8 ran once more (`eval/results/p8/2026-12-27-chords-2.md`). The run was cut off after 205 of 211 items and the last 6 were finished with the same code; no score was read before all were done.
+
+| Set | Items | First attempt | Retry (95 % interval) | Mark 0.75 |
+|---|---:|---:|---|---|
+| GuitarSet, progressions 2 and 3 (second look) | 120 | 0.721 | 0.736 (0.700 to 0.772) | **fail** |
+| POP909 as a band (second look) | 40 | 0.883 | 0.885 (0.856 to 0.912) | pass |
+| IDMT-SMT-Guitar part 4 (first look) | 51 | not run | 0.673 (0.611 to 0.733) | **fail** |
+
+By rule 4 of §2, ukulele is rejected. On IDMT the whole interval is under the mark, so this is not a near miss.
+
+**What was tried on progression 1:** dropping BTC's "unknown" class, overlapping windows, averaging transposed copies, louder input, half-beat steps, evidence shared between repeats, chord-tone templates over a chroma, and other change penalties: none gave a sure gain. Weighing "no chord" down, a quarter share of the full mix and a prior for the song's own key did.
+
+**A fault of the test, found while tuning.** The drums under GuitarSet and IDMT are unrelated loops, as in P6, so the beat grid follows the drums and not the guitar's chord changes. That costs some points on both sets, by an unknown amount. It was not corrected, because changing the test after seeing it fail would be moving the mark.
+
+**The settings stay for every song's chords.** The rule was fixed before the comparison (`eval/chords_compare.py`): no set may get worse beyond its 95 % interval and at least one must improve beyond it. GuitarSet improves (majmin +0.015, sevenths +0.036); POP909, IDMT and Slakh's full bands don't change measurably (`eval/results/p8/2026-12-27-chords-before-after.md`). It adds about 0.7 s to a 4-minute song.
+
+## 8. The other marks for ukulele
+
+- **B2 passed:** every chord the recognizer can name has a shape in the four tunings built, sounding only chord tones.
+- **B3 passed:** the first shape matches printed charts for 44 of 46 chords used while tuning and 27 of 29 held out (ukulele-chords.com, read 2026-12-27).
+- **B4 was not measured on songs.** The part would have been made in finalize with no model, and only for songs with chords.
+
+## 9. Decision
+
+**No instrument is added.** None of the candidates cleared its marks:
+
+| Instrument | Route | Why not |
+|---|---|---|
+| Ukulele | chords | chords right 67 to 74 % of the time on real guitar playing, mark 75 % |
+| Mandolin, banjo | chords | would be made from the same chords, so they inherit the same result (not measured apart); smaller reach |
+| Saxophone, brass | recorded | note F1 0.50 and 0.25, mark 0.70 |
+| Violin and other strings, flute | recorded | note F1 0.20 or less, mark 0.70 |
+| Violin, flute, trumpet, clarinet | sung melody | melody F1 0.61 to 0.64, mark 0.70 |
+
+## 10. What would change the answer, and how to resume
+
+- **Ukulele is the closest.** It needs a chord recognizer that is right on real guitar comping, and a new, unscored test set: GuitarSet and IDMT are both used up now. A set with drums that follow the guitar's own beat would be fairer; its mark must be fixed before it is scored.
+- **The ukulele code is not in the repo.** It covered the contracts, a migration, finalize, shapes and strums in music-core, and about half of the practice view, with tests for the parts below the web. It is saved on the owner's PC in `D:/datasets/p8/ukulele-wip/`: `tracked.patch` and `new-files.tar`, against the commit in `base-commit.txt`. The migration would need a new number.
+- **Recorded parts** need a transcriber for wind or strings first. Separation is the smaller problem.

@@ -14,7 +14,7 @@ Config is the source of truth: `services/ml/config/{separation,notes,chords,sect
 | `url_import` | yt-dlp (pinned) + Deno + yt-dlp-ejs; best audio → `raw/`, optional video ≤720p muted; 300 s; `url_unsupported`, `url_download_failed` |
 | `separate` | python-audio-separator on the model map in `separation.personal.yaml`: BS-Roformer-SW, then htdemucs_6s. Chosen on P1 (`08` §3) |
 | `stem_post` | alignment, loudness, AAC encode |
-| `chords` / key | BTC, sevenths, no-drums input, music-core key (P6) |
+| `chords` / key | BTC, sevenths, no-drums input with a quarter of the mixture, music-core key (P6, P8) |
 | `notes.guitar` | `guitab_fl` (onset CRNN for notes, Guitab E25 for strings) |
 | `notes.bass` | `kong` (onset/offset-regression CRNN) |
 | `notes.piano` | Transkun (`transkun_pop` for a solo bypass), YourMT3+ on a mixture, PM2S hands |
@@ -115,7 +115,7 @@ beat_this 1.1.0 `Audio2Frames` gives beat and downbeat activations; `stage_beats
 - **Prototype outcomes** behind these choices: `08` §3 and `services/ml/eval/results/{p2,p2b,p2d,p2g,p2p,p2v,p6}/`.
 
 ### chords
-`ChordRecognizer` (`stage_chords.recognizers`): BTC, its 170 classes mapped onto the target vocabulary. Vocabularies `majmin` (25) and `sevenths` (61). Per beat (beats.json intervals plus the stretches before the first and after the last) the frame log-probabilities are averaged; inputs `mixture` and `no_drums` (mixture − aligned drums stem) average in the log domain; a bass-root prior from the bass stem's E1–E4 chroma (`bass_root_weight`, silent beats neutral) is added; a Viterbi with a constant `change_penalty` picks one label per beat. The scores are not calibrated: no surface turns them into a frequency. Key: music-core's estimator over the segments (`node packages/music-core/src/cli.ts key`, `NODE_BIN`). All from `chords.personal.yaml`. The cache key holds the beat grid (`keys.beat_grid_hash`), not the hash of `beats.json`, whose header changes with every analysis.
+`ChordRecognizer` (`stage_chords.recognizers`): BTC, its 170 classes mapped onto the target vocabulary. Vocabularies `majmin` (25) and `sevenths` (61). Per beat (beats.json intervals plus the stretches before the first and after the last) the frame log-probabilities are averaged; inputs `mixture` and `no_drums` (mixture − aligned drums stem) average in the log domain, the mixture with `mixture_weight` (0.25); "no chord" is scaled by `no_chord_weight` (0.01), because BTC gives it to sparse and extended comping, except in a song that is "no chord" for over 90 % of its length, so drums alone get no chords; a bass-root prior from the bass stem's E1–E4 chroma (`bass_root_weight`, silent beats neutral) and a prior for chords inside the song's own scale (`key_weight`) are added; a Viterbi with a constant `change_penalty` picks one label per beat. The scores are not calibrated: no surface turns them into a frequency. Key: music-core's estimator over the segments (`node packages/music-core/src/cli.ts key`, `NODE_BIN`). All from `chords.personal.yaml`. The cache key holds the beat grid (`keys.beat_grid_hash`), not the hash of `beats.json`, whose header changes with every analysis.
 
 ### sections (not planned)
 The app shows no sections yet (s41b), so the API stopped planning this stage on 2026-12-23: it held the graphics card for 11 s of every song. Finalize writes music-core's parts meanwhile.

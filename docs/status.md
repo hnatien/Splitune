@@ -1,6 +1,6 @@
 # Status
 
-What is built and what is **still open**, as of **2026-12-23**. Decisions and pitfalls from each piece of work: `docs/progress-log.md`. Update a row when its step finishes.
+What is built and what is **still open**, as of **2026-12-27**. Decisions and pitfalls from each piece of work: `docs/progress-log.md`. Update a row when its step finishes.
 
 **Summary:** the MVP is built and deployed. Guitar, bass, piano, drums and vocals each open on their own notation with levels and an example song; "Something else" gets stems and chords. One Full analysis gives every part of a song. The black-and-white redesign covers every screen. Everything is on `dev`. Open steps: s18, s20, s41b, s42, s43, s45; s44 is deferred.
 
@@ -57,6 +57,7 @@ Work without a step prompt, all on `dev`; only what is open.
 | Sign-in and sign-up | Google and device checks above |
 | Example-song flow (`/start`) | The loop starting by itself was not seen locally: the example audio is missing from the local bucket |
 | Ultra plan | Production needs migration 0020 |
+| New instruments (2026-12-27) | None added: ukulele, saxophone, brass, strings and flute all missed their pass marks (`docs/audits/new-instruments.md`). Ukulele needs a better chord recognizer and a fresh test set. The better chord settings found on the way are on `dev` and reach a worker when it is updated |
 | Analysis flow (2026-12-23) | Beat accuracy on real studio songs has no labelled set; the Mac was not run; two machines at once and a graphics-driver reset were not tried. A re-analysed song does not keep its corrections (decide whether it should). Unused database columns (vendor cost, `workflow_run_id`, `progress`) can be dropped one release later |
 | E2E suite (8 specs, `docs/specs/18-testing-strategy.md` §1) | Forced colours has no automated check |
 | Practice controls, Loop and Mix dialogs, Fix page (2026-12-21/22) | Floor browsers (Chromium 111, WebKit 16.4, Firefox 128) pass `e2e:floor`; long animation frames on the screen and a slower fader step have no budget yet |

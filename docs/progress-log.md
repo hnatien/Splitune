@@ -121,3 +121,11 @@ From an audit of the whole chain (`06`, `29`, `packages/db/README.md`).
 - The regression suite now covers beats, chords and every instrument. Two traps: a CUDA run beside other heavy work can exhaust system memory and die with a segfault, and `separate` needs `scope: song` in every eval script.
 - Drum thresholds were tuned on all 42 clips; the public Benchmarks page now says so.
 - One failed re-read of a loaded song replaced the practice screen, and its music, with the error card; a story that failed only in full runs gave it away. `songFailed` (`model/data.ts`) is now the only test for that card.
+
+## 2026-12-27 — New instruments: measured, none added
+- Pass marks were committed before measuring, and one retry was allowed with its rules committed before tuning. Ukulele (shapes from the song's chords) failed twice on real guitar playing; saxophone, brass, strings and flute failed on note accuracy, even from a clean recording. All of it is in `docs/audits/new-instruments.md`, with how to resume.
+- BTC calls sparse, funky or jazzy comping "no chord". Weighing that class down helps real guitar, but turned 2 of 14 drum loops into chords until songs that are nearly all "no chord" were left alone.
+- Tried without gain: overlapping windows, transposed copies, louder input, chroma templates, sharing evidence between repeats.
+- P6 and P8 put unrelated drum loops under solo guitar, so the beat grid follows the drums and not the chords. Never tune a downbeat rule on them.
+- Songs analysed before keep their old chords until analysed again.
+- audio-separator picks the RoFormer loader by file name: a Mega-53 slice must have `bs_roformer` in its name, or it fails with a `num_subbands` KeyError.

@@ -50,7 +50,7 @@ The choices are in `services/ml/config/*.personal.yaml`, with the evidence for e
 | Separation | `python-audio-separator`. A song: BS-Roformer-SW (six stems), then `htdemucs_6s`; the song's mix is every stem, so no mix-minus is made (`29` §3.2). MPS on Apple Silicon, CUDA on the PC |
 | Beats | Beat This! `final0` |
 | Instrument tags | PANNs Cnn14 (ONNX) |
-| Chords, key | BTC sevenths on the no-drums stem; key from music-core |
+| Chords, key | BTC sevenths on the no-drums stem with a quarter of the mixture; key from music-core |
 | Guitar notes | `guitab_fl`: guitar-fl CRNN for the notes, Guitab for the strings |
 | Bass notes | `kong`: CRNN trained on FiloBass |
 | Piano notes | Transkun V2 (its pop fine-tune on a solo piano recording, YourMT3+ on the mixture when there is no stem); PM2S hands |
