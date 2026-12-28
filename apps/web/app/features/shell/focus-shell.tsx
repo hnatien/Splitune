@@ -15,6 +15,8 @@ import { SkipLink } from './skip-link'
 // ⌘K / Ctrl K opens the palette, and touch screens get its button (27 §3.12).
 export function FocusShell({
   status,
+  centre,
+  end,
   back,
   exit = false,
   fill = false,
@@ -22,6 +24,11 @@ export function FocusShell({
   children,
 }: {
   status?: React.ReactNode
+  /** Practice's view switch, held on the screen's centre line (over Play) whatever stands beside it
+   * (27 §3.7.1). With it the bar has three parts: the way back and `status`, this, and `end`. */
+  centre?: React.ReactNode
+  /** What follows the centre, up to the bar's trailing edge. */
+  end?: React.ReactNode
   /** A way back of the page's own in place of "‹ Library" (the Fix page's "‹ Back to practice",
    * 27 §3.8): named in words from 641 px, its glyph alone on phones. */
   back?: { label: string; onClick: () => void } | undefined
@@ -33,6 +40,54 @@ export function FocusShell({
   quiet?: boolean
   children: React.ReactNode
 }) {
+  const wayBack = back ? (
+    <Button
+      variant="quiet"
+      size="sm"
+      data-slot="focus-back"
+      className="shrink-0 max-sm:min-w-target max-sm:px-0"
+      onClick={back.onClick}
+    >
+      <ChevronLeftIcon aria-hidden />
+      <span className="max-sm:sr-only">{back.label}</span>
+    </Button>
+  ) : (
+    <Link
+      to={exit ? '/' : '/library'}
+      aria-label={fill && !exit ? m['nav.back_to_library']() : undefined}
+      className={buttonVariants({
+        variant: 'quiet',
+        size: 'sm',
+        className: fill
+          ? 'shrink-0 max-xl:min-w-target max-xl:px-0'
+          : 'shrink-0 max-sm:min-w-target max-sm:px-0',
+      })}
+    >
+      <ChevronLeftIcon aria-hidden />
+      {/* Icon only where the page's status needs the room: phones, and practice under 1280. */}
+      <span className={fill ? 'max-xl:sr-only' : 'max-sm:sr-only'}>
+        {exit ? m['nav.exit']() : fill ? m['nav.library']() : m['nav.back_to_library']()}
+      </span>
+    </Link>
+  )
+  const tail = (
+    <>
+      <UploadPill />
+      {!exit && (
+        <Button
+          variant="quiet"
+          size="icon"
+          aria-label={m['nav.search']()}
+          onClick={() => usePalette.getState().setOpen(true)}
+          // Touch screens at every width, practice included (27 §3.7.1): its ⋯ holds only
+          // Keyboard shortcuts, Video and Fix.
+          className="pointer-fine:hidden"
+        >
+          <SearchIcon aria-hidden />
+        </Button>
+      )}
+    </>
+  )
   return (
     <div
       data-slot="focus-shell"
@@ -48,49 +103,28 @@ export function FocusShell({
           data-recede={fill || undefined}
           className="flex min-h-13 items-center gap-2 px-2 max-sm:min-h-12 sm:px-3"
         >
-          {back ? (
-            <Button
-              variant="quiet"
-              size="sm"
-              data-slot="focus-back"
-              className="shrink-0 max-sm:min-w-target max-sm:px-0"
-              onClick={back.onClick}
-            >
-              <ChevronLeftIcon aria-hidden />
-              <span className="max-sm:sr-only">{back.label}</span>
-            </Button>
+          {centre ? (
+            <>
+              {/* Equal shares on both sides keep the centre on the centre line from 1024 px; a side
+                  that needs more than its share takes it rather than being cut. */}
+              <div className="flex min-w-0 flex-1 basis-0 items-center gap-2 max-sm:flex-none">
+                {wayBack}
+                {status}
+              </div>
+              <div className="flex shrink-0 items-center max-sm:min-w-0 max-sm:flex-1 max-sm:shrink">
+                {centre}
+              </div>
+              <div className="flex items-center lg:flex-1 lg:basis-0">
+                {end}
+                {tail}
+              </div>
+            </>
           ) : (
-            <Link
-              to={exit ? '/' : '/library'}
-              className={buttonVariants({
-                variant: 'quiet',
-                size: 'sm',
-                className: fill
-                  ? 'shrink-0 max-xl:min-w-target max-xl:px-0'
-                  : 'shrink-0 max-sm:min-w-target max-sm:px-0',
-              })}
-            >
-              <ChevronLeftIcon aria-hidden />
-              {/* Icon only where the page's status needs the room: phones, and practice under 1280. */}
-              <span className={fill ? 'max-xl:sr-only' : 'max-sm:sr-only'}>
-                {exit ? m['nav.exit']() : m['nav.back_to_library']()}
-              </span>
-            </Link>
-          )}
-          <div className="flex min-w-0 flex-1 items-center gap-2">{status}</div>
-          <UploadPill />
-          {!exit && (
-            <Button
-              variant="quiet"
-              size="icon"
-              aria-label={m['nav.search']()}
-              onClick={() => usePalette.getState().setOpen(true)}
-              // Touch screens at every width, practice included (27 §3.7.1): its ⋯ holds only
-              // Keyboard shortcuts, Video and Fix.
-              className="pointer-fine:hidden"
-            >
-              <SearchIcon aria-hidden />
-            </Button>
+            <>
+              {wayBack}
+              <div className="flex min-w-0 flex-1 items-center gap-2">{status}</div>
+              {tail}
+            </>
           )}
         </div>
       </header>

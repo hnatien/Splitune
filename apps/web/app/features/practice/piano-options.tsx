@@ -10,13 +10,14 @@ import { PopoverContent, PopoverTitle } from '@/ui/popover-content'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { OptionSegments } from '../common/option-segments'
 import { handsLabel as handsName } from './display-options'
+import { useScreen } from './notation-pane'
 import { usePractice } from './practice-context'
 import { useWaitAvailability } from './wait-availability'
 
-// Piano options at the strip's end, in place of guitar's level and capo (practice defaults, this
-// device). "Simple" is the melody over block chords with the chart's chords as triads (V13).
-// Without chords the voicing has nothing to change, so the level and hands remain. It sits on the
-// paper with the score's ink, and Stage keeps it out.
+// Piano options, the level first (practice defaults, this device). "Simple" is the melody over block
+// chords with the chart's chords as triads (V13). Only what changes the view on screen is offered:
+// the voicing and the hands are the chart's keyboards'; the notes and the staff have Hands beside
+// the view switch. Stage keeps it out.
 
 const PIANO = instrumentProfile('piano')
 const LEVEL_LABEL: Partial<Record<(typeof PIANO.levels)[number], () => string>> = {
@@ -25,11 +26,9 @@ const LEVEL_LABEL: Partial<Record<(typeof PIANO.levels)[number], () => string>> 
 }
 
 export function PianoOptions({
-  handsOnly = false,
   inBar = false,
   className,
 }: {
-  handsOnly?: boolean
   /** In the top bar beside the view switch: a quiet text button stating its value, like the
    * level menu of the other parts (brief §5). */
   inBar?: boolean
@@ -42,18 +41,14 @@ export function PianoOptions({
   const anyOctave = usePracticeDefaults((s) => s.waitAnyOctave)
   const wait = useWaitAvailability()
   const level = PIANO.levels.includes(options.level) ? options.level : PIANO.defaultLevel
-  const handsLabel =
-    hands === 'right'
-      ? m['practice.hands_right']()
-      : hands === 'left'
-        ? m['practice.hands_left']()
-        : m['practice.hands_both']()
-  const summary = handsOnly
-    ? `${m['practice.hands']()}: ${handsLabel} · ${LEVEL_LABEL[level]?.() ?? ''}`
-    : [
-        voicing === 'smooth' ? m['practice.voicing_smooth']() : m['practice.voicing_root'](),
-        LEVEL_LABEL[level]?.() ?? '',
-      ].join(' · ')
+  // The keyboards beside the chords are the chart's alone.
+  const chart = useScreen('desktop').shown === 'chords'
+  const summary = [
+    chart && (voicing === 'smooth' ? m['practice.voicing_smooth']() : m['practice.voicing_root']()),
+    LEVEL_LABEL[level]?.(),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <Popover>
       <PopoverTrigger
@@ -67,8 +62,9 @@ export function PianoOptions({
           />
         }
       >
-        <PianoIcon aria-hidden />
-        {/* Narrow strips keep the icon; the name stays in the label. */}
+        {/* In the bar only the part switcher carries the instrument's mark. A narrow strip has the
+            icon alone; the name stays in the label. */}
+        {!inBar && <PianoIcon aria-hidden />}
         <span className={inBar ? undefined : 'hidden @5xl:inline'}>{summary}</span>
         <ChevronDownIcon aria-hidden className="size-4" />
       </PopoverTrigger>
@@ -86,7 +82,7 @@ export function PianoOptions({
             track('level_changed', { level: next })
           }}
         />
-        {!handsOnly && (
+        {chart && (
           <OptionSegments
             label={m['practice.voicing']()}
             value={voicing}
@@ -97,16 +93,14 @@ export function PianoOptions({
             onChange={(pianoVoicing) => update({ pianoVoicing })}
           />
         )}
-        <OptionSegments
-          label={m['practice.hands']()}
-          value={hands}
-          options={[
-            { value: 'both', label: m['practice.hands_both']() },
-            { value: 'left', label: m['practice.hands_left']() },
-            { value: 'right', label: m['practice.hands_right']() },
-          ]}
-          onChange={(pianoHands) => update({ pianoHands })}
-        />
+        {chart && (
+          <OptionSegments
+            label={m['practice.hands']()}
+            value={hands}
+            options={PIANO_HANDS.map((value) => ({ value, label: handsName(value) }))}
+            onChange={(pianoHands) => update({ pianoHands })}
+          />
+        )}
         {/* Wait for me's beginner option (21 V5): the right note in any octave counts. */}
         {wait === 'ready' && (
           <OptionSegments
@@ -125,7 +119,7 @@ export function PianoOptions({
 }
 
 // Piano's Hands (27 §3.7.5). One hand at a time is how a piano part is learned, so it stays one
-// press away, beside the paper and out of the top bar.
+// press away: after the view switch from 1280 px, at the chord line's start or end below that.
 export function PianoHands({ className }: { className?: string }) {
   const hands = usePracticeDefaults((s) => s.pianoHands)
   const update = usePracticeDefaults((s) => s.update)

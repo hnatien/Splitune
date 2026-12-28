@@ -26,7 +26,7 @@ import { presetOf } from './model/mixer'
 import { PLAYING, PlayMark } from './play-mark'
 import { usePractice } from './practice-context'
 import { toggleTool, usePracticeUi } from './practice-store'
-import { VolumeControl } from './volume-control'
+import { VolumeControl, VolumeInline } from './volume-control'
 import { useWaitAvailability } from './wait-availability'
 
 // Piano's wait mode loads only where it is offered (12 §10 route budget).
@@ -37,7 +37,8 @@ const WaitForMe = lazy(() =>
 // The transport (27 §3.7.1–§3.7.2, 26 §7–§8): one toolbar at the bottom of the practice screen,
 // three groups in one order at every width: the tools (Loop, Mix, Count-in, Click) on the left,
 // the position with Play in the centre, the speed and the volume on the right. Each tool says its
-// name over its value in words ("Count-in" over "1 bar"). Under 1280 px it is two rows, the tools
+// name over its value in words ("Count-in" over "1 bar"); on one row the volume is its fader, in
+// the bar. Under 1280 px it is two rows, the tools
 // with speed and volume over the position; a phone puts the five value controls in equal cells
 // over the position and the speed, so no word is clipped at 375 px. After a looped pass the pass
 // question takes the tools' place, and on the Fix page "Listen to" does, so neither covers the
@@ -543,8 +544,10 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   )
   const volume = phone ? (
     <VolumeControl iconless className="w-full px-1" />
-  ) : (
+  ) : stacked ? (
     <VolumeControl iconless={iconless} />
+  ) : (
+    <VolumeInline />
   )
   const announce = (
     <span className="sr-only" aria-live="polite">
@@ -565,6 +568,8 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       {previous}
       {play}
       {next}
+      {/* Balances Restart, so Play stands on the centre line of the second row. */}
+      {!phone && <span aria-hidden className="size-target-practice shrink-0" />}
     </fieldset>
   )
 
@@ -616,7 +621,8 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.group_tools']()}
       data-slot="transport-tools"
       className={cn(
-        'm-0 flex shrink-0 items-center gap-1 border-0 p-0',
+        'm-0 flex shrink-0 items-center border-0 p-0',
+        stacked ? 'gap-1 lg:gap-2' : 'gap-2 min-[90rem]:gap-3',
         // Under 1536 px the pass question's two answers need this room while it is up (their
         // keys, I and T, keep working).
         pass.asking && 'hidden',
@@ -639,7 +645,10 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
   const right = (
     <fieldset
       aria-label={m['practice.group_speed_volume']()}
-      className="m-0 flex shrink-0 items-center gap-1 border-0 p-0"
+      className={cn(
+        'm-0 flex shrink-0 items-center border-0 p-0',
+        stacked ? 'gap-2 lg:gap-4' : 'gap-4 min-[90rem]:gap-6',
+      )}
     >
       {speed}
       {volume}
@@ -661,7 +670,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
           {right}
         </div>
         {/* Row two: the position with Play, on the centre line. */}
-        <div className="flex justify-center pt-1">{position}</div>
+        <div className="flex justify-center pt-2">{position}</div>
         {announce}
       </div>
     )
@@ -673,9 +682,11 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       aria-label={m['practice.transport']()}
       data-slot="transport"
       data-layout="wide"
+      // Two spaces, so the groups read before their controls (26 §7): the wider between groups and
+      // between the speed and the volume, the narrower inside one. Both open up from 1440 px.
       // Play stands on the screen's centre line (27 §3.7.1); neither side ever shrinks below its
       // words, so nothing slides under Play.
-      className="grid h-18 shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 px-4"
+      className="grid h-18 shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 px-4 min-[90rem]:gap-6"
     >
       <div className="flex min-w-0 items-center gap-3">
         {left}
@@ -684,7 +695,7 @@ export function Transport({ layout }: { layout: PracticeLayout }) {
       </div>
       <fieldset
         aria-label={m['practice.group_position']()}
-        className="m-0 flex shrink-0 items-center gap-1 border-0 p-0"
+        className="m-0 flex shrink-0 items-center gap-1 border-0 p-0 min-[90rem]:gap-2"
       >
         {restart}
         {previous}

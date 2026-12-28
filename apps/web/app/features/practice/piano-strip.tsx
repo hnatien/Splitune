@@ -5,22 +5,19 @@ import { useEffect, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { ChordTiming } from '@/ui/chord-chip'
-import { nextInBeats } from './bar-text'
+import { nextChordLabel } from './bar-text'
 import { useHandOff } from './hand-off'
 import { type ChordModel, chordsAround, noteName } from './model/view-model'
-import { useScreen } from './notation-pane'
-import { PianoHands, PianoOptions } from './piano-options'
+import { PianoOptions } from './piano-options'
 import { usePianoVoicings } from './piano-voicing'
 import { usePractice } from './practice-context'
 
-// The chord line for piano (V13): "now → next" as type, with the hands on a keyboard where the
-// paper has none of its own. The next chord comes with a small keyboard so the change is seen
-// coming (sight-readers look about a second ahead). Over the falling notes, which have their own
-// keyboard, the voicings stay off. Loads with the strip, outside the route budget.
+// The chord line over piano's chart (V13): "now → next" as type, with the hands on a keyboard since
+// the chart has none of its own. The next chord comes with a small keyboard so the change is seen
+// coming (sight-readers look about a second ahead). The falling notes and the staff have the beat
+// ruler instead (piano-lane.tsx). Loads with the strip, outside the route budget.
 
 const EPS = 1e-3
-// Beyond this many beats the next change is named by its bar.
-const COUNT_BEATS = 8
 const THEN = 2
 
 interface Now {
@@ -60,12 +57,10 @@ export function PianoStrip({
 }: {
   chip: (chord: ChordModel, timing: ChordTiming) => React.ReactNode
 }) {
-  const { view, audio, grid, layers } = usePractice()
+  const { view, audio, grid } = usePractice()
   const voicings = usePianoVoicings()
   const line = useRef<HTMLDivElement>(null)
   const ghosts = useRef<HTMLSpanElement>(null)
-  // Phones have no piano strip, so the desktop default stands for every layout here.
-  const keyboards = useScreen('desktop').shown === 'chords'
   const chords = view?.chords ?? []
   const [now, setNow] = useState<Now>(START)
 
@@ -128,21 +123,13 @@ export function PianoStrip({
   const then = chords.slice(now.next + 1, now.next + 1 + THEN)
   useHandOff(line, ghosts, [current, next, ...then].map((chord) => chord?.id ?? '-').join(' '))
   const barNumber = now.bar < 0 ? m['practice.pickup']() : String(now.bar + 1)
-  const nextLabel = !next
-    ? ''
-    : now.beats <= 1
-      ? m['practice.next_on_beat']()
-      : now.beats <= COUNT_BEATS
-        ? nextInBeats(now.beats)
-        : m['practice.next_at_bar']({ bar: String(next.bar + 1) })
+  const nextLabel = next ? nextChordLabel(now.beats, next.bar) : ''
 
   return (
     <div
       ref={line}
       data-slot="piano-strip"
-      data-size={keyboards ? 'chart' : 'roll'}
-      // Over the falling notes the chords are one size down: the notes are what is read there.
-      className="group/line @container relative flex min-w-0 flex-1 items-start gap-5 @3xl:gap-8 data-[size=roll]:items-center data-[size=roll]:**:data-[timing=current]:text-read-chord-next"
+      className="@container relative flex min-w-0 flex-1 items-start gap-5 @3xl:gap-8"
     >
       <span ref={ghosts} aria-hidden className="pointer-events-none absolute inset-0" />
       <div className="flex shrink-0 flex-col items-start gap-1.5">
@@ -192,12 +179,7 @@ export function PianoStrip({
       {/* Always drawn, empty under N.C., so the strip never moves when a chord starts. */}
       {/* The one part of the line that gives way: a long chord name narrows the keyboard, never
           pushes the options off the edge. */}
-      <figure
-        className={cn(
-          'flex w-[calc(var(--read-chord-current)*5.5)] min-w-48 shrink flex-col gap-1.5',
-          !keyboards && 'hidden',
-        )}
-      >
+      <figure className="flex w-[calc(var(--read-chord-current)*5.5)] min-w-48 shrink flex-col gap-1.5">
         <KeyboardDiagram
           className="h-auto w-full"
           left={voicing?.left ?? []}
@@ -213,16 +195,13 @@ export function PianoStrip({
 
       {next && (
         <div className="flex shrink-0 items-start gap-3">
-          <ArrowRightIcon
-            aria-hidden
-            className="mt-3 size-5 shrink-0 text-staff group-data-[size=roll]/line:mt-3.5"
-          />
+          <ArrowRightIcon aria-hidden className="mt-3 size-5 shrink-0 text-staff" />
           <div className="flex flex-col items-start gap-0.5">
             <span key={next.id} data-chord={next.id} className="inline-flex">
               {chip(next, 'upcoming')}
             </span>
             <span className={cn(label, 'px-2')}>{nextLabel}</span>
-            {nextVoicing && keyboards && (
+            {nextVoicing && (
               <KeyboardDiagram
                 className="mt-1 hidden h-[calc(var(--read-chord)*2.2)] w-auto @5xl:block"
                 left={nextVoicing.left}
@@ -235,13 +214,10 @@ export function PianoStrip({
         </div>
       )}
 
-      <div className="ml-auto flex shrink-0 flex-col items-end gap-2 group-data-[size=roll]/line:flex-row group-data-[size=roll]/line:items-center group-data-[size=roll]/line:gap-5">
-        <div data-recede className="flex items-center gap-2">
-          {layers.roll && !keyboards && <PianoHands />}
-          {/* From 1024 px the options stand with the view in the top bar (brief §5: view options
-              leave the content); a narrower window keeps them here. */}
-          <PianoOptions className="lg:hidden" />
-        </div>
+      {/* From 1024 px the options stand with the view in the top bar (brief §5: view options leave
+          the content); a narrower window keeps them here. */}
+      <div data-recede className="ml-auto flex shrink-0 items-center lg:hidden">
+        <PianoOptions />
       </div>
     </div>
   )

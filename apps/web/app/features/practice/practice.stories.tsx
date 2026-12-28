@@ -4,7 +4,7 @@ import summary from '@splitune/contracts/fixtures/summary.json'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import type { z } from 'zod'
 import { answerLocally, orpc } from '@/lib/api'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
@@ -317,7 +317,7 @@ const displayTab = async (canvasElement: HTMLElement) => {
   return within(popup)
 }
 
-/** The unsure chip in the top bar ("? 6 unsure"; "Auto-transcribed" with nothing flagged). */
+/** The unsure chip in the top bar ("? 6 unsure"; none with nothing flagged). */
 const legendChip = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-slot=confidence-legend-chip]') as HTMLElement
 
@@ -798,33 +798,46 @@ export const StemsUnavailable: Story = {
   },
 }
 
-/** Master volume (this device) on the transport (12 §7): "Volume" over its level; its popover has
- * the fader by keyboard and Mute in words, and unmuting goes back to that level. */
+/** Master volume (this device) in the bar (12 §7): the fader by keyboard, wheel and press, the
+ * speaker mutes, and unmuting goes back to the level before. */
 const volume: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = await playable(canvasElement)
-  const button = canvas.getByRole('button', { name: /^Volume: 100\s%$/ })
-  await userEvent.click(button)
-  const group = within(
-    await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
-      { name: 'Volume' },
-      { timeout: 10_000 },
-    ),
-  )
-  const fader = await group.findByRole('slider', { name: 'Volume' }, { timeout: 10_000 })
+  const fader = await canvas.findByRole('slider', { name: 'Volume' }, { timeout: 10_000 })
+  const row = fader.closest('[data-slot=volume-row]') as HTMLElement
   fader.focus()
   await userEvent.keyboard('{PageDown}')
   await expect(fader).toHaveAttribute('aria-valuenow', '90')
-  const mute = group.getByRole('button', { name: 'Mute' })
+  const mute = within(row).getByRole('button', { name: 'Mute' })
   await userEvent.click(mute)
   await expect(mute).toHaveAttribute('aria-pressed', 'true')
   await expect(fader).toHaveAttribute('aria-valuenow', '0')
-  await expect(button).toHaveAccessibleName('Volume: Muted')
   // Muted, the fill is gone: the knob sits on the track's start (slider.tsx).
-  const range = group.getByRole('slider', { name: 'Volume' }).closest('[data-slot=slider]')
-  await expect(range?.querySelector<HTMLElement>('[data-slot=slider-range]')?.offsetWidth).toBe(0)
+  await expect(row.querySelector<HTMLElement>('[data-slot=slider-range]')?.offsetWidth).toBe(0)
   await userEvent.click(mute)
   await expect(fader).toHaveAttribute('aria-valuenow', '90')
+
+  // The wheel steps by 5, and the page doesn't scroll under it.
+  const wheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })
+  row.dispatchEvent(wheel)
+  await expect(wheel.defaultPrevented).toBe(true)
+  await waitFor(() => expect(fader).toHaveAttribute('aria-valuenow', '85'))
+
+  // Dragged down to silence, it comes back at the level before the drag, and the fader keeps no
+  // focus, so Space is Play again.
+  const track = row.querySelector('[data-slot=slider-track]') as HTMLElement
+  const box = track.getBoundingClientRect()
+  const at = { clientX: box.left, clientY: box.top + box.height / 2 }
+  const half = { ...at, clientX: box.left + box.width / 2 }
+  // One held drag: userEvent forgets the button between calls.
+  await fireEvent.pointerDown(track, { ...half, button: 0, buttons: 1 })
+  await waitFor(() => expect(fader).toHaveAttribute('aria-valuenow', '50'))
+  await fireEvent.pointerMove(track, { ...at, buttons: 1 })
+  await fireEvent.pointerUp(track, at)
+  await waitFor(() => expect(fader).toHaveAttribute('aria-valuenow', '0'))
+  await waitFor(() => expect(row.contains(row.ownerDocument.activeElement)).toBe(false))
+  await userEvent.click(mute)
+  await expect(fader).toHaveAttribute('aria-valuenow', '85')
+
   // The level is stored per device: leave the next story at full volume.
   fader.focus()
   await userEvent.keyboard('{End}')
@@ -1005,9 +1018,10 @@ export const TabEdgeToEdge: Story = {
     await waitFor(() => expect(tab).toBeVisible())
     await expect(canvasElement.querySelector('[data-slot=chord-strip]')).toBeNull()
     await expect(canvasElement.querySelector('[data-slot=key-row]')).toBeNull()
-    // Under 1024 px the level is in the Aa popover.
+    // Under 1024 px the level is in the Aa popover, which has the marks' key at every width.
     const display = await displayTab(canvasElement)
     await appears(await display.findByRole('group', { name: m['practice.level']() }))
+    await expect(display.getByText(/^Auto-transcribed — may contain errors/)).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     const view = canvasElement.ownerDocument.defaultView as Window
     await expect(tab.getBoundingClientRect().width).toBeGreaterThan(view.innerWidth - 40)
@@ -1487,9 +1501,11 @@ const pianoNotes = async (canvasElement: HTMLElement) => {
 
 /** Piano notes (21 V4): the transcribed notes fall onto a keyboard the width of the roll, hands
  * by lightness and L/R; the status bar's Chart / Notes / Staff switch, Notes by default once the notes
- * pass the quality gate; the strip keeps its chords but drops its voicing keyboards. */
+ * pass the quality gate. The view switch, the chord line's now-line and Play share the screen's
+ * centre, the chords ahead stand on the beat ruler, and the chart brings its keyboards back. */
 export const PianoNotes: Story = {
   render: screen(PIANO_NOTES_KINDS, PIANO_NOTES),
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const { canvas, notes, element } = await pianoNotes(canvasElement)
     await appears(await notes.findByRole('img', { name: /^Falling notes/ }))
@@ -1502,10 +1518,26 @@ export const PianoNotes: Story = {
     await expect(Math.abs(r.width - k.width)).toBeLessThan(1)
     await expect(r.height).toBeGreaterThan(k.height)
     await expect(notes.getByRole('img', { name: 'Nothing sounding', hidden: true })).toBeVisible()
-    const strip = canvasElement.querySelector('[data-slot=piano-strip]') as HTMLElement
-    await expect(strip.querySelector('[data-slot=keyboard-diagram]')).not.toBeVisible()
+    const slot = (name: string) => canvasElement.querySelector(`[data-slot=${name}]`)
+    await expect(slot('piano-strip')).toBeNull()
 
     const view = await canvas.findByRole('group', { name: 'View' }, { timeout: 10_000 })
+    await canvas.findByRole('group', { name: m['practice.hands']() }, { timeout: 10_000 })
+    const middle = (box: Element | null) => {
+      const { left, right } = (box as Element).getBoundingClientRect()
+      return (left + right) / 2
+    }
+    const centre = (canvasElement.ownerDocument.defaultView as Window).innerWidth / 2
+    const play = canvas.getByRole('button', { name: 'Play' })
+    for (const box of [view, slot('now-line'), play])
+      await expect(Math.abs(middle(box) - centre)).toBeLessThan(2)
+    // Later chords stand further along the ruler, and only the next one is a control.
+    const ahead = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot=chord-ahead]')]
+    await expect(ahead.length).toBeGreaterThan(1)
+    const beats = ahead.map((chord) => Number(chord.getAttribute('data-ahead')))
+    await expect(beats).toEqual([...beats].sort((a, b) => a - b))
+    await expect(ahead.map((chord) => chord.inert)).toEqual(ahead.map((_, i) => i > 0))
+    await expect(canvas.getByText(/Auto-transcribed$/)).toBeVisible()
     const buttons = within(view).getAllByRole('button')
     await expect(buttons.map((b) => b.textContent)).toEqual(['Chart', 'Notes', 'Staff'])
     await expect(within(view).getByRole('button', { name: 'Notes' })).toHaveAttribute(
@@ -1517,7 +1549,7 @@ export const PianoNotes: Story = {
     const chart = await canvas.findByRole('region', { name: 'Chord chart' }, { timeout: 10_000 })
     await waitFor(() => expect(chart).toBeVisible())
     await expect(canvas.queryByRole('region', { name: 'Notes' })).toBeNull()
-    await expect(strip.querySelector('[data-slot=keyboard-diagram]')).toBeVisible()
+    await expect(slot('piano-strip')?.querySelector('[data-slot=keyboard-diagram]')).toBeVisible()
     await userEvent.click(within(view).getByRole('button', { name: 'Notes' }))
     // It fades in (26 §10).
     const region = await canvas.findByRole('region', { name: 'Notes' }, { timeout: 10_000 })
@@ -1525,31 +1557,27 @@ export const PianoNotes: Story = {
   },
 }
 
-/** Piano notes without chords: no chords to show, so the strip holds only Piano options: the level
- * of the notes and the hands they show (the voicing needs chords). */
+/** Piano notes without chords: no chord line; the level is in Piano options and the hands stand by
+ * themselves (the voicing needs chords). */
 export const PianoNotesWithoutChords: Story = {
   // Hands are a device default, which the Piano options story changes.
   beforeEach: () => usePracticeDefaults.getState().update({ pianoHands: 'both' }),
   render: screen(['beats', 'stems', 'notes.piano', 'summary'], PIANO_NOTES),
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvasElement }) => {
     const { canvas } = await pianoNotes(canvasElement)
+    await expect(canvasElement.querySelector('[data-slot=chord-strip]')).not.toBeVisible()
+    const hands = await canvas.findByRole('group', { name: m['practice.hands']() })
+    await userEvent.click(within(hands).getByRole('button', { name: 'Right' }))
+    await waitFor(() => expect(usePracticeDefaults.getState().pianoHands).toBe('right'))
     await userEvent.click(
-      await canvas.findByRole(
-        'button',
-        { name: 'Piano options: Show hands: Both · As played' },
-        { timeout: 10_000 },
-      ),
+      await canvas.findByRole('button', { name: 'Piano options: As played' }, { timeout: 10_000 }),
     )
     const body = within(canvasElement.ownerDocument.body)
     const popup = await body.findByRole('dialog', { name: 'Piano options' }, { timeout: 10_000 })
     await expect(within(popup).queryByRole('button', { name: 'Root position' })).toBeNull()
+    await expect(within(popup).queryByRole('button', { name: 'Right' })).toBeNull()
     await expect(within(popup).getByRole('button', { name: 'Simple (triads)' })).toBeInTheDocument()
-    await userEvent.click(within(popup).getByRole('button', { name: 'Right' }))
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('button', { name: 'Piano options: Show hands: Right · As played' }),
-      ).toBeVisible(),
-    )
   },
 }
 
@@ -3091,7 +3119,7 @@ export const DisplayFromStage: Story = {
   },
 }
 
-/** Piano Hands at the head of the falling notes (27 §3.7.5): Left draws the right hand at 45 %, audio unchanged. */
+/** Piano Hands (27 §3.7.5): Left draws the right hand at 45 %, audio unchanged. */
 export const PianoHandsLeft: Story = {
   beforeEach: () => {
     usePracticeDefaults.getState().update({ pianoHands: 'both' })

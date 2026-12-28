@@ -18,6 +18,9 @@ const SHAPE_BOX = 'aspect-[60/72] h-[calc(var(--read-chord-current)*1.3)] shrink
 const PianoStrip = lazy(() =>
   import('./piano-strip').then((module) => ({ default: module.PianoStrip })),
 )
+const PianoLane = lazy(() =>
+  import('./piano-lane').then((module) => ({ default: module.PianoLane })),
+)
 const PhraseStrip = lazy(() =>
   import('./phrase-strip').then((module) => ({ default: module.PhraseStrip })),
 )
@@ -104,12 +107,23 @@ export function ChordStrip({
     />
   )
 
+  // Piano's hands and options, where the top bar has no room for them: the hands under 1280 px, the
+  // options under 1024.
+  const pianoTools = (
+    <>
+      {layers.roll && <PianoHands />}
+      <PianoOptions className="lg:hidden" />
+    </>
+  )
+
   return (
     <div
       ref={strip}
       data-slot="chord-strip"
       className={cn(
         'relative flex min-h-16 min-w-0 shrink-0 items-center gap-4 overflow-hidden bg-paper px-5 pt-1 pb-2 text-ink motion-safe:animate-in motion-safe:fade-in motion-safe:duration-(--duration-base) motion-safe:ease-enter max-sm:px-3 in-data-[distance=floor]:min-h-26',
+        // Without chords piano's line holds only those tools, which the top bar has from 1280 px.
+        pianoOptions === 'hands' && 'xl:hidden',
         className,
       )}
     >
@@ -119,7 +133,11 @@ export function ChordStrip({
         </Suspense>
       ) : layers.chords && data.instrument === 'piano' && !compact ? (
         <Suspense fallback={null}>
-          <PianoStrip chip={chip} />
+          {shown === 'chords' ? (
+            <PianoStrip chip={chip} />
+          ) : (
+            <PianoLane chip={chip} tools={pianoTools} />
+          )}
         </Suspense>
       ) : layers.chords ? (
         <ol
@@ -165,8 +183,7 @@ export function ChordStrip({
       {pianoOptions === 'hands' && !compact && (
         <Suspense fallback={null}>
           <span data-recede className="ml-auto flex shrink-0 items-center gap-2">
-            <PianoHands />
-            <PianoOptions handsOnly />
+            {pianoTools}
           </span>
         </Suspense>
       )}

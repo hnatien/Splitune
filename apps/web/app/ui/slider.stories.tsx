@@ -147,6 +147,43 @@ export const TargetsPracticeDensity: Story = {
   },
 }
 
+/** Small: a 14 px knob in the same target. */
+export const Small: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <Slider size="small" defaultValue={50} thumbLabels={['Volume']} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const { track, thumb } = parts(canvasElement)
+    await expectTargets([thumb], 44)
+    await expect(thumb.clientWidth).toBe(14)
+    await expect(track.getBoundingClientRect().height).toBe(4)
+  },
+}
+
+/** With a mouse the knob is grabbed only where it is drawn; beside it is the track. */
+export const PressBesideKnob: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <Slider defaultValue={50} thumbLabels={['Speed']} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const { thumb } = parts(canvasElement)
+    const box = thumb.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    const hit = (dx: number) => thumb.contains(document.elementFromPoint(x + dx, y))
+    expect({ centre: hit(0), edge: hit(9), left: hit(-12), right: hit(12) }).toEqual({
+      centre: true,
+      edge: true,
+      left: false,
+      right: false,
+    })
+  },
+}
+
 export const Focus: Story = {
   render: () => (
     <div className="max-w-md">

@@ -55,6 +55,52 @@ function UnsureSample({ digit }: { digit: string }) {
   )
 }
 
+/** The marks, each drawn as the notation draws it, beside its name. */
+function ConfidenceKey({
+  labels,
+}: {
+  labels: Omit<ConfidenceLegendProps['labels'], 'showUncertainty'>
+}) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
+      {labels.high && (
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden data-slot="legend-sure" className={sample}>
+            5
+          </span>
+          {labels.high}
+        </span>
+      )}
+      <span className="inline-flex items-center gap-2">
+        <span
+          aria-hidden
+          data-slot="legend-probably"
+          className={cn(sample, 'border-dotted border-conf-medium-edge')}
+        >
+          5
+        </span>
+        {labels.medium}
+      </span>
+      <span className="inline-flex items-center gap-2">
+        <UnsureSample digit="3" />
+        {labels.low}
+      </span>
+      {labels.edited && (
+        <span className="inline-flex items-center gap-2">
+          <span
+            aria-hidden
+            data-slot="legend-edited"
+            className={cn(sample, 'underline decoration-edited decoration-2 underline-offset-3')}
+          >
+            2
+          </span>
+          {labels.edited}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function ConfidenceLegend({
   text,
   labels,
@@ -73,47 +119,7 @@ function ConfidenceLegend({
       )}
     >
       <span className="text-label-sm">{text}</span>
-      {showUncertainty && (
-        <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
-          {labels.high && (
-            <span className="inline-flex items-center gap-2">
-              <span aria-hidden data-slot="legend-sure" className={sample}>
-                5
-              </span>
-              {labels.high}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden
-              data-slot="legend-probably"
-              className={cn(sample, 'border-dotted border-conf-medium-edge')}
-            >
-              5
-            </span>
-            {labels.medium}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <UnsureSample digit="3" />
-            {labels.low}
-          </span>
-          {labels.edited && (
-            <span className="inline-flex items-center gap-2">
-              <span
-                aria-hidden
-                data-slot="legend-edited"
-                className={cn(
-                  sample,
-                  'underline decoration-edited decoration-2 underline-offset-3',
-                )}
-              >
-                2
-              </span>
-              {labels.edited}
-            </span>
-          )}
-        </span>
-      )}
+      {showUncertainty && <ConfidenceKey labels={labels} />}
       {frequency && <span className="text-muted-foreground">{frequency}</span>}
       <span className="inline-flex items-center gap-2">
         <Switch id={switchId} checked={showUncertainty} onCheckedChange={onShowUncertaintyChange} />
@@ -128,6 +134,7 @@ function ConfidenceLegend({
 function ConfidenceLegendPopover({
   buttonLabel,
   shortLabel,
+  compact = false,
   shortcut,
   className,
   action,
@@ -139,6 +146,8 @@ function ConfidenceLegendPopover({
   buttonLabel: string
   /** What stays beside the mark under 1024 px, e.g. the count alone (brief: "? 62"). */
   shortLabel?: string | undefined
+  /** The short label holds until 1536 px instead of 1024. */
+  compact?: boolean
   /** The key that shows or hides the marks ("U"), named to assistive tech. */
   shortcut?: string | undefined
   className?: string
@@ -166,9 +175,9 @@ function ConfidenceLegendPopover({
           >
             ?
           </span>
-          <span className="max-lg:sr-only">{buttonLabel}</span>
+          <span className={compact ? 'max-2xl:sr-only' : 'max-lg:sr-only'}>{buttonLabel}</span>
           {shortLabel && (
-            <span aria-hidden className="tabular-nums lg:hidden">
+            <span aria-hidden className={cn('tabular-nums', compact ? '2xl:hidden' : 'lg:hidden')}>
               {shortLabel}
             </span>
           )}
@@ -182,4 +191,4 @@ function ConfidenceLegendPopover({
 }
 
 export type { ConfidenceLegendProps }
-export { ConfidenceLegend, ConfidenceLegendPopover }
+export { ConfidenceKey, ConfidenceLegend, ConfidenceLegendPopover }

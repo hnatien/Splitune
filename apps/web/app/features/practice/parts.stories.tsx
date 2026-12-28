@@ -140,6 +140,27 @@ export const Menu: Story = {
   },
 }
 
+/** The menu opens on the part being practised: first, checked and lit, until the pointer goes to
+ * another; the others keep their order. */
+export const MenuOpensOnCurrent: Story = {
+  render: screen(BAND_KINDS, band()),
+  globals: WIDE,
+  play: async ({ canvasElement }) => {
+    const canvas = await playable(canvasElement)
+    await canvas.findByRole('button', { name: 'Part: Guitar' })
+    await userEvent.keyboard('b')
+    await canvas.findByRole('button', { name: 'Part: Bass' })
+    const menu = await openMenu(canvasElement, 'Bass')
+    const items = within(menu).getAllByRole('menuitemradio')
+    await expect(items.map((item) => item.textContent)).toEqual(['Bass', 'Guitar', 'Vocals'])
+    await expect(items[0]).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(items[0]).toHaveAttribute('data-highlighted'))
+    await userEvent.hover(items[2] as HTMLElement)
+    await waitFor(() => expect(items[2]).toHaveAttribute('data-highlighted'))
+    await expect(items[0]).not.toHaveAttribute('data-highlighted')
+  },
+}
+
 /** Guitar → bass → vocals → guitar while the song plays: the stems are fetched once and never
  * again, playback goes on, the loop and the speed stay, and each part has its own notation and
  * views. */

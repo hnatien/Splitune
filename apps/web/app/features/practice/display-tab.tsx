@@ -10,6 +10,7 @@ import {
 } from '@/lib/display-store'
 import { formatPercent } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { ConfidenceKey } from '@/ui/confidence-legend'
 import { Label } from '@/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select'
 import { Slider } from '@/ui/slider'
@@ -17,8 +18,10 @@ import { Switch } from '@/ui/switch'
 import { OptionSegments } from '../common/option-segments'
 import { followLabel, playheadLabel } from './display-options'
 import { usePanelDocked, usePracticeLayout } from './layout'
+import { legendLabels, modelVersion } from './legend-copy'
 import { LevelToggle, scoreToolsTitle } from './level-toggle'
 import { useScreen } from './notation-pane'
+import { usePractice } from './practice-context'
 
 // The panel's Display tab (Aa, 27 §3.7.4): the same controls as Settings → Display & practice,
 // per device and applied at once. It is a tab of the panel and not a popover so the music stays
@@ -88,7 +91,8 @@ export function DisplayTab() {
     : (display.distance ?? 'auto')
   // Under 1024 px the top bar has no room for the level, capo and tuning: they are set here.
   const docked = usePanelDocked()
-  const { scoreTools } = useScreen(usePracticeLayout())
+  const { scoreTools, legend } = useScreen(usePracticeLayout())
+  const { data } = usePractice()
   return (
     <div data-slot="display-tab" className="flex flex-col gap-4">
       {!docked && scoreTools && (
@@ -158,6 +162,15 @@ export function DisplayTab() {
           onChange={(on) => practice.update({ showUncertainty: on })}
           shortcut="U"
         />
+        {/* The marks' key (26 §5): here at every width, since the unsure chip comes and goes. */}
+        {legend && (
+          <div data-slot="display-legend" className="flex flex-col gap-2 text-body-sm">
+            {practice.showUncertainty && <ConfidenceKey labels={legendLabels()} />}
+            <p className="text-muted-foreground">
+              {m['practice.legend']({ model: modelVersion(data) })}
+            </p>
+          </div>
+        )}
         <OptionSegments
           label={m['practice.follow']()}
           value={practice.notationLayout}

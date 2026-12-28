@@ -18,6 +18,17 @@ export function nextInBeats(count: number): string {
     : m['practice.next_in_beats']({ count: String(count) })
 }
 
+// Beyond this many beats the next change is named by its bar.
+const COUNT_BEATS = 8
+
+/** When the next chord comes: "Next · next beat", "Next · in 3 beats", "Next · bar 12". */
+export function nextChordLabel(beats: number, bar: number): string {
+  if (beats <= 1) return m['practice.next_on_beat']()
+  return beats <= COUNT_BEATS
+    ? nextInBeats(beats)
+    : m['practice.next_at_bar']({ bar: String(bar + 1) })
+}
+
 /** The position readout's "26.3" for bar 26, beat 3. Before the first bar there is no bar to name
  * (the score shows none either), so the lead-in reads as a dash, never as a bar 0. */
 export const barAndBeat = (at: { bar: number; beat: number }) =>

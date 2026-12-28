@@ -9,14 +9,19 @@ import { Popover, PopoverTrigger } from '@/ui/popover'
 import { WithTooltip } from '@/ui/tooltip'
 import { isPhone, type PracticeLayout } from './layout'
 import { hasSwitcher } from './model/parts'
-import { unsureSpots } from './model/view-model'
 import { useScreen } from './notation-pane'
 import { usePractice } from './practice-context'
 import { setDisplayOpen, usePracticeUi } from './practice-store'
 
-// Popover contents and the centre controls load on demand (12 §10 route budget).
-const StatusControls = lazy(() =>
-  import('./status-controls').then((module) => ({ default: module.StatusControls })),
+// Popover contents and the lazy controls load on demand (12 §10 route budget).
+const PartControl = lazy(() =>
+  import('./status-controls').then((module) => ({ default: module.PartControl })),
+)
+const ViewControl = lazy(() =>
+  import('./status-controls').then((module) => ({ default: module.ViewControl })),
+)
+const ViewTools = lazy(() =>
+  import('./status-controls').then((module) => ({ default: module.ViewTools })),
 )
 const StatusLegend = lazy(() =>
   import('./status-controls').then((module) => ({ default: module.StatusLegend })),
@@ -32,17 +37,19 @@ const PartViewSheet = lazy(() =>
 )
 
 // The practice top bar's content (27 §3.7.1; the focus shell draws the 52 px bar, "‹ Library" and,
-// on touch screens, Search): where you are and what you are looking at. Leading, the title over one
-// meta line "{artist} · {part} · {key} · {bpm} BPM · Auto-transcribed" (the key spelled in the
-// song's own key). In the middle, the part switcher (27 §3.7.7), the view switch and the view's
-// options. Trailing, the unsure count with its legend (whose foot is the way to Fix), Display (Aa,
-// a popover) and More (⋯: Keyboard shortcuts, Video, Fix; nothing else). Everything here is quiet:
-// no fill at rest, so the music below takes the ink. A phone's bar has one control for the part and
+// on touch screens, Search), in the shell's three parts. Leading, the title over one meta line
+// "{artist} · {part} · {key} · Auto-transcribed" (the key spelled in the song's own key; the tempo
+// is with the speed, in the transport), and the part switcher (27 §3.7.7) against the views it
+// leads to. In the middle, the view switch alone, on Play's centre line. After it, what changes how
+// the view is drawn, then the unsure count with its legend while something is unsure, Display (Aa,
+// a popover) and More (⋯: Keyboard shortcuts, Progress, Video, Fix). Everything here is quiet: no
+// fill at rest, so the music below takes the ink. A phone's bar has one control for the part and
 // the view ("Guitar · Tab ▾", a sheet), Aa and ⋯, so nothing overlaps at 320 px; the title is read
 // out there, as in Stage.
 
-export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
-  const { data, grid, music, view, parts } = usePractice()
+export function PracticeSong({ layout }: { layout: PracticeLayout }) {
+  const { data, music, parts } = usePractice()
+  const { legend } = useScreen(layout)
   const song = data.song.data
   const key = music?.chords?.key
   const tonicPc = key ? pcOfName(key.tonic) : null
@@ -54,24 +61,17 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
         ? m['practice.key_major']({ tonic })
         : m['practice.key_minor']({ tonic })
       : ''
-  // With a switcher in the bar the part is named there, not in the meta line. A phone's bar has
-  // no room for it: there the parts are the first rows of the ⋯ panel.
-  const switcher = hasSwitcher(parts)
+  // With a switcher in the bar the part is named there, not in the meta line.
   const partLine = song
     ? [
         song.artist,
-        switcher ? '' : instrumentLabel(data.instrument),
+        hasSwitcher(parts) ? '' : instrumentLabel(data.instrument),
         keyName,
-        grid ? `${Math.round(grid.bpm)} BPM` : '',
-        // With nothing flagged the legend chip says this itself.
-        music && view && unsureSpots(view).count > 0 ? m['practice.legend_short_none']() : '',
+        legend ? m['practice.legend_short_none']() : '',
       ]
         .filter(Boolean)
         .join(' · ')
     : ''
-  const phone = isPhone(layout)
-  const displayOpen = usePracticeUi((s) => s.displayOpen)
-  const [moreOpen, setMoreOpen] = useState(false)
   return (
     <>
       {/* Phones keep the controls whole: the title is for screen readers there, as in Stage. */}
@@ -81,17 +81,43 @@ export function PracticeStatus({ layout }: { layout: PracticeLayout }) {
           {song?.title}
         </span>
         {partLine && (
-          <span className="truncate text-caption text-muted-foreground tabular-nums max-lg:hidden">
+          <span className="truncate text-caption text-muted-foreground max-lg:hidden">
             {partLine}
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-2 max-sm:justify-start">
+      {!isPhone(layout) && (
+        <div className="ml-auto flex shrink-0 items-center">
+          <Suspense fallback={null}>
+            <PartControl />
+          </Suspense>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function PracticeViews({ layout }: { layout: PracticeLayout }) {
+  return (
+    <Suspense fallback={null}>
+      {isPhone(layout) ? <PartViewButton layout={layout} /> : <ViewControl layout={layout} />}
+    </Suspense>
+  )
+}
+
+export function PracticeEnd({ layout }: { layout: PracticeLayout }) {
+  const { music } = usePractice()
+  const phone = isPhone(layout)
+  const displayOpen = usePracticeUi((s) => s.displayOpen)
+  const [moreOpen, setMoreOpen] = useState(false)
+  return (
+    <>
+      {!phone && (
         <Suspense fallback={null}>
-          {phone ? <PartViewButton layout={layout} /> : <StatusControls layout={layout} />}
+          <ViewTools layout={layout} />
         </Suspense>
-      </div>
-      <div className="flex shrink-0 items-center">
+      )}
+      <div className="ml-auto flex shrink-0 items-center">
         {!phone && (
           <Suspense fallback={null}>
             <StatusLegend />

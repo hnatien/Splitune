@@ -54,7 +54,12 @@ const transportOf = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(canvas.getByRole('button', { name: 'Play' })).toBeEnabled(), {
     timeout: 20_000,
   })
-  return canvas.getByRole('toolbar', { name: 'Playback' })
+  const transport = canvas.getByRole('toolbar', { name: 'Playback' })
+  // On one row the volume's fader stands in the bar and loads after the screen.
+  if (transport.dataset['layout'] === 'wide') {
+    await within(transport).findByRole('slider', { name: 'Volume' }, { timeout: 10_000 })
+  }
+  return transport
 }
 
 /** No word is clipped: every name and value shows whole, and nothing leaves the screen. */
@@ -95,7 +100,7 @@ const named = (transport: HTMLElement) => {
     click: t.getByRole('button', { name: /^Click: / }),
     play: t.getByRole('button', { name: 'Play' }),
     speed: t.getByRole('img', { name: /^Speed: / }),
-    volume: t.getByRole('button', { name: /^Volume: / }),
+    volume: transport.querySelector('[data-slot=volume-control]') as HTMLElement,
   }
 }
 
@@ -157,6 +162,8 @@ export const Tablet1024: Story = {
     expect(c.play.getBoundingClientRect().top).toBeGreaterThan(
       c.loop.getBoundingClientRect().bottom,
     )
+    const play = c.play.getBoundingClientRect()
+    expect(Math.abs(play.left + play.width / 2 - 512)).toBeLessThanOrEqual(1)
   },
 }
 /** 768: the same two rows, words without glyphs. */
@@ -226,7 +233,7 @@ export const CountInSteps: Story = {
     expect(new Set(seen).size).toBe(3)
   },
 }
-/** On a phone the Volume cell opens the same popover, inside the screen. */
+/** On a phone the Volume cell opens the same row in a popover, inside the screen. */
 export const VolumeOpenPhone: Story = {
   beforeEach: phone,
   render: screen(),
@@ -241,5 +248,10 @@ export const VolumeOpenPhone: Story = {
     const box = panel.getBoundingClientRect()
     expect(box.left).toBeGreaterThanOrEqual(0)
     expect(box.right).toBeLessThanOrEqual(375)
+    await expect(within(panel).getByRole('slider', { name: 'Volume' })).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: 'Mute' }))
+    await expect(
+      within(transport).getByRole('button', { name: 'Volume: Muted', hidden: true }),
+    ).toBeInTheDocument()
   },
 }

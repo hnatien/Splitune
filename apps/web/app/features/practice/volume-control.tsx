@@ -6,10 +6,14 @@ import { cn } from '@/lib/utils'
 import { Popover, PopoverTrigger } from '@/ui/popover'
 import { TransportValue, transportButtonClass } from '@/ui/transport-button'
 
-// Volume on the transport (12 §1.1, 27 §3.7.1; owner's decision of 2026-12-22): the master volume
-// on this device, said under its name ("Volume" over "80 %", "Muted"), opening its fader and Mute.
-// The popover's body loads on first open (12 §10).
+// Volume on the transport (12 §7, 27 §3.7.1; owner's decision of 2026-12-29): the master volume on
+// this device. On the one-row transport its speaker and fader are one capsule in the bar; where the
+// row is narrow it is "Volume" over its level, opening the same capsule. The fader loads after the
+// screen, so the slider stays out of the route's JS budget (12 §10).
 
+const VolumeRow = lazy(() =>
+  import('./volume-row').then((module) => ({ default: module.VolumeRow })),
+)
 const VolumePanel = lazy(() =>
   import('./volume-panel').then((module) => ({ default: module.VolumePanel })),
 )
@@ -17,13 +21,19 @@ const VolumePanel = lazy(() =>
 export const volumeIcon = (volume: number) =>
   volume === 0 ? VolumeXIcon : volume < 50 ? Volume1Icon : Volume2Icon
 
-/** The level unmuting returns to: the last one above zero. */
-export const restoreVolume = { level: 100 }
-
-export function setMuted(muted: boolean) {
-  const { volumePct, update } = usePracticeDefaults.getState()
-  if (muted && volumePct > 0) restoreVolume.level = volumePct
-  update({ volumePct: muted ? 0 : restoreVolume.level || 100 })
+/** The one-row transport's Volume: no press to open anything. */
+export function VolumeInline() {
+  // A fixed width, so the speed doesn't move when the fader arrives.
+  return (
+    <div
+      data-slot="volume-control"
+      className="h-target-practice w-46 shrink-0 rounded-full bg-hover"
+    >
+      <Suspense fallback={null}>
+        <VolumeRow />
+      </Suspense>
+    </div>
+  )
 }
 
 export function VolumeControl({

@@ -26,7 +26,7 @@ import { enterFix, openProgress, setDisplayOpen, usePracticeUi } from './practic
 import { PracticeTimeline } from './practice-timeline'
 import { preloadable, whenIdle } from './preloadable'
 import { SongError } from './song-error'
-import { PracticeStatus } from './status-bar'
+import { PracticeEnd, PracticeSong, PracticeViews } from './status-bar'
 import { DeckHud, Position, Transport } from './transport'
 import { useVideoUrl } from './video-url'
 
@@ -180,7 +180,9 @@ function PracticeScreen({ children }: { children?: React.ReactNode }) {
       fill
       quiet={quiet}
       exit={practice.guest}
-      status={<PracticeStatus layout={layout} />}
+      status={<PracticeSong layout={layout} />}
+      centre={<PracticeViews layout={layout} />}
+      end={<PracticeEnd layout={layout} />}
     >
       {/* The caller's own line (onboarding's guide) comes first, in view and in Tab order. */}
       {children}

@@ -2,7 +2,7 @@ import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
-import { SEGMENT_BOX } from '@/ui/segment'
+import { SELECT_FACE, SELECT_ROW } from '@/ui/segment'
 
 // Select (doc 26 §12.1): one compact size everywhere. The trigger is a filled 32 px face inside the
 // whole target, as the segmented bar's (§8), over a list of 28 px rows on fine pointers.
@@ -36,8 +36,8 @@ function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigge
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        SEGMENT_BOX,
-        "isolate flex w-52 max-w-full items-center justify-between gap-2 pr-2.5 pl-3 text-body-sm whitespace-nowrap select-none [--box:var(--control-size)] before:bg-segment-track hover:before:bg-hover data-popup-open:before:bg-hover disabled:cursor-not-allowed disabled:text-faint-foreground disabled:before:bg-transparent disabled:before:inset-ring disabled:before:inset-ring-border aria-invalid:before:inset-ring aria-invalid:before:inset-ring-destructive data-placeholder:text-faint-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
+        SELECT_FACE,
+        "w-52 disabled:cursor-not-allowed disabled:text-faint-foreground disabled:before:bg-transparent disabled:before:inset-ring disabled:before:inset-ring-border aria-invalid:before:inset-ring aria-invalid:before:inset-ring-destructive data-placeholder:text-faint-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
         className,
       )}
       {...props}
@@ -110,7 +110,8 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 min-h-7 rounded-field py-1 pr-10 pl-3 text-body-sm select-none pointer-coarse:min-h-control focus:bg-hover focus:text-foreground data-highlighted:bg-hover data-highlighted:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        SELECT_ROW,
+        "relative flex w-full cursor-default items-center gap-2 focus:bg-hover focus:text-foreground data-highlighted:bg-hover data-highlighted:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}
