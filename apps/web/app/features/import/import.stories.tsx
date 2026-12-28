@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { MeData } from '@/lib/session'
 import { meQuery } from '@/lib/session'
-import { appears } from '@/ui/story-kit'
+import { appears, motionDuring } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { LibraryPage } from '../library/library-page'
 import { libraryQuery, statsQuery, workerStatusQuery } from '../library/queries'
@@ -112,6 +112,23 @@ export const DropZone: Story = {
   },
 }
 export const DropZoneDaylight: Story = { render: page(), play: playDropZone, globals: DAYLIGHT }
+
+// Its address closes it, yet it fades out before it goes, and opens again (26 §10).
+export const Dismissed: Story = {
+  render: page(),
+  play: async ({ canvasElement }) => {
+    await dialog()
+    const seen = await motionDuring(async () => {
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+    })
+    await expect(seen).toContain('add-song exit 0.2s')
+    // The shell's own button comes first; the library has headers and buttons of its own.
+    const [add] = await within(canvasElement).findAllByRole('button', { name: 'Add song' })
+    await userEvent.click(add as HTMLElement)
+    await dialog()
+  },
+}
 
 const playSheet: Story['play'] = async () => {
   const add = await dialog()

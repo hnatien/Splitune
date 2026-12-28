@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { flushSync } from 'react-dom'
 import { m } from '@/lib/i18n'
 import { instrumentLabel } from '@/lib/instruments'
+import { useOpened } from '@/lib/use-opened'
 import { cn } from '@/lib/utils'
 
 import { FocusShell } from '../shell/focus-shell'
@@ -61,13 +62,6 @@ const MixDialog = preloadable(
   () => import('./mix-dialog'),
   (module) => module.MixDialog,
 )
-
-/** True from the first time `open` is true, so an overlay keeps its closing animation. */
-function useOpened(open: boolean): boolean {
-  const [opened, setOpened] = useState(open)
-  if (open && !opened) setOpened(true)
-  return opened
-}
 
 // PracticeRoute (12 §2, 27 §3.7, 29 §6): the song is read first. While its analysis is queued or
 // running the route is the arrival screen and nothing of practice is mounted: no provider, so no

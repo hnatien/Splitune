@@ -64,11 +64,16 @@ type Problem =
 export default function AddSongDialog({
   me,
   tab: requested,
+  open,
   onClose,
+  onClosed,
 }: {
   me: MeData
   tab: AddTab
+  open: boolean
   onClose: () => void
+  /** It has faded out and can be unmounted. */
+  onClosed: () => void
 }) {
   const navigate = useNavigate()
   const online = useOnline()
@@ -95,7 +100,9 @@ export default function AddSongDialog({
   const [attempted, setAttempted] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
   const [waitingOnline, setWaitingOnline] = useState(false)
-  const [upgrade, setUpgrade] = useState<Trigger | undefined>()
+  // The reason outlives the sheet's close, so its words hold while it fades out (26 §10).
+  const [upgrade, setUpgrade] = useState<Trigger>('cap_full')
+  const [upgrading, setUpgrading] = useState(false)
   const fieldId = useId()
   const head = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -257,7 +264,11 @@ export default function AddSongDialog({
 
   return (
     <>
-      <Dialog open onOpenChange={(open) => !open && close()}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => !next && close()}
+        onOpenChangeComplete={(next) => !next && onClosed()}
+      >
         <DialogContent
           data-slot="add-song"
           initialFocus={() =>
@@ -385,7 +396,10 @@ export default function AddSongDialog({
                     me={me}
                     type={type}
                     onTypeChange={setType}
-                    onSeePlus={setUpgrade}
+                    onSeePlus={(trigger) => {
+                      setUpgrade(trigger)
+                      setUpgrading(true)
+                    }}
                   />
                   {available.full && type !== 'full' && !available.plus && (
                     <InlineError
@@ -436,7 +450,7 @@ export default function AddSongDialog({
           </div>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+      <AlertDialog open={open && discarding} onOpenChange={setDiscarding}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{m['import.discard_take_title']()}</AlertDialogTitle>
@@ -451,9 +465,9 @@ export default function AddSongDialog({
         </AlertDialogContent>
       </AlertDialog>
       <UpgradeSheet
-        open={upgrade !== undefined}
-        onClose={() => setUpgrade(undefined)}
-        trigger={upgrade ?? 'cap_full'}
+        open={upgrading}
+        onClose={() => setUpgrading(false)}
+        trigger={upgrade}
         tier={nextTier(me)}
         returnPath="/library?add=file"
       />

@@ -7,7 +7,11 @@ import { Button } from '@/ui/button'
 // Doc 26 §12.1 (`.sheet` + `.overlay`), s47 direction §4: a floating layer is --raised with one
 // --border hairline, the dialog radius (20 px) and --elevation-dialog, over the --scrim. Nothing
 // inside it casts a shadow. At most one dialog at a time; AlertDialog is for irreversible actions.
-// A dialog is chrome, so it appears and leaves at once, with no fade or zoom (26 §10).
+
+/** How a dialog and an alert dialog come and go (26 §10). One that is leaving takes no presses. */
+export const DIALOG_FADE =
+  'duration-(--duration-base) ease-enter data-closed:pointer-events-none data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-open:animate-in data-open:fade-in-0'
+export const DIALOG_SETTLE = `${DIALOG_FADE} data-closed:zoom-out-98 data-open:zoom-in-98`
 
 function Dialog(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -29,7 +33,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', className)}
+      className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', DIALOG_FADE, className)}
       {...props}
     />
   )
@@ -51,6 +55,7 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           'fixed top-1/2 left-1/2 z-(--z-overlay) grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-dialog border border-border bg-raised p-6 text-body text-foreground shadow-dialog sm:max-w-md',
+          DIALOG_SETTLE,
           className,
         )}
         {...props}

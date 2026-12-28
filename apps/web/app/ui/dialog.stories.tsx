@@ -33,6 +33,7 @@ import {
   expectFocusRing,
   expectTargets,
   isClear,
+  motionDuring,
   resolve,
 } from './story-kit.tsx'
 
@@ -209,5 +210,41 @@ export const Alert: Story = {
       resolve(media, 'backgroundColor', '--destructive'),
     )
     await expectTargets(within(dialog).getAllByRole('button'))
+  },
+}
+
+/** Both dialogs fade and settle in with their scrim, and leave the same way (26 §10). */
+export const Motion: Story = {
+  render: () => (
+    <>
+      <RenameDialog />
+      <DeleteDialog />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const gone = (role: 'dialog' | 'alertdialog') =>
+      waitFor(() => expect(screen.queryByRole(role)).toBeNull())
+    const rename = await motionDuring(async () => {
+      await openRename(canvasElement)
+      await userEvent.keyboard('{Escape}')
+      await gone('dialog')
+    })
+    await expect(rename.sort()).toEqual([
+      'dialog-content enter 0.2s',
+      'dialog-content exit 0.2s',
+      'dialog-overlay enter 0.2s',
+      'dialog-overlay exit 0.2s',
+    ])
+    const remove = await motionDuring(async () => {
+      const dialog = await openAlert(canvasElement)
+      await userEvent.click(within(dialog).getByRole('button', { name: COPY.cancel }))
+      await gone('alertdialog')
+    })
+    await expect(remove.sort()).toEqual([
+      'alert-dialog-content enter 0.2s',
+      'alert-dialog-content exit 0.2s',
+      'alert-dialog-overlay enter 0.2s',
+      'alert-dialog-overlay exit 0.2s',
+    ])
   },
 }

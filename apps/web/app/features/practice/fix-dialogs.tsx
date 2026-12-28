@@ -12,9 +12,12 @@ import { usePractice } from './practice-context'
 
 const close = () => useFix.setState({ dialog: null })
 
-export function FixDialogs({ dialog }: { dialog: FixDialog }) {
+export function FixDialogs({ dialog: asked }: { dialog: FixDialog | null }) {
+  // The one shown stays while it fades out (26 §10).
+  const [dialog, setDialog] = useState(asked)
+  if (asked && asked !== dialog) setDialog(asked)
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog open={asked !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent
         closeLabel={m['system.close']()}
         className={dialog === 'edits' ? 'sm:max-w-xl' : 'sm:max-w-lg'}

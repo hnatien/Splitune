@@ -10,6 +10,10 @@ import { expect, waitFor } from 'storybook/test'
 export const appears = (element: HTMLElement) =>
   waitFor(() => expect(element).toBeVisible(), { timeout: 5_000 })
 
+/** At its resting size: a dialog scales in (26 §10), so its box is short until that ends. */
+export const settles = (element: HTMLElement) =>
+  waitFor(() => expect(element.getAnimations()).toHaveLength(0), { timeout: 5_000 })
+
 /** Story globals: the story twice, in Dark and Light subtrees (preview.tsx). */
 export const BOTH_THEMES = { appearance: 'side-by-side' } as const
 export const BOTH_THEMES_MORE_CONTRAST = { appearance: 'side-by-side', contrast: 'more' } as const
@@ -236,4 +240,24 @@ export async function expectFocusRing(element: Element, width = '2px') {
   const inside = -Number.parseFloat(style.outlineOffset) > painted
   const ground = inside ? element : (element.parentElement ?? element)
   await expect(contrast(style.outlineColor, surfaceOf(ground))).toBeGreaterThanOrEqual(3)
+}
+
+/**
+ * The entrances and exits (26 §10) that run while `act` does, as "slot name duration". An exit
+ * only counts when it plays, so a layer unmounted at once shows up as a missing line.
+ */
+export async function motionDuring(act: () => Promise<unknown>): Promise<string[]> {
+  const seen: string[] = []
+  const note = (event: AnimationEvent) => {
+    const layer = event.target as HTMLElement
+    const { animationDuration } = getComputedStyle(layer)
+    seen.push(`${layer.dataset['slot']} ${event.animationName} ${animationDuration}`)
+  }
+  document.addEventListener('animationstart', note)
+  try {
+    await act()
+  } finally {
+    document.removeEventListener('animationstart', note)
+  }
+  return seen
 }

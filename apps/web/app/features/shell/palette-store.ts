@@ -29,13 +29,20 @@ export type PaletteAction = {
 
 type PaletteState = {
   open: boolean
+  /** Dismissed and fading out (26 §10); still mounted until the fade ends. */
+  leaving: boolean
+  /** Opens, or closes at once (a result was chosen). */
   setOpen: (open: boolean) => void
+  /** Closes with the fade; the palette calls `setOpen(false)` when it ends. */
+  dismiss: () => void
   registered: Record<string, { group: PaletteGroup; actions: PaletteAction[] }>
 }
 
 export const usePalette = create<PaletteState>()((set) => ({
   open: false,
-  setOpen: (open) => set({ open }),
+  leaving: false,
+  setOpen: (open) => set({ open, leaving: false }),
+  dismiss: () => set({ leaving: true }),
   registered: {},
 }))
 

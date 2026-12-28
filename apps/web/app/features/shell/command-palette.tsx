@@ -73,6 +73,8 @@ function cachedSongs(client: ReturnType<typeof useQueryClient>): Song[] {
 // cache when offline.
 export default function CommandPalette() {
   const setOpen = usePalette((s) => s.setOpen)
+  const leaving = usePalette((s) => s.leaving)
+  const dismiss = usePalette((s) => s.dismiss)
   const registered = usePalette((s) => s.registered)
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -233,9 +235,14 @@ export default function CommandPalette() {
   const optionId = (index: number) => `${listId}-${index}`
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog
+      open={!leaving}
+      onOpenChange={(open) => !open && dismiss()}
+      onOpenChangeComplete={(open) => !open && close()}
+    >
       <DialogContent
         data-slot="command-palette"
+        // A chosen result unmounts it at once, so it never overlaps what that result opens (26 §10).
         className="top-[12dvh] translate-y-0 gap-0 p-2 sm:max-w-170"
       >
         <DialogPrimitive.Title className="sr-only">{m['nav.search']()}</DialogPrimitive.Title>

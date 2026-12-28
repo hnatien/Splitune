@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 import { Button } from '@/ui/button'
+import { DIALOG_FADE, DIALOG_SETTLE } from '@/ui/dialog'
 
 // Doc 26 §13: only for deleting a song or the account, or discarding a take that was not added.
 // The same floating layer as Dialog; the confirm is `destructiveSolid`, the view's one fill.
@@ -23,7 +24,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
-      className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', className)}
+      className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', DIALOG_FADE, className)}
       {...props}
     />
   )
@@ -44,6 +45,7 @@ function AlertDialogContent({
         data-size={size}
         className={cn(
           'group/alert-dialog-content fixed top-1/2 left-1/2 z-(--z-overlay) grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-dialog border border-border bg-raised p-6 text-body text-foreground shadow-dialog max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-md data-[size=sm]:sm:max-w-sm',
+          DIALOG_SETTLE,
           className,
         )}
         {...props}

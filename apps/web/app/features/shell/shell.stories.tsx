@@ -22,7 +22,7 @@ const meta = {
   // The palette's open state and the single-key switch are module state: every story starts with
   // the palette closed and single keys on.
   beforeEach: () => {
-    usePalette.setState({ open: false })
+    usePalette.setState({ open: false, leaving: false })
     useKeys.setState({ singleKeys: true })
   },
 } satisfies Meta
@@ -413,6 +413,24 @@ const playPaletteOpen: Story['play'] = async ({ canvasElement }) => {
   await expect(palette.getByRole('option', { name: 'Appearance: Follow my device' })).toBeVisible()
 }
 export const PaletteOpen: Story = { render: appShell('/library'), play: playPaletteOpen }
+
+// Escape fades the palette out and then unmounts it, so it opens again with an empty field; Ctrl K
+// closes it the same way (26 §10).
+export const PaletteDismissed: Story = {
+  render: appShell('/library'),
+  play: async ({ canvasElement }) => {
+    const gone = () => waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull())
+    const palette = await openPalette(canvasElement)
+    await userEvent.type(palette.getByRole('combobox'), 'riff')
+    await userEvent.keyboard('{Escape}')
+    await gone()
+    await expect(usePalette.getState().open).toBe(false)
+    const again = await openPalette(canvasElement)
+    await expect(again.getByRole('combobox')).toHaveValue('')
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await gone()
+  },
+}
 
 export const PaletteResults: Story = {
   render: appShell('/library'),

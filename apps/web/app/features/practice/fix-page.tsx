@@ -3,6 +3,7 @@ import { EllipsisIcon, Redo2Icon, Undo2Icon } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect } from 'react'
 import { m } from '@/lib/i18n'
 import { type InstrumentName, instrumentLabel } from '@/lib/instruments'
+import { useOpened } from '@/lib/use-opened'
 import { Button } from '@/ui/button'
 import {
   DropdownMenu,
@@ -107,8 +108,9 @@ function FixScreen({ search }: { search: FixSearch }) {
   const { subject } = session
   useFixKeys({ session, player, answers: answerIds(subject), leave: back })
   const showOriginal = usePracticeUi((s) => s.showOriginal)
-  const shortcuts = usePracticeUi((s) => s.shortcutsOpen)
+  const shortcuts = useOpened(usePracticeUi((s) => s.shortcutsOpen))
   const dialog = useFix((s) => s.dialog)
+  const dialogs = useOpened(dialog !== null)
   const { paper } = useScreen(layout)
 
   // The focus sink (12 §8): pedal keys reach the page, never a scroll container's defaults.
@@ -150,7 +152,7 @@ function FixScreen({ search }: { search: FixSearch }) {
         )}
       </div>
       <Suspense fallback={null}>
-        {dialog && <FixDialogs dialog={dialog} />}
+        {dialogs && <FixDialogs dialog={dialog} />}
         {shortcuts && <ShortcutsOverlay page="fix" />}
       </Suspense>
     </FocusShell>

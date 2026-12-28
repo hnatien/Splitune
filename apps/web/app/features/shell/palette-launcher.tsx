@@ -12,7 +12,9 @@ export function PaletteLauncher() {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey)
         return
       event.preventDefault()
-      usePalette.getState().setOpen(!usePalette.getState().open)
+      const { open, leaving, setOpen, dismiss } = usePalette.getState()
+      if (open && !leaving) dismiss()
+      else setOpen(true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

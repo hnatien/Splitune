@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { MeData } from '@/lib/session'
 import type { AddTab } from '../import/add-song-state'
 
@@ -10,16 +10,26 @@ const AddSongDialog = lazy(() => import('../import/add-song-dialog'))
 export function AddSongHost({ me }: { me: MeData }) {
   const navigate = useNavigate()
   const location = useRouterState({ select: (state) => state.location })
-  const add =
-    location.pathname === '/library' ? (location.search as { add?: AddTab }).add : undefined
-  if (!add) return null
+  const inLibrary = location.pathname === '/library'
+  const add = inLibrary ? (location.search as { add?: AddTab }).add : undefined
+  // The tab it opened on, kept until it has faded out (26 §10). Another page drops it at once.
+  const [shown, setShown] = useState(add)
+  if (add ? !shown : shown && !inLibrary) setShown(add)
+  const tab = add ?? (inLibrary ? shown : undefined)
+  if (!tab) return null
   const close = () => {
     const { add: _closed, ...rest } = location.search as Record<string, unknown>
     void navigate({ to: '/library', search: rest, replace: true })
   }
   return (
     <Suspense>
-      <AddSongDialog me={me} tab={add} onClose={close} />
+      <AddSongDialog
+        me={me}
+        tab={tab}
+        open={add !== undefined}
+        onClose={close}
+        onClosed={() => setShown(undefined)}
+      />
     </Suspense>
   )
 }

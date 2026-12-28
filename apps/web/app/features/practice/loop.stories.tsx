@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { answerLocally } from '@/lib/api'
 import { m } from '@/lib/i18n'
-import { appears } from '@/ui/story-kit'
+import { appears, settles } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import type { PracticeSearch } from './practice-context'
 import { PracticePage } from './practice-page'
@@ -61,6 +61,7 @@ const loopDialog = async (canvasElement: HTMLElement) => {
     { name: m['practice.loop']() },
     { timeout: 15_000 },
   )) as HTMLElement
+  await settles(element)
   const dialog = within(element)
   await dialog.findByRole('group', { name: m['practice.bar_map']() }, { timeout: 15_000 })
   return { dialog, element }

@@ -10,7 +10,7 @@ import { answerLocally, orpc } from '@/lib/api'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { rgbOf, tokenColour } from '@/ui/fixtures'
-import { appears } from '@/ui/story-kit'
+import { appears, settles } from '@/ui/story-kit'
 import { Toaster } from '@/ui/toast'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { ME_PLUS } from '../story-fixtures'
@@ -297,6 +297,7 @@ const toolDialog = async (canvasElement: HTMLElement, name: 'Loop' | 'Mix') => {
   )) as HTMLElement
   await waitFor(() => expect(dialog).toBeVisible())
   await within(dialog).findByRole('group', { name: m['practice.listen']() }, { timeout: 15_000 })
+  await settles(dialog)
   return dialog
 }
 

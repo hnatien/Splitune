@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
+import { settles } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { useMixerPrefs } from './mixer-prefs'
 import type { PracticeSearch } from './practice-context'
@@ -77,6 +78,7 @@ const mixDialog = async (canvasElement: HTMLElement, { presets = true } = {}) =>
     { name: 'Mix' },
     { timeout: 20_000 },
   )) as HTMLElement
+  await settles(element)
   const panel = within(element)
   if (presets) {
     await panel.findByRole('radiogroup', { name: 'Start from' }, { timeout: 20_000 })

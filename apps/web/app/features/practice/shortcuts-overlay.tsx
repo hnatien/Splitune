@@ -135,10 +135,8 @@ export function ShortcutsOverlay({ page = 'practice' }: { page?: 'practice' | 'f
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        usePracticeUi.setState({ shortcutsOpen: next })
-        if (!next) setQuery('')
-      }}
+      onOpenChange={(next) => usePracticeUi.setState({ shortcutsOpen: next })}
+      onOpenChangeComplete={(next) => !next && setQuery('')}
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
