@@ -182,10 +182,10 @@ Nothing is set below 11 px. Tracking tightens with size. Every number that chang
 ## 7. Layout and spacing
 
 - A 4 px grid; gutters of 16, 24 and 32 px.
-- **App shell** (library, settings): one column under a top bar at every width, no sidebar (27 §1 says why): 64 px from 1024 px, 48 px and a bottom navigation bar below that.
+- **App shell** (library, with Settings a dialog over it, 27 §3.9): one column under a top bar at every width, no sidebar (27 §1 says why): 64 px from 1024 px, 48 px and a bottom navigation bar below that.
 - **Practice**: top bar 52 px (48 on phones), the music edge to edge with the chord line at its head, then one flat bar at the bottom: the song map over the transport (one 72 px row from 1280 px, more rows below that; `27` §3.7.1). Loop and Mix are large dialogs (`12` §1.1), closed by default. The Fix page puts its question under the music at every width (beside it on a phone on its side; `27` §3.8). Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
-- Content widths: library 1200, the Settings column 648, forms 400, reading 72ch, bare pages 480.
+- Content widths: library 1200, the Settings dialog 960 with a 648 column, forms 400, reading 72ch, bare pages 480.
 - **Public pages** (`features/marketing/page-kit.tsx`): one column of 90 rem (`max-w-site`) shared by the 64 px bar, every band and the footer; full-width bands that alternate the page's two greys (`.ground-alt`) and close on black. Nothing invents its own width except How it works' tape, which runs the full width. Pricing centres its opening; pages of facts set it on the leading edge; the legal pages are one reading column. Space and the band's ground divide sections, a hairline divides rows, and a box is for something to compare or act on. The kit's parts: §12.4. **Home** (`features/marketing/home/`, `27` §3.1) keeps the column but has no bands: one ground from the bar to the footer, sections told apart by space (80 to 128 px above and below each) and by a composition that changes from one to the next. Its music is cropped by the page's edge, never shrunk to fit.
 - Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 

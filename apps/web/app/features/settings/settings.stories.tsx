@@ -1,7 +1,7 @@
 import type { DataExportState, WorkerStatus } from '@splitune/contracts'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import type { z } from 'zod'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { meQuery } from '@/lib/session'
@@ -17,7 +17,7 @@ import { AccountSettings } from './account-settings'
 import { DisplaySettings } from './display-settings'
 import { KeyboardSettings } from './keyboard-settings'
 import { type DeleteStep, exportStateQuery } from './privacy-settings'
-import { SettingsLayout } from './settings-layout'
+import { SettingsDialog } from './settings-dialog'
 
 // Settings (s47 direction §6, 27 §3.9): Account (Profile, Privacy, Sign out), Display & practice,
 // Keyboard & pedal and About (Usage and Billing are in billing-settings.stories.tsx), as plain rows at the
@@ -38,19 +38,26 @@ const shell = (
 ) => (
   <AppStory path={`/settings/${section}`} {...(seed ? { seed } : {})}>
     <AppShell me={ME}>
-      <SettingsLayout>{children}</SettingsLayout>
+      <SettingsDialog onClosed={() => {}}>{children}</SettingsDialog>
     </AppShell>
   </AppStory>
 )
 
-async function noSidewaysScroll({ canvasElement }: { canvasElement: HTMLElement }) {
-  const root = canvasElement.ownerDocument.documentElement
+/** Settings is a dialog, in a portal outside the story's canvas, once it has faded in. */
+const settings = async () => {
+  const dialog = await within(document.body).findByRole('dialog', { name: 'Settings' })
+  await appears(dialog)
+  return dialog
+}
+
+async function noSidewaysScroll() {
+  const root = (await settings()).querySelector('[data-slot=settings-section]') as HTMLElement
   await waitFor(() => expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth))
 }
 
 /** The section list never pushes the page's h1 down: one line of tabs on phones. */
-async function headingNearTop({ canvasElement }: { canvasElement: HTMLElement }) {
-  const heading = await within(canvasElement).findByRole('heading', { level: 1 })
+async function headingNearTop() {
+  const heading = await within(await settings()).findByRole('heading', { level: 1 })
   await expect(heading.getBoundingClientRect().top + window.scrollY).toBeLessThan(200)
 }
 
@@ -58,8 +65,8 @@ async function headingNearTop({ canvasElement }: { canvasElement: HTMLElement })
 export const Display: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   beforeEach: () => () => useDisplay.setState(DEFAULT_DISPLAY),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     // Theme is one row: a monitor, a sun and a moon, named for assistive tech, the chosen
     // one the filled segment (26 §12.1) and its hint under the label.
     const appearance = await canvas.findByRole('group', { name: 'Theme' })
@@ -78,7 +85,7 @@ export const Display: Story = {
     await appears(await canvas.findByText('Best in a bright room or outdoors.'))
     // Where these are stored is said once, as words, not a green pill.
     await expect(canvas.getByText(/^Saved on this device/)).toBeVisible()
-    await expect(canvasElement.querySelector('[data-slot=badge]')).toBeNull()
+    await expect((await settings()).querySelector('[data-slot=badge]')).toBeNull()
     await expect(
       canvas.getByText('Can you read the fret numbers from where you play?'),
     ).toBeVisible()
@@ -99,8 +106,8 @@ export const DisplayLadderDefault: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   beforeEach: () => () =>
     usePracticeDefaults.getState().update({ ladderCleanPasses: 3, ladderNewLoops: false }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByText(/^\+5\s% after 3 clean passes$/))
     await expect(canvas.getByText(/^Up to 100\s%$/)).toBeVisible()
     const newLoops = canvas.getByRole('switch', { name: 'On for new loops' })
@@ -115,9 +122,9 @@ export const DisplayLadderDefault: Story = {
 export const DisplayPhone: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   globals: PHONE,
-  play: async (context) => {
-    await noSidewaysScroll(context)
-    await headingNearTop(context)
+  play: async () => {
+    await noSidewaysScroll()
+    await headingNearTop()
   },
 }
 /** A stored `stage` (26 §2, D2) has no choice: it shows Dark and the distance it raised. */
@@ -128,8 +135,8 @@ export const DisplayStage: Story = {
     useDisplay.setState({ appearance: 'stage', distance: undefined })
     return () => useDisplay.setState(DEFAULT_DISPLAY)
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     const appearance = await canvas.findByRole('group', { name: 'Theme' })
     await expect(within(appearance).getByRole('button', { name: 'Dark' })).toHaveAttribute(
       'aria-pressed',
@@ -180,14 +187,14 @@ const privacy =
  */
 export const Account: Story = {
   render: privacy(NO_EXPORT),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'Account' }))
     await expect(canvas.getByLabelText('What should Splitune call you?')).toHaveValue('Ana')
     await expect(canvas.getByText("You sign in with this. It can't be changed here.")).toBeVisible()
     // The username can't be changed here, so it reads as text, not as a field.
     await expect(canvas.queryByRole('textbox', { name: 'Username' })).toBeNull()
-    const username = canvasElement.querySelector('[data-slot=username]') as HTMLElement
+    const username = (await settings()).querySelector('[data-slot=username]') as HTMLElement
     await expect(username).toHaveTextContent('Ana')
     await expect(getComputedStyle(username).borderTopWidth).toBe('0px')
     // The menu is the compact Select: its value and a chevron, with no field edge.
@@ -230,11 +237,11 @@ export const Account: Story = {
     await expect(current.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   },
 }
-const playAccountNarrow: Story['play'] = async (context) => {
-  await noSidewaysScroll(context)
-  await headingNearTop(context)
+const playAccountNarrow: Story['play'] = async () => {
+  await noSidewaysScroll()
+  await headingNearTop()
   const sections = within(
-    within(context.canvasElement).getByRole('navigation', { name: 'Settings sections' }),
+    within(await settings()).getByRole('navigation', { name: 'Settings sections' }),
   )
   const current = sections.getByRole('link', { name: 'Account' })
   await expect(getComputedStyle(current).borderBottomWidth).toBe('2px')
@@ -245,7 +252,7 @@ export const AccountPhone: Story = {
   play: async (context) => {
     await playAccountNarrow(context)
     // The tabs cut off at the edge fade out there, so the line reads as one to scroll.
-    const line = within(context.canvasElement)
+    const line = within(await settings())
       .getByRole('navigation', { name: 'Settings sections' })
       .querySelector('ul') as HTMLElement
     await waitFor(() => expect(line).toHaveAttribute('data-more-end'))
@@ -262,8 +269,8 @@ export const AccountTablet: Story = {
 /** Privacy (27 §3.9, 15 §4): training opt-in, "Download my data" and "Delete my account". */
 export const Privacy: Story = {
   render: privacy(NO_EXPORT),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await expect(
       await canvas.findByRole('switch', { name: 'Help improve transcriptions' }),
     ).not.toBeChecked()
@@ -280,8 +287,8 @@ export const PrivacyOffline: Story = {
       if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
     }
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByText("You're offline. These settings need a connection."))
     // Each control says why it can't be used, in its name.
     for (const name of [
@@ -299,8 +306,8 @@ export const PrivacyExportPending: Story = {
     { ...NO_EXPORT, status: 'pending', requested_at: new Date().toISOString() },
     { worker: false },
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByText(/Preparing your file/))
     await expect(
       canvas.getByText("Processing machine offline — your file will be prepared when it's back."),
@@ -315,8 +322,8 @@ export const PrivacyExportReady: Story = {
     expires_at: IN_A_DAY,
     url: 'https://example.invalid/export.json',
   }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await expect(await canvas.findByRole('link', { name: 'Download my data' })).toHaveAttribute(
       'download',
     )
@@ -325,8 +332,8 @@ export const PrivacyExportReady: Story = {
 }
 export const PrivacyExportFailed: Story = {
   render: privacy({ ...NO_EXPORT, status: 'failed', requested_at: new Date().toISOString() }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     const failed = (await canvas.findByText("We couldn't prepare your file. Try again.")).closest(
       '[data-slot=inline-error]',
     ) as HTMLElement
@@ -338,10 +345,10 @@ export const PrivacyExportFailed: Story = {
 /** The export state could not be loaded (unseeded query). */
 export const PrivacyExportUnavailable: Story = {
   render: privacy(null),
-  play: async ({ canvasElement }) => {
+  play: async () => {
     // The failure is Storybook's server answering; under load that takes longer than the 1 s default.
     await appears(
-      await within(canvasElement).findByText(
+      await within(await settings()).findByText(
         "We couldn't check your data download. Try again.",
         undefined,
         { timeout: 10_000 },
@@ -351,11 +358,11 @@ export const PrivacyExportUnavailable: Story = {
 }
 export const PrivacyDeleteConfirm: Story = {
   render: privacy(NO_EXPORT),
-  play: async ({ canvasElement }) => {
+  play: async () => {
     await userEvent.click(
-      await within(canvasElement).findByRole('button', { name: 'Delete account' }),
+      await within(await settings()).findByRole('button', { name: 'Delete account' }),
     )
-    const dialog = within(canvasElement.ownerDocument.body).getByRole('alertdialog')
+    const dialog = within(document.body).getByRole('alertdialog')
     // The confirmation says what goes, as the row does.
     await expect(dialog).toHaveTextContent(
       "Removes every song, stem, loop and edit. This can't be undone.",
@@ -368,7 +375,7 @@ export const PrivacyDeleteConfirm: Story = {
 /** On a phone the buttons stack with Cancel on top, the destructive action under it. */
 const deleteStacked: Story['play'] = async (context) => {
   await PrivacyDeleteConfirm.play?.(context)
-  const dialog = within(context.canvasElement.ownerDocument.body).getByRole('alertdialog')
+  const dialog = within(document.body).getByRole('alertdialog')
   const cancel = within(dialog).getByRole('button', { name: 'Cancel' }).getBoundingClientRect()
   const remove = within(dialog)
     .getByRole('button', { name: 'Delete account' })
@@ -382,8 +389,8 @@ export const PrivacyDeleteConfirmPhone: Story = {
 }
 export const PrivacyDeleteReauth: Story = {
   render: privacy(NO_EXPORT, { dialog: 'reauth' }),
-  play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog')
+  play: async () => {
+    const dialog = await within(document.body).findByRole('alertdialog')
     await expect(dialog).toHaveTextContent("Confirm it's you")
     const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
     await waitFor(() => expect(confirm).toBeVisible())
@@ -401,8 +408,8 @@ export const PrivacyDeleteReauth: Story = {
 /** A Google-only account has no password: it signs in with Google again. */
 export const PrivacyDeleteReauthGoogle: Story = {
   render: privacy(NO_EXPORT, { dialog: 'reauth', me: { ...ME, username: null } }),
-  play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog')
+  play: async () => {
+    const dialog = await within(document.body).findByRole('alertdialog')
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Continue with Google' })).toBeVisible(),
     )
@@ -414,8 +421,8 @@ export const PrivacyDeleteReauthGoogle: Story = {
  * with its keys; learning a pedal shows the prompt in that row, so it stays beside the control at
  * any width, and the row is marked current.
  */
-const playKeyboard: Story['play'] = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
+const playKeyboard: Story['play'] = async () => {
+  const canvas = within(await settings())
   const test = await canvas.findByRole('button', { name: /Try a key or pedal here/ })
   const list = canvas.getByRole('region', { name: 'Keys' })
   await expect(test.getBoundingClientRect().top).toBeLessThan(list.getBoundingClientRect().top)
@@ -435,8 +442,8 @@ const playKeyboard: Story['play'] = async ({ canvasElement }) => {
 }
 /** The fixed keys are listed too, as rows with no Learn button, named as the practice shortcuts
  * list names them; the pedal line is a statement, not a heading that looks pressable. */
-const moreKeys: Story['play'] = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
+const moreKeys: Story['play'] = async () => {
+  const canvas = within(await settings())
   const more = await canvas.findByRole('region', { name: 'More keys' })
   await expect(within(more).queryByRole('button')).toBeNull()
   const keysOf = (label: string | RegExp) =>
@@ -464,8 +471,8 @@ export const Keyboard: Story = {
 
 /** Reached from practice's "Set it up" (`/settings/keyboard#pedal`): the left pedal's Learn button
  * has focus, so one press starts learning it. */
-const fromPedalLink: Story['play'] = async ({ canvasElement }) => {
-  const learn = await within(canvasElement).findByRole('button', {
+const fromPedalLink: Story['play'] = async () => {
+  const learn = await within(await settings()).findByRole('button', {
     name: /^Learn this pedal for Left pedal/,
   })
   await waitFor(() => expect(learn).toHaveFocus())
@@ -478,9 +485,9 @@ export const KeyboardFromPedalLink: Story = {
   render: () => (
     <AppStory path="/settings/keyboard#pedal">
       <AppShell me={ME}>
-        <SettingsLayout>
+        <SettingsDialog onClosed={() => {}}>
           <KeyboardSettings />
-        </SettingsLayout>
+        </SettingsDialog>
       </AppShell>
     </AppStory>
   ),
@@ -491,9 +498,9 @@ export const KeyboardPhone: Story = {
   render: () => shell('keyboard', <KeyboardSettings />),
   globals: PHONE,
   play: async (context) => {
-    await noSidewaysScroll(context)
+    await noSidewaysScroll()
     // Action names wrap whole; none is cut off mid-word.
-    for (const title of context.canvasElement.querySelectorAll<HTMLElement>(
+    for (const title of (await settings()).querySelectorAll<HTMLElement>(
       '[data-slot=list-row-title] > span',
     )) {
       await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1)
@@ -505,8 +512,8 @@ export const KeyboardPhone: Story = {
 /** About (27 §3.9): version, models from the register, font licences, the register. */
 export const About: Story = {
   render: () => shell('about', <AboutSettings />),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'About' }))
     await expect(canvas.getByText(/^(Version \w+, built|Built) /)).toBeVisible()
     await expect(canvas.getAllByRole('link', { name: 'SIL Open Font License 1.1' })).toHaveLength(4)
@@ -523,8 +530,40 @@ export const About: Story = {
 export const AboutPhone: Story = {
   render: () => shell('about', <AboutSettings />),
   globals: PHONE,
-  play: async (context) => {
-    await noSidewaysScroll(context)
-    await headingNearTop(context)
+  play: async () => {
+    await noSidewaysScroll()
+    await headingNearTop()
+  },
+}
+
+/** Settings is one dialog (27 §3.9): the same size in every section, only the section scrolls, and
+ * leaving with Escape saves the field still being edited before the address changes. */
+const closed = fn()
+export const EscapeSaves: Story = {
+  render: () => (
+    <AppStory path="/settings/account">
+      <AppShell me={ME}>
+        <SettingsDialog onClosed={closed}>
+          <AccountSettings me={ME} />
+        </SettingsDialog>
+      </AppShell>
+    </AppStory>
+  ),
+  beforeEach: () => {
+    closed.mockClear()
+    const send = spyOn(window, 'fetch')
+    return () => send.mockRestore()
+  },
+  play: async () => {
+    const dialog = await settings()
+    const name = within(dialog).getByLabelText('What should Splitune call you?')
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight)
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ana Maria')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    await expect(within(document.body).queryByRole('dialog')).toBeNull()
+    const sent = (window.fetch as unknown as ReturnType<typeof fn>).mock.calls
+    await expect(sent.some(([request]) => (request as Request).method === 'PATCH')).toBe(true)
   },
 }

@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChevronLeftIcon, PlusIcon, SearchIcon } from 'lucide-react'
+import { PlusIcon, SearchIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 import { m } from '@/lib/i18n'
 import type { MeData } from '@/lib/session'
-import { cn } from '@/lib/utils'
 import { Wordmark } from '@/ui/brand'
-import { Button, buttonVariants } from '@/ui/button'
+import { Button } from '@/ui/button'
 import { Status } from '@/ui/status'
 import { ADD_SONG_KEY, useOpenAddSong } from '../import/add-song-state'
 import { UploadPill } from '../import/upload-pill'
@@ -21,7 +20,6 @@ import { BottomNav } from './bottom-nav'
 import { DropOverlay } from './drop-overlay'
 import { PaletteLauncher } from './palette-launcher'
 import { usePalette } from './palette-store'
-import { isCurrent } from './paths'
 import { SkipLink } from './skip-link'
 
 const openPalette = () => usePalette.getState().setOpen(true)
@@ -64,7 +62,6 @@ export function AppShell({ me, children }: { me: MeData; children: React.ReactNo
   useAddSongKey(() => openAddSong())
   const worker = useQuery(workerStatusQuery)
   const name = me.display_name || me.username || me.email
-  const settings = isCurrent(pathname, '/settings')
   return (
     <div data-density="browse" className="flex min-h-dvh flex-col">
       <SkipLink />
@@ -75,26 +72,10 @@ export function AppShell({ me, children }: { me: MeData; children: React.ReactNo
           <Link
             to="/library"
             aria-label={m['nav.library_home']()}
-            className={cn(
-              'flex min-h-target shrink-0 items-center rounded-field px-2',
-              settings && 'lg:hidden',
-            )}
+            className="flex min-h-target shrink-0 items-center rounded-field px-2"
           >
             <Wordmark />
           </Link>
-          {settings && (
-            <Link
-              to="/library"
-              className={buttonVariants({
-                variant: 'quiet',
-                size: 'sm',
-                className: 'shrink-0 max-lg:hidden lg:pl-1.5',
-              })}
-            >
-              <ChevronLeftIcon aria-hidden />
-              {m['nav.back_to_library']()}
-            </Link>
-          )}
           <div className="flex-1" />
           <UploadPill />
           <div role="status" className="flex max-lg:hidden">

@@ -11,7 +11,7 @@ What every screen must contain and in what order, which states it has, the rules
 - **Add song** is a dialog on desktop and a full-screen sheet on phones (File / Link / Record), with Title and Artist and no part question. `/import` opens it.
 - **A song opens when its analysis has finished** (`29` §6): until then its route is the waiting screen (§3.7.3). On Practice the learner moves between the song's parts without another analysis (§3.7.7).
 - **Practice:** the music and one transport. Top bar · song map · notation edge to edge with the loop drawn on it · one transport that asks how the pass went in the loop's place. **Loop** and **Mix** are each one large dialog, opened from the transport, with every control in view and Play in its foot; Display is the Aa popover and Progress a dialog; fixing the transcription is the **Fix page**, from ⋯ → Fix, the unsure key's **Fix n unsure**, `E` or `J`, with a way back to the song as it was left. Tab is the default view on every device.
-- **Settings = Account · Display & practice · Keyboard & pedal · About** (plus Billing and Usage).
+- **Settings** is a dialog over the library (full screen on phones), each section with its own address: Account · Display & practice · Keyboard & pedal · About (plus Billing and Usage).
 - **Keys:** every practice action has a key, listed in the shortcuts overlay, not printed on the screen, and confirmed in words within 100 ms (§3.7.6).
 - **Voice:** a calm coach; uncertainty in frequencies ("about 1 in 3"); no streaks (§5).
 
@@ -45,7 +45,7 @@ flowchart LR
 | Shell | Top area | Navigation |
 |---|---|---|
 | Marketing | A bar on the site's column (`page-kit.tsx` `SITE`), clear at the page's top and frosted once it moves. Wordmark · How it works · Instruments · Benchmarks · Pricing · Help (current page: 2 px ink line; links from 1024 px) · Sign in · **Try an example song** (the bar's one filled control); signed in, "Library" replaces both. System banners sit under the bar | Below 1024 px: wordmark, Try an example song and Menu (the five pages and Sign in); below 352 px the wordmark is its mark alone so the three share a row at 320 px (WCAG 1.4.10). Footer on the page's ground under a hairline: wordmark and promise, then link columns (Product, Support with Contact only once `lib/contact.ts` names an address, Account, Legal) |
-| App | From 1024 px: 64 px bar on the Library's grid, no rule: wordmark (→ Library; in Settings **‹ Back to library**) · an upload, while there is one · "Processing machine offline", only while it is · Search · **Add song** (outlined) · account. Below 1024 px: 48 px with wordmark, search, account. Pages are `max-w-library` (1200) | From 1024 px none: Settings is in the account menu and palette. Below: bottom bar **Library · Add song · Settings** |
+| App | From 1024 px: 64 px bar on the Library's grid, no rule: wordmark (→ Library) · an upload, while there is one · "Processing machine offline", only while it is · Search · **Add song** (outlined) · account. Below 1024 px: 48 px with wordmark, search, account. Pages are `max-w-library` (1200) | From 1024 px none: Settings is in the account menu and palette. Below: bottom bar **Library · Add song · Settings** |
 | Focus | Practice: 52 px bar (48 on phones), no rule (§3.7.1). Onboarding: the same bar with Exit (‹ Library signed in), no step dots | None; ⌘K works when signed in |
 | Auth | The wordmark alone, no links; once the form has scrolled away, Get started leads back to it. From 1024 px a photograph of someone practising stands beside the form (decoration, lazy-loaded). Under the first screen: the plans (Pricing's cards, every action back to the form), the questions an account raises, the site footer | — |
 | Bare | Wordmark top left (‹ Back to Billing on `/plans`, which is as wide as a page); one column that reads from the top; a system page is a plain message with one action, no card | — |
@@ -405,7 +405,12 @@ A page that asks **one question at a time** about what we weren't sure of: see t
 - **Way back:** "‹ Back to practice", the main button at the end, `Esc`: history back to the Practice entry that opened the page, restored as it was left (`12` §4); with no such entry (the page opened from a link), Practice of the song.
 - **Code:** the route (`$songId.edit.tsx`) and `fix-page.tsx` load only here; the practice route's budget (`28` §3.1) never carries them.
 
-### 3.9 Settings `/settings/*` (app shell)
+### 3.9 Settings `/settings/*` (a dialog over the library)
+Settings opens over the library, which stays mounted behind it with its filters and scroll (`routes/_app/_home.tsx`, `features/settings/settings-dialog.tsx`). An address opened directly (an email, a checkout's return, practice's "Set it up") shows the same dialog.
+- **Frame:** 960 px wide and up to 800 tall, the same in every section: a title bar with **Close**, the section list down the left, and the section beside it, which is all that scrolls. Below 768 px it fills the screen and the list is one line of tabs.
+- **Leaving:** Close, `Esc`, a press outside or Back, to the library. A field still being edited is saved first. Changing section replaces the address, so one Back leaves Settings.
+- Delete account and the upgrade sheet open over it and dim it.
+
 The section list is three groups set apart by a short hairline, no group names: Account · Billing · Usage, then Display & practice · Keyboard & pedal, then About. Rows are plain: label and hint left, control right. Each field saves on its own and says so.
 - **Account:** Profile asks in questions ("What do you play most?"); Username is read-only. **Privacy:** the training opt-in and the export; the export's retry sits inside the failure message. **Sign out and delete** closes the page, Delete account last; the confirmation lists what goes; the re-auth Confirm is never disabled and shows a field error. Controls that need a connection say "Unavailable offline" in their names. **Billing:** §3.10.
 - **Usage:** the plan's name beside the h1; allowance meters (tracks edged so an unused one is visible) with words beside them; Refresh and "Last updated {time}".

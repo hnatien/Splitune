@@ -24,6 +24,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
+      forceRender
       className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', DIALOG_FADE, className)}
       {...props}
     />

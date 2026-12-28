@@ -10,7 +10,6 @@ import {
   DAYLIGHT,
   DESKTOP,
   filledControls,
-  noSidewaysScroll,
   PHONE,
   TABLET,
   VIEWPORTS,
@@ -34,7 +33,7 @@ import {
   ME_ULTRA_MOVING,
   PLANS,
 } from '../story-fixtures'
-import { SettingsLayout } from './settings-layout'
+import { SettingsDialog } from './settings-dialog'
 import { UsageSettings } from './usage-settings'
 
 // Settings → Billing (27 §3.9, §3.10) in every state: Free, Plus monthly and yearly, Ultra,
@@ -70,53 +69,60 @@ const billing =
   () => (
     <AppStory path="/settings/billing" seed={seed(me, history, prices)}>
       <AppShell me={me}>
-        <SettingsLayout>
+        <SettingsDialog onClosed={() => {}}>
           <BillingSettings me={me} checkout={checkout} />
-        </SettingsLayout>
+        </SettingsDialog>
       </AppShell>
     </AppStory>
   )
 
-const main = (canvasElement: HTMLElement) =>
-  within(canvasElement.querySelector('main') ?? canvasElement)
+/** Settings is a dialog, in a portal outside the story's canvas, once it has faded in. */
+const settings = async () => {
+  const dialog = await within(document.body).findByRole('dialog', { name: 'Settings' })
+  await appears(dialog)
+  return dialog
+}
+const section = async () =>
+  (await settings()).querySelector('[data-slot=settings-section]') as HTMLElement
+const main = async () => within(await section())
 
 /** No card field anywhere (25 §2), the one line that says so, and nothing wider than the screen. */
-async function honest(canvasElement: HTMLElement) {
-  const canvas = main(canvasElement)
+async function honest() {
+  const canvas = await main()
   await expect(
-    canvasElement.ownerDocument.body.querySelectorAll('input:not([type=radio]):not([type=hidden])'),
+    document.body.querySelectorAll('input:not([type=radio]):not([type=hidden])'),
   ).toHaveLength(0)
   await expect(
     canvas.getByText("No card is charged: payments in Splitune aren't real."),
   ).toBeVisible()
-  await noSidewaysScroll(canvasElement)
+  const { scrollWidth, clientWidth } = await section()
+  await expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
 }
 
 /** The page's filled controls, if any, inside the page (not the app bar). */
-const filledInMain = (canvasElement: HTMLElement) =>
-  filledControls(canvasElement.querySelector('main') ?? canvasElement)
+const filledInMain = async () => filledControls(await section())
 
 const following = (a: Element, b: Element) =>
   a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
 
 /** Free: the plan, what it includes, See Plans as the page's one filled control, no history. */
-const playFree: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playFree: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByRole('heading', { level: 1, name: 'Billing' }))
   await expect(canvas.getByRole('heading', { level: 2, name: 'Free' })).toBeVisible()
   await expect(canvas.getByText('Every practice tool, and 5 Lite analyses a month.')).toBeVisible()
   await expect(canvas.getByText('Your Welcome analysis is still unused.')).toBeVisible()
-  const filled = filledInMain(canvasElement)
+  const filled = await filledInMain()
   await expect(filled).toHaveLength(1)
   await expect(filled[0]).toHaveAccessibleName('See Plans')
   await expect(filled[0]).toHaveAttribute('href', '/plans')
   // Usage owns the figures; nothing here repeats them.
   await expect(canvas.queryByRole('meter')).toBeNull()
-  await expect(canvasElement.querySelector('[data-slot=stat]')).toBeNull()
+  await expect((await section()).querySelector('[data-slot=stat]')).toBeNull()
   // Nothing to change, list or cancel on Free.
   await expect(canvas.queryByRole('heading', { name: 'History' })).toBeNull()
   await expect(canvas.queryByRole('heading', { name: 'Cancellation' })).toBeNull()
-  await honest(canvasElement)
+  await honest()
 }
 export const Free: Story = { render: billing(ME), globals: DESKTOP, play: playFree }
 export const FreePhoneDaylight: Story = {
@@ -130,7 +136,7 @@ export const FreeTablet: Story = {
   globals: TABLET,
   play: async (context) => {
     await playFree(context)
-    const nav = within(context.canvasElement).getByRole('navigation', { name: 'Settings sections' })
+    const nav = within(await settings()).getByRole('navigation', { name: 'Settings sections' })
     await expect(within(nav).getByRole('link', { name: 'Billing' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -145,11 +151,11 @@ export const FreeTablet: Story = {
 export const CheckoutCancelled: Story = {
   render: billing(ME_CAPPED, { checkout: 'cancelled' }),
   globals: PHONE,
-  play: async ({ canvasElement }) => {
-    const canvas = main(canvasElement)
+  play: async () => {
+    const canvas = await main()
     await appears(await canvas.findByText("Checkout cancelled. Your plan hasn't changed."))
     await expect(canvas.getByText("You've used your Welcome analysis.")).toBeVisible()
-    await expect(filledInMain(canvasElement)).toHaveLength(1)
+    await expect(await filledInMain()).toHaveLength(1)
   },
 }
 
@@ -157,15 +163,15 @@ export const CheckoutCancelled: Story = {
  * Plus, monthly, back from checkout: the success line, the plan with its price and renewal, Adjust
  * plan as an outline, the history, and Cancel last and quiet. Nothing filled.
  */
-const playPlus: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playPlus: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByText("You're on Plus."))
   await expect(
     canvas.getByRole('heading', { level: 2, name: 'Splitune Plus, monthly' }),
   ).toBeVisible()
   await expect(canvas.getByText('Renews on 22 Nov · $9.99 a month')).toBeVisible()
   await expect(canvas.queryByRole('heading', { name: 'Change plan' })).toBeNull()
-  await expect(filledInMain(canvasElement)).toHaveLength(0)
+  await expect(await filledInMain()).toHaveLength(0)
   const adjust = canvas.getByRole('link', { name: 'Adjust plan' })
   const cancel = canvas.getByRole('button', { name: 'Cancel Plus' })
   await expect(adjust).toHaveAttribute('href', '/plans')
@@ -177,7 +183,7 @@ const playPlus: Play = async ({ canvasElement }) => {
   await expect(following(history, cancel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   await expect(canvas.getByText('Started Splitune Plus, monthly')).toBeVisible()
   await expect(canvas.getByText('22 Sept')).toBeVisible()
-  await honest(canvasElement)
+  await honest()
 }
 export const PlusMonthly: Story = {
   render: billing(ME_PLUS, { history: HISTORY_PLUS, checkout: 'success' }),
@@ -185,12 +191,12 @@ export const PlusMonthly: Story = {
   play: playPlus,
 }
 /** Plus, yearly: the yearly price. */
-const playYearly: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playYearly: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByRole('heading', { level: 2, name: 'Splitune Plus, yearly' }))
   await expect(canvas.getByText('Renews on 22 Oct 2027 · $79.99 a year')).toBeVisible()
-  await expect(filledInMain(canvasElement)).toHaveLength(0)
-  await honest(canvasElement)
+  await expect(await filledInMain()).toHaveLength(0)
+  await honest()
 }
 export const PlusYearly: Story = {
   render: billing(ME_PLUS_YEARLY, { history: HISTORY_PLUS }),
@@ -199,8 +205,8 @@ export const PlusYearly: Story = {
 }
 
 /** Ultra: Ultra named on its plan and its cancel, a long history folded. */
-const playUltra: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playUltra: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByText("You're on Ultra."))
   await expect(
     canvas.getByRole('heading', { level: 2, name: 'Splitune Ultra, monthly' }),
@@ -209,7 +215,8 @@ const playUltra: Play = async ({ canvasElement }) => {
   await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
   await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
   // Five entries, then the rest behind Show all.
-  const rows = () => canvasElement.querySelectorAll('#history-rows > li')
+  const page = await section()
+  const rows = () => page.querySelectorAll('#history-rows > li')
   await expect(rows()).toHaveLength(5)
   const more = canvas.getByRole('button', { name: 'Show all 9' })
   await expect(more).toHaveAttribute('aria-expanded', 'false')
@@ -219,7 +226,7 @@ const playUltra: Play = async ({ canvasElement }) => {
     'aria-expanded',
     'true',
   )
-  await honest(canvasElement)
+  await honest()
 }
 export const Ultra: Story = {
   render: billing(ME_ULTRA, { history: HISTORY_LONG, checkout: 'success' }),
@@ -231,23 +238,23 @@ export const Ultra: Story = {
  * Cancelled at the period end: the plan says when it ends and what follows, Resume is the one
  * filled control, and there is nothing left to change or cancel.
  */
-const playCancelling: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playCancelling: Play = async () => {
+  const canvas = await main()
   await appears(
     await canvas.findByText(
       "Plus stays active until 22 Nov. Then you'll be on Free — nothing you've made is removed.",
     ),
   )
-  const status = canvasElement.querySelector('main [data-slot=status]')
+  const status = (await section()).querySelector('[data-slot=status]')
   await expect(status).toHaveAttribute('data-kind', 'expired')
   await expect(status).toHaveTextContent('Ending')
-  const filled = filledInMain(canvasElement)
+  const filled = await filledInMain()
   await expect(filled).toHaveLength(1)
   await expect(filled[0]).toHaveAccessibleName('Resume Plus')
   await expect(canvas.queryByRole('heading', { name: 'Change plan' })).toBeNull()
   await expect(canvas.queryByRole('heading', { name: 'Cancellation' })).toBeNull()
   await expect(canvas.getByText('Cancelled Splitune Plus, monthly')).toBeVisible()
-  await honest(canvasElement)
+  await honest()
 }
 export const Cancelling: Story = {
   render: billing(ME_PLUS_CANCELLING, { history: HISTORY_CANCELLING }),
@@ -259,19 +266,19 @@ export const Cancelling: Story = {
 export const Moving: Story = {
   render: billing(ME_ULTRA_MOVING, { history: HISTORY_LONG }),
   globals: DESKTOP,
-  play: async ({ canvasElement }) => {
-    const canvas = main(canvasElement)
+  play: async () => {
+    const canvas = await main()
     await appears(
       await canvas.findByText(
         'Ultra stays active until 22 Nov. Then you move to Splitune Plus, monthly.',
       ),
     )
-    const filled = filledInMain(canvasElement)
+    const filled = await filledInMain()
     await expect(filled).toHaveLength(1)
     await expect(filled[0]).toHaveAccessibleName('Keep Ultra')
     await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Cancel Ultra' })).toBeVisible()
-    await honest(canvasElement)
+    await honest()
   },
 }
 
@@ -279,22 +286,22 @@ export const Moving: Story = {
  * Past due: a failed glyph and words beside the plan (never the success check), what happens
  * next, and no filled control: there is no card to update, so nothing is pressed into service.
  */
-const playPastDue: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playPastDue: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByText(/^The last payment didn't go through\./))
   await expect(
     canvas.getByText(
       "The last payment didn't go through. Plus stays on while it's retried; if it still fails, you'll move to Free on 22 Oct 2027.",
     ),
   ).toBeVisible()
-  const status = canvasElement.querySelector('main [data-slot=status]')
+  const status = (await section()).querySelector('[data-slot=status]')
   await expect(status).toHaveAttribute('data-kind', 'failed')
   await expect(status).toHaveTextContent('Payment failed')
-  await expect(filledInMain(canvasElement)).toHaveLength(0)
+  await expect(await filledInMain()).toHaveLength(0)
   await expect(canvas.getByText("A payment didn't go through")).toBeVisible()
   await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toBeVisible()
   await expect(canvas.getByRole('button', { name: 'Cancel Plus' })).toBeVisible()
-  await honest(canvasElement)
+  await honest()
 }
 export const PastDue: Story = {
   render: billing(ME_PLUS_PAST_DUE, { history: HISTORY_PAST_DUE }),
@@ -303,14 +310,14 @@ export const PastDue: Story = {
 }
 
 /** Refunded: the plan carries on, the refund is said under it and is the history's latest row. */
-const playRefunded: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playRefunded: Play = async () => {
+  const canvas = await main()
   await appears(await canvas.findByText('Your last payment was refunded on 22 Oct.'))
   await expect(canvas.getByText('A payment was refunded')).toBeVisible()
   await expect(canvas.getByText('Renews on 22 Nov · $9.99 a month')).toBeVisible()
-  await expect(canvasElement.querySelector('main [data-slot=status]')).toBeNull()
-  await expect(filledInMain(canvasElement)).toHaveLength(0)
-  await honest(canvasElement)
+  await expect((await section()).querySelector('[data-slot=status]')).toBeNull()
+  await expect(await filledInMain()).toHaveLength(0)
+  await honest()
 }
 export const Refunded: Story = {
   render: billing(ME_PLUS, { history: HISTORY_REFUNDED }),
@@ -322,15 +329,15 @@ export const Refunded: Story = {
 export const Lapsed: Story = {
   render: billing(ME_LAPSED, { history: HISTORY_LAPSED }),
   globals: DESKTOP,
-  play: async ({ canvasElement }) => {
-    const canvas = main(canvasElement)
+  play: async () => {
+    const canvas = await main()
     await appears(await canvas.findByText('Moved to Free'))
     await expect(canvas.getByRole('heading', { level: 2, name: 'Free' })).toBeVisible()
-    const filled = filledInMain(canvasElement)
+    const filled = await filledInMain()
     await expect(filled).toHaveLength(1)
     await expect(filled[0]).toHaveAccessibleName('See Plans')
     await expect(canvas.queryByRole('heading', { name: 'Cancellation' })).toBeNull()
-    await honest(canvasElement)
+    await honest()
   },
 }
 
@@ -339,8 +346,8 @@ export const Lapsed: Story = {
  * still reads from /me, the price says it couldn't load with Try again, and the history offers
  * Try again in its place.
  */
-const playFailed: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playFailed: Play = async () => {
+  const canvas = await main()
   await appears(
     await canvas.findByText("We couldn't load the price.", undefined, { timeout: 10_000 }),
   )
@@ -351,7 +358,7 @@ const playFailed: Play = async ({ canvasElement }) => {
   )
   await expect(canvas.getByText('Renews on 22 Nov')).toBeVisible()
   await expect(canvas.getAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-  await honest(canvasElement)
+  await honest()
 }
 export const PricesFailed: Story = {
   render: billing(ME_PLUS, { prices: false }),
@@ -368,8 +375,8 @@ const goOffline = () => {
   }
 }
 /** Offline, then Cancel pressed: focus lands on the standing offline line, said once. */
-const playOffline: Play = async ({ canvasElement }) => {
-  const canvas = main(canvasElement)
+const playOffline: Play = async () => {
+  const canvas = await main()
   const notice = await canvas.findByText("You're offline. Changes to your plan need a connection.")
   await appears(notice)
   await expect(notice.closest('[data-slot=inline-error]')).toHaveAttribute('data-tone', 'warning')
@@ -395,8 +402,8 @@ export const Offline: Story = {
 export const ActionFailed: Story = {
   render: billing(ME_PLUS, { history: HISTORY_PLUS }),
   globals: TABLET,
-  play: async ({ canvasElement }) => {
-    const canvas = main(canvasElement)
+  play: async () => {
+    const canvas = await main()
     await appears(await canvas.findByRole('button', { name: 'Cancel Plus' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel Plus' }))
     const outcome = await canvas.findByRole('alert', undefined, { timeout: 10_000 })
@@ -411,10 +418,10 @@ export const ActionFailed: Story = {
 export const KeyboardOrder: Story = {
   render: billing(ME_PLUS, { history: HISTORY_PLUS }),
   globals: DESKTOP,
-  play: async ({ canvasElement }) => {
-    const canvas = main(canvasElement)
+  play: async () => {
+    const canvas = await main()
     await appears(await canvas.findByRole('link', { name: 'Adjust plan' }))
-    const sections = canvas.getByRole('navigation', { name: 'Settings sections' })
+    const sections = within(await settings()).getByRole('navigation', { name: 'Settings sections' })
     within(sections).getAllByRole('link').at(-1)?.focus()
     await userEvent.tab()
     await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toHaveFocus()
@@ -422,18 +429,16 @@ export const KeyboardOrder: Story = {
     await expect(canvas.getByRole('button', { name: 'Cancel Plus' })).toHaveFocus()
     // Nothing in the page comes after Cancel.
     await userEvent.tab()
-    await expect(canvasElement.querySelector('main')).not.toContainElement(
-      document.activeElement as HTMLElement,
-    )
+    await expect(await section()).not.toContainElement(document.activeElement as HTMLElement)
   },
 }
 
 const usage = (me: typeof ME) => () => (
   <AppStory path="/settings/usage" seed={seed(me)}>
     <AppShell me={me}>
-      <SettingsLayout>
+      <SettingsDialog onClosed={() => {}}>
         <UsageSettings me={me} />
-      </SettingsLayout>
+      </SettingsDialog>
     </AppShell>
   </AppStory>
 )
@@ -444,8 +449,8 @@ const usage = (me: typeof ME) => () => (
  */
 export const UsageFree: Story = {
   render: usage(ME),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'Usage' }))
     await expect(canvas.getByText('Part of Plus')).toBeVisible()
     const lite = canvas.getByRole('meter', { name: 'Lite analyses' })
@@ -473,8 +478,8 @@ export const UsageFree: Story = {
 /** Every Lite analysis of the month used: the bar is full and says so in words. */
 export const UsageLiteUsedUp: Story = {
   render: usage(ME_CAPPED),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByText('5 of 5 used'))
     await expect(canvas.getByRole('meter', { name: 'Welcome analysis' })).toHaveAttribute(
       'aria-valuenow',
@@ -485,8 +490,8 @@ export const UsageLiteUsedUp: Story = {
 /** Plus: Full has its bar, Lite has no limit, no Welcome row, the renewal line and the way here. */
 export const UsagePlus: Story = {
   render: usage(ME_PLUS),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+  play: async () => {
+    const canvas = within(await settings())
     await appears(await canvas.findByText('3 of 15 used'))
     await expect(canvas.getByText('12 used · no monthly limit')).toBeVisible()
     await expect(canvas.queryByRole('meter', { name: 'Welcome analysis' })).toBeNull()
@@ -496,8 +501,8 @@ export const UsagePlus: Story = {
   },
 }
 /** Ultra: Full and Lite both say what's used with no limit, and neither has a bar. */
-const playUsageUltra: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
+const playUsageUltra: Play = async () => {
+  const canvas = within(await settings())
   await appears(await canvas.findByText('41 used · no monthly limit'))
   await expect(canvas.getByText('12 used · no monthly limit')).toBeVisible()
   await expect(canvas.queryAllByRole('meter')).toHaveLength(0)
@@ -507,9 +512,9 @@ export const UsageUltra: Story = { render: usage(ME_ULTRA), play: playUsageUltra
 export const UsagePhone: Story = {
   render: usage(ME),
   globals: { viewport: { value: 'mobile2', isRotated: false } },
-  play: async ({ canvasElement }) => {
-    const root = canvasElement.ownerDocument.documentElement
-    await appears(await within(canvasElement).findByText('1 of 5 used'))
+  play: async () => {
+    const root = await section()
+    await appears(await within(await settings()).findByText('1 of 5 used'))
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
   },
 }

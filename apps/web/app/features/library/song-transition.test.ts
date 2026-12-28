@@ -16,10 +16,17 @@ describe('navigationTypes', () => {
 
   it('runs none for a change of filter, and the plain cross-fade everywhere else', () => {
     expect(go('/library', '/library')).toBe(false)
-    expect(go('/settings', '/library')).toEqual([])
+    expect(go('/pricing', '/library')).toEqual([])
     expect(returningSong()).toBeNull()
     expect(go('/songs/abc/practice', '/settings')).toEqual([])
     expect(go(undefined, '/library')).toEqual([])
+  })
+
+  it('runs none into, inside or out of Settings, a dialog over the library', () => {
+    expect(go('/library', '/settings/account')).toBe(false)
+    expect(go('/settings/account', '/settings/usage')).toBe(false)
+    expect(go('/settings/usage', '/library')).toBe(false)
+    expect(returningSong()).toBeNull()
   })
 
   it('runs none between Practice and its Fix page, either way', () => {

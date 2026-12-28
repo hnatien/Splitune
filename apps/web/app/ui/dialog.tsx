@@ -33,6 +33,8 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
+      // One opened from inside Settings dims it too (27 §3.9).
+      forceRender
       className={cn('fixed inset-0 isolate z-(--z-overlay) bg-scrim', DIALOG_FADE, className)}
       {...props}
     />

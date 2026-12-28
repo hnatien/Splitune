@@ -4,6 +4,7 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
 import { navigationTypes } from './features/library/song-transition'
+import { isCurrent } from './features/shell/paths'
 import { routeTree } from './routeTree.gen'
 import { NONCE_HEADER } from './server/headers.ts'
 
@@ -19,13 +20,20 @@ export function getRouter() {
     defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
   })
   const nonce = documentNonce()
+  // Settings opens over the library, whose scroll stays where it is on the way in and out (27 §3.9).
+  let leavingSettings = false
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    scrollRestoration: true,
+    scrollRestoration: ({ location }) =>
+      !isCurrent(location.pathname, '/settings') &&
+      !(leavingSettings && location.pathname === '/library'),
     defaultPreload: 'intent',
     defaultViewTransition: { types: navigationTypes },
     ...(nonce ? { ssr: { nonce } } : {}),
+  })
+  router.subscribe('onBeforeLoad', ({ fromLocation }) => {
+    leavingSettings = isCurrent(fromLocation?.pathname ?? '', '/settings')
   })
   setupRouterSsrQueryIntegration({ router, queryClient })
   return router

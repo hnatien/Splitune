@@ -102,21 +102,6 @@ const playDesktop: Story['play'] = async ({ canvasElement }) => {
 
 export const AppDesktop: Story = { render: appShell('/library'), play: playDesktop }
 
-// Inside Settings the bar starts with the way back, as in Practice.
-const playSettings: Story['play'] = async ({ canvasElement }) => {
-  const app = await bar(canvasElement)
-  await expect(app.getByRole('link', { name: 'Back to library' })).toHaveAttribute(
-    'href',
-    '/library',
-  )
-  await expect(app.queryByRole('link', { name: 'Splitune, go to your library' })).toBeNull()
-  await expect(app.getByRole('button', { name: 'Add song' })).toBeVisible()
-}
-export const AppDesktopSettings: Story = {
-  render: appShell('/settings/account'),
-  play: playSettings,
-}
-
 // The machine that analyses songs is off: the bar says so, with its own glyph.
 const offlineShell = () => (
   <AppStory

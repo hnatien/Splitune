@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { isCurrent } from '../shell/paths'
 
 // Going between the library and a song (27 §3.5, 26 §10). The names are given in styles.css, only
 // during such a transition. A browser without transition types cross-fades.
@@ -24,6 +25,13 @@ export function navigationTypes({
   const to = toLocation.pathname.replace(/\/$/, '')
   // Filtering and sorting move the songs themselves once the new list is in (useGlide).
   if (from === '/library' && to === '/library') return false
+  // Settings is a dialog over the library, with its own fade (26 §10).
+  const home = (path: string | undefined) =>
+    path !== undefined && (path === '/library' || isCurrent(path, '/settings'))
+  if (home(from) && home(to)) {
+    returning = null
+    return false
+  }
   if (from === '/library' && PRACTICE.test(to)) return ['song-open']
   // Practice and its Fix page (12 §4) have none: going back lands on Practice's cached match, which
   // the router shows and then commits again, and the second transition would cut the first off.
