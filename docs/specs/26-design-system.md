@@ -199,7 +199,7 @@ Nothing is set below 11 px. Tracking tightens with size. Every number that chang
 | `--target-play` | 64 | Play |
 | `--target-stand` | 88 | Stage |
 
-The target is the element's own border box. A control whose face is smaller than its target pads out to it with a transparent border; no face is smaller than 36 px. The one exception is a Select's list: its options are compact 32 px rows on fine pointers (above WCAG 2.5.8's 24 px) and the full target on coarse ones.
+The target is the element's own border box. A control whose face is smaller than its target pads out to it with a transparent border; no face is smaller than 36 px, except the segmented bar's and the Select's (32 px). A Select's list has compact 28 px rows on fine pointers (above WCAG 2.5.8's 24 px) and the full target on coarse ones.
 
 ## 9. Shape, borders and elevation
 
@@ -286,7 +286,7 @@ All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are
 | **Tabs** | `look="line"`: a hairline with a 2 px ink underline on the selected tab, for sections. `look="segmented"`: the segmented bar, never spanning the width, for views of one thing. |
 | **ChoiceRow, ChoiceRowGroup** | One of several, as rows; the chosen row has the ink edge and a check. `size="sm"` is the list form. |
 | **Switch, Checkbox, RadioGroup** | An `--edge` boundary at rest; on is the ink with a knob position, a check or a dot. The Switch is shadcn's base-nova Switch as published; in a label row the row is the 44 px target, on its own its hit area is 56 × 34.4. |
-| **Field, Label, Input, Select, NumberField, Slider** | Labels above. A Slider's knob is centred on its value (`thumbAlignment="center"`, the control padded by half the knob's box), so the fill ends under the knob and a slider at its minimum (a muted volume) shows no fill. A 1 px `--edge` border that turns to ink on hover and focus. Errors under the field with an icon and `aria-describedby`. A Select's list opens just under its trigger (at least as wide, aligned to its start): body-text rows (§8), the row under the pointer or keys on `--hover`, the chosen one with a check. |
+| **Field, Label, Input, Select, NumberField, Slider** | Labels above. A Slider's knob is centred on its value (`thumbAlignment="center"`, the control padded by half the knob's box), so the fill ends under the knob and a slider at its minimum (a muted volume) shows no fill. A 1 px `--edge` border that turns to ink on hover and focus. Errors under the field with an icon and `aria-describedby`. A Select's list opens just under its trigger's face (at least as wide, aligned to its start): `text-body-sm` rows (§8), the row under the pointer or keys on `--hover`, the chosen one with a check. A Select has one compact size: a filled 32 px face with no edge inside its whole target, 208 px wide, its value in `text-body-sm` and a chevron; invalid adds a red line. |
 | **Dialog, AlertDialog, Drawer, Popover, DropdownMenu, Tooltip, Toast** | `--raised`, one hairline, `shadow-popover` or `shadow-dialog`. A Dialog and an AlertDialog appear and leave at once, with no fade or zoom (§10): they are chrome, and Loop and Mix are opened again and again while playing. AlertDialog only for deleting a song or the account, or discarding a recording that was not added. |
 
 ### 12.2 Splitune kit

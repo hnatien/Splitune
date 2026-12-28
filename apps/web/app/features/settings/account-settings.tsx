@@ -136,10 +136,7 @@ function Profile({ me }: { me: MeData }) {
               void instrument.run(() => update({ primary_instrument: value as InstrumentName }))
             }
           >
-            <SelectTrigger
-              id={instrumentId}
-              className="border-transparent bg-transparent pr-2 hover:border-transparent hover:bg-hover"
-            >
+            <SelectTrigger id={instrumentId}>
               <SelectValue>{(value: InstrumentName) => instrumentLabel(value)}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end" aria-label={m['settings.instrument']()}>

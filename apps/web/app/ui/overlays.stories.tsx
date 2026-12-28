@@ -238,7 +238,7 @@ export const RowMenu: Story = {
   },
 }
 
-const InstrumentSelect = ({ wide = false }: { wide?: boolean }) => (
+const InstrumentSelect = () => (
   <Select
     items={{
       guitar: 'Guitar',
@@ -248,7 +248,7 @@ const InstrumentSelect = ({ wide = false }: { wide?: boolean }) => (
     }}
     defaultValue="guitar"
   >
-    <SelectTrigger aria-label="Instrument" className={wide ? 'w-full' : 'w-48'}>
+    <SelectTrigger aria-label="Instrument">
       <SelectValue />
     </SelectTrigger>
     <SelectContent aria-label="Instrument">
@@ -284,15 +284,18 @@ export const SelectOpen: Story = {
   play: async ({ canvasElement }) => {
     const popup = await openSelect(canvasElement)
     await expectFloatingLayer(popup, '--elevation-popover', '--radius-panel')
-    // It opens just under the trigger, at least as wide, aligned to its start.
+    // It opens just under the trigger's face, at least as wide, aligned to its start.
     const trigger = within(canvasElement).getByRole('combobox', { name: 'Instrument' })
     const field = trigger.getBoundingClientRect()
     const layer = popup.getBoundingClientRect()
-    await expect(layer.top).toBeGreaterThanOrEqual(field.bottom)
-    await expect(layer.top - field.bottom).toBeLessThanOrEqual(8)
+    const face = getComputedStyle(trigger, '::before')
+    await expect(face.height).toBe('32px')
+    const faceBottom = field.top + Number.parseFloat(face.top) + Number.parseFloat(face.height)
+    await expect(layer.top).toBeGreaterThanOrEqual(faceBottom)
+    await expect(layer.top - faceBottom).toBeLessThanOrEqual(8)
     await expect(Math.round(layer.left)).toBe(Math.round(field.left))
     await expect(layer.width + 0.5).toBeGreaterThanOrEqual(field.width)
-    // The chosen option has a check; the others don't. Rows are compact body text, 32 px on a
+    // The chosen option has a check; the others don't. Rows are compact text, 28 px on a
     // fine pointer (26 §8), and the row the keys (or the pointer) are on takes the --hover fill.
     const guitar = await screen.findByRole('option', { name: 'Guitar' })
     const bass = screen.getByRole('option', { name: 'Bass' })
@@ -300,7 +303,7 @@ export const SelectOpen: Story = {
     await expect(guitar.querySelector('svg')).not.toBeNull()
     await expect(bass.querySelector('svg')).toBeNull()
     await expect(getComputedStyle(bass).fontWeight).toBe('400')
-    await expectTargets(screen.getAllByRole('option'), { width: 44, height: 32 })
+    await expectTargets(screen.getAllByRole('option'), { width: 44, height: 28 })
     await waitFor(() => expect(guitar).toHaveAttribute('data-highlighted'))
     await userEvent.keyboard('{ArrowDown}')
     await waitFor(() => expect(bass).toHaveAttribute('data-highlighted'))
@@ -316,8 +319,8 @@ export const SelectOpen: Story = {
   },
 }
 /**
- * The trigger is a field: a 1 px --edge (≥ 3:1, its only boundary) that turns to the ink on hover,
- * on keyboard focus (under the 2 px outline) and while its list is open.
+ * The trigger is a filled face with no edge: its value (≥ 4.5:1) and its chevron (≥ 3:1) say what it
+ * is, and keyboard focus draws the 2 px outline on the face.
  */
 export const SelectEdge: Story = {
   render: () => <InstrumentSelect />,
@@ -325,31 +328,34 @@ export const SelectEdge: Story = {
   play: async ({ canvasElement }) => {
     for (const frame of themeFrames(canvasElement)) {
       const trigger = within(frame).getByRole('combobox', { name: 'Instrument' })
-      const rest = getComputedStyle(trigger)
-      await expect(rest.borderTopWidth).toBe('1px')
-      await expect(contrast(rest.borderTopColor, surfaceOf(frame))).toBeGreaterThanOrEqual(3)
+      const face = getComputedStyle(trigger, '::before')
+      const fill = face.backgroundColor
+      await expect(isClear(fill)).toBe(false)
+      await expect(contrast(getComputedStyle(trigger).color, fill)).toBeGreaterThanOrEqual(4.5)
+      const chevron = trigger.querySelector('svg') as SVGElement
+      await expect(contrast(getComputedStyle(chevron).color, fill)).toBeGreaterThanOrEqual(3)
       trigger.focus()
       await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}')
       await expect(trigger).toHaveFocus()
-      await expectFocusRing(trigger)
-      await waitFor(() =>
-        expect(getComputedStyle(trigger).borderTopColor).toBe(getComputedStyle(trigger).color),
-      )
+      await expect(face.outlineStyle).toBe('solid')
+      await expect(face.outlineWidth).toBe('2px')
+      await expect(contrast(face.outlineColor, fill)).toBeGreaterThanOrEqual(3)
       trigger.blur()
     }
   },
 }
 
 /**
- * On a coarse pointer the field text is 16 px (`text-field`), so iOS doesn't zoom into it, and the
- * list's rows grow back to the full 44 px target.
+ * On a coarse pointer the trigger keeps its compact face in the full 44 px target (it is a button, so
+ * iOS doesn't zoom into it), and the list's rows grow back to the full target.
  */
 export const SelectCoarsePointer: Story = {
   render: () => <InstrumentSelect />,
   globals: { pointer: 'coarse' },
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByRole('combobox', { name: 'Instrument' })
-    await expect(getComputedStyle(trigger).fontSize).toBe('16px')
+    await expectTargets([trigger])
+    await expect(getComputedStyle(trigger, '::before').height).toBe('32px')
     await openSelect(canvasElement)
     await expectTargets(screen.getAllByRole('option'))
   },
@@ -363,7 +369,7 @@ function Triggers() {
         [
           'Select disabled',
           <Select key="d" items={{ guitar: 'Guitar' }} defaultValue="guitar" disabled>
-            <SelectTrigger aria-label="Instrument, unavailable" className="w-48">
+            <SelectTrigger aria-label="Instrument, unavailable">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -374,7 +380,7 @@ function Triggers() {
         [
           'Select invalid',
           <Select key="i" items={{ guitar: 'Standard' }}>
-            <SelectTrigger aria-label="Tuning" aria-invalid className="w-48">
+            <SelectTrigger aria-label="Tuning" aria-invalid>
               <SelectValue placeholder="Choose a tuning…" />
             </SelectTrigger>
             <SelectContent>
@@ -390,8 +396,8 @@ function Triggers() {
 }
 
 /**
- * Closed triggers in both themes: the select is a field (44 tall, 10 px corners). Disabled keeps its
- * ≥ 3:1 edge and no fill; invalid takes the red edge.
+ * Closed triggers in both themes: the select is a filled face (32 px in a 44 px target, 10 px corners).
+ * Disabled has no fill, only a quiet line; invalid takes the red edge.
  */
 export const AllStates: Story = {
   render: Triggers,
@@ -403,14 +409,11 @@ export const AllStates: Story = {
       const enabled = canvas.getByRole('combobox', { name: 'Instrument' })
       const disabled = canvas.getByRole('combobox', { name: 'Instrument, unavailable' })
       const invalid = canvas.getByRole('combobox', { name: 'Tuning' })
-      await expect(getComputedStyle(enabled).borderTopLeftRadius).toBe('10px')
+      await expect(getComputedStyle(enabled, '::before').borderTopLeftRadius).toBe('10px')
       await expect(getComputedStyle(disabled).opacity).toBe('1')
-      await expect(isClear(getComputedStyle(disabled).backgroundColor)).toBe(true)
-      await expect(
-        contrast(getComputedStyle(disabled).borderTopColor, surfaceOf(frame)),
-      ).toBeGreaterThanOrEqual(3)
-      await expect(getComputedStyle(invalid).borderTopColor).not.toBe(
-        getComputedStyle(enabled).borderTopColor,
+      await expect(isClear(getComputedStyle(disabled, '::before').backgroundColor)).toBe(true)
+      await expect(getComputedStyle(invalid, '::before').boxShadow).not.toBe(
+        getComputedStyle(enabled, '::before').boxShadow,
       )
     }
   },

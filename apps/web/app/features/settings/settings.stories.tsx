@@ -190,11 +190,11 @@ export const Account: Story = {
     const username = canvasElement.querySelector('[data-slot=username]') as HTMLElement
     await expect(username).toHaveTextContent('Ana')
     await expect(getComputedStyle(username).borderTopWidth).toBe('0px')
-    // The menu reads as its value and a chevron, with no field edge at rest.
+    // The menu is the compact Select: its value and a chevron, with no field edge.
     const instrument = canvas.getByRole('combobox', { name: 'What do you play most?' })
     await expect(instrument).toHaveTextContent('Guitar')
-    // Transparent: the colour's alpha is 0.
-    await expect(getComputedStyle(instrument).borderTopColor).toMatch(/,\s*0\)$/)
+    await expect(getComputedStyle(instrument).borderTopWidth).toBe('0px')
+    await expect(getComputedStyle(instrument, '::before').height).toBe('32px')
     await expect(canvas.getByRole('group', { name: 'How long have you played?' })).toBeVisible()
     await expect(canvas.queryByText(/Demo/)).toBeNull()
     // Sign out and delete close the page, the permanent one last.

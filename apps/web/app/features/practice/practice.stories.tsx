@@ -3073,8 +3073,20 @@ export const DisplayFromStage: Story = {
     const popup = await displayTab(canvasElement)
     const night = await popup.findByRole('button', { name: 'Dark' })
     await expect(night).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(popup.getByRole('button', { name: 'Floor' }))
+    const distance = popup.getByRole('combobox', { name: 'Where is your screen?' })
+    await userEvent.click(distance)
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('option', { name: 'Floor' }))
     await waitFor(() => expect(useDisplay.getState().appearance).toBe('dark'))
+    await expect(useDisplay.getState().distance).toBe('floor')
+    await expect(distance).toHaveTextContent('Floor')
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull())
+    // Choosing leaves the popover open, and the list opens on the choice.
+    await userEvent.click(distance)
+    await expect(await body.findByRole('option', { name: 'Floor' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   },
 }
 

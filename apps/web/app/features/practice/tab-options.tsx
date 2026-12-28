@@ -67,7 +67,7 @@ export function TabOptions() {
           value={tuningId(instrument, current) ?? null}
           onValueChange={(id: TuningId | null) => id && setOptions({ tuningMidi: TUNINGS[id] })}
         >
-          <SelectTrigger aria-labelledby={tuningLabel} className="w-full">
+          <SelectTrigger aria-labelledby={tuningLabel}>
             <SelectValue>{() => tuningName(instrument, current)}</SelectValue>
           </SelectTrigger>
           <SelectContent aria-label={m['practice.tuning']()}>

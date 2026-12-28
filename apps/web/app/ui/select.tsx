@@ -2,9 +2,14 @@ import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
+import { SEGMENT_BOX } from '@/ui/segment'
 
-// Select (doc 26 §12.1). Text is 16 px on coarse pointers so iOS doesn't zoom on focus.
+// Select (doc 26 §12.1): one compact size everywhere. The trigger is a filled 32 px face inside the
+// whole target, as the segmented bar's (§8), over a list of 28 px rows on fine pointers.
 const Select = SelectPrimitive.Root
+
+const FACE_PX = 32
+const LIST_GAP_PX = 4
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
@@ -26,20 +31,13 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   )
 }
 
-function SelectTrigger({
-  className,
-  size = 'default',
-  children,
-  ...props
-}: SelectPrimitive.Trigger.Props & {
-  size?: 'sm' | 'default'
-}) {
+function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigger.Props) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      data-size={size}
       className={cn(
-        "flex min-h-control w-fit items-center justify-between gap-2 rounded-field border border-edge bg-background py-2 pr-3 pl-4 text-body whitespace-nowrap transition-colors duration-(--duration-fast) ease-standard select-none hover:border-foreground focus-visible:border-foreground focus-visible:-outline-offset-1 data-popup-open:border-foreground pointer-coarse:text-field disabled:cursor-not-allowed disabled:border-edge disabled:bg-transparent disabled:text-faint-foreground aria-invalid:border-destructive data-placeholder:text-faint-foreground data-[size=sm]:pointer-fine:text-body-sm *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
+        SEGMENT_BOX,
+        "isolate flex w-52 max-w-full items-center justify-between gap-2 pr-2.5 pl-3 text-body-sm whitespace-nowrap select-none [--box:var(--control-size)] before:bg-segment-track hover:before:bg-hover data-popup-open:before:bg-hover disabled:cursor-not-allowed disabled:text-faint-foreground disabled:before:bg-transparent disabled:before:inset-ring disabled:before:inset-ring-border aria-invalid:before:inset-ring aria-invalid:before:inset-ring-destructive data-placeholder:text-faint-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8]",
         className,
       )}
       {...props}
@@ -56,7 +54,8 @@ function SelectContent({
   className,
   children,
   side = 'bottom',
-  sideOffset = 4,
+  // Measured from the face, which ends inside its target.
+  sideOffset = ({ anchor }) => LIST_GAP_PX - (anchor.height - FACE_PX) / 2,
   align = 'start',
   alignOffset = 0,
   alignItemWithTrigger = false,
@@ -81,7 +80,7 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            'relative isolate z-(--z-popover) max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-panel bg-raised p-1 text-foreground border border-border shadow-popover duration-(--duration-base) data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:ease-enter data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:ease-exit data-closed:fade-out-0 data-closed:zoom-out-95',
+            'relative isolate z-(--z-popover) max-h-(--available-height) w-max max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-panel bg-raised p-1 text-foreground border border-border shadow-popover duration-(--duration-base) data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:ease-enter data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:ease-exit data-closed:fade-out-0 data-closed:zoom-out-95',
             className,
           )}
           {...props}
@@ -111,7 +110,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 min-h-8 rounded-field py-1.5 pr-10 pl-3 text-body select-none pointer-coarse:min-h-control focus:bg-hover focus:text-foreground data-highlighted:bg-hover data-highlighted:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex w-full cursor-default items-center gap-2 min-h-7 rounded-field py-1 pr-10 pl-3 text-body-sm select-none pointer-coarse:min-h-control focus:bg-hover focus:text-foreground data-highlighted:bg-hover data-highlighted:text-foreground focus-visible:-outline-offset-2 not-data-[variant=destructive]:focus:**:text-foreground data-disabled:pointer-events-none data-disabled:text-faint-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.lucide]:stroke-[1.8] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}
