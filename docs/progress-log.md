@@ -133,8 +133,14 @@ From an audit of the whole chain (`06`, `29`, `packages/db/README.md`).
 ## 2026-12-31 — Home redesigned, the other public pages set aside
 Specs 26 §4.8, §10, §12.4 and 27 §3.1–§3.2.
 - Home was silent-until-asked with three playable pictures; it is now one motion card and still sections. The browser-made sound, its worker and the measured waveforms are gone with them.
-- How it works, Instruments, Benchmarks, Pricing and Help are placeholders. Their old text is in git before this date; `benchmarks-data.ts` keeps every figure, since Home's score ranges come from it.
+- Instruments, Benchmarks, Pricing and Help are placeholders. Their old text is in git before this date; `benchmarks-data.ts` keeps every figure, since Home's score ranges come from it.
 - The close's ribbon of light follows the look of setu.co's hero, at the owner's request. The shader was written from watching it, not from its source, in plain WebGL: three.js would have cost more than the rest of the page.
 - The motion card draws from a tree of plain objects (`home/scene.ts`), so the server prints its first frame and tests read any frame without a browser. Its shadow is stacked rectangles: an SVG filter redrawn every frame dropped frames.
 - Plates now differ by theme. A light plate on a dark page glared, and drawing the app in Light there showed the wrong theme.
 - The sign-in page had borrowed the public pages' parts; it keeps its own copies (`auth/auth-kit.tsx`) so that it did not change.
+
+## 2026-12-31 — How it works written
+Specs 26 §4.8, §10, §12.4 and 27 §3.2.
+- The page's pictures and Home's motion card read one invented song (`home/song.ts`), so a waveform, its notes and its tab agree wherever they are drawn.
+- Pictures are drawn once per width where scaling would take their words under 11 px; the stories measure it.
+- The public pages' theme comes from the stored choice (`splitune.display`), not from `prefers-color-scheme`: a script that only emulates a light system photographs Dark.

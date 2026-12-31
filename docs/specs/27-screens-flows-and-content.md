@@ -103,10 +103,20 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
 - **States:** signed out, signed in, prices failed. LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates.
 
 ### 3.2 How it works, Instruments, Benchmarks, Pricing, Help, Legal
-**How it works, Instruments, Benchmarks, Pricing and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+**How it works** (`how-it-works.tsx`, pictures in `how/`) follows one song from the recording to the part. It states no accuracy figure. In order:
+1. **Opening:** the title, one paragraph, the way in, and the song as five sheets: the song, the beat, five parts, the chords, your part.
+2. **Step 1, Add a song:** the Add a song window with a file in it, its tabs and the choice of a full or a lite analysis (§3.6).
+3. **Step 2, One recording becomes five,** on black in both themes: one white waveform runs in from the screen's edge, and every stroke of it divides into five coloured ones, each named. Under it, the beat, the chords and how long it takes.
+4. **Step 3, Then it writes your part down:** the same bars as a waveform, as notes and as tab, each note under the place it is heard, one of them marked unsure (`26` §5).
+5. **Step 4, Now it's yours to play:** the practice screen looping one bar at 70 %.
+6. **Which songs come out better,** as two waveforms: what is easier to take apart and what is harder.
+7. **Questions** about the process, then the way in again beside the closed sheets.
+
+A step's text and picture change sides and shape from one to the next. Every picture is a drawing with a text alternative; it shows only what the app does.
+
+**Instruments, Benchmarks, Pricing and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
 
 What binds them when they are written:
-- **How it works** follows one song from the file to the part. It states no accuracy figure.
 - **Instruments** answers "will it work for my instrument and my song?": what each part gets, how it is written, its limits and its note score.
 - **Benchmarks:** a part has a score per test set, never one number for the site. A score is the eval harness's note F1 (`services/ml/eval`; onset within 50 ms and, for pitched parts, pitch within half a semitone) on recordings the system was neither trained nor tuned on, times 100, rounded, never a per cent. Data sets are named; models are not. A figure changes only in `benchmarks-data.ts`, from an eval report.
 - **Pricing:** every practice tool is free on every plan; a paid plan adds more analyses. Monthly is chosen first; no yearly pre-selection, no discount badge, no "most popular". Every "no monthly limit" carries the fair-use line, and what no plan has yet is "Coming soon" (`23` §7).

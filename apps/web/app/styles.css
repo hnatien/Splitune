@@ -252,6 +252,21 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
     opacity: 0;
   }
 }
+/* How it works opens on a song as one block, which parts into its sheets once (27 §3.2). */
+.layer {
+  animation: layer-part calc(var(--duration-slower) * 3.5) var(--ease-glide) backwards;
+  animation-delay: var(--duration-slower);
+}
+@keyframes layer-part {
+  from {
+    transform: translateY(calc((var(--gap) - 0.875rem) * (2 - var(--i))));
+  }
+}
+.layer > span,
+.layer-line {
+  animation: site-fade var(--duration-slower) var(--ease-standard) backwards;
+  animation-delay: calc(var(--duration-slower) * 3.5);
+}
 /* An answer settles in under its question as it opens. */
 .site details[open] > summary + * {
   animation: site-settle var(--duration-slower) var(--ease-enter) backwards;

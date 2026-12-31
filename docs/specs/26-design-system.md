@@ -114,7 +114,7 @@ Defined in `themes.css`; each reads a role, never a primitive, unless noted.
 - Beat readout: `--beat-now`, `--beat-done`, `--beat-slot`. Keyboard diagram: `--key-*` literals. Sustain tails and the sung note: `--fret-guitar`, `--fret-bass`, `--melody-vocals`.
 - Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (a quiet grey line around the segment; the ink once contrast is increased). The segment is lighter than its track in both themes: white on light grey in Light, mid grey on dark grey in Dark.
 - HUD: `--hud-bg`, `--hud-fg`. Modal: `--scrim`. Shadows: `--elevation-popover`, `--elevation-dialog` (§9).
-- Public pages: `--stage` (the black band a public page closes on, the same in both themes, `27` §3.2). Every public page stands on the theme's own ground; a section may take the panel grey instead. `--plate-*` are the plates and `--art-*` what is drawn on them (§4.8).
+- Public pages: `--stage` (a black band, the same in both themes: Home's close, and the one song that becomes five on How it works, `27` §3.1–3.2). Every public page stands on the theme's own ground; a section may take the panel grey instead. `--plate-*` are the plates and `--art-*` what is drawn on them (§4.8).
 
 ### 4.8 Surfaces and status tints
 
@@ -125,6 +125,8 @@ Status tints (`--success-surface`, `--destructive-surface`, `--unsure-surface`) 
 What is drawn on a plate uses the `--art-*` colours: a `-mid` and a `-deep` of each hue but sand, `--art-light` and `--art-brass`. They are for drawings alone, never for text or the app's own screens. The app's UI on a plate is drawn in the page's own theme.
 
 On Home's posters and strings a hue says which instrument: teal guitar, violet bass, lime piano, sky drums, pink vocals. Sand is for the song itself, before it has parts. Elsewhere a hue only tells one section or page from the next.
+
+**The sheets** (`how/stack.tsx`) are How it works' own drawing: one song as five sheets seen from above, in the order the app makes them, with one line through all five at the same moment. The song's sheet is sand and the learner's part is teal; those between stand on the panel colour. Apart they open the page, closed up they end it. Every picture on that page reads its notes, chords and waveforms from the same four bars as Home's motion card (`home/song.ts`).
 
 **The house drawing** is five strings that run together and come apart (`Strings` in `marketing/site.tsx`): one song, five parts. It stands on the placeholders in one tone. It is decoration and never moves.
 
@@ -216,7 +218,7 @@ Only `transform` and `opacity` animate, except a song's waveform drawing itself 
 
 A running view transition ends as soon as an element it animates leaves the page, so a name goes only to elements that outlive it: Practice's loading screen is replaced within that time, so the waveform lands on an empty box in the focus layout (`song-wave-place`). The shells' headers are named (`app-header`) only where `view-transition-class` exists (Chrome 125, Safari 18.2, Firefox 144): Chromium 111 aborts the transition with a console error over a named header that has no containment, or that is replaced while it runs. Without the name the header cross-fades with the page.
 
-The public pages (`27` §3.1–3.2) are still but for two pictures, both on Home and far apart: the motion card and the light on the close. Home's motion card is drawn frame by frame from one clock (`home/flow.ts`; the tree it draws is `home/scene.ts`), changes only position, size, path and opacity, and uses no filter. It is about 18 s long and loops; it runs only while on screen and wakes where it was. Under reduced motion it is its finished frame. The light drifts slowly, never flashes, runs only near the screen and is one frame under reduced motion; its shader is compiled only as the visitor nears it, and it draws at most 2.6 million pixels a frame. Neither has a pause button, by the owner's decision: they stop only for reduced motion, which leaves WCAG 2.2.2 unmet on Home (`28` §5). The title and its paragraph never animate: one of them is the LCP element. Besides it: the bar's frosted surface fades in once the page leaves its top, an answer settles into place as it opens, hover changes a colour, and on the legal pages the rail's mark slides to the section being read.
+The public pages (`27` §3.1–3.2) are still but for three pictures: the motion card and the light on the close, both on Home and far apart, and the sheets that open How it works. Home's motion card is drawn frame by frame from one clock (`home/flow.ts`; the tree it draws is `home/scene.ts`), changes only position, size, path and opacity, and uses no filter. It is about 18 s long and loops; it runs only while on screen and wakes where it was. Under reduced motion it is its finished frame. The light drifts slowly, never flashes, runs only near the screen and is one frame under reduced motion; its shader is compiled only as the visitor nears it, and it draws at most 2.6 million pixels a frame. Neither has a pause button, by the owner's decision: they stop only for reduced motion, which leaves WCAG 2.2.2 unmet on Home (`28` §5). How it works' sheets part once as the page opens (`.layer` in `styles.css`), rest within two and a half seconds and never move again, so they need no pause; under reduced motion they are apart from the first frame. The title and its paragraph never animate: one of them is the LCP element. Besides it: the bar's frosted surface fades in once the page leaves its top, an answer settles into place as it opens, hover changes a colour, and on the legal pages the rail's mark slides to the section being read.
 
 The sign-in page's content under the form (`27` §3.4; `auth/reveal.tsx`) arrives once as it is scrolled to: its blocks rise 10 px as they fade in and its heading's words fade in one after another. Only what is below the screen when the page is ready is ever hidden.
 
@@ -282,7 +284,7 @@ All in `apps/web/app/ui`, each with stories (doc 28 §2). Props and variants are
 | **StemRow, MixPresetGroup** | A stem's 4 px rule beside its name, `invert` toggles **Mute** and **Solo** in words, a fader with a hairline tick at 0 dB and a plain-text readout in words directly after it. A container query sets the row: from 32 rem one line (rule · name · fader · readout · Mute · Solo); narrower, the fader and readout on a line of their own. Presets are one radio group of rows, each its name over its gloss with an edge at rest and a check when chosen. |
 | **ConfidenceLegendPopover** `action` | An optional action at the panel's foot under a hairline (Practice: "Fix n unsure", outline, pencil). |
 | **WaveformTimeline** | The song map: the waveform, the loop as an ink-edged band, the playhead a 2 px ink line. It can carry section chips over the waveform; no song has them yet (`21` V3, open). |
-| **BeatPulse** | One dot per beat (14–26 px), the downbeat square, the current one filled with a ring (§4.7). Under How it works' practice figure; Practice shows the beats as small pips beside the bar number, and a pulse there is open (`21` V9). |
+| **BeatPulse** | One dot per beat (14–26 px), the downbeat square, the current one filled with a ring (§4.7). Practice shows the beats as small pips beside the bar number, and a pulse there is open (`21` V9). |
 | **ChordChip, ConfidenceLegend** | §5. |
 | **PedalHud** | One quiet line naming the source and the action, on `--raised`, outside the music. |
 | **StageList, WorkerStatus, EmptyState, Skeleton, Progress, Banner, InlineError** | §13. |
@@ -308,7 +310,7 @@ The kit is `features/marketing/site.tsx`; what each page holds is `27` §3.1–3
 
 - **The filled pill is always the same way in** (`WayIn`). Anything else a section offers is an outline or a link.
 - **Questions** are native disclosures between hairlines, in one narrow column.
-- **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one.
+- **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one; How it works ends on its closed sheets, on the page's own ground.
 - **Pictures are drawings** of the product, the instruments and the notation, in the plates' colours. No photography, stock illustration or icons used as pictures; the exceptions are the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5). A song named in a drawing is invented.
 - **Nothing is driven by the scroll,** nothing sounds, and at most one picture on the screen moves (§10).
 
