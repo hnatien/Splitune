@@ -15,8 +15,8 @@
  * selected by a fill (--segment: a lighter grey in Dark, white in Light); --wash only ever sits under an ink line. Colour is kept for meaning (status, stems, the
  * two hands) and never carries it alone. --stage is the black band a public page closes on,
  * the same in every appearance. The --plate-* colours are
- * the flat grounds a public page stages the product on (§4.8): the stems' hues at a pastel
- * lightness, the same in every appearance, and what stands on one is always shown in Light.
+ * the flat grounds a public page stages the product on, and the --art-* colours what is drawn on
+ * them (§4.8): the stems' hues, pastel in Light and deep in Dark.
  *
  * Roles point at ramp steps, primitives or other roles. Component tokens point at a role, or carry
  * their own tuned literal (never a primitive, so retuning a ramp can't silently move a
@@ -128,11 +128,24 @@
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
   --stage: oklch(0 0 0);
-  --plate-teal: oklch(0.87 0.05 190);
-  --plate-violet: oklch(0.87 0.05 300);
-  --plate-lime: oklch(0.9 0.07 125);
-  --plate-sand: oklch(0.89 0.035 85);
-  --plate-sky: oklch(0.88 0.045 240);
+  --plate-teal: oklch(0.43 0.062 194);
+  --plate-violet: oklch(0.43 0.095 300);
+  --plate-lime: oklch(0.46 0.08 127);
+  --plate-sky: oklch(0.44 0.065 238);
+  --plate-pink: oklch(0.46 0.095 356);
+  --plate-sand: oklch(0.42 0.05 74);
+  --art-teal-mid: oklch(0.56 0.075 192);
+  --art-teal-deep: oklch(0.24 0.035 200);
+  --art-violet-mid: oklch(0.6 0.11 300);
+  --art-violet-deep: oklch(0.25 0.065 300);
+  --art-lime-mid: oklch(0.72 0.14 127);
+  --art-lime-deep: oklch(0.24 0.04 130);
+  --art-sky-mid: oklch(0.6 0.07 236);
+  --art-sky-deep: oklch(0.26 0.045 238);
+  --art-pink-mid: oklch(0.7 0.17 354);
+  --art-pink-deep: oklch(0.25 0.065 356);
+  --art-light: oklch(0.96 0 0);
+  --art-brass: oklch(0.78 0.1 86);
 }
 
 /* Stage: Dark's colours, reading sizes one step up (§2, §6.3) */
@@ -241,11 +254,24 @@
   --hud-bg: var(--raised);
   --hud-fg: var(--foreground);
   --stage: oklch(0 0 0);
-  --plate-teal: oklch(0.87 0.05 190);
-  --plate-violet: oklch(0.87 0.05 300);
-  --plate-lime: oklch(0.9 0.07 125);
-  --plate-sand: oklch(0.89 0.035 85);
-  --plate-sky: oklch(0.88 0.045 240);
+  --plate-teal: oklch(0.83 0.062 188);
+  --plate-violet: oklch(0.82 0.066 300);
+  --plate-lime: oklch(0.87 0.085 122);
+  --plate-sky: oklch(0.84 0.058 236);
+  --plate-pink: oklch(0.85 0.065 356);
+  --plate-sand: oklch(0.88 0.045 82);
+  --art-teal-mid: oklch(0.72 0.08 190);
+  --art-teal-deep: oklch(0.36 0.06 197);
+  --art-violet-mid: oklch(0.7 0.09 300);
+  --art-violet-deep: oklch(0.36 0.1 300);
+  --art-lime-mid: oklch(0.62 0.14 127);
+  --art-lime-deep: oklch(0.34 0.06 130);
+  --art-sky-mid: oklch(0.72 0.075 236);
+  --art-sky-deep: oklch(0.38 0.07 235);
+  --art-pink-mid: oklch(0.64 0.19 354);
+  --art-pink-deep: oklch(0.36 0.1 356);
+  --art-light: oklch(1 0 0);
+  --art-brass: oklch(0.84 0.1 88);
 }
 
 /* Roles shared by every appearance: aliases of the roles above. */
@@ -357,7 +383,20 @@
     --plate-teal: Canvas;
     --plate-violet: Canvas;
     --plate-lime: Canvas;
-    --plate-sand: Canvas;
     --plate-sky: Canvas;
+    --plate-pink: Canvas;
+    --plate-sand: Canvas;
+    --art-teal-mid: CanvasText;
+    --art-teal-deep: CanvasText;
+    --art-violet-mid: CanvasText;
+    --art-violet-deep: CanvasText;
+    --art-lime-mid: CanvasText;
+    --art-lime-deep: CanvasText;
+    --art-sky-mid: CanvasText;
+    --art-sky-deep: CanvasText;
+    --art-pink-mid: CanvasText;
+    --art-pink-deep: CanvasText;
+    --art-light: Canvas;
+    --art-brass: CanvasText;
   }
 }

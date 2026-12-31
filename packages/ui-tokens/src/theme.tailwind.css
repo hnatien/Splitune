@@ -60,9 +60,8 @@
   --font-mono:
     "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  /* Type by role (§6.2): Figtree at two weights in the app. A text role is 400 with the looser line
-     height, a label role 500 with the tighter one; tracking tightens as the size grows. The public
-     pages add 600 for their display steps alone. */
+  /* Type by role (§6.2): Figtree at two weights. A text role is 400 with the looser line height, a
+     label role 500 with the tighter one; tracking tightens as the size grows. */
   --text-kbd: 0.6875rem;
   --text-kbd--line-height: 0.875rem;
   --text-kbd--font-weight: 500;
@@ -111,29 +110,8 @@
   --text-hero--line-height: 1.05;
   --text-hero--font-weight: 500;
   --text-hero--letter-spacing: -0.03em;
-  /* The public pages (Home, How it works, Pricing), on the scale of a product page: the page
-     headline (80 px on a desktop, 64 on a tablet, 40 on a phone), a section's statement (64, 48,
-     32), a tile's title (40 to 28) and the intro under a headline (21 to 19). The three display
-     steps are the only text set at 600. */
-  --text-intro: clamp(1.1875rem, 1.1rem + 0.4vw, 1.3125rem);
-  --text-intro--line-height: 1.4;
-  --text-intro--font-weight: 400;
-  --text-intro--letter-spacing: -0.01em;
-  --text-tile: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
-  --text-tile--line-height: 1.1;
-  --text-tile--font-weight: 600;
-  --text-tile--letter-spacing: -0.025em;
-  --text-statement: clamp(2rem, 1rem + 4.2vw, 4rem);
-  --text-statement--line-height: 1.07;
-  --text-statement--font-weight: 600;
-  --text-statement--letter-spacing: -0.03em;
-  --text-headline: clamp(2.5rem, 1.1rem + 6vw, 5rem);
-  --text-headline--line-height: 1.05;
-  --text-headline--font-weight: 600;
-  --text-headline--letter-spacing: -0.035em;
-  /* The public pages as rebuilt in bands (27 §3): a page's title (72 px on a desktop, 42 on a
-     phone), a band's heading (52 to 32), a card's or a tab's title (32 to 24) and the paragraph
-     under a title (22 to 18), at the app's own two weights. */
+  /* The public pages (27 §3): a page's title (72 px on a desktop, 42 on a phone), a section's
+     heading (52 to 32), a card's title (32 to 24) and the paragraph under a title (22 to 18). */
   --text-deck: clamp(1.125rem, 1.03rem + 0.4vw, 1.375rem);
   --text-deck--line-height: 1.45;
   --text-deck--font-weight: 400;
@@ -146,11 +124,6 @@
   --text-chapter--line-height: 1.08;
   --text-chapter--font-weight: 500;
   --text-chapter--letter-spacing: -0.03em;
-  /* One number as a picture (Home's practice speed, 27 §3.1): 304 px on a desktop, 128 on a phone. */
-  --text-figure: clamp(8rem, 1.5rem + 19vw, 19rem);
-  --text-figure--line-height: 0.8;
-  --text-figure--font-weight: 500;
-  --text-figure--letter-spacing: -0.035em;
   --text-show: clamp(2.625rem, 1.55rem + 4.6vw, 4.5rem);
   --text-show--line-height: 1.04;
   --text-show--font-weight: 500;
@@ -249,18 +222,16 @@
     }
   }
 
-  /* Content widths (§7): Library, Settings, Pricing, Home sections, onboarding, forms, reading,
-     a plain page and the bare system pages. */
+  /* Content widths (§7): Library, Settings, onboarding, forms, reading, a plain page and the bare
+     system pages. */
   --container-library: 1200px;
   --container-settings: 648px;
-  --container-pricing: 1040px;
-  --container-marketing: 1240px;
   --container-onboarding: 1120px;
   --container-form: 400px;
   --container-reading: 72ch;
   --container-page: 1200px;
   --container-bare: 480px;
-  /* The public pages' column (27 §3): its margins grow with the screen (page-kit.tsx, `SITE`). */
+  /* The public pages' column (27 §3): its margins grow with the screen (marketing/site.tsx, `SITE`). */
   --container-site: 90rem;
 }
 
@@ -382,8 +353,21 @@
   --color-plate-teal: var(--plate-teal);
   --color-plate-violet: var(--plate-violet);
   --color-plate-lime: var(--plate-lime);
-  --color-plate-sand: var(--plate-sand);
   --color-plate-sky: var(--plate-sky);
+  --color-plate-pink: var(--plate-pink);
+  --color-plate-sand: var(--plate-sand);
+  --color-art-teal-mid: var(--art-teal-mid);
+  --color-art-teal-deep: var(--art-teal-deep);
+  --color-art-violet-mid: var(--art-violet-mid);
+  --color-art-violet-deep: var(--art-violet-deep);
+  --color-art-lime-mid: var(--art-lime-mid);
+  --color-art-lime-deep: var(--art-lime-deep);
+  --color-art-sky-mid: var(--art-sky-mid);
+  --color-art-sky-deep: var(--art-sky-deep);
+  --color-art-pink-mid: var(--art-pink-mid);
+  --color-art-pink-deep: var(--art-pink-deep);
+  --color-art-light: var(--art-light);
+  --color-art-brass: var(--art-brass);
 }
 
 /* Static scales read by components and by readToken() (targets, durations, layers). */

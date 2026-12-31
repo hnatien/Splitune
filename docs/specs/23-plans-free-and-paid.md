@@ -56,7 +56,7 @@ Free ✓ and Plus ✓ = included in both; Ultra has everything Plus has.
 | | Progress: tempo reached per clip, last 30 days | ✓ | ✓ |
 | | Progress insights: full history, trends, spaced-review queue | none | later |
 
-- Locked controls show on Free (the wait-mode button is locked and opens the upgrade sheet). Pricing lists "Export and offline downloads: Coming soon" until built.
+- Locked controls show on Free (the wait-mode button is locked and opens the upgrade sheet). Pricing, once written (`27` §3.2), lists "Export and offline downloads: Coming soon" until built.
 - Entitlement keys per plan: `FREE_KEYS` and `PAID_KEYS` in `entitlements.ts`.
 
 ## 5. UX rules for the paywall
@@ -88,7 +88,7 @@ Where this doc says "Plus" for a paid entitlement (depth features, re-analysis a
 - **"Every instrument on a song"** is the owner's wording for the Ultra card. Every Full analysis gives every part on any plan, so nothing is gated by it; the Plus card still says "A second instrument on the same song". Revisit both lines together if part-level gating returns.
 - **Moving between paid plans:** checkout sells only a plan above the current one. From Plus, Ultra starts at once on a new period (mock billing has no proration). Ultra to Plus is the portal's `downgrade`: Ultra stays until the paid period ends, the renewal starts Plus, and `resume` undoes it until then (`subscriptions.next_plan`). Down to Free is a cancel. The portal's Switch changes monthly ↔ yearly inside the plan.
 - **Stems on Ultra** are left out of the inactive-stems sweep (`stemsToSweep`) while the subscription is live. After Ultra ends the usual 180 days apply from the song's last opening. They count toward R2's 10 GB free tier (`25`).
-- **One filled control:** on Pricing the plan above the visitor's own carries it (Get Plus; Get Ultra once on Plus). The upgrade sheet sells that plan too, and from Free it links to Pricing to compare with Ultra.
+- **One filled control:** on the plans page the plan above the learner's own carries it (Get Plus; Get Ultra once on Plus). The upgrade sheet sells that plan too, and from Free it links to the plans page to compare with Ultra. On Home the filled control is the example song, so both paid plans are outlines.
 
 ## Open questions
 - Whether Free's Lite analyses feed or cannibalise Plus: measure the Lite → Full upgrade rate.

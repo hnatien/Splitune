@@ -1,34 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 import { m } from '@/lib/i18n'
 import { useHydrated } from '@/lib/use-hydrated'
-import { DEFAULT_INTERVAL, type Interval, plansQuery } from '../billing/plans'
-import { PlanChoice } from '../billing/pricing-page'
-import { ARROW_LINK, Asked, Band, Head, LinkArrow, Page } from '../marketing/page-kit'
+import { plansQuery } from '../billing/plans'
+import { ARROW_LINK, Asked, Band, Head, LinkArrow, Page } from './auth-kit'
+import { PlanChoice } from './plan-choice'
 
 // What lies under the auth page's door (claude.ai/login): the plans, then the questions an
-// account raises. Its own chunk, so the form never waits for the pricing page's code. Prices
+// account raises. Its own chunk, so the form never waits for it. Prices
 // that fail to load leave the plans out; every card's action is `onChoose`, back to the form.
 // The route asks for the prices without waiting, so the server renders before they arrive and the
 // client may have them by hydration: the plans wait for hydration, or React rebuilds the page.
 export default function AuthMore({ onChoose }: { onChoose: () => void }) {
   const plans = useQuery(plansQuery)
   const hydrated = useHydrated()
-  const [interval, chooseInterval] = useState<Interval>(DEFAULT_INTERVAL)
   return (
     <Page>
       {hydrated && plans.data && (
         <Band labelledBy="auth-plans" className="flex flex-col gap-12 sm:gap-16">
           <Head id="auth-plans" title={m['auth.plans_title']()} body={m['pricing.intro']()} />
-          <PlanChoice
-            me={null}
-            plans={plans.data}
-            interval={interval}
-            onInterval={chooseInterval}
-            onChoose={onChoose}
-            level={3}
-          />
+          <PlanChoice plans={plans.data} onChoose={onChoose} />
         </Band>
       )}
       <Asked

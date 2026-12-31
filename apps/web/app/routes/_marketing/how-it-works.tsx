@@ -1,14 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { HowItWorks } from '@/features/marketing/how-it-works'
+import { Placeholder } from '@/features/marketing/placeholder'
 import { m } from '@/lib/i18n'
 
-// How it works (27 §3.2).
+// A placeholder until the page is written (27 §3.2).
 export const Route = createFileRoute('/_marketing/how-it-works')({
-  head: () => ({ meta: [{ title: m['meta.page']({ page: m['how.title']() }) }] }),
+  head: () => ({ meta: [{ title: m['meta.page']({ page: m['nav.how_it_works']() }) }] }),
   component: Page,
 })
 
 function Page() {
   const { me } = Route.useRouteContext()
-  return <HowItWorks signedIn={Boolean(me)} />
+  return (
+    <Placeholder
+      title={m['nav.how_it_works']()}
+      body={m['site.how_body']()}
+      plate="teal"
+      signedIn={Boolean(me)}
+    />
+  )
 }

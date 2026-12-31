@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
-import { SITE } from '../marketing/page-kit'
+import { SITE } from '../marketing/site'
 import { ExampleLink } from '../onboarding/example-link'
 import { SystemBanners } from '../system/system-banners'
 import { SkipLink } from './skip-link'
@@ -37,11 +37,10 @@ const NAV_LINK = cn(
 const FOOTER_LINK =
   'relative inline-flex min-h-target-min items-center py-1.5 text-body text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
 
-/** The public pages the bar, the phone menu and the footer link to, in reading order. */
+/** The public pages in the bar and the phone menu, in reading order; the footer adds Benchmarks. */
 const PAGES = [
   { to: '/how-it-works', label: () => m['nav.how_it_works']() },
   { to: '/instruments', label: () => m['nav.instruments']() },
-  { to: '/benchmarks', label: () => m['nav.benchmarks']() },
   { to: '/pricing', label: () => m['nav.pricing']() },
   { to: '/help', label: () => m['nav.help']() },
 ] as const
@@ -114,7 +113,7 @@ export function MarketingShell({
       <main id="main" tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <SiteFooter signedIn={signedIn} contact={contact} />
+      <SiteFooter signedIn={signedIn} contact={contact} black />
     </div>
   )
 }
@@ -161,16 +160,19 @@ function PhoneMenu({ signedIn }: { signedIn: boolean }) {
 
 /**
  * The footer: the wordmark and the promise, then the site as a directory in four columns (the
- * product's pages, help and the way to write to us, the account, the legal pages).
+ * product's pages, help and the way to write to us, the account, the legal pages). `black` is the
+ * public pages' ground, where it carries on from the band Home closes on; sign-in keeps the page's.
  */
 export function SiteFooter({
   signedIn = false,
   contact = CONTACT_EMAIL,
+  black = false,
 }: {
   signedIn?: boolean
   contact?: string | null
+  black?: boolean
 }) {
-  const page = (to: (typeof PAGES)[number]['to'], label: string) => (
+  const page = (to: (typeof PAGES)[number]['to'] | '/benchmarks', label: string) => (
     <Link key={to} to={to} className={FOOTER_LINK}>
       {label}
     </Link>
@@ -231,7 +233,10 @@ export function SiteFooter({
     },
   ]
   return (
-    <footer className="border-t border-border bg-background">
+    <footer
+      data-appearance={black ? 'dark' : undefined}
+      className={cn('border-t border-border text-foreground', black ? 'bg-stage' : 'bg-background')}
+    >
       <nav
         aria-label={m['footer.nav']()}
         className={cn(
@@ -242,7 +247,7 @@ export function SiteFooter({
         <div className="col-span-full flex flex-col items-start gap-4 lg:col-span-1">
           <Wordmark />
           <p className="max-w-[24ch] text-body text-pretty text-muted-foreground">
-            {m['home.headline']()}
+            {m['footer.promise']()}
           </p>
         </div>
         {columns.map((column) => (

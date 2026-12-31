@@ -84,7 +84,7 @@ const playUpgrade =
     await expect(inside.getAllByRole('radio')).toHaveLength(2)
     await expect(inside.getByRole('link', { name: /Compare with Ultra/ })).toHaveAttribute(
       'href',
-      '/pricing',
+      '/plans',
     )
     // A visible way to close, and the choice is followed by the action, then Not now.
     await expect(inside.getByRole('button', { name: 'Close' })).toBeVisible()

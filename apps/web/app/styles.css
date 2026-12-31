@@ -218,8 +218,7 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   --panel: var(--gray-1);
 }
 
-/* The public pages in bands (27 §3; the patterns are claude.com's, design_reference/claude-com
-   §7). Only transforms and opacity move, on the tokens' own durations, so reduced motion (0 ms)
+/* What lies under the auth page's door (27 §3.4). Only transforms and opacity move, on the tokens' own durations, so reduced motion (0 ms)
    leaves everything simply there.
    On arrival, once: what stands under a page's title rises 10 px as it fades in, 100 ms apart.
    The title and its paragraph never animate: one of them is the LCP element. */
@@ -253,22 +252,7 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
     opacity: 0;
   }
 }
-/* A tab's panel rises in as its tab is chosen, and an answer settles in under its question as
-   it opens. Neither changes a size over time. */
-.site [data-slot="stage-panel"]:not([inert]) {
-  animation: site-rise var(--duration-glide) var(--ease-enter) backwards;
-}
-/* A stage that changes its plate: the plate it had fades out over the new one, so no colour is
-   ever animated. With no animation it is simply gone. */
-[data-slot="plate-before"] {
-  opacity: 0;
-  animation: site-leave var(--duration-slower) var(--ease-standard);
-}
-@keyframes site-leave {
-  from {
-    opacity: 1;
-  }
-}
+/* An answer settles in under its question as it opens. */
 .site details[open] > summary + * {
   animation: site-settle var(--duration-slower) var(--ease-enter) backwards;
 }
@@ -276,26 +260,6 @@ html:active-view-transition-type(song-close)::view-transition-new(root) {
   from {
     opacity: 0;
     transform: translateY(-0.375rem);
-  }
-}
-
-/* Home's tab (27 §3.1, home/read.tsx): each pluck takes its colour in turn, and its fret number
-   drops from it onto its string. `--n` is the eighth it falls on, `--drop` the string. */
-[data-play="wait"] :is(.pluck, .note, .answer) {
-  opacity: 0;
-}
-[data-play="go"] :is(.pluck, .answer) {
-  animation: site-fade var(--duration-base) var(--ease-standard) backwards;
-  animation-delay: calc(var(--n) * var(--stagger) * 3);
-}
-[data-play="go"] .note {
-  animation: note-land var(--duration-glide) var(--ease-glide) backwards;
-  animation-delay: calc(var(--n) * var(--stagger) * 3);
-}
-@keyframes note-land {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-1 * (var(--drop) * var(--row) + 3rem)));
   }
 }
 

@@ -1,6 +1,6 @@
-// The figures of the Benchmarks page (27 §3.2), each as its report gives it (0–1, a mean over the
-// recordings of a test set). Everything the page shows is derived from this file, so a headline
-// and the row under it can never disagree. To update: run the part's report under
+// The measured figures behind Home's scores (27 §3.1), and Benchmarks' when it is written (27 §3.2),
+// each as its report gives it (0–1, a mean over the recordings of a test set). What a page shows is
+// derived from this file, never typed. To update: run the part's report under
 // `services/ml/eval/`, copy the held-out figures here, and move `MEASURED` on.
 //
 // Every figure is held out: the half of a test set that no threshold, shift or confidence table
@@ -11,17 +11,8 @@
 /** The day of the newest figure here (the guitar report). */
 export const MEASURED = new Date(Date.UTC(2026, 11, 18))
 
-/** The day of the accuracy pass that last changed bass and vocals (docs/progress-log.md). */
-export const PASS = new Date(Date.UTC(2026, 11, 17))
-
 /** What a score is out of. */
 export const SCALE = 100
-
-/** How near its reference a note must start to count (mir_eval `onset_tolerance`, in ms). */
-export const ONSET_MS = 50
-
-/** How much later the pop songs' labels are read (p2v.py `ST500_LEAD_S`, in ms). */
-export const POP_LABEL_SHIFT_MS = 50
 
 export const PARTS = ['guitar', 'bass', 'piano', 'drums', 'vocals'] as const
 export type Part = (typeof PARTS)[number]
@@ -121,29 +112,8 @@ export const setsOf = (part: Part): readonly TestSet[] => TEST_SETS[part]
 /** A 0–1 figure as the page shows it: a whole number out of 100. */
 export const score = (value: number) => Math.round(value * SCALE)
 
-/**
- * A 0–1 figure to one decimal out of 100, for the figures a report gives at three decimals that
- * sit on the edge of two whole numbers (piano's 0.965, 0.695 and 0.405): nothing is rounded.
- */
-export const tenths = (value: number) => (Math.round(value * SCALE * 10) / 10).toFixed(1)
-
-/** The part whose test sets differ the most, and the part whose weakest set scores highest. */
-export function extremes(): { widest: Part; steadiest: Part } {
-  const spread = (part: Part) => range(part).high - range(part).low
-  return {
-    widest: PARTS.reduce((a, b) => (spread(b) > spread(a) ? b : a)),
-    steadiest: PARTS.reduce((a, b) => (range(b).low > range(a).low ? b : a)),
-  }
-}
-
 /** The lowest and highest score among a part's test sets. */
 export function range(part: Part): { low: number; high: number } {
   const scores = setsOf(part).map((set) => score(set.f1))
   return { low: Math.min(...scores), high: Math.max(...scores) }
 }
-
-export const TOTAL_SETS = PARTS.reduce((sum, part) => sum + setsOf(part).length, 0)
-export const TOTAL_RECORDINGS = PARTS.reduce(
-  (sum, part) => sum + setsOf(part).reduce((n, set) => n + set.recordings, 0),
-  0,
-)

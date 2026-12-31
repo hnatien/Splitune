@@ -1,15 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { QueryClient } from '@tanstack/react-query'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { useDisplay } from '@/lib/display-store'
 import { AppStory } from '../../../.storybook/app.tsx'
+import { plansQuery } from '../billing/plans'
 import { MarketingShell } from '../shell/marketing-shell'
+import { PLANS } from '../story-fixtures'
 import { PARTS, range } from './benchmarks-data'
 import { Home } from './home'
 import {
   DAYLIGHT,
   DESKTOP,
   expectOneAction,
-  filledControls,
   fits,
+  LAPTOP,
   NARROW,
   noSidewaysScroll,
   PHONE,
@@ -18,10 +22,9 @@ import {
   VIEWPORTS,
 } from './story-checks'
 
-// Home (27 §3.1) in the marketing shell: the claim over the song that comes apart, the tab that
-// is written from it, the bar that slows down, the five parts, the questions and the close.
-// Signed out in Dark at 1440 and Light at 375, and that it fits at 768 and 320; signed in; each
-// picture driven by click and keys, with its sound; and reduced motion.
+// Home (27 §3.1) in the marketing shell. Signed out in Dark at 1440 and Light at 375, that it fits
+// at 1024, 768 and 320, signed in, without prices; and the motion card: its pause by keyboard, and
+// its finished frame under reduced motion. Every other story holds the card on that frame.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -30,255 +33,177 @@ export default meta
 type Story = StoryObj<typeof meta>
 type Play = NonNullable<Story['play']>
 
-const home = (signedIn: boolean) => () => (
-  <AppStory>
-    <MarketingShell signedIn={signedIn}>
-      <Home signedIn={signedIn} />
-    </MarketingShell>
-  </AppStory>
-)
-
-const HEADLINE = 'Pull your part out of the song'
-const slot = (root: HTMLElement, name: string) =>
-  root.querySelector(`[data-slot=${name}]`) as HTMLElement
-const left = (element: Element) => Math.round(element.getBoundingClientRect().left)
-
-/** The song has come apart and guitar has stepped forward. */
-const split = async (canvasElement: HTMLElement) => {
-  await within(canvasElement).findByRole('heading', { level: 1, name: HEADLINE })
-  const picture = slot(canvasElement, 'song-split')
-  await waitFor(() => expect(picture).toHaveAttribute('data-settled'), { timeout: 10_000 })
-  return picture
-}
-
-/** A picture that plays once has been scrolled to and is on its last frame. */
-const played = async (canvasElement: HTMLElement, name: 'read' | 'practise') => {
-  const picture = slot(canvasElement, name)
-  picture.scrollIntoView({ block: 'center' })
-  await waitFor(() => expect(picture).not.toHaveAttribute('data-play', 'wait'), { timeout: 5_000 })
-  await waitFor(
-    () =>
-      expect(
-        picture.getAnimations({ subtree: true }).filter((a) => a.playState === 'running'),
-      ).toHaveLength(0),
-    { timeout: 6_000 },
+const FINISHED = 13
+const seed = (client: QueryClient) => client.setQueryData(plansQuery.queryKey, PLANS)
+const home =
+  ({ signedIn = false, prices = true, flowAt }: HomeStory = {}) =>
+  () => (
+    <AppStory {...(prices ? { seed } : {})}>
+      <MarketingShell signedIn={signedIn}>
+        <Home signedIn={signedIn} {...(flowAt === undefined ? {} : { flowAt })} />
+      </MarketingShell>
+    </AppStory>
   )
-  return picture
+interface HomeStory {
+  signedIn?: boolean
+  prices?: boolean
+  flowAt?: number
 }
+
+const HEADLINE = 'Put a song in. Get your part out.'
+const card = (root: HTMLElement) => root.querySelector('[data-slot=song-flow]') as HTMLElement
+const shownPicture = (root: HTMLElement) =>
+  [...card(root).querySelectorAll('svg[viewBox]')].find((svg) => svg.checkVisibility()) as Element
 
 const playSignedOut: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
   const headline = await canvas.findByRole('heading', { level: 1, name: HEADLINE })
   const main = within(canvas.getByRole('main'))
   // The headline and the intro never animate: one of them is the LCP element.
-  const hero = main.getByRole('region', { name: HEADLINE })
-  for (const words of [headline, within(hero).getByText(/^Splitune separates a recording/)]) {
+  for (const words of [headline, main.getByText(/^Splitune separates the instruments/)]) {
     await expect(words.getAnimations()).toHaveLength(0)
     await expect(words).toBeVisible()
   }
-  // One action on the page, offered at its top and its close: the example song.
-  const [primary] = await expectOneAction(canvasElement, 'Try an example song', '/start')
-  await expect(hero).toContainElement(primary as HTMLElement)
-  const picture = await split(canvasElement)
-  await expect(within(picture).getByRole('radio', { name: /^Guitar/ })).toBeChecked()
-  await expect(
-    within(picture)
-      .getAllByRole('radio')
-      .map((r) => (r as HTMLInputElement).value),
-  ).toEqual(['vocals', 'guitar', 'bass', 'keys', 'drums'])
-  await played(canvasElement, 'read')
-  await played(canvasElement, 'practise')
-
-  // The page is one ground: no plate, no other grey, no photograph.
-  await expect(
-    canvasElement.querySelectorAll('main :is([data-slot=stage], [data-ground], img)'),
-  ).toHaveLength(0)
-  // It is silent until asked: each picture's Play is a Play.
-  await expect(main.getAllByRole('button', { name: 'Play' })).toHaveLength(2)
-  await expect(main.queryByRole('button', { name: 'Pause' })).toBeNull()
-
-  // Every part opens its own example, and its score is the benchmarks' own range.
-  const parts = within(main.getByRole('region', { name: 'Written for what you play' }))
-  const rows = parts.getAllByRole('listitem')
-  await expect(rows).toHaveLength(PARTS.length)
-  for (const { low, high } of PARTS.map(range)) {
-    await expect(parts.getByText(`${low}–${high}`)).toBeVisible()
-  }
-  for (const row of rows) {
-    await expect(within(row).getByRole('link', { name: /: open its example$/ })).toBeVisible()
-  }
-  // Every word drawn in the score is at least 11 px (26 §6.2).
-  const drawn = [...canvasElement.querySelectorAll<SVGTextElement>('main svg[viewBox] text')]
-  await expect(drawn.length).toBeGreaterThan(0)
-  for (const text of drawn) {
-    const svg = text.ownerSVGElement as SVGSVGElement
-    const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+  // One filled action on the page, offered at its top, on the free plan and at its close.
+  await expect(await expectOneAction(canvasElement, 'Try an example song', '/start')).toHaveLength(
+    3,
+  )
+  // One moving picture, which says what it shows; every word in it is 11 px or more (26 §6.2).
+  await expect(main.getByRole('img', { name: /^A song is dropped into Splitune/ })).toBeVisible()
+  const drawn = shownPicture(canvasElement) as SVGSVGElement
+  const scale = drawn.getBoundingClientRect().width / drawn.viewBox.baseVal.width
+  for (const text of drawn.querySelectorAll(':scope > g text')) {
     await expect(Number.parseFloat(getComputedStyle(text).fontSize) * scale).toBeGreaterThanOrEqual(
       11,
     )
   }
+  // No sound and no video anywhere.
+  await expect(canvasElement.querySelectorAll('audio, video')).toHaveLength(0)
+
+  // Every instrument opens its own example.
+  const reads = within(main.getByRole('region', { name: 'Written the way you read it' }))
+  await expect(reads.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+    ['guitar', 'bass', 'piano', 'drums', 'vocals'].map((part) => `/start?instrument=${part}`),
+  )
+  // The scores are the benchmarks' own ranges.
+  for (const { low, high } of PARTS.map(range)) {
+    await expect(main.getByText(`${low}–${high}`)).toBeVisible()
+  }
+  // The plans say the provider's prices, and a paid one starts with an account.
+  const plans = within(main.getByRole('region', { name: 'Practice is free' }))
+  for (const text of ['$9.99', '$19.99', 'a month, or $79.99 a year', '15 full analyses a month']) {
+    await expect(plans.getByText(text)).toBeVisible()
+  }
+  await expect(plans.getByRole('link', { name: 'Get Plus' })).toHaveAttribute(
+    'href',
+    '/auth/sign-up?next=%2Fplans',
+  )
+  await expect(plans.getByText(/up to 200 a month on Plus, and 1,000/)).toBeVisible()
+  await expect(plans.getByText(/payments in Splitune aren’t real/)).toBeVisible()
 
   // A question opens its answer under it.
-  await expect(main.getByText(/^Not to try it/)).not.toBeVisible()
-  await userEvent.click(main.getByText('Do I need an account?'))
-  await waitFor(() => expect(main.getByText(/^Not to try it/)).toBeVisible())
-
-  // The close stands as the hero does: the claim on the same edge, one way in, and the prices.
-  const close = main.getByRole('region', { name: "Start with a song that's ready" })
-  await expect(left(within(close).getByRole('heading', { level: 2 }))).toBe(left(headline))
-  await expect(filledControls(close)).toHaveLength(1)
-  await expect(left(filledControls(close)[0] as Element)).toBe(left(primary as Element))
-  await expect(within(close).getByRole('link', { name: 'See pricing' })).toHaveAttribute(
-    'href',
-    '/pricing',
-  )
+  const answer = main.getByText(/^No\. Guitar and bass come as tab/)
+  await expect(answer).not.toBeVisible()
+  await userEvent.click(main.getByText('Do I need to read music?'))
+  await waitFor(() => expect(answer).toBeVisible())
+  await userEvent.click(main.getByText('Do I need to read music?'))
+  await waitFor(() => expect(answer).not.toBeVisible())
   await noSidewaysScroll(canvasElement)
 }
 
-export const SignedOut: Story = { render: home(false), globals: DESKTOP, play: playSignedOut }
-export const Tablet: Story = { render: home(false), globals: TABLET, play: fits }
-export const Narrow: Story = { render: home(false), globals: NARROW, play: fits }
+export const SignedOut: Story = {
+  render: home({ flowAt: FINISHED }),
+  globals: DESKTOP,
+  play: playSignedOut,
+}
 export const PhoneDaylight: Story = {
-  render: home(false),
+  render: home({ flowAt: FINISHED }),
   globals: { ...PHONE, ...DAYLIGHT },
   play: playSignedOut,
 }
-
-/** Under reduced motion every picture is its finished self as the page opens. */
-const playStill: Play = async ({ canvasElement }) => {
-  const picture = await split(canvasElement)
-  await expect(within(picture).getByRole('radio', { name: /^Guitar/ })).toBeChecked()
-  await expect(slot(canvasElement, 'read')).toHaveAttribute('data-play', 'done')
-  await expect(slot(canvasElement, 'practise')).toHaveAttribute('data-play', 'done')
-  await expect(slot(canvasElement, 'speed')).toHaveTextContent('60%')
-  for (const note of canvasElement.querySelectorAll('.pluck, .note, .answer')) {
-    await expect(getComputedStyle(note).opacity).toBe('1')
-  }
-  await noSidewaysScroll(canvasElement)
+export const Laptop: Story = {
+  render: home({ flowAt: FINISHED }),
+  globals: LAPTOP,
+  play: playSignedOut,
 }
-export const ReducedMotion: Story = {
-  render: home(false),
-  globals: { ...DESKTOP, ...STILL },
-  play: playStill,
+export const Tablet: Story = {
+  render: home({ flowAt: FINISHED }),
+  globals: TABLET,
+  play: playSignedOut,
+}
+export const Narrow: Story = { render: home({ flowAt: FINISHED }), globals: NARROW, play: fits }
+
+/** Signed in, every way in is the library, and a paid plan opens the plans page. */
+export const SignedIn: Story = {
+  render: home({ signedIn: true, flowAt: FINISHED }),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('heading', { level: 1, name: HEADLINE })
+    await expectOneAction(canvasElement, 'Open your library', '/library')
+    await expect(canvas.getByRole('link', { name: 'Get Ultra' })).toHaveAttribute('href', '/plans')
+    await expect(canvas.queryByText('Free. No account needed.')).toBeNull()
+  },
 }
 
-/** A member gets the way back to their library, not the guest pitch. */
-const playSignedIn: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  await canvas.findByRole('heading', { level: 1, name: HEADLINE })
-  await expectOneAction(canvasElement, 'Open your library', '/library')
-  const main = within(canvas.getByRole('main'))
-  await expect(main.queryByRole('link', { name: 'Try an example song' })).toBeNull()
-  await expect(canvas.queryByRole('link', { name: 'Sign in' })).toBeNull()
-  await noSidewaysScroll(canvasElement)
+/** Prices that don't load cost the page only its plans, and can be asked for again. */
+export const WithoutPrices: Story = {
+  render: home({ prices: false, flowAt: FINISHED }),
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('heading', { level: 1, name: HEADLINE })
+    const plans = within(canvas.getByRole('region', { name: 'Practice is free' }))
+    await expect(await plans.findByText('The prices didn’t load.')).toBeVisible()
+    await expect(plans.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    await expect(plans.queryByText(/\$/)).toBeNull()
+    await expect(canvas.getByRole('heading', { name: 'Questions' })).toBeVisible()
+  },
 }
-export const SignedIn: Story = { render: home(true), globals: DESKTOP, play: playSignedIn }
 
-/** The split: a part chosen by click or keys steps forward, and the presets turn it up or away. */
-const playSplit: Play = async ({ canvasElement }) => {
-  const picture = await split(canvasElement)
-  const within_ = within(picture)
-  const radio = (name: RegExp) => within_.getByRole('radio', { name })
-  const preset = (name: string) => within_.getByRole('button', { name })
-  // How strongly a stem is drawn, in the set of slices this width shows.
-  const waves = [...picture.querySelectorAll('[data-slot=split-waves]')].find((svg) =>
-    svg.checkVisibility(),
-  ) as Element
-  const strength = (stem: string) =>
-    Number(getComputedStyle(waves.querySelector(`[data-stem=${stem}]`) as Element).opacity)
-  await waitFor(() => expect(strength('bass')).toBeLessThan(0.5))
-  await expect(strength('guitar')).toBe(1)
+/** The card's drawing now, to compare with its drawing a moment later. */
+const picture = (root: HTMLElement) => shownPicture(root).innerHTML
+const later = () => new Promise((resolve) => setTimeout(resolve, 250))
 
-  await userEvent.click(radio(/^Bass/))
-  await waitFor(() => expect(strength('guitar')).toBeLessThan(0.5))
-  await waitFor(() => expect(strength('bass')).toBe(1))
-  await expect(within_.getByText('Learn it: Bass up, band down')).toBeVisible()
-  await userEvent.keyboard('{ArrowDown}')
-  await expect(radio(/^Piano/)).toBeChecked()
-
-  await userEvent.click(preset('Minus-one'))
-  await waitFor(() => expect(strength('keys')).toBeLessThan(0.3))
-  await waitFor(() => expect(strength('bass')).toBe(1))
-  await userEvent.click(preset('Original'))
-  await waitFor(() => expect(strength('keys')).toBe(1))
-  await expect(preset('Original')).toHaveAttribute('aria-pressed', 'true')
-
-  // Sound only on Play, which is its own Pause. A story's click is no user gesture: the runner's
-  // Chromium starts audio without one (vitest.config.ts), WebKit does not.
-  const probe = new AudioContext()
-  await new Promise((resolve) => setTimeout(resolve, 200))
-  const audible = probe.state === 'running'
-  await probe.close()
-  if (audible) {
-    await userEvent.click(within_.getByRole('button', { name: 'Play' }))
-    await waitFor(() => expect(Number(slot(picture, 'split-line').style.opacity)).toBe(1), {
-      timeout: 10_000,
-    })
-    await userEvent.click(within_.getByRole('button', { name: 'Pause' }))
-    await expect(await within_.findByRole('button', { name: 'Play' })).toBeVisible()
-  }
-
-  // At the song's end the playhead still lies within the page: it once gave it a scroll bar.
-  const hero = picture.closest('section') as HTMLElement
-  hero.style.overflow = 'visible'
-  slot(picture, 'split-line').style.transform = 'translateX(100%)'
-  await noSidewaysScroll(canvasElement)
+/** The card runs by itself, stops where it is on Pause, and goes on from there (WCAG 2.2.2). */
+export const MotionPause: Story = {
+  render: home(),
+  globals: { ...DESKTOP, motion: 'full' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const pause = await canvas.findByRole('button', { name: 'Pause the animation' })
+    const before = picture(canvasElement)
+    await waitFor(() => expect(picture(canvasElement)).not.toBe(before))
+    pause.focus()
+    await userEvent.keyboard('{Enter}')
+    const play = await canvas.findByRole('button', { name: 'Play the animation' })
+    await expect(play).toHaveFocus()
+    await later()
+    const held = picture(canvasElement)
+    await later()
+    await expect(picture(canvasElement)).toBe(held)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(picture(canvasElement)).not.toBe(held))
+  },
 }
-export const Split: Story = { render: home(false), globals: DESKTOP, play: playSplit }
 
-/** The tab: the note in doubt offers its likely notes, and a choice settles it. */
-const playRead: Play = async ({ canvasElement }) => {
-  await within(canvasElement).findByRole('heading', { level: 1 })
-  const picture = await played(canvasElement, 'read')
-  const likely = within(within(picture).getByRole('group', { name: 'Likely notes' }))
-  const choices = likely.getAllByRole('button')
-  await expect(choices.map((choice) => choice.textContent)).toEqual(['3', '5', '2'])
-  // None is chosen for the visitor, and every number of the tab is on its string.
-  for (const choice of choices) await expect(choice).toHaveAttribute('aria-pressed', 'false')
-  for (const note of picture.querySelectorAll('.note')) {
-    await expect(getComputedStyle(note).opacity).toBe('1')
-  }
-  const doubts = () => picture.querySelectorAll('.note .border-conf-low-edge').length
-  await expect(doubts()).toBe(1)
-  await userEvent.click(likely.getByRole('button', { name: '5' }))
-  await waitFor(() => expect(doubts()).toBe(0))
-  await expect(likely.getByRole('button', { name: '5' })).toHaveAttribute('aria-pressed', 'true')
-  await noSidewaysScroll(canvasElement)
+/** With motion reduced the card is its finished frame and stays still, unless Play is pressed. */
+export const MotionReduced: Story = {
+  render: home(),
+  globals: { ...PHONE, ...STILL },
+  beforeEach: () => {
+    useDisplay.getState().update({ motion: 'reduce' })
+    return () => useDisplay.getState().update({ motion: 'system' })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('button', { name: 'Play the animation' })
+    await waitFor(() => expect(shownPicture(canvasElement)).toHaveTextContent('Your part · Guitar'))
+    const held = picture(canvasElement)
+    await later()
+    await expect(picture(canvasElement)).toBe(held)
+    await expect(
+      canvasElement.getAnimations({ subtree: true }).filter((a) => a.playState === 'running'),
+    ).toHaveLength(0)
+  },
 }
-export const ReadTab: Story = { render: home(false), globals: DESKTOP, play: playRead }
-export const ReadTabPhone: Story = { render: home(false), globals: PHONE, play: playRead }
-
-/** The hard bar: it falls to 60 %, minus and plus move it, and Play goes round it. */
-const playPractise: Play = async ({ canvasElement }) => {
-  await within(canvasElement).findByRole('heading', { level: 1 })
-  const picture = await played(canvasElement, 'practise')
-  const practise = within(picture)
-  const speed = slot(picture, 'speed')
-  const loop = () => {
-    const [from, to] = [...picture.querySelectorAll('[data-slot=loop-edge]')].map(left)
-    return (to ?? 0) - (from ?? 0)
-  }
-  await waitFor(() => expect(speed).toHaveTextContent('60%'), { timeout: 4_000 })
-  const buttons = () => practise.getAllByRole('button').map(left)
-  const before = buttons()
-  const slow = loop()
-
-  await userEvent.click(practise.getByRole('button', { name: /^Faster/ }))
-  await waitFor(() => expect(speed).toHaveTextContent('65%'))
-  await expect(practise.getByText(/pass 1 at 65 %/)).toBeVisible()
-  // Faster is shorter: the loop narrows. Nothing beside the number moves with it.
-  await waitFor(() => expect(loop()).toBeLessThan(slow))
-  for (let press = 0; press < 7; press++) {
-    await userEvent.click(practise.getByRole('button', { name: /^Faster/ }))
-  }
-  await waitFor(() => expect(speed).toHaveTextContent('100%'))
-  await expect(practise.getByRole('button', { name: /^Faster/ })).toBeDisabled()
-  await expect(buttons()).toEqual(before)
-
-  await userEvent.click(practise.getByRole('button', { name: 'Play' }))
-  await userEvent.click(await practise.findByRole('button', { name: 'Pause' }))
-  await expect(await practise.findByRole('button', { name: 'Play' })).toBeVisible()
-  await noSidewaysScroll(canvasElement)
-}
-export const HardBar: Story = { render: home(false), globals: DESKTOP, play: playPractise }
-export const HardBarPhone: Story = { render: home(false), globals: PHONE, play: playPractise }

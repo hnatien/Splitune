@@ -129,3 +129,11 @@ From an audit of the whole chain (`06`, `29`, `packages/db/README.md`).
 - P6 and P8 put unrelated drum loops under solo guitar, so the beat grid follows the drums and not the chords. Never tune a downbeat rule on them.
 - Songs analysed before keep their old chords until analysed again.
 - audio-separator picks the RoFormer loader by file name: a Mega-53 slice must have `bs_roformer` in its name, or it fails with a `num_subbands` KeyError.
+
+## 2026-12-31 — Home redesigned, the other public pages set aside
+Specs 26 §4.8, §10, §12.4 and 27 §3.1–§3.2.
+- Home was silent-until-asked with three playable pictures; it is now one motion card and still sections. The browser-made sound, its worker and the measured waveforms are gone with them.
+- How it works, Instruments, Benchmarks, Pricing and Help are placeholders. Their old text is in git before this date; `benchmarks-data.ts` keeps every figure, since Home's score ranges come from it.
+- The motion card draws from a tree of plain objects (`home/scene.ts`), so the server prints its first frame and tests read any frame without a browser. Its shadow is stacked rectangles: an SVG filter redrawn every frame dropped frames.
+- Plates now differ by theme. A light plate on a dark page glared, and drawing the app in Light there showed the wrong theme.
+- The sign-in page had borrowed the public pages' parts; it keeps its own copies (`auth/auth-kit.tsx`) so that it did not change.

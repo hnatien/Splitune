@@ -53,7 +53,7 @@ Work without a step prompt, all on `dev`; only what is open.
 
 | What | Still open |
 |---|---|
-| Public pages (Home, How it works, Instruments, Pricing, Benchmarks, Help, legal) | Lighthouse and a real phone; Help's result line moves once in a browser that lacks a feature; Benchmarks has no visual row |
+| Public pages (Home, legal) | How it works, Instruments, Benchmarks, Pricing and Help are placeholders to be written (`27` §3.2); Home on a real phone |
 | Sign-in and sign-up | Google and device checks above |
 | Example songs (`/start`, 2026-12-27) | Live: all fifteen start on the public site in Chromium. Not heard on a real phone |
 | Ultra plan | Production needs migration 0020 |

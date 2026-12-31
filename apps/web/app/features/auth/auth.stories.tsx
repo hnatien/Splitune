@@ -184,6 +184,11 @@ const playScreen =
     const actions = within(plans).getAllByRole('button', { name: 'Get started' })
     await expect(actions).toHaveLength(3)
     await expect(within(plans).queryAllByRole('link', { name: /Get (Plus|Ultra)/ })).toHaveLength(0)
+    // Monthly is chosen; yearly changes the paid plans' prices (23 §5).
+    await expect(within(plans).getByText('$9.99')).toBeInTheDocument()
+    await userEvent.click(within(plans).getByRole('radio', { name: 'Yearly' }))
+    await expect(within(plans).getByText('$79.99')).toBeInTheDocument()
+    await expect(within(plans).queryByText('$9.99')).toBeNull()
     const questions = canvas.getByRole('region', { name: 'Common questions.' })
     await expect(within(questions).getByText('What if I forget my password?')).toBeInTheDocument()
     await expect(questions.compareDocumentPosition(plans)).toBe(Node.DOCUMENT_POSITION_PRECEDING)

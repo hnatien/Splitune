@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { contrastRatio, sameColour, tokenColour } from '@/ui/fixtures'
 import { AppStory } from '../../../.storybook/app.tsx'
-import { SITE } from '../marketing/page-kit'
+import { SITE } from '../marketing/site'
 import {
   DAYLIGHT,
   DESKTOP,
@@ -56,11 +56,10 @@ const playBar = async (canvasElement: HTMLElement) => {
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
   await expectCurrent(nav.getByRole('link', { name: 'Pricing' }))
   await expect(nav.getByRole('link', { name: 'How it works' })).not.toHaveAttribute('aria-current')
-  // The public pages, in reading order.
+  // The public pages, in reading order; Benchmarks is in the footer alone.
   await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/how-it-works',
     '/instruments',
-    '/benchmarks',
     '/pricing',
     '/help',
   ])
@@ -130,7 +129,17 @@ async function expectFooter(canvasElement: HTMLElement) {
     'href',
     '/instruments',
   )
+  await expect(footer.getByRole('link', { name: 'Benchmarks' })).toHaveAttribute(
+    'href',
+    '/benchmarks',
+  )
   await expect(footer.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help')
+  // It stands on black in both themes, in Dark's ink.
+  const ground = canvasElement.querySelector('footer') as HTMLElement
+  await expect(
+    sameColour(getComputedStyle(ground).backgroundColor, tokenColour('--stage', ground)),
+  ).toBe(true)
+  await expect(ground).toHaveAttribute('data-appearance', 'dark')
   await expect(footer.getByRole('link', { name: 'Contact' })).toHaveAttribute(
     'href',
     `mailto:${ADDRESS}`,
@@ -153,7 +162,7 @@ export const MarketingWithoutContact: Story = {
   },
 }
 /**
- * At 1024, the narrowest width with the full bar, the bar is one run: the wordmark, the five
+ * At 1024, the narrowest width with the full bar, the bar is one run: the wordmark, the four
  * links, Sign in and the way in, each whole, on one line and none over another.
  */
 export const MarketingLaptop: Story = {
@@ -199,7 +208,7 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// Below 1024 px five links, Sign in and the way in no longer fit one row, so all but the way in
+// Below 1024 px four links, Sign in and the way in no longer fit one row, so all but the way in
 // go behind Menu.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)

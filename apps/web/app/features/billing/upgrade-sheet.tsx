@@ -143,7 +143,7 @@ export function UpgradeSheet({
         <p className="text-body-sm text-muted-foreground">{m['plan.cancel_anytime']()}</p>
         {tier === 'plus' && (
           <Link
-            to="/pricing"
+            to="/plans"
             onClick={onClose}
             className={buttonVariants({
               variant: 'quiet',

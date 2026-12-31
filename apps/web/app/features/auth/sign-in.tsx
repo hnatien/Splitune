@@ -10,8 +10,8 @@ import { Button, buttonVariants } from '@/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/ui/field'
 import { Input } from '@/ui/input'
 import { InlineError } from '@/ui/status-message'
-import { ARROW_LINK, CARD, LinkArrow } from '../marketing/page-kit'
 import { ExampleLink } from '../onboarding/example-link'
+import { ARROW_LINK, CARD, LinkArrow } from './auth-kit'
 
 // Sign in and create an account (27 §3.4, 25 personal mode): a username and a password, nothing
 // to confirm by email, so nothing can reset a password either. The same form serves the auth

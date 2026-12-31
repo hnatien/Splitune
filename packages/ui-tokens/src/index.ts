@@ -156,8 +156,21 @@ export const COMPONENT_TOKENS = [
   '--plate-teal',
   '--plate-violet',
   '--plate-lime',
-  '--plate-sand',
   '--plate-sky',
+  '--plate-pink',
+  '--plate-sand',
+  '--art-teal-mid',
+  '--art-teal-deep',
+  '--art-violet-mid',
+  '--art-violet-deep',
+  '--art-lime-mid',
+  '--art-lime-deep',
+  '--art-sky-mid',
+  '--art-sky-deep',
+  '--art-pink-mid',
+  '--art-pink-deep',
+  '--art-light',
+  '--art-brass',
 ] as const
 
 export const READING_TOKENS = [
@@ -218,6 +231,13 @@ export const CONTRAST_PAIRS: [TokenName, TokenName, number][] = [
   ['--faint-foreground', '--panel', 4.5],
   ['--faint-foreground', '--raised', 4.5],
   ['--faint-foreground', '--hover', 4.5],
+  // Ink on the public pages' plates (§4.8)
+  ['--foreground', '--plate-teal', 4.5],
+  ['--foreground', '--plate-violet', 4.5],
+  ['--foreground', '--plate-lime', 4.5],
+  ['--foreground', '--plate-sky', 4.5],
+  ['--foreground', '--plate-pink', 4.5],
+  ['--foreground', '--plate-sand', 4.5],
   // The filled ink control, and an inverted "on" toggle against what it sits on
   ['--primary-foreground', '--primary', 4.5],
   ['--primary-foreground', '--primary-hover', 4.5],

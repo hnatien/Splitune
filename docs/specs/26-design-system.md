@@ -21,7 +21,7 @@ Source of truth for how Splitune looks and behaves at the component level. Token
 ### 1.2 Principles (use them to settle design arguments)
 
 1. **The music leads.** In the default practice state the notation gets at least 70 % of a 1440×900 viewport and at least 55 % of a 375×812 one. Anything that would take that room is summoned, not docked.
-2. **At most one primary per view.** A page, a dialog or a sheet has at most one filled ink control, and none when no action leads: a healthy paid plan on Billing has none, since nothing there is the next step (27 §3.10). The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close. One exception, the owner's call: on Pricing every plan card's action is the same filled pill, so no plan is marked out by its button (27 §3.2).
+2. **At most one primary per view.** A page, a dialog or a sheet has at most one filled ink control, and none when no action leads: a healthy paid plan on Billing has none, since nothing there is the next step (27 §3.10). The practice screen's is Play. On the public pages the bar keeps the site's way in (the example song, or the library) as its one filled control, and the page's own filled controls all offer one action, which the page may repeat at its top and its close.
 3. **State is shape.** Selection, confidence, status and focus are each readable with every hue removed.
 4. **One key, one press.** Every practice action is one key or one pedal press, the key is listed in the shortcuts overlay (the transport's tooltips name theirs too; none is printed on a control), and the HUD confirms it within 100 ms.
 5. **Nothing arriving moves what is in use.** The transport never moves; a layer that arrives is announced, not swapped in under the playhead.
@@ -99,7 +99,7 @@ Six stem hues (`--stem-guitar`, `-bass`, `-drums`, `-vocals`, `-keys`, `-other`)
 - **Selection is never a grey fill, except in the segmented bar.** No two surfaces of a ramp differ by 3:1, so a surface alone cannot be the state (`contrast.test.ts`). Selected, current and "on" are one of: a 1.5 px ink edge (toggles, choice rows, the loop line), a 2 px ink line (the current tab of a line of tabs, the current nav item, the current bar; the playhead is 3 px on the notation), a check (lists, menus), or an inversion (Mute and Solo). Each is at least 7:1 against what it sits on and carries `aria-selected`, `aria-pressed`, `aria-checked` or `aria-current`. The segmented bar fills its chosen segment (`--segment`) on a track (`--segment-track`), the owner's choice: the fill is under 3:1, so the chosen words are also the ink where the others are muted, and its 1.5 px edge (`--segment-edge`), a quiet grey, becomes the ink in increased contrast and the highlight in forced colours.
 - **`--wash` never appears without an ink line.** It only makes the line's area easier to find.
 - **Hover is supplementary**: one step of the ramp (`--hover`), never the only cue.
-- **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`. Pricing's plan cards are the exception (§1.2 principle 2).
+- **At most one filled ink control per view.** Everything else is `outline`, `quiet`, `destructive` or `link`.
 - **No hue for emphasis.** Emphasis is size, weight, position and space. There is no brand colour, and no amber, orange or yellow anywhere.
 
 ### 4.6 Verified contrast (WCAG 2.2)
@@ -114,17 +114,19 @@ Defined in `themes.css`; each reads a role, never a primitive, unless noted.
 - Beat readout: `--beat-now`, `--beat-done`, `--beat-slot`. Keyboard diagram: `--key-*` literals. Sustain tails and the sung note: `--fret-guitar`, `--fret-bass`, `--melody-vocals`.
 - Segmented bar: `--segment-track`, `--segment`, `--segment-edge` (a quiet grey line around the segment; the ink once contrast is increased). The segment is lighter than its track in both themes: white on light grey in Light, mid grey on dark grey in Dark.
 - HUD: `--hud-bg`, `--hud-fg`. Modal: `--scrim`. Shadows: `--elevation-popover`, `--elevation-dialog` (§9).
-- Public pages: `--stage` (the black band a public page closes on, the same in both themes, `27` §3.2). Every public page stands on the theme's own ground; `.ground-alt` swaps the page's two greys for a band on the other ground, so a card stays a grey away from it. `--plate-*` are the plates (§4.8).
+- Public pages: `--stage` (the black band a public page closes on, the same in both themes, `27` §3.2). Every public page stands on the theme's own ground; a section may take the panel grey instead. `--plate-*` are the plates and `--art-*` what is drawn on them (§4.8).
 
 ### 4.8 Surfaces and status tints
 
 Status tints (`--success-surface`, `--destructive-surface`, `--unsure-surface`) are opaque and used only behind a banner or an inline message that also has its glyph and words. Text on them is ink at 4.5:1 or more.
 
-**Plates** (Instruments' parts, Pricing's two kinds of analysis and How it works' five figures, `27` §3.2). Home has none: its colour is the instruments' own hues, drawn as the app draws a stem (`27` §3.1). A public page shows the product on a stage: a flat plate with the app's own UI on a sheet on top. The five plates (`--plate-teal`, `-violet`, `-lime`, `-sand`, `-sky`) are the stems' hues at a pastel lightness, the same in Dark and Light and Canvas under forced colours. They are the only colour on these pages that is not the product's own, and they stay inside the stages: a plate is never a band's ground, a button, a state or a text colour. What stands on a plate is always shown in Light (`data-appearance="light"` on the stage), so its ink reads at 11:1 or more on every plate; no text of the page's own theme is set on one. The staff lines across a plate are the ink at 15 %.
+**Plates and drawings** (public pages, `27` §3.1). A plate is a flat ground a public page stages one thing on: the motion card, an instrument's poster, a placeholder's picture. The six (`--plate-teal`, `-violet`, `-lime`, `-sky`, `-pink`, `-sand`) are the stems' hues, pastel in Light and deep in Dark, Canvas under forced colours. Text on one is the page's own ink, at 4.5:1 or more in both themes (`contrast.test.ts`). A plate is never a section's ground, a button, a state or a text colour.
 
-A plate's hue says what stands on it: teal the guitar part, violet the bass, lime the keys, sand the whole song or the band, sky a view whose subject is doubt. Two parts have no plate of their own: where a page gives each part a stage (Instruments, `27` §3.2), the drums stand on sand (the band's time) and the sung line on sky (the part scored lowest, with the most marked unsure). This is the one exception, not a sixth and seventh meaning.
+What is drawn on a plate uses the `--art-*` colours: a `-mid` and a `-deep` of each hue but sand, `--art-light` and `--art-brass`. They are for drawings alone, never for text or the app's own screens. The app's UI on a plate is drawn in the page's own theme.
 
-Views chosen from a row of tabs stand on one plate (`StageTabs`): its hue is the chosen view's and crosses to the next by opacity (the plate before fades off the new one), so no colour is animated and the stage never dips to the page's ground between two views.
+On Home's posters and strings a hue says which instrument: teal guitar, violet bass, lime piano, sky drums, pink vocals. Sand is for the song itself, before it has parts. Elsewhere a hue only tells one section or page from the next.
+
+**The house drawing** is five strings that run together and come apart (`Strings` in `marketing/site.tsx`): one song, five parts. It stands on the placeholders in one tone and on Home's close in the five hues. It is decoration and never moves.
 
 ### 4.9 Deviation register
 
@@ -150,7 +152,7 @@ Shape first, hue last. Every digit and chord name is ink in every state.
 
 ### 6.1 Families
 
-Figtree for everything, at weights 400 and 500; three display steps (`text-tile`, `text-statement`, `text-headline`, §6.2) are set at 600, and nothing else is. JetBrains Mono only where characters must be literal or must not shift: key caps (it has ⌘ ⇧ ⌥ ↵) and reading numbers, never prices, counters or step numbers; Atkinson Hyperlegible Next as the optional reading font. Each face has a metric-matched fallback so a font swap never reflows the transport. Lint fails on any other weight utility.
+Figtree for everything, at weights 400 and 500 alone. JetBrains Mono only where characters must be literal or must not shift: key caps (it has ⌘ ⇧ ⌥ ↵) and reading numbers, never prices, counters or step numbers; Atkinson Hyperlegible Next as the optional reading font. Each face has a metric-matched fallback so a font swap never reflows the transport. Lint fails on any other weight utility.
 
 ### 6.2 Type by role (rem; root 16 px, so browser zoom and 200 % text work)
 
@@ -166,12 +168,8 @@ Sizes and line heights are in `theme.tailwind.css`. A text role is 400 with the 
 | `text-title`, `text-lead` | song and panel titles, readouts; long-form lead |
 | `text-heading`, `text-readout`, `text-display` | page and dialog headings; large readouts; marketing and empty-state heads |
 | `text-hero` | the waiting screen's title from 640 px (`practice/arrival-screen.tsx`) |
-| `text-deck` | the paragraph under a public page's title or a band's heading, at most 50ch |
-| `text-scene`, `text-chapter`, `text-show` | a tab's or card's title; a band's heading, at most 20ch (also the sign-in page's promise); a public page's title (fluid) |
-| `text-figure` | one number shown as a picture: Home's speed (`27` §3.1), 128 px on a phone to 304 px on a desktop. Never words |
-| `text-intro` | none at the moment |
-| `text-statement` (600) | none at the moment |
-| `text-tile`, `text-headline` (600) | unused, kept: shared tokens are only added to |
+| `text-deck` | the paragraph under a public page's title or a section's heading, at most 50ch |
+| `text-scene`, `text-chapter`, `text-show` | a card's title; a section's heading, at most 20ch (also the sign-in page's promise); a public page's title (fluid) |
 
 Nothing is set below 11 px. Tracking tightens with size. Every number that changes is `tabular-nums`. Sentence case; no uppercase or letter-spaced eyebrows.
 
@@ -186,7 +184,7 @@ Nothing is set below 11 px. Tracking tightens with size. Every number that chang
 - **Practice**: top bar 52 px (48 on phones), the music edge to edge with the chord line at its head, then one flat bar at the bottom: the song map over the transport (one 72 px row from 1280 px, more rows below that; `27` §3.7.1). Loop and Mix are large dialogs (`12` §1.1), closed by default. The Fix page puts its question under the music at every width (beside it on a phone on its side; `27` §3.8). Nothing floats on the notation except the count-in and a URL import's video.
 - Lists are hairline rows, not card grids. Settings are rows, not cards. Whitespace before rules.
 - Content widths: library 1200, the Settings dialog 960 with a 648 column, forms 400, reading 72ch, bare pages 480.
-- **Public pages** (`features/marketing/page-kit.tsx`): one column of 90 rem (`max-w-site`) shared by the 64 px bar, every band and the footer; full-width bands that alternate the page's two greys (`.ground-alt`) and close on black. Nothing invents its own width except How it works' tape, which runs the full width. Pricing centres its opening; pages of facts set it on the leading edge; the legal pages are one reading column. Space and the band's ground divide sections, a hairline divides rows, and a box is for something to compare or act on. The kit's parts: §12.4. **Home** (`features/marketing/home/`, `27` §3.1) keeps the column but has no bands: one ground from the bar to the footer, sections told apart by space (80 to 128 px above and below each) and by a composition that changes from one to the next. Its music is cropped by the page's edge, never shrunk to fit.
+- **Public pages** (`features/marketing/site.tsx`): one column of 90 rem (`max-w-site`) shared by the 64 px bar, every section and the footer, which is black in both themes. Space divides sections, sometimes with the panel grey; a hairline divides rows; a box is for something to compare or act on. Compositions change from one section to the next. The legal pages are one reading column. The kit's parts: §12.4.
 - Layouts hold with short, typical and very long content (an 80-character title, F♯m7♭5, 99+).
 
 ## 8. Targets and hit areas (CSS px)
@@ -205,7 +203,7 @@ The target is the element's own border box. A control whose face is smaller than
 
 - **Radii by what they round:** controls are pills (`rounded-full`), except the segmented bar (track and segment both `rounded-field`); media (`rounded-media`); a song's cover (`rounded-cover`); fields (`rounded-field`); popovers, menus, toasts and a block set apart inside a page (`rounded-panel`); dialogs and sheets (`rounded-dialog`); a public page's tile (`rounded-tile`, `27` §3.2). A child's radius never exceeds its parent's.
 - **Lines:** `--border` is decorative. `--border-strong` rings a control that also has a label or an icon. `--edge` is a control's only boundary (fields, steppers, checkboxes, switch and slider tracks) and is at least 3:1. One hairline per edge.
-- **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. A panel sits in the page, so it has a hairline and no shadow. A shadow is never the only boundary. On a public page the app's own UI standing on a plate also casts `shadow-popover`, since it is shown lifted off it; bands, cards and cells cast nothing.
+- **Elevation:** only floating layers cast a shadow: `shadow-popover` and `shadow-dialog`, each a close black layer under a wide one. A panel sits in the page, so it has a hairline and no shadow. A shadow is never the only boundary. On a public page the app's own UI standing on a plate also casts `shadow-popover`, since it is shown lifted off it; sections and cards cast nothing.
 - **Focus:** a 2 px solid ink outline at a 2 px offset, 3 px under increased contrast, inside the edge on fields. `:focus-visible` only. Removing an outline without a replacement fails lint.
 
 ## 10. Motion
@@ -216,32 +214,9 @@ Only `transform` and `opacity` animate, except a song's waveform drawing itself 
 
 A running view transition ends as soon as an element it animates leaves the page, so a name goes only to elements that outlive it: Practice's loading screen is replaced within that time, so the waveform lands on an empty box in the focus layout (`song-wave-place`). The shells' headers are named (`app-header`) only where `view-transition-class` exists (Chrome 125, Safari 18.2, Firefox 144): Chromium 111 aborts the transition with a console error over a named header that has no containment, or that is replaced while it runs. Without the name the header cross-fades with the page.
 
-The public pages except Home (`27` §3.2) move the way claude.com's pages do, on these tokens and with `transform` and `opacity` alone (`apps/web/app/styles.css`, "The public pages in bands"):
+The public pages (`27` §3.1–3.2) are still but for one picture. Home's motion card is drawn frame by frame from one clock (`home/flow.ts`; the tree it draws is `home/scene.ts`), changes only position, size, path and opacity, and uses no filter. It is about 18 s long and loops, so it has its own pause beside it; it runs only while on screen and wakes where it was. Under reduced motion it is its finished frame until Play is pressed. The title and its paragraph never animate: one of them is the LCP element. Besides it: the bar's frosted surface fades in once the page leaves its top, an answer settles into place as it opens, hover changes a colour, and on the legal pages the rail's mark slides to the section being read.
 
-| Motion | Trigger | How |
-|---|---|---|
-| A page arrives | load, once | what stands under the title (actions, small print, the first stage) rises 10 px as it fades in, staggered, `ease-enter`. The title and its paragraph never animate: one of them is the LCP element |
-| A band arrives | scrolled to, once | its blocks rise and fade in the same way; its heading's words fade in one after another. Only what is below the screen when the page is ready is ever hidden (`reveal.tsx`) |
-| A tab is chosen | click or arrow key | the marker slides to it and its view rises in. The views share one cell, so no height changes |
-| An answer opens | click | it settles 6 px into place as it fades in. Its height is not animated |
-| The bar | the page leaves its top | its frosted surface fades in; at the top the bar is clear |
-| The rail's mark | another section is being read | it slides to that section's name and fades out above the first section |
-| A plate changes | a part is chosen on Instruments | the plate it had fades out over the new one. A colour is never animated |
-| Hover | pointer | a colour change, and a link's arrow leans 2 px |
-
-Otherwise what moves is inside the pictures of the app, on one clock for the page; each picture has a pause, plays only while it is on screen, and steps by bar under reduced motion, where the clock also starts paused and nothing arrives. How it works' step figures tell their story once as they come on screen and rest on the finished picture, with a Replay; only its title's tape keeps running.
-
-Home (`27` §3.1) moves only its pictures, never its words, and nothing on it loops. Each plays once and comes to rest, on `--ease-glide` where something travels (`home/motion.ts` holds the same curve for what a frame loop draws):
-
-| Motion | Trigger | How |
-|---|---|---|
-| The song splits | load, after 0.7 s | a line crosses in 2.9 s, and behind it the mix parts into its instruments. Their names fade in from the top as it goes. 0.35 s later the visitor's part steps forward |
-| A part or a preset is chosen | click, arrow key | the lanes glide to their new heights from wherever they are |
-| Sound becomes tab | 55 % on screen, once | a pluck takes its colour and its number drops onto its string, in playing order, then the likely notes fade in |
-| The hard bar slows | half on screen, once | the loop's edges close; then the speed falls and the bar widens together |
-| Something sounds | Play | the playhead follows the audio clock by `transform` |
-
-A split interrupted by scrolling away is finished by the time it is seen again.
+The sign-in page's content under the form (`27` §3.4; `auth/reveal.tsx`) arrives once as it is scrolled to: its blocks rise 10 px as they fade in and its heading's words fade in one after another. Only what is below the screen when the page is ready is ever hidden.
 
 The practice screen (`27` §3.7.1) moves only to say what changed, each move once, within the tokens above and with no bounce (`apps/web/app/styles.css`, "practice motion"):
 
@@ -327,16 +302,15 @@ The part switcher and the arrival screen (`27` §3.7.7, §3.7.3, §3.7.8; `featu
 
 ### 12.4 Public pages
 
-The kit is `features/marketing/page-kit.tsx`; what each page holds is `27` §3.2. Home is built from its own parts (`27` §3.1) and shares the way in, the arrow links and the questions, so those rules hold there too.
+The kit is `features/marketing/site.tsx`; what each page holds is `27` §3.1–3.2.
 
-- **Every band opens with one `Head`,** and what follows sits in a cell, a card, a plate or a sheet (`27` §3.2). A cell is never filled or boxed; a card has no line and no shadow.
-- **The filled pill is always the same way in** (`WayIn`). A band's own way on is an `ARROW_LINK`, a quiet label with an arrow, never a second pill.
-- **`ExampleTag`** stands above every sheet that shows the example song, so no one takes it for their own. Home says it in a line beside the split.
+- **The filled pill is always the same way in** (`WayIn`). Anything else a section offers is an outline or a link.
 - **Questions** are native disclosures between hairlines, in one narrow column.
-- **The close** is the black band with the head and the way in alone, and at most one quiet line. Pricing and the legal pages have none.
-- **One clock:** every moving picture on a page reads one clock, pauses with the others and has a pause beside it (§10).
-- **The product is the picture.** No photography, stock illustration or icons used as pictures; the exceptions are the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5).
-- **Nothing is driven by the scroll,** and a height or width is never animated.
+- **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one.
+- **Pictures are drawings** of the product, the instruments and the notation, in the plates' colours. No photography, stock illustration or icons used as pictures; the exceptions are the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5). A song named in a drawing is invented.
+- **Nothing is driven by the scroll,** nothing sounds, and at most one picture on a page moves (§10).
+
+The sign-in page keeps its own parts (`features/auth/auth-kit.tsx`).
 
 ## 13. Feedback patterns
 

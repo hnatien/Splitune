@@ -1,14 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Benchmarks } from '@/features/marketing/benchmarks'
+import { Placeholder } from '@/features/marketing/placeholder'
 import { m } from '@/lib/i18n'
 
-// Benchmarks: the measured accuracy of each part (27 §3.2).
+// A placeholder until the page is written (27 §3.2).
 export const Route = createFileRoute('/_marketing/benchmarks')({
-  head: () => ({ meta: [{ title: m['meta.page']({ page: m['benchmarks.title']() }) }] }),
+  head: () => ({ meta: [{ title: m['meta.page']({ page: m['nav.benchmarks']() }) }] }),
   component: Page,
 })
 
 function Page() {
   const { me } = Route.useRouteContext()
-  return <Benchmarks signedIn={Boolean(me)} />
+  return (
+    <Placeholder
+      title={m['nav.benchmarks']()}
+      body={m['site.benchmarks_body']()}
+      plate="violet"
+      signedIn={Boolean(me)}
+    />
+  )
 }

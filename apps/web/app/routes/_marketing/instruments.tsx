@@ -1,14 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Instruments } from '@/features/marketing/instruments'
+import { Placeholder } from '@/features/marketing/placeholder'
 import { m } from '@/lib/i18n'
 
-// Instruments and songs (27 §3.2).
+// A placeholder until the page is written (27 §3.2).
 export const Route = createFileRoute('/_marketing/instruments')({
-  head: () => ({ meta: [{ title: m['meta.page']({ page: m['instruments.title']() }) }] }),
+  head: () => ({ meta: [{ title: m['meta.page']({ page: m['nav.instruments']() }) }] }),
   component: Page,
 })
 
 function Page() {
   const { me } = Route.useRouteContext()
-  return <Instruments signedIn={Boolean(me)} />
+  return (
+    <Placeholder
+      title={m['nav.instruments']()}
+      body={m['site.instruments_body']()}
+      plate="lime"
+      signedIn={Boolean(me)}
+    />
+  )
 }
