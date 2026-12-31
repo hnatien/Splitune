@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
+import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
@@ -31,14 +32,9 @@ type Play = NonNullable<Story['play']>
 const placeholder =
   (signedIn = false) =>
   () => (
-    <AppStory path="/pricing">
+    <AppStory path="/help">
       <MarketingShell signedIn={signedIn}>
-        <Placeholder
-          title="Pricing"
-          body="This page will compare Free, Plus and Ultra line by line."
-          plate="pink"
-          signedIn={signedIn}
-        />
+        <Placeholder title="Help" body={m['site.help_body']()} plate="pink" signedIn={signedIn} />
       </MarketingShell>
     </AppStory>
   )
@@ -46,8 +42,8 @@ const placeholder =
 /** A page still to be written: its name, one sentence and one button, and nothing that moves. */
 const playPlaceholder: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await canvas.findByRole('heading', { level: 1, name: 'Pricing' })
-  await expect(canvas.getByText(/^This page will compare/)).toBeVisible()
+  await canvas.findByRole('heading', { level: 1, name: 'Help' })
+  await expect(canvas.getByText(m['site.help_body']())).toBeVisible()
   await expect(await expectOneAction(canvasElement, 'Try an example song', '/start')).toHaveLength(
     1,
   )

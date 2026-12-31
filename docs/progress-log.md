@@ -152,3 +152,10 @@ Specs 26 §4.8, §10, §12.4 and 27 §3.2.
 - The chapters state what the app does today: levels, tunings, hands and views were read from the practice screen's code, scores from `benchmarks-data.ts`.
 - The five instruments were flat drawings first; the owner asked for real ones. They are modelled in a Blender script and path traced (`scripts/art/`), about four minutes for all five on an RTX 3060. Blender 5.3 is needed only to render them again, never to build or run the app.
 - Home's posters use the same models through nearer cameras (`CLOSE` in the script). A close picture is taller than most posters are, so its subject sits in the upper half, clear of the slip.
+
+## 2026-12-31 — Pricing written
+Specs 23 §3, §7, 26 §4.8, §12.4 and 27 §3.2.
+- Home and Pricing share the plan cards (`marketing/plan-cards.tsx`), so a price or an allowance can't differ between them.
+- The Plus picture shows fifteen records. If `plus_full_per_period` changes, the line that explains the records hides itself (`DRAWN`), and `scripts/art/records.py` has to be rendered again with the new number.
+- The comparison is a grid with table roles written on it, since a real table can't put a line's name over its values on a phone.
+- "Every practice tool" on Free became "All the main practice tools" on the cards: MIDI wait mode is paid (23 §3).

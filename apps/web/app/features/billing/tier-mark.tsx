@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-// The plans' marks on Pricing (27 §3.2): a sprig drawn in one hand-weight line, its buds note
+// The plans' marks wherever the app names a plan (27 §3.10): a sprig drawn in one hand-weight line, its buds note
 // heads and its flower a soundhole. It grows with the plan: Free has two buds, Plus four, and
 // Ultra's soundhole opens into a rosette. Ink line, grey heads, no colour, so it reads the same
 // in both themes; the plan's name says what it is, so the mark is hidden from assistive tech.

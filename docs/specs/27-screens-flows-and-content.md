@@ -121,11 +121,20 @@ A step's text and picture change sides and shape from one to the next. Every pic
 4. **Another instrument:** the beat, the chords and the five tracks to play along with; its own part isn't written out.
 5. **Questions** about players and parts, then the way in over the tops of the same five instruments.
 
-**Benchmarks, Pricing and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+**Pricing** (`pricing.tsx`, pictures in `pricing/`) answers "what do I pay for, and what stays free?" for someone who already wants the app, so it states and doesn't persuade. In order:
+1. **Opening:** the title, one sentence, and the three plans as cards (`plan-cards.tsx`, the same as Home's), each under a row of records: one, fifteen, and a row with no end in sight (`26` §4.8). A paid plan shows its monthly price first with the yearly one under it: no switch, no discount badge, no "most popular". Under them, what a record stands for (only while the pictures and the allowances agree on the number) and the fair-use line.
+2. **What a plan counts:** a full analysis beside chords and beat, drawn from the same bars, then the four things that never use one up.
+3. **Free on every plan:** the practice tools by name, in large type, and the one that isn't free (piano that waits, over MIDI).
+4. **Line by line:** every line of the three plans in one table at every width; on a phone a line's name stands over its three values. The plans' names stay in view. What no plan has yet is "Coming soon" (`23` §7).
+5. **Change your mind at any time:** a cancelled plan as one bar of time.
+6. **Questions** about money and counting, then the way in beside the one record.
+
+Every "no limit" carries the fair-use line. If prices fail, the cards and the table give way to a message and Try again; the rest of the page stands.
+
+**Benchmarks and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
 
 What binds them when they are written:
 - **Benchmarks:** a part has a score per test set, never one number for the site. A score is the eval harness's note F1 (`services/ml/eval`; onset within 50 ms and, for pitched parts, pitch within half a semitone) on recordings the system was neither trained nor tuned on, times 100, rounded, never a per cent. Data sets are named; models are not. A figure changes only in `benchmarks-data.ts`, from an eval report.
-- **Pricing:** every practice tool is free on every plan; a paid plan adds more analyses. Monthly is chosen first; no yearly pre-selection, no discount badge, no "most popular". Every "no monthly limit" carries the fair-use line, and what no plan has yet is "Coming soon" (`23` §7).
 - **Help:** how the product behaves, asked before signing up. A contact line appears only once the owner has named an address (`lib/contact.ts`); none is ever invented.
 
 **The frame they share** (`features/marketing/site.tsx`): one column (`SITE`) for the bar, the sections and the footer; `Section` for the two greys; `WayIn` for the one action; `Strings`, the house drawing (`26` §4.8); `Questions`.

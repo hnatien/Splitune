@@ -1,4 +1,4 @@
-"""Turns the renders of instruments.py into the files the site serves. Needs Pillow and numpy.
+"""Turns the renders of instruments.py and records.py into the files the site serves. Needs Pillow and numpy.
 
     python scripts/art/webp.py <png dir> <out dir>
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-# The page picks one by the picture's width and the screen's density (marketing/instrument-picture.tsx).
+# The page picks one by the picture's width and the screen's density (marketing/instrument-picture.tsx, plan-cards.tsx).
 WIDTHS = (480, 800, 1200)
 
 
