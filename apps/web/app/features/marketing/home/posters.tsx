@@ -1,210 +1,10 @@
-import type { ReactNode } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { ExampleLink } from '../../onboarding/example-link'
+import { InstrumentPicture } from '../instrument-picture'
 
 // "Written the way you read it" (27 §3.1): five posters, each an instrument seen up close with a
 // slip of what it is written as. The whole poster opens that part's example.
-
-const FIFTH = [0, 1, 2, 3, 4]
-const SIXTH = [...FIFTH, 5]
-
-function Guitar() {
-  return (
-    <>
-      <path
-        d="M-30 -20C70 -10 50 60 14 110S-40 250 -10 420H-40ZM330 -20C230 -10 250 60 286 110S340 250 310 420H340Z"
-        className="fill-art-teal-mid"
-      />
-      <circle
-        cx="150"
-        cy="150"
-        r="134"
-        className="fill-none stroke-art-teal-deep"
-        strokeWidth="2.5"
-      />
-      <circle
-        cx="150"
-        cy="150"
-        r="121"
-        className="fill-none stroke-art-light"
-        strokeWidth="7"
-        strokeDasharray="3 7"
-      />
-      <circle cx="150" cy="150" r="104" className="fill-art-teal-deep" />
-      {SIXTH.map((i) => {
-        const x = 85 + i * 26
-        const width = 5.4 - i * 0.7
-        return i === 3 ? (
-          // The string that has just been plucked: both ends of its swing, and the air between.
-          <g key={i} className="fill-none stroke-art-light" strokeWidth={width}>
-            <path d={`M${x} -5Q${x + 22} 178 ${x} 420`} />
-            <path d={`M${x} -5Q${x - 22} 178 ${x} 420`} />
-            <path
-              d={`M${x} -5Q${x + 22} 178 ${x} 420Q${x - 22} 178 ${x} -5Z`}
-              className="fill-art-light opacity-25"
-              strokeWidth="0"
-            />
-          </g>
-        ) : (
-          <path key={i} d={`M${x} -5V420`} className="stroke-art-light" strokeWidth={width} />
-        )
-      })}
-    </>
-  )
-}
-
-function Bass() {
-  const fret = (i: number) => -60 + i * 88
-  return (
-    <g transform="rotate(24 150 200)">
-      <rect x="52" y="-160" width="196" height="760" className="fill-art-violet-deep" />
-      {[...SIXTH, 6].map((i) => (
-        <rect key={i} x="52" y={fret(i)} width="196" height="5" className="fill-art-violet-mid" />
-      ))}
-      {[1, 3, 5].map((i) => (
-        <circle key={i} cx="150" cy={fret(i) - 42} r="11" className="fill-art-violet-mid" />
-      ))}
-      {[0, 1, 2, 3].map((i) => (
-        <path
-          key={i}
-          d={`M${82 + i * 45} -160V600`}
-          className="stroke-art-light"
-          strokeWidth={9 - i * 1.6}
-        />
-      ))}
-      <circle cx={82 + 45} cy={fret(3) - 42} r="22" className="fill-stem-vocals" />
-      <circle cx={82 + 90} cy={fret(2) - 42} r="22" className="fill-stem-vocals" />
-    </g>
-  )
-}
-
-function Piano() {
-  return (
-    <g transform="rotate(-14 150 170) translate(-60 -40)">
-      {[...SIXTH, 6].map((i) => (
-        <rect
-          key={i}
-          x={i * 62 + 1.5}
-          y="-60"
-          width="59"
-          height={i === 2 || i === 4 ? 372 : 362}
-          rx="9"
-          className={i === 2 ? 'fill-key-left' : i === 4 ? 'fill-key-right' : 'fill-art-light'}
-        />
-      ))}
-      {[1, 2, 4, 5, 6].map((i) => (
-        <rect
-          key={i}
-          x={i * 62 - 19}
-          y="-60"
-          width="38"
-          height="232"
-          rx="7"
-          className="fill-art-lime-deep"
-        />
-      ))}
-    </g>
-  )
-}
-
-function Drums() {
-  const drum = (x: number, y: number, r: number) => (
-    <g key={x} transform={`translate(${x} ${y})`}>
-      <circle r={r} className="fill-art-sky-deep" />
-      <circle r={r * 0.87} className="fill-art-light" />
-      <circle r={r * 0.52} className="fill-art-sky-mid opacity-30" />
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-        <circle
-          key={i}
-          cx={(Math.cos((i * Math.PI) / 4 + 0.2) * r * 0.935).toFixed(1)}
-          cy={(Math.sin((i * Math.PI) / 4 + 0.2) * r * 0.935).toFixed(1)}
-          r="2.4"
-          className="fill-art-light"
-        />
-      ))}
-    </g>
-  )
-  const cymbal = (x: number, y: number, r: number) => (
-    <g key={x} transform={`translate(${x} ${y})`}>
-      <circle r={r} className="fill-art-brass" />
-      {[0.82, 0.64, 0.46].map((k) => (
-        <circle
-          key={k}
-          r={r * k}
-          className="fill-none stroke-art-sky-deep opacity-25"
-          strokeWidth="1.8"
-        />
-      ))}
-      <circle r={r * 0.18} className="fill-art-sky-deep opacity-50" />
-    </g>
-  )
-  return (
-    <>
-      {/* A hit still ringing off the snare. */}
-      {[86, 104].map((r, i) => (
-        <circle
-          key={r}
-          cx="62"
-          cy="182"
-          r={r}
-          className={cn('fill-none stroke-art-light', i ? 'opacity-40' : 'opacity-80')}
-          strokeWidth={i ? 3 : 5}
-        />
-      ))}
-      {drum(178, 262, 104)}
-      {drum(62, 182, 66)}
-      {drum(150, 112, 52)}
-      {drum(258, 130, 50)}
-      {cymbal(40, 52, 62)}
-      {cymbal(246, 34, 70)}
-    </>
-  )
-}
-
-function Vocals() {
-  const ribbon = (y: number, swing: number, phase: number) =>
-    Array.from({ length: 41 }, (_, k) => {
-      const share = k / 40
-      const at = y - share * 24 + Math.sin(share * 7.5 + phase) * swing
-      return `${k ? 'L' : 'M'}${(-20 + share * 340).toFixed(1)} ${at.toFixed(1)}`
-    }).join('')
-  return (
-    <>
-      <g className="fill-none">
-        <path d={ribbon(64, 25, -3.4)} className="stroke-stem-vocals" strokeWidth="16" />
-        <path d={ribbon(34, 18, -2.3)} className="stroke-art-light" strokeWidth="7" />
-        <path d={ribbon(112, 16, -1.2)} className="stroke-stem-vocals opacity-60" strokeWidth="5" />
-      </g>
-      <clipPath id="poster-mic">
-        <circle r="78" cy="-16" />
-      </clipPath>
-      <g transform="translate(140 172) rotate(22) scale(0.92)">
-        <path d="M-43 62H43L26 330H-26Z" className="fill-art-pink-deep" />
-        <rect x="-58" y="50" width="116" height="26" rx="9" className="fill-art-pink-mid" />
-        <circle r="78" cy="-16" className="fill-art-light" />
-        <g clipPath="url(#poster-mic)" className="stroke-art-pink-deep">
-          {[-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <path
-              key={i}
-              d={`M${i * 16 - 90} -106L${i * 16 + 90} 74M${i * 16 + 90} -106L${i * 16 - 90} 74`}
-              className="opacity-40"
-              strokeWidth="2.4"
-            />
-          ))}
-          <rect
-            x="-80"
-            y="-26"
-            width="160"
-            height="17"
-            strokeWidth="0"
-            className="fill-art-pink-mid"
-          />
-        </g>
-      </g>
-    </>
-  )
-}
 
 /** Frets on their strings: [x, string from the top, fret]. */
 function Tab({
@@ -334,12 +134,12 @@ const SLIPS = {
 } as const
 
 const POSTERS = [
-  { part: 'guitar', plate: 'bg-plate-teal', art: <Guitar /> },
-  { part: 'bass', plate: 'bg-plate-violet', art: <Bass /> },
-  { part: 'piano', plate: 'bg-plate-lime', art: <Piano /> },
-  { part: 'drums', plate: 'bg-plate-sky', art: <Drums /> },
-  { part: 'vocals', plate: 'bg-plate-pink', art: <Vocals /> },
-] as const satisfies readonly { part: keyof typeof SLIPS; plate: string; art: ReactNode }[]
+  { part: 'guitar', plate: 'bg-plate-teal' },
+  { part: 'bass', plate: 'bg-plate-violet' },
+  { part: 'piano', plate: 'bg-plate-lime' },
+  { part: 'drums', plate: 'bg-plate-sky' },
+  { part: 'vocals', plate: 'bg-plate-pink' },
+] as const satisfies readonly { part: keyof typeof SLIPS; plate: string }[]
 
 const WRITTEN = {
   guitar: () => m['home.reads_guitar'](),
@@ -359,7 +159,7 @@ const NAME = {
 export function Posters() {
   return (
     <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-6 sm:gap-x-4 lg:grid-cols-5">
-      {POSTERS.map(({ part, plate, art }, i) => (
+      {POSTERS.map(({ part, plate }, i) => (
         <li
           key={part}
           className={cn(
@@ -370,18 +170,23 @@ export function Posters() {
           <ExampleLink instrument={part} className="group block rounded-tile">
             <span
               className={cn(
-                'relative isolate block h-72 overflow-hidden rounded-tile sm:h-80 lg:h-104',
+                'relative block h-72 overflow-hidden rounded-tile sm:h-80 lg:h-104',
                 plate,
               )}
             >
-              <svg
-                aria-hidden
-                viewBox="0 0 300 400"
-                preserveAspectRatio="xMidYMin slice"
-                className="absolute inset-0 -z-10 size-full"
-              >
-                {art}
-              </svg>
+              {/* As wide as its height asks for, or the poster once that is wider. */}
+              <InstrumentPicture
+                part={part}
+                close
+                lazy
+                // Lower in a wide poster, where the slip would cover the sound hole.
+                className="object-[50%_32%]"
+                sizes={
+                  i < 2
+                    ? '(min-width: 1024px) 340px, (min-width: 640px) 50vw, 100vw'
+                    : '(min-width: 1024px) 340px, (min-width: 640px) 34vw, 240px'
+                }
+              />
               <span className="absolute inset-x-3 bottom-3 flex justify-center rounded-panel bg-background p-3 shadow-(--elevation-popover) transition-transform duration-(--duration-base) ease-standard group-hover:-translate-y-1">
                 <svg aria-hidden viewBox="0 0 220 90" className="h-auto w-full max-w-56">
                   {SLIPS[part]}

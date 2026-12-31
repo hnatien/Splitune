@@ -90,7 +90,7 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
   1. **Hero**, "Put a song in. Get your part out.": the claim, one sentence, **Try an example song**, then the motion card.
   2. **The motion card** (`song-flow.tsx`, `flow.ts`): a song is dropped into the Add song window, analysed (find the beat, separate the parts, write the notes, name the chords) and drawn as guitar tab with its chords, played at 70 % speed. It tells only what the app does.
   3. **Practice** (`practice.tsx`): the speed ladder as a staircase from 70 to 100 %, then six tools, each a name and a sentence.
-  4. **Written the way you read it** (`posters.tsx`): five posters, each an instrument over a slip of the notation the app writes for it. Each opens its own example (`/start?instrument=…`).
+  4. **Written the way you read it** (`posters.tsx`): five posters, each a lifelike instrument from up close (`26` §4.8) over a slip of the notation the app writes for it. Each opens its own example (`/start?instrument=…`).
   5. **Honest about doubt** (`honest.tsx`): how an unsure note looks and what can be done about it, then each part's note-score range from `benchmarks-data.ts`.
   6. **Bring a song:** a file, a link or a recording, with their limits. It leads to an account, since an own song needs one.
   7. **Practice is free** (`plans.tsx`): Free, Plus and Ultra with prices and allowances from `GET /v1/billing/plans`, the fair-use bounds, and that payments aren't real. If prices fail, this section alone says so and offers Try again.

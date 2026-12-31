@@ -1,4 +1,4 @@
-"""The five instruments on the public Instruments page (doc 26 §4.8), modelled and rendered in Blender.
+"""The five instruments on the public Home and Instruments pages (doc 26 §4.8), rendered in Blender.
 
     blender -b --factory-startup -P scripts/art/instruments.py -- <png dir> [name ...] [--quick]
     python scripts/art/webp.py <png dir> apps/web/public/art/instruments
@@ -360,7 +360,7 @@ def catcher(at, rot=(0, 0, 0), size=6000):
     return ob
 
 
-def camera(at, to, lens, up="Y", shift=(0, 0), focus=None, fstop=None):
+def camera(at, to, lens, up="Y", shift=(0, 0), focus=None, fstop=None, roll=0.0):
     d = bpy.data.cameras.new("camera")
     ob = add(bpy.data.objects.new("camera", d))
     ob.location = [v * MM for v in at]
@@ -371,6 +371,7 @@ def camera(at, to, lens, up="Y", shift=(0, 0), focus=None, fstop=None):
         z = -look.normalized()
         x = Vector((0, 0, 1)).cross(z).normalized()
         ob.rotation_euler = Matrix((x, z.cross(x), z)).transposed().to_euler()
+    ob.rotation_euler.rotate_axis("Z", math.radians(roll))
     d.sensor_fit, d.sensor_height, d.lens = "VERTICAL", 36, lens
     d.clip_end = 1000
     d.shift_x, d.shift_y = shift
@@ -945,11 +946,24 @@ def vocals():
 WIDTH = 1200
 MODELS = {"guitar": guitar, "bass": bass, "piano": piano, "drums": drums, "vocals": vocals}
 
+# The same five from up close, for Home's posters: a slip of notation covers the lower third of each.
+CLOSE_ASPECT = 5 / 4
+CLOSE = {
+    "guitar": lambda: camera((170, 0, 400), (2, 300, 0), 50, focus=(0, 350, 5), fstop=0.5, roll=-6),
+    "bass": lambda: camera((190, 780, 460), (-4, 1012, 0), 60, focus=(-15, 1090, 10), fstop=0.6, roll=-6),
+    "piano": lambda: camera((1330, -270, 470), (1075, 32, 0), 50, "Z", focus=(1090, 60, 0), fstop=0.6),
+    "drums": lambda: camera((-900, -1500, 2000), (-110, 120, 820), 62, "Z", focus=(-200, 150, 880), fstop=0.5),
+    "vocals": lambda: camera((90, 40, 560), (5, 98, 0), 128, focus=(0, 134, 24), fstop=0.9, roll=-26),
+}
+
 
 def render(name, out, quick):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
-    MODELS[name]()
+    part, _, close = name.partition("-")
+    MODELS[part]()
+    if close:
+        CLOSE[part]()
     s.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "OPTIX"
@@ -970,7 +984,7 @@ def render(name, out, quick):
     s.render.image_settings.file_format = "PNG"
     s.render.image_settings.color_mode = "RGBA"
     s.render.resolution_x = 700 if quick else WIDTH
-    s.render.resolution_y = round(s.render.resolution_x * ASPECT)
+    s.render.resolution_y = round(s.render.resolution_x * (CLOSE_ASPECT if close else ASPECT))
     s.render.filepath = f"{out}/{name}.png"
     bpy.ops.render.render(write_still=True)
     print("rendered", name, flush=True)
@@ -979,5 +993,5 @@ def render(name, out, quick):
 args = sys.argv[sys.argv.index("--") + 1 :]
 quick = "--quick" in args
 out, *names = [a for a in args if not a.startswith("--")]
-for name in names or MODELS:
+for name in names or [*MODELS, *(f"{part}-close" for part in CLOSE)]:
     render(name, out, quick)

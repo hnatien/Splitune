@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-# The page picks one by the column's width and the screen's density (instruments/columns.tsx).
+# The page picks one by the picture's width and the screen's density (marketing/instrument-picture.tsx).
 WIDTHS = (480, 800, 1200)
 
 
@@ -29,8 +29,10 @@ out.mkdir(parents=True, exist_ok=True)
 for path in sorted(src.glob("*.png")):
     px = np.array(Image.open(path).convert("RGBA")).astype(float)
     h = px.shape[0]
-    # The shadow fades out towards the top, so no edge shows where the picture begins on its plate.
-    fade = np.clip(np.arange(h) / (h * 0.08), 0, 1)[:, None]
+    # The shadow fades out towards the top, so no edge shows where the picture begins on its plate. A
+    # close one fills its plate and has no such edge.
+    reach = 1 if path.stem.endswith("-close") else h * 0.08
+    fade = np.clip(np.arange(h) / reach, 0, 1)[:, None]
     shadow = px[..., :3].max(axis=2) < 6
     # Its last grain is smoothed away among its own pixels: the alpha is stored without loss, since a
     # lossy one turns a soft shadow into steps, and grain is most of what that would weigh.

@@ -136,14 +136,7 @@
   --plate-sand: oklch(0.42 0.05 74);
   --art-teal-mid: oklch(0.56 0.075 192);
   --art-teal-deep: oklch(0.24 0.035 200);
-  --art-violet-mid: oklch(0.6 0.11 300);
-  --art-violet-deep: oklch(0.25 0.065 300);
-  --art-lime-mid: oklch(0.72 0.14 127);
-  --art-lime-deep: oklch(0.24 0.04 130);
-  --art-sky-mid: oklch(0.6 0.07 236);
   --art-sky-deep: oklch(0.26 0.045 238);
-  --art-pink-mid: oklch(0.7 0.17 354);
-  --art-pink-deep: oklch(0.25 0.065 356);
   --art-light: oklch(0.96 0 0);
   --art-brass: oklch(0.78 0.1 86);
 }
@@ -262,14 +255,7 @@
   --plate-sand: oklch(0.88 0.045 82);
   --art-teal-mid: oklch(0.72 0.08 190);
   --art-teal-deep: oklch(0.36 0.06 197);
-  --art-violet-mid: oklch(0.7 0.09 300);
-  --art-violet-deep: oklch(0.36 0.1 300);
-  --art-lime-mid: oklch(0.62 0.14 127);
-  --art-lime-deep: oklch(0.34 0.06 130);
-  --art-sky-mid: oklch(0.72 0.075 236);
   --art-sky-deep: oklch(0.38 0.07 235);
-  --art-pink-mid: oklch(0.64 0.19 354);
-  --art-pink-deep: oklch(0.36 0.1 356);
   --art-light: oklch(1 0 0);
   --art-brass: oklch(0.84 0.1 88);
 }
@@ -388,14 +374,7 @@
     --plate-sand: Canvas;
     --art-teal-mid: CanvasText;
     --art-teal-deep: CanvasText;
-    --art-violet-mid: CanvasText;
-    --art-violet-deep: CanvasText;
-    --art-lime-mid: CanvasText;
-    --art-lime-deep: CanvasText;
-    --art-sky-mid: CanvasText;
     --art-sky-deep: CanvasText;
-    --art-pink-mid: CanvasText;
-    --art-pink-deep: CanvasText;
     --art-light: Canvas;
     --art-brass: CanvasText;
   }

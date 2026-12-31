@@ -151,3 +151,4 @@ Specs 26 §4.8, §10, §12.4 and 27 §3.2.
 - A picture beside its text is narrower at 1024 px than on a tablet, so it needs a drawing of its own there; the 11 px story check caught it.
 - The chapters state what the app does today: levels, tunings, hands and views were read from the practice screen's code, scores from `benchmarks-data.ts`.
 - The five instruments were flat drawings first; the owner asked for real ones. They are modelled in a Blender script and path traced (`scripts/art/`), about four minutes for all five on an RTX 3060. Blender 5.3 is needed only to render them again, never to build or run the app.
+- Home's posters use the same models through nearer cameras (`CLOSE` in the script). A close picture is taller than most posters are, so its subject sits in the upper half, clear of the slip.

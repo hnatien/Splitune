@@ -81,7 +81,14 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   // No sound and no video anywhere.
   await expect(canvasElement.querySelectorAll('audio, video')).toHaveLength(0)
 
-  // Every instrument opens its own example.
+  // Every instrument is there to see, and opens its own example.
+  const pictures = canvasElement.querySelectorAll<HTMLImageElement>('img[src*="-close-"]')
+  await expect(pictures).toHaveLength(5)
+  for (const picture of pictures) {
+    picture.loading = 'eager'
+    await waitFor(() => expect(picture.naturalWidth).toBeGreaterThan(0), { timeout: 5_000 })
+    await expect(picture).toHaveAttribute('alt', '')
+  }
   const reads = within(main.getByRole('region', { name: 'Written the way you read it' }))
   await expect(reads.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
     ['guitar', 'bass', 'piano', 'drums', 'vocals'].map((part) => `/start?instrument=${part}`),
