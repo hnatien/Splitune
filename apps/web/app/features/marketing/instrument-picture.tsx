@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
-import type { Part } from './benchmarks-data'
+import type { Part } from './accuracy-data'
 
 /**
  * An instrument on its plate (26 §4.8): a render of our own model from scripts/art, whole or from up

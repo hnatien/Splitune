@@ -56,7 +56,7 @@ const playBar = async (canvasElement: HTMLElement) => {
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
   await expectCurrent(nav.getByRole('link', { name: 'Pricing' }))
   await expect(nav.getByRole('link', { name: 'How it works' })).not.toHaveAttribute('aria-current')
-  // The public pages, in reading order; Benchmarks is in the footer alone.
+  // The public pages, in reading order; Accuracy is in the footer alone.
   await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/how-it-works',
     '/instruments',
@@ -129,10 +129,7 @@ async function expectFooter(canvasElement: HTMLElement) {
     'href',
     '/instruments',
   )
-  await expect(footer.getByRole('link', { name: 'Benchmarks' })).toHaveAttribute(
-    'href',
-    '/benchmarks',
-  )
+  await expect(footer.getByRole('link', { name: 'Accuracy' })).toHaveAttribute('href', '/accuracy')
   await expect(footer.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help')
   // It stands on black in both themes, in Dark's ink.
   const ground = canvasElement.querySelector('footer') as HTMLElement

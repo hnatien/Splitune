@@ -37,7 +37,7 @@ const NAV_LINK = cn(
 const FOOTER_LINK =
   'relative inline-flex min-h-target-min items-center py-1.5 text-body text-muted-foreground transition-colors duration-(--duration-fast) after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:rounded-full hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:after:bg-selected'
 
-/** The public pages in the bar and the phone menu, in reading order; the footer adds Benchmarks. */
+/** The public pages in the bar and the phone menu, in reading order; the footer adds Accuracy. */
 const PAGES = [
   { to: '/how-it-works', label: () => m['nav.how_it_works']() },
   { to: '/instruments', label: () => m['nav.instruments']() },
@@ -172,7 +172,7 @@ export function SiteFooter({
   contact?: string | null
   black?: boolean
 }) {
-  const page = (to: (typeof PAGES)[number]['to'] | '/benchmarks', label: string) => (
+  const page = (to: (typeof PAGES)[number]['to'] | '/accuracy', label: string) => (
     <Link key={to} to={to} className={FOOTER_LINK}>
       {label}
     </Link>
@@ -183,7 +183,7 @@ export function SiteFooter({
       links: [
         page('/how-it-works', m['nav.how_it_works']()),
         page('/instruments', m['nav.instruments']()),
-        page('/benchmarks', m['nav.benchmarks']()),
+        page('/accuracy', m['nav.accuracy']()),
         page('/pricing', m['nav.pricing']()),
         <ExampleLink key="example" className={FOOTER_LINK}>
           {m['home.cta_example']()}

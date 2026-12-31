@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { EXTRA, PARTS, range, score, setsOf } from './benchmarks-data'
+import { EXTRA, PARTS, range, score, setsOf } from './accuracy-data'
 
-describe('benchmarks data', () => {
+describe('accuracy data', () => {
   it('holds a share between 0 and 1 for every figure', () => {
     for (const part of PARTS) {
       for (const set of setsOf(part)) {

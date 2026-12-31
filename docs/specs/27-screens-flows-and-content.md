@@ -19,7 +19,7 @@ What every screen must contain and in what order, which states it has, the rules
 ```mermaid
 flowchart LR
   subgraph Marketing[Marketing shell]
-    H[/ Home] --- HW[/how-it-works] --- INS[/instruments] --- BM[/benchmarks] --- PR[/pricing] --- HP[/help] --- LG[/legal/*]
+    H[/ Home] --- HW[/how-it-works] --- INS[/instruments] --- AC[/accuracy] --- PR[/pricing] --- HP[/help] --- LG[/legal/*]
   end
   subgraph Focus[Focus shell]
     ST[/start onboarding] --> P[/songs/$id/practice]
@@ -44,7 +44,7 @@ flowchart LR
 
 | Shell | Top area | Navigation |
 |---|---|---|
-| Marketing | A bar on the site's column (`marketing/site.tsx` `SITE`), clear at the page's top and frosted once it moves. Wordmark · How it works · Instruments · Pricing · Help (Benchmarks is in the footer alone; current page: 2 px ink line; links from 1024 px) · Sign in · **Try an example song** (the bar's one filled control); signed in, "Library" replaces both. System banners sit under the bar | Below 1024 px: wordmark, Try an example song and Menu (the four pages and Sign in); below 352 px the wordmark is its mark alone so the three share a row at 320 px (WCAG 1.4.10). Footer on black in both themes: wordmark and promise, then link columns (Product, Support with Contact only once `lib/contact.ts` names an address, Account, Legal) |
+| Marketing | A bar on the site's column (`marketing/site.tsx` `SITE`), clear at the page's top and frosted once it moves. Wordmark · How it works · Instruments · Pricing · Help (Accuracy is in the footer, and linked from the scores on Home and Instruments; current page: 2 px ink line; links from 1024 px) · Sign in · **Try an example song** (the bar's one filled control); signed in, "Library" replaces both. System banners sit under the bar | Below 1024 px: wordmark, Try an example song and Menu (the four pages and Sign in); below 352 px the wordmark is its mark alone so the three share a row at 320 px (WCAG 1.4.10). Footer on black in both themes: wordmark and promise, then link columns (Product, Support with Contact only once `lib/contact.ts` names an address, Account, Legal) |
 | App | From 1024 px: 64 px bar on the Library's grid, no rule: wordmark (→ Library) · an upload, while there is one · "Processing machine offline", only while it is · Search · **Add song** (outlined) · account. Below 1024 px: 48 px with wordmark, search, account. Pages are `max-w-library` (1200) | From 1024 px none: Settings is in the account menu and palette. Below: bottom bar **Library · Add song · Settings** |
 | Focus | Practice: 52 px bar (48 on phones), no rule (§3.7.1). Onboarding: the same bar with Exit (‹ Library signed in), no step dots | None; ⌘K works when signed in |
 | Auth | The wordmark alone, no links; once the form has scrolled away, Get started leads back to it. From 1024 px a photograph of someone practising stands beside the form (decoration, lazy-loaded). Under the first screen: the plans (`auth/plan-choice.tsx`, every action back to the form), the questions an account raises, the site footer | — |
@@ -91,7 +91,7 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
   2. **The motion card** (`song-flow.tsx`, `flow.ts`): a song is dropped into the Add song window, analysed (find the beat, separate the parts, write the notes, name the chords) and drawn as guitar tab with its chords, played at 70 % speed. It tells only what the app does.
   3. **Practice** (`practice.tsx`): the speed ladder as a staircase from 70 to 100 %, then six tools, each a name and a sentence.
   4. **Written the way you read it** (`posters.tsx`): five posters, each a lifelike instrument from up close (`26` §4.8) over a slip of the notation the app writes for it. Each opens its own example (`/start?instrument=…`).
-  5. **Honest about doubt** (`honest.tsx`): how an unsure note looks and what can be done about it, then each part's note-score range from `benchmarks-data.ts`.
+  5. **Honest about doubt** (`honest.tsx`): how an unsure note looks and what can be done about it, then each part's note-score range from `accuracy-data.ts`, and a link to all of them (§3.2).
   6. **Bring a song:** a file, a link or a recording, with their limits. It leads to an account, since an own song needs one.
   7. **Practice is free** (`plans.tsx`): Free, Plus and Ultra with prices and allowances from `GET /v1/billing/plans`, the fair-use bounds, and that payments aren't real. If prices fail, this section alone says so and offers Try again.
   8. **Questions,** native disclosures, then **the close** on black: a heading and the way in, over a slow ribbon of light (`light.tsx`, `26` §4.8).
@@ -99,10 +99,10 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
 - **Sections differ in composition** and all but the card and the close are still. Colour comes from the instruments: the plates and what is drawn on them (`26` §4.8).
 - **Motion card rules:** it runs only while on screen, has no controls, and under reduced motion shows its finished frame (`26` §10). It has three drawings (phone, tablet, desktop) so no word in it is ever below 11 px, and a text alternative that tells the story. The server prints its first frame, so the page is whole without scripts.
 - **No sound,** no video and nothing driven by the scroll, on any public page.
-- **Honesty gates** (every public page): the page never promises what isn't built and invents no customer, quote or number. Scores come from `benchmarks-data.ts`, prices and allowances from the API.
+- **Honesty gates** (every public page): the page never promises what isn't built and invents no customer, quote or number. Scores come from `accuracy-data.ts`, prices and allowances from the API.
 - **States:** signed out, signed in, prices failed. LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates. On a desktop, Instruments' LCP is one of its five pictures.
 
-### 3.2 How it works, Instruments, Benchmarks, Pricing, Help, Legal
+### 3.2 How it works, Instruments, Accuracy, Pricing, Help, Legal
 **How it works** (`how-it-works.tsx`, pictures in `how/`) follows one song from the recording to the part. It states no accuracy figure. In order:
 1. **Opening:** the title, one paragraph, the way in, and the song as five sheets: the song, the beat, five parts, the chords, your part.
 2. **Step 1, Add a song:** the Add a song window with a file in it, its tabs and the choice of a full or a lite analysis (§3.6).
@@ -131,10 +131,23 @@ A step's text and picture change sides and shape from one to the next. Every pic
 
 Every "no limit" carries the fair-use line. If prices fail, the cards and the table give way to a message and Try again; the rest of the page stands.
 
-**Benchmarks and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+**Accuracy** (`accuracy.tsx`, pictures in `accuracy/`) answers "can I trust it with my instrument?". It gives the weak results as plainly as the strong ones and sells nothing until its close. In order:
+1. **Opening:** the title, one paragraph, a link to each instrument, and a tuning fork on its box (`26` §4.8).
+2. **One score, out of 100:** what counts as a right note, what lowers a score, and an invented attempt at two bars, with its found, missed and added notes drawn, counted and scored by the same formula as the tests.
+3. **Instrument by instrument:** for each (`#guitar` and so on) its range, a plain verdict, a row for every test set with its size, and one thing the score alone doesn't tell: guitar's string and fret and its bends, bass's wrong against missed notes, the score of each drum, and how far two people agree on a sung line.
+4. **It marks the notes it doubts,** on black in both themes: the three marks (`26` §5) and how often each was right. That was measured on piano alone, and the page says so.
+5. **Better than the version before:** every test set with an earlier score, those that didn't move included.
+6. **What the numbers can and can't tell you:** how the tests are done, their limits, the collections by name and the day of the newest figure. Then the way in beside the fork.
 
-What binds them when they are written:
-- **Benchmarks:** a part has a score per test set, never one number for the site. A score is the eval harness's note F1 (`services/ml/eval`; onset within 50 ms and, for pitched parts, pitch within half a semitone) on recordings the system was neither trained nor tuned on, times 100, rounded, never a per cent. Data sets are named; models are not. A figure changes only in `benchmarks-data.ts`, from an eval report.
+What binds a figure on any public page:
+- It comes from `accuracy-data.ts` through `score()` and `range()`, and changes there only, from an eval report.
+- A score is the eval harness's note F1 (`services/ml/eval`; onset within 50 ms and, for pitched parts, pitch within half a semitone), times 100, rounded, never a per cent. The recordings are ones the system was not tuned on; drums are the exception (`08` P2d) and the page says it.
+- A part has a score per test set. No number stands for the whole app, nothing is averaged across instruments, and no chart sets one instrument's sets against another's. A bar starts at 0 and its track ends at 100.
+- Data sets are named; models are not. No other product is compared.
+
+**Help is still to be written.** Until then it is a placeholder (`placeholder.tsx`): its name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+
+What binds it when it is written:
 - **Help:** how the product behaves, asked before signing up. A contact line appears only once the owner has named an address (`lib/contact.ts`); none is ever invented.
 
 **The frame they share** (`features/marketing/site.tsx`): one column (`SITE`) for the bar, the sections and the footer; `Section` for the two greys; `WayIn` for the one action; `Strings`, the house drawing (`26` §4.8); `Questions`.
@@ -553,7 +566,7 @@ Pipeline `reasons` codes (`05`) map to `analysis.reason.{code}` keys with the sa
 ### 5.7 Copy rules
 `en.json` holds the current copy. What binds a change to it:
 - **Retired names stay out of copy:** Import (use Add song), Backing (Band), Night Rehearsal, Daylight, Stage as a theme, "Pick another" and the part question (`29` §6), the progressive "what works now" states, handedness radios (a Left-handed switch instead), a score surface.
-- **Honesty gates:** a page never promises what isn't built. The public pages state no site-wide accuracy figure: Home gives each part the range of its test sets. Numbers (scale, plan allowances, fair-use limits, the Welcome count) are passed into strings from their source (`benchmarks-data.ts`, `GET /v1/billing/plans`), never typed. Offline: the app, library and example songs open without a connection; a learner's own song does once its stems have loaded, until the device needs the room (`10` §6), so copy never promises that a song is saved for good.
+- **Honesty gates:** a page never promises what isn't built. The public pages state no site-wide accuracy figure: Home gives each part the range of its test sets. Numbers (scale, plan allowances, fair-use limits, the Welcome count) are passed into strings from their source (`accuracy-data.ts`, `GET /v1/billing/plans`), never typed. Offline: the app, library and example songs open without a connection; a learner's own song does once its stems have loaded, until the device needs the room (`10` §6), so copy never promises that a song is saved for good.
 - **Onboarding (§3.3) says what is happening now, never what to do next time:** `/start` says what a press gives ("Your part, on its own, slowed down and looped."), the guide's lines name the loop and speed from the player (`start.guide_*`), Save says what is kept ("your loop and passes"), and nothing promises progress or praise. Example copy: "Bars {bars} are looping at {speed}. Play along."; "Pass done. Save your loop and passes to an account?".
 - **Billing says what is true:** headings are nouns (Change plan, History, Cancellation); the no-charge line is said once per page as a fact ("No card is charged: payments in Splitune aren't real."), never as "simulated" on a control; no payment method, invoice, receipt or amount the system doesn't hold; a date says what will happen on it.
 - **Practice says what a control will do and what is in play:** "Fix" is the page and the act, "spot" one thing to check, "answer" what it could be, "edit" one saved change ("Your edits"); the Mix button names the mix in play ("Minus-one", "Your mix"); with no loop the Loop dialog says how to make one ("Tap the first bar, then the last."); an empty Progress offers its next step (**Loop this bar**); unsure is said as a frequency in words ("Wrong about 1 time in 4"), never a percentage.

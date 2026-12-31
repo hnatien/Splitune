@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { useDisplay } from '@/lib/display-store'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
-import { PARTS, range } from './benchmarks-data'
+import { PARTS, range } from './accuracy-data'
 import { Instruments } from './instruments'
 import {
   DAYLIGHT,

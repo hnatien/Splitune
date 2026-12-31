@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import type { Part } from '../benchmarks-data'
+import type { Part } from '../accuracy-data'
 import { InstrumentPicture } from '../instrument-picture'
 
 // The five instruments that open and close the page (27 §3.2), each standing in the middle of its

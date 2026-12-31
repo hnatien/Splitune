@@ -1,10 +1,12 @@
+import { Link } from '@tanstack/react-router'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { PARTS, type Part, range } from '../benchmarks-data'
+import { buttonVariants } from '@/ui/button'
+import { PARTS, type Part, range } from '../accuracy-data'
 import { Section } from '../site'
 
 // "It tells you when it's unsure" (27 §3.1): a bar of tab with one marked note and the question the
-// Fix screen asks about it, then the spread of each part's scores from the benchmark data.
+// Fix screen asks about it, then the spread of each part's scores and the way to all of them.
 
 /** A bar of guitar: where in the bar (percent), string from the top, fret. */
 const BAR = [
@@ -88,6 +90,9 @@ function Scores() {
         <p className="mt-3 max-w-[42ch] text-lead text-pretty text-muted-foreground">
           {m['home.scores_body']()}
         </p>
+        <Link to="/accuracy" className={cn(buttonVariants({ variant: 'outline' }), 'mt-6')}>
+          {m['home.scores_link']()}
+        </Link>
       </div>
       <ul className="flex flex-col gap-5">
         {PARTS.map((part) => {

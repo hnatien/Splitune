@@ -6,7 +6,7 @@ import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
 import { MarketingShell } from '../shell/marketing-shell'
 import { PLANS } from '../story-fixtures'
-import { PARTS, range } from './benchmarks-data'
+import { PARTS, range } from './accuracy-data'
 import { Home } from './home'
 import {
   DAYLIGHT,
@@ -93,7 +93,7 @@ const playSignedOut: Play = async ({ canvasElement }) => {
   await expect(reads.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
     ['guitar', 'bass', 'piano', 'drums', 'vocals'].map((part) => `/start?instrument=${part}`),
   )
-  // The scores are the benchmarks' own ranges.
+  // The scores are Accuracy's own ranges.
   for (const { low, high } of PARTS.map(range)) {
     await expect(main.getByText(`${low}–${high}`)).toBeVisible()
   }

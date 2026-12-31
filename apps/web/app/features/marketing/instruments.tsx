@@ -1,8 +1,9 @@
+import { Link } from '@tanstack/react-router'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
 import { ExampleLink } from '../onboarding/example-link'
-import { PARTS, type Part, range } from './benchmarks-data'
+import { PARTS, type Part, range } from './accuracy-data'
 import { Columns, Tops } from './instruments/columns'
 import {
   AlongPicture,
@@ -17,7 +18,7 @@ import { Questions, Section, SITE, WayIn } from './site'
 // Instruments (27 §3.2): "will it work for mine?". Five columns open the page and lead to five
 // chapters, each laid out its own way around what that part looks like in practice; then the facts
 // side by side, what another instrument gets, and the questions. Every score is a range from
-// benchmarks-data.ts. The columns' pictures rise once; everything else is still.
+// accuracy-data.ts. The columns' pictures rise once; everything else is still.
 
 const PART: Record<
   Part,
@@ -186,7 +187,13 @@ export function Instruments({ signedIn }: { signedIn: boolean }) {
         </h2>
         <Facts />
         <p className="mt-8 max-w-[70ch] text-body text-pretty text-muted-foreground">
-          {m['instruments.score_note']()}
+          {m['instruments.score_note']()}{' '}
+          <Link
+            to="/accuracy"
+            className="text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-foreground"
+          >
+            {m['home.scores_link']()}
+          </Link>
         </p>
       </Section>
 

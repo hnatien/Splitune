@@ -1,12 +1,14 @@
-// The measured figures behind Home's scores (27 §3.1), and Benchmarks' when it is written (27 §3.2),
-// each as its report gives it (0–1, a mean over the recordings of a test set). What a page shows is
-// derived from this file, never typed. To update: run the part's report under
-// `services/ml/eval/`, copy the held-out figures here, and move `MEASURED` on.
+// The measured figures behind Accuracy (27 §3.2) and the ranges on Home and Instruments, each as its
+// report gives it (0–1, a mean over the recordings of a test set). What a page shows is derived from
+// this file, never typed. To update: run the part's report under `services/ml/eval/`, copy the
+// held-out figures here, and move `MEASURED` on.
 //
-// Every figure is held out: the half of a test set that no threshold, shift or confidence table
-// was fitted on (`report` in p2b and p2v, `test` in p2p and p2d, the non-fit ids of p2g), on the
-// input an analysis feeds the stage (the separated stem; the recording itself for a solo piano).
-// `before` is the chain that ran until the December 2026 accuracy pass, on the same recordings.
+// Guitar, bass, piano and vocals are held out: the half of a test set that no threshold, shift or
+// confidence table was fitted on (`report` in p2b and p2v, `test` in p2p, the non-fit ids of p2g).
+// Drums are not: `test` in p2d is half of the 42 clips its thresholds were tuned on (08 P2d), so
+// those scores may run high and the page says so. The input is what an analysis feeds the stage
+// (the separated stem; the recording itself for a solo piano). `before` is the chain that ran until
+// the December 2026 accuracy pass, on the same recordings.
 
 /** The day of the newest figure here (the guitar report). */
 export const MEASURED = new Date(Date.UTC(2026, 11, 18))
@@ -19,7 +21,7 @@ export type Part = (typeof PARTS)[number]
 
 export type TestSet = {
   id: string
-  /** Held-out recordings scored. */
+  /** Recordings scored. */
   recordings: number
   /** Note F1: onset within 50 ms and the pitch (or the drum) right. */
   f1: number
@@ -27,7 +29,7 @@ export type TestSet = {
   precision: number
   /** Of the notes played, the share that are found. */
   recall: number
-  /** The same score for the chain before the last change, where there was one. */
+  /** The same score for the chain before the last change, where that is reported. */
   before?: number
 }
 
@@ -91,7 +93,7 @@ export const EXTRA = {
     staffScores: 231,
   },
   drums: {
-    // Mean F1 per class over the 21 held-out recordings (the recordings that have the class).
+    // Mean F1 per class over the 21 recordings above (the recordings that have the class).
     pieces: [
       { id: 'kick', f1: 0.8802 },
       { id: 'snare', f1: 0.7839 },

@@ -159,3 +159,10 @@ Specs 23 §3, §7, 26 §4.8, §12.4 and 27 §3.2.
 - The Plus picture shows fifteen records. If `plus_full_per_period` changes, the line that explains the records hides itself (`DRAWN`), and `scripts/art/records.py` has to be rendered again with the new number.
 - The comparison is a grid with table roles written on it, since a real table can't put a line's name over its values on a phone.
 - "Every practice tool" on Free became "All the main practice tools" on the cards: MIDI wait mode is paid (23 §3).
+
+## 2026-12-31 — Accuracy replaces Benchmarks
+Specs 10, 26 §4.8, §12.4 and 27 §3.1–3.2.
+- The page, its address, its name and its data file changed together: `/accuracy`, `accuracy-data.ts`. The owner chose no redirect, so `/benchmarks` is a 404.
+- The data file called every figure held out, which was wrong for drums: their thresholds were tuned on all 42 clips (08 P2d). The comment and the page now say so.
+- The before-and-after table is derived from the sets that have a `before`, so a row that didn't improve can't be left out by hand.
+- `EXTRA.piano.staff` is not shown: it measures an older way of splitting the hands.
