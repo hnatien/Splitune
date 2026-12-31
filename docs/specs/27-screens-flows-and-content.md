@@ -145,10 +145,17 @@ What binds a figure on any public page:
 - A part has a score per test set. No number stands for the whole app, nothing is averaged across instruments, and no chart sets one instrument's sets against another's. A bar starts at 0 and its track ends at 100.
 - Data sets are named; models are not. No other product is compared.
 
-**Help is still to be written.** Until then it is a placeholder (`placeholder.tsx`): its name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+**Help** (`help.tsx`, what it holds in `help/`) is where someone goes when something doesn't work. Every answer is on the one page. In order:
+1. **Opening:** a search field, the topics under it, and a guitar lead pulled out (`26` §4.8). While something is typed the answers that have it take the topics' place: at most six, the best first, with their number read out. Enter goes to the first. The matching runs in the page (`help/search.ts`) and nothing typed is sent anywhere.
+2. **The answers** by topic (Adding songs · Sound · Practising · Devices · Account and plans), closed until asked for, beside a rail that names the topic being read from 1024 px. Each has an address (`/help#sound-delay`) that opens it, so it can be linked to from the app or sent to someone.
+3. **Keys and pedals,** on black in both themes: a page-turner pedal and what each side does (§3.7.6), then the keys used most. `help/keys.test.ts` holds them to the app's key map.
+4. **The way in,** beside the lead plugged in.
 
-What binds it when it is written:
-- **Help:** how the product behaves, asked before signing up. A contact line appears only once the owner has named an address (`lib/contact.ts`); none is ever invented.
+What binds an answer:
+- It says how the app behaves now and names a control as the app does. An answer another public page gives is that page's own string.
+- It never says a thing is coming, only that it isn't there yet.
+- Links into Settings are for someone signed in; the words say where to look for everyone.
+- A contact line appears only once the owner has named an address (`lib/contact.ts`); none is ever invented.
 
 **The frame they share** (`features/marketing/site.tsx`): one column (`SITE`) for the bar, the sections and the footer; `Section` for the two greys; `WayIn` for the one action; `Strings`, the house drawing (`26` §4.8); `Questions`.
 

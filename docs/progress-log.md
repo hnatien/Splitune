@@ -166,3 +166,9 @@ Specs 10, 26 §4.8, §12.4 and 27 §3.1–3.2.
 - The data file called every figure held out, which was wrong for drums: their thresholds were tuned on all 42 clips (08 P2d). The comment and the page now say so.
 - The before-and-after table is derived from the sets that have a `before`, so a row that didn't improve can't be left out by hand.
 - `EXTRA.piano.staff` is not shown: it measures an older way of splitting the hands.
+
+## 2026-12-31 — Help, the last public page
+Specs 26 §4.8, §12.4 and 27 §3.2.
+- One page with a search that runs in it, not a help centre: about thirty answers don't need pages of their own, and the browser's own find works on them.
+- `placeholder.tsx` is gone, since no page is left to write. The legal pages' section rail is now `rail.tsx`, shared with Help.
+- The account menu still lists How it works and Pricing under Help but not `/help`; the app's screens were out of scope.

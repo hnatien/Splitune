@@ -1,8 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Placeholder } from '@/features/marketing/placeholder'
+import { Help } from '@/features/marketing/help'
 import { m } from '@/lib/i18n'
 
-// A placeholder until the page is written (27 §3.2).
 export const Route = createFileRoute('/_marketing/help')({
   head: () => ({ meta: [{ title: m['meta.page']({ page: m['nav.help']() }) }] }),
   component: Page,
@@ -10,12 +9,5 @@ export const Route = createFileRoute('/_marketing/help')({
 
 function Page() {
   const { me } = Route.useRouteContext()
-  return (
-    <Placeholder
-      title={m['nav.help']()}
-      body={m['site.help_body']()}
-      plate="sky"
-      signedIn={Boolean(me)}
-    />
-  )
+  return <Help signedIn={Boolean(me)} />
 }

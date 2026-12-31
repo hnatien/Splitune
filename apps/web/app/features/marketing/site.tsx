@@ -84,14 +84,15 @@ export function Strings({
   )
 }
 
-export type Question = { q: string; a: string }
+/** With an `id` a question has an address; `more` stands under its answer. */
+export type Question = { id?: string; q: string; a: string; more?: React.ReactNode }
 
 /** Questions between hairlines; each opens its answer under it, and the plus turns to a cross. */
 export function Questions({ items, className }: { items: Question[]; className?: string }) {
   return (
     <ul className={cn('flex flex-col border-t border-border', className)}>
-      {items.map(({ q, a }) => (
-        <li key={q} className="border-b border-border">
+      {items.map(({ id, q, a, more }) => (
+        <li key={q} id={id} className="scroll-mt-6 border-b border-border">
           <details className="group">
             <summary className="-mx-2 flex min-h-target cursor-pointer list-none items-center justify-between gap-6 rounded-media px-2 py-6 text-heading text-pretty sm:-mx-3 sm:px-3 sm:py-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               {q}
@@ -100,7 +101,10 @@ export function Questions({ items, className }: { items: Question[]; className?:
                 className="size-5 shrink-0 text-muted-foreground transition-transform duration-(--duration-base) ease-standard group-open:rotate-45"
               />
             </summary>
-            <p className="max-w-[60ch] pb-8 text-lead text-pretty text-muted-foreground">{a}</p>
+            <div className="flex max-w-[60ch] flex-col items-start gap-1 pb-8 text-lead text-pretty text-muted-foreground">
+              <p>{a}</p>
+              {more}
+            </div>
           </details>
         </li>
       ))}

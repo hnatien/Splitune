@@ -1,15 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor, within } from 'storybook/test'
-import { m } from '@/lib/i18n'
 import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { MarketingShell } from '../shell/marketing-shell'
 import { LegalPage, UnknownLegalPage } from './legal-page'
-import { Placeholder } from './placeholder'
 import {
   DAYLIGHT,
   DESKTOP,
-  expectOneAction,
   filledControls,
   fits,
   NARROW,
@@ -19,8 +16,8 @@ import {
   VIEWPORTS,
 } from './story-checks'
 
-// The public pages beside Home (27 §3.2) in the marketing shell: a page still to be written, and
-// the legal pages, Dark at 1440, Light at 375, and that they fit at 768 and 320.
+// The legal pages (27 §3.2) in the marketing shell: Dark at 1440, Light at 375, and that they fit at
+// 768 and 320.
 const meta = {
   title: 'Screens/Marketing/Pages',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -28,46 +25,6 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 type Play = NonNullable<Story['play']>
-
-const placeholder =
-  (signedIn = false) =>
-  () => (
-    <AppStory path="/help">
-      <MarketingShell signedIn={signedIn}>
-        <Placeholder title="Help" body={m['site.help_body']()} plate="pink" signedIn={signedIn} />
-      </MarketingShell>
-    </AppStory>
-  )
-
-/** A page still to be written: its name, one sentence and one button, and nothing that moves. */
-const playPlaceholder: Play = async ({ canvasElement }) => {
-  const canvas = within(canvasElement)
-  await canvas.findByRole('heading', { level: 1, name: 'Help' })
-  await expect(canvas.getByText(m['site.help_body']())).toBeVisible()
-  await expect(await expectOneAction(canvasElement, 'Try an example song', '/start')).toHaveLength(
-    1,
-  )
-  await expect(within(canvas.getByRole('main')).getAllByRole('link')).toHaveLength(1)
-  await noSidewaysScroll(canvasElement)
-}
-export const ToBeWritten: Story = {
-  render: placeholder(),
-  globals: DESKTOP,
-  play: playPlaceholder,
-}
-export const ToBeWrittenPhoneDaylight: Story = {
-  render: placeholder(),
-  globals: { ...PHONE, ...DAYLIGHT },
-  play: playPlaceholder,
-}
-export const ToBeWrittenSignedIn: Story = {
-  render: placeholder(true),
-  globals: DESKTOP,
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('heading', { level: 1 })
-    await expectOneAction(canvasElement, 'Open your library', '/library')
-  },
-}
 
 const legal = (page: 'terms' | 'privacy') => () => (
   <AppStory path={`/legal/${page}`}>
