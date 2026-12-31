@@ -1,13 +1,10 @@
-import { PauseIcon, PlayIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { m } from '@/lib/i18n'
-import { Button } from '@/ui/button'
 import { Strings } from '../site'
 import { LIGHT_FRAGMENT, LIGHT_VERTEX } from './light-shader'
 import { useStill } from './use-still'
 
-// The light on Home's close (27 §3.1, 26 §10). Decoration: it is drawn only near the screen, has a
-// pause of its own, holds one frame under reduced motion, and without WebGL is the house drawing.
+// The light on Home's close (27 §3.1, 26 §10). Decoration: it is drawn only near the screen, holds
+// one frame under reduced motion, and without WebGL is the house drawing.
 
 /** The most pixels drawn in a frame: a full-width strip at twice the density, no more. */
 const MOST_PIXELS = 2_600_000
@@ -71,17 +68,12 @@ export function Light({ held = false }: { held?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const draw = useRef<Draw | undefined>(undefined)
   const time = useRef(0)
-  const [playing, setPlaying] = useState(false)
   const [missing, setMissing] = useState(false)
-
-  useEffect(() => {
-    if (still) time.current = 0
-    setPlaying(!still)
-  }, [still])
 
   useEffect(() => {
     const element = canvas.current
     if (!element) return
+    if (still) time.current = 0
     let near = false
     let frame = 0
     let last = 0
@@ -98,8 +90,8 @@ export function Light({ held = false }: { held?: boolean }) {
       if (!near) return
       draw.current ??= light(element)
       if (!draw.current) setMissing(true)
-      else if (playing) frame = requestAnimationFrame(tick)
-      else draw.current(time.current)
+      else if (still) draw.current(time.current)
+      else frame = requestAnimationFrame(tick)
     }
     // Compiled only as the visitor gets near, so the page's first seconds don't pay for it.
     const observer = new IntersectionObserver(
@@ -111,7 +103,7 @@ export function Light({ held = false }: { held?: boolean }) {
     )
     observer.observe(element)
     const resize = new ResizeObserver(() => {
-      if (near && !playing) draw.current?.(time.current)
+      if (near && still) draw.current?.(time.current)
     })
     resize.observe(element)
     // A phone can take the GPU away from a page in the background, and give it back.
@@ -129,21 +121,12 @@ export function Light({ held = false }: { held?: boolean }) {
       element.removeEventListener('webglcontextlost', lost)
       element.removeEventListener('webglcontextrestored', run)
     }
-  }, [playing])
+  }, [still])
 
-  if (missing) return <Strings coloured phase={1.2} className="my-10 h-44 sm:h-72" />
+  if (missing) return <Strings coloured phase={1.2} className="mt-24 mb-10 h-44 sm:mt-32 sm:h-72" />
   return (
-    <div className="relative h-72 sm:h-96 lg:h-112" data-slot="light">
+    <div className="h-72 sm:h-96 lg:h-112" data-slot="light">
       <canvas ref={canvas} aria-hidden className="block size-full" />
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label={playing ? m['home.light_pause']() : m['home.light_play']()}
-        onClick={() => setPlaying(!playing)}
-        className="absolute right-3 bottom-0 bg-stage text-foreground sm:right-6 xl:right-14"
-      >
-        {playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
-      </Button>
     </div>
   )
 }

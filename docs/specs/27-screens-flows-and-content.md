@@ -94,10 +94,10 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
   5. **Honest about doubt** (`honest.tsx`): how an unsure note looks and what can be done about it, then each part's note-score range from `benchmarks-data.ts`.
   6. **Bring a song:** a file, a link or a recording, with their limits. It leads to an account, since an own song needs one.
   7. **Practice is free** (`plans.tsx`): Free, Plus and Ultra with prices and allowances from `GET /v1/billing/plans`, the fair-use bounds, and that payments aren't real. If prices fail, this section alone says so and offers Try again.
-  8. **Questions,** native disclosures, then **the close** on black under a slow ribbon of light (`light.tsx`, `26` §4.8).
+  8. **Questions,** native disclosures, then **the close** on black: a heading and the way in, over a slow ribbon of light (`light.tsx`, `26` §4.8).
 - **One filled action:** every filled control in the page is Try an example song (Open your library when signed in); the others are outlines or links (`26` §1.2).
 - **Sections differ in composition** and all but the card and the close are still. Colour comes from the instruments: the plates and what is drawn on them (`26` §4.8).
-- **Motion card rules:** it pauses and plays from its own button, runs only while on screen, and under reduced motion shows its finished frame until Play is pressed (WCAG 2.2.2). It has three drawings (phone, tablet, desktop) so no word in it is ever below 11 px, and a text alternative that tells the story. The server prints its first frame, so the page is whole without scripts.
+- **Motion card rules:** it runs only while on screen, has no controls, and under reduced motion shows its finished frame (`26` §10). It has three drawings (phone, tablet, desktop) so no word in it is ever below 11 px, and a text alternative that tells the story. The server prints its first frame, so the page is whole without scripts.
 - **No sound,** no video and nothing driven by the scroll, on any public page.
 - **Honesty gates** (every public page): the page never promises what isn't built and invents no customer, quote or number. Scores come from `benchmarks-data.ts`, prices and allowances from the API.
 - **States:** signed out, signed in, prices failed. LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates.

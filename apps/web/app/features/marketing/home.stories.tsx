@@ -23,8 +23,9 @@ import {
 } from './story-checks'
 
 // Home (27 §3.1) in the marketing shell. Signed out in Dark at 1440 and Light at 375, that it fits
-// at 1024, 768 and 320, signed in, without prices; the motion card: its pause by keyboard, and
-// its finished frame under reduced motion; and the light on the close: the same two, and no WebGL. Every other story holds the card on that frame.
+// at 1024, 768 and 320, signed in, without prices; the motion card and the light on the
+// close: running, still under reduced motion, and the light without WebGL. Every other story holds
+// the card on its finished frame and the light on its first.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -165,28 +166,6 @@ export const WithoutPrices: Story = {
 const picture = (root: HTMLElement) => shownPicture(root).innerHTML
 const later = () => new Promise((resolve) => setTimeout(resolve, 250))
 
-/** The card runs by itself, stops where it is on Pause, and goes on from there (WCAG 2.2.2). */
-export const MotionPause: Story = {
-  render: home(),
-  globals: { ...DESKTOP, motion: 'full' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const pause = await canvas.findByRole('button', { name: 'Pause the animation' })
-    const before = picture(canvasElement)
-    await waitFor(() => expect(picture(canvasElement)).not.toBe(before))
-    pause.focus()
-    await userEvent.keyboard('{Enter}')
-    const play = await canvas.findByRole('button', { name: 'Play the animation' })
-    await expect(play).toHaveFocus()
-    await later()
-    const held = picture(canvasElement)
-    await later()
-    await expect(picture(canvasElement)).toBe(held)
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(picture(canvasElement)).not.toBe(held))
-  },
-}
-
 /** The light's canvas, scrolled to, and how many frames it draws in a quarter of a second. */
 async function light(root: HTMLElement) {
   const canvas = await waitFor(() => {
@@ -208,26 +187,22 @@ async function light(root: HTMLElement) {
   return { frames }
 }
 
-/** The light on the close runs by itself and has a pause of its own (WCAG 2.2.2). */
-export const LightPause: Story = {
-  render: home({}),
+/** The card and the light run by themselves, with no control on either (26 §10). */
+export const Motion: Story = {
+  render: home(),
   globals: { ...DESKTOP, motion: 'full' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByRole('heading', { level: 1, name: HEADLINE })
+    const before = picture(canvasElement)
+    await waitFor(() => expect(picture(canvasElement)).not.toBe(before))
     const { frames } = await light(canvasElement)
     await waitFor(async () => expect(await frames()).toBeGreaterThan(0))
-    canvas.getByRole('button', { name: 'Pause the light' }).focus()
-    await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByRole('button', { name: 'Play the light' })).toHaveFocus()
-    await later()
-    await expect(await frames()).toBe(0)
-    await userEvent.keyboard('{Enter}')
-    await waitFor(async () => expect(await frames()).toBeGreaterThan(0))
+    await expect(canvas.queryByRole('button', { name: /pause|play/i })).toBeNull()
   },
 }
 
-/** Without WebGL the close keeps the house drawing, and there is nothing to pause. */
+/** Without WebGL the close keeps the house drawing. */
 export const LightWithoutWebGL: Story = {
   render: home({ flowAt: FINISHED }),
   globals: DESKTOP,
@@ -241,11 +216,10 @@ export const LightWithoutWebGL: Story = {
     close.scrollIntoView({ block: 'center' })
     await waitFor(() => expect(close.querySelectorAll('svg path')).toHaveLength(5))
     await expect(close.querySelector('canvas')).toBeNull()
-    await expect(within(close).queryByRole('button')).toBeNull()
   },
 }
 
-/** With motion reduced the card is its finished frame and stays still, unless Play is pressed. */
+/** With motion reduced the card is its finished frame, the light is one frame, and both stay still. */
 export const MotionReduced: Story = {
   render: home(),
   globals: { ...PHONE, ...STILL },
@@ -254,8 +228,7 @@ export const MotionReduced: Story = {
     return () => useDisplay.getState().update({ motion: 'system' })
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await canvas.findByRole('button', { name: 'Play the animation' })
+    await within(canvasElement).findByRole('heading', { level: 1, name: HEADLINE })
     await waitFor(() => expect(shownPicture(canvasElement)).toHaveTextContent('Your part · Guitar'))
     const held = picture(canvasElement)
     await later()
@@ -263,9 +236,7 @@ export const MotionReduced: Story = {
     await expect(
       canvasElement.getAnimations({ subtree: true }).filter((a) => a.playState === 'running'),
     ).toHaveLength(0)
-    // The light is one frame too.
     const { frames } = await light(canvasElement)
-    await expect(canvas.getByRole('button', { name: 'Play the light' })).toBeVisible()
     await expect(await frames()).toBe(0)
   },
 }

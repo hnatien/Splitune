@@ -1,7 +1,5 @@
-import { PauseIcon, PlayIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
-import { Button } from '@/ui/button'
 import {
   buildFlow,
   FIRST_FRAME,
@@ -13,9 +11,9 @@ import {
 import { markup, mount } from './scene'
 import { useStill } from './use-still'
 
-// Home's motion card (27 §3.1, 26 §10): the page's one moving picture. The server prints the first
-// frame at three sizes; the browser takes over the one on show. It runs only on screen, has a
-// pause of its own, and under reduced motion shows one finished frame until Play is pressed.
+// Home's motion card (27 §3.1, 26 §10). The server prints the first frame at three sizes; the
+// browser takes over the one on show. It runs only on screen, and under reduced motion shows one
+// finished frame.
 
 const SIZES = [
   { name: 'phone', shown: 'min-[36rem]:hidden' },
@@ -55,7 +53,6 @@ export function SongFlow({
   const card = useRef<HTMLDivElement>(null)
   const flow = useRef<Flow | undefined>(undefined)
   const time = useRef(at ?? FIRST_FRAME)
-  const [playing, setPlaying] = useState(false)
   const [first] = useState(() =>
     SIZES.map(({ name }) => {
       const { root, draw } = buildFlow(name, labels())
@@ -85,17 +82,13 @@ export function SongFlow({
   }, [])
 
   useEffect(() => {
-    if (at !== undefined) return
+    const element = card.current
+    if (at !== undefined || !element) return
     if (reduced) {
       time.current = STILL_FRAME
       flow.current?.draw(STILL_FRAME)
+      return
     }
-    setPlaying(!reduced)
-  }, [reduced, at])
-
-  useEffect(() => {
-    const element = card.current
-    if (!playing || !element) return
     let frame = 0
     let last = 0
     const tick = (now: number) => {
@@ -119,10 +112,10 @@ export function SongFlow({
       observer.disconnect()
       stop()
     }
-  }, [playing])
+  }, [reduced, at])
 
   return (
-    <div className="relative overflow-hidden rounded-tile bg-plate-teal text-left">
+    <div className="overflow-hidden rounded-tile bg-plate-teal text-left">
       <div ref={card} role="img" aria-label={m['home.flow_alt']()} data-slot="song-flow">
         {SIZES.map(({ name, shown }, i) => (
           <div
@@ -134,15 +127,6 @@ export function SongFlow({
           />
         ))}
       </div>
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label={playing ? m['home.flow_pause']() : m['home.flow_play']()}
-        onClick={() => setPlaying(!playing)}
-        className="absolute right-1.5 bottom-1.5 bg-plate-teal text-foreground lg:right-4 lg:bottom-4"
-      >
-        {playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
-      </Button>
     </div>
   )
 }

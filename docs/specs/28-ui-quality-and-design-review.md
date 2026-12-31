@@ -186,7 +186,7 @@ Step s45 shows each row, by a test in the repo's commands or by the owner. Minim
 | Colour never the only signal (1.4.1), non-text contrast (1.4.11) | Confidence, loop, clean / not yet, Rough and downbeat have a shape or text; ≥ 3:1 | Token tests; colour-vision screenshots of every screen (Chromium `Emulation.setEmulatedVisionDeficiency`) + G4 |
 | Text contrast (1.4.3) | ≥ 4.5:1 in Dark, Light and increased contrast, incl. tab digits and notation strokes | Token tests; axe |
 | Single-character shortcuts (2.1.4) | Can be turned off; then inert | Test |
-| Pause, stop, hide (2.2.2) | Pausing stops scrolling | Test (Scroll follow mode, phone strip, Stand view if built) |
+| Pause, stop, hide (2.2.2) | Pausing stops scrolling. Not met on Home, whose two moving pictures have no pause by the owner's decision (`26` §10) | Test (Scroll follow mode, phone strip, Stand view if built) |
 | Flashing (2.3.1) | ≤ 3 a second at any tempo; small area | s42's schedule test + G4 |
 | Focus not obscured (2.4.11) | Transport, dialogs, sheets and the pass question never fully cover focus | Keyboard test with each open |
 | Dragging (2.5.7) | Loop handles, faders and tempo have steps or a field | Test without drag |

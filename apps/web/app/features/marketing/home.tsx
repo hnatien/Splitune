@@ -82,14 +82,17 @@ export function Home({ signedIn, flowAt }: { signedIn: boolean; flowAt?: number 
       <section
         aria-labelledby="home-close"
         data-appearance="dark"
-        className="overflow-hidden bg-stage pt-8 pb-24 text-foreground sm:pt-12 sm:pb-36"
+        className="overflow-hidden bg-stage pt-24 text-foreground sm:pt-36"
       >
-        <Light held={flowAt !== undefined} />
-        <div className={cn(SITE, 'mt-4 flex flex-col items-center gap-9 text-center sm:mt-6')}>
+        <div className={cn(SITE, 'relative flex flex-col items-center gap-9 text-center')}>
           <h2 id="home-close" className="text-show text-balance">
             {m['home.close_title']()}
           </h2>
           <WayIn signedIn={signedIn} />
+        </div>
+        {/* The light starts level with the button and runs into the footer. */}
+        <div className="-mt-6 sm:-mt-14 lg:-mt-20">
+          <Light held={flowAt !== undefined} />
         </div>
       </section>
     </>
