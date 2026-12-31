@@ -17,7 +17,7 @@ import { Questions, Section, SITE, WayIn } from './site'
 // Instruments (27 §3.2): "will it work for mine?". Five columns open the page and lead to five
 // chapters, each laid out its own way around what that part looks like in practice; then the facts
 // side by side, what another instrument gets, and the questions. Every score is a range from
-// benchmarks-data.ts. The columns' drawings rise once; everything else is still.
+// benchmarks-data.ts. The columns' pictures rise once; everything else is still.
 
 const PART: Record<
   Part,

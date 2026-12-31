@@ -100,7 +100,7 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
 - **Motion card rules:** it runs only while on screen, has no controls, and under reduced motion shows its finished frame (`26` §10). It has three drawings (phone, tablet, desktop) so no word in it is ever below 11 px, and a text alternative that tells the story. The server prints its first frame, so the page is whole without scripts.
 - **No sound,** no video and nothing driven by the scroll, on any public page.
 - **Honesty gates** (every public page): the page never promises what isn't built and invents no customer, quote or number. Scores come from `benchmarks-data.ts`, prices and allowances from the API.
-- **States:** signed out, signed in, prices failed. LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates.
+- **States:** signed out, signed in, prices failed. LCP is the headline or the intro (≤ 2.5 s, `10` §9): neither ever animates. On a desktop, Instruments' LCP is one of its five pictures.
 
 ### 3.2 How it works, Instruments, Benchmarks, Pricing, Help, Legal
 **How it works** (`how-it-works.tsx`, pictures in `how/`) follows one song from the recording to the part. It states no accuracy figure. In order:
@@ -115,7 +115,7 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
 A step's text and picture change sides and shape from one to the next. Every picture is a drawing with a text alternative; it shows only what the app does.
 
 **Instruments** (`instruments.tsx`, pictures in `instruments/`) answers "will it work for my instrument and my song?". In order:
-1. **Opening:** the title, one sentence, the way in, and five columns from one edge of the screen to the other, an instrument in each. A column is a link to that instrument's chapter; from 640 px it widens under the pointer or the focus.
+1. **Opening:** the title, one sentence, the way in, and five columns from one edge of the screen to the other, a lifelike instrument in each (`26` §4.8). A column is a link to that instrument's chapter; from 640 px it widens under the pointer or the focus.
 2. **A chapter each** for guitar, bass, piano, drums and vocals (`#guitar` and so on): what the part looks like, one limit said plainly, an outline link that opens that instrument's own example (`/start?instrument=`), and one picture. Guitar is the neck over its tab; bass the root notes over the full line; piano the notes falling onto the keys; drums five lanes on black in both themes, the main groove apart from the rest; vocals the tune on its pitches.
 3. **Side by side:** how each is read, its easiest level, what can be set and its note score, a range over the test sets as on Home. A table from 1024 px, a list for each instrument below it.
 4. **Another instrument:** the beat, the chords and the five tracks to play along with; its own part isn't written out.

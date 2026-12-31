@@ -64,6 +64,11 @@ const playPage: Play = async ({ canvasElement }) => {
       within(chapter as HTMLElement).getByRole('link', { name: /^Open a .+ example$/ }),
     ).toHaveAttribute('href', `/start?instrument=${link.getAttribute('href')?.slice(1)}`)
   }
+  // Every column's picture is there, and the link is named by its words alone.
+  for (const picture of columns(canvasElement) as HTMLImageElement[]) {
+    await waitFor(() => expect(picture.naturalWidth).toBeGreaterThan(0), { timeout: 5_000 })
+    await expect(picture).toHaveAttribute('alt', '')
+  }
   // One action, at the top and at the close.
   await expect(await expectOneAction(canvasElement, 'Try an example song', '/start')).toHaveLength(
     2,
@@ -117,7 +122,7 @@ export const SignedIn: Story = {
   },
 }
 
-/** The five drawings rise once as the page opens, in under five seconds, and then rest (26 §10). */
+/** The five pictures rise once as the page opens, in under five seconds, and then rest (26 §10). */
 export const Motion: Story = {
   render: page(),
   globals: { ...DESKTOP, motion: 'full' },
@@ -132,7 +137,7 @@ export const Motion: Story = {
   },
 }
 
-/** Asked for less motion, the drawings are in place from the first frame and a column opens at once. */
+/** Asked for less motion, the pictures are in place from the first frame and a column opens at once. */
 export const MotionReduced: Story = {
   render: page(),
   globals: { ...DESKTOP, ...STILL },
@@ -142,9 +147,9 @@ export const MotionReduced: Story = {
   },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { level: 1, name: TITLE })
-    const drawings = columns(canvasElement)
-    await expect(drawings).toHaveLength(5)
-    for (const drawing of drawings) await expect(getComputedStyle(drawing).opacity).toBe('1')
+    const pictures = columns(canvasElement)
+    await expect(pictures).toHaveLength(5)
+    for (const picture of pictures) await expect(getComputedStyle(picture).opacity).toBe('1')
     const column = canvasElement.querySelector('nav li:has(.arrive)') as HTMLElement
     await expect(Number.parseFloat(getComputedStyle(column).transitionDuration)).toBe(0)
   },
