@@ -195,7 +195,8 @@ export const Motion: Story = {
     const canvas = within(canvasElement)
     await canvas.findByRole('heading', { level: 1, name: HEADLINE })
     const before = picture(canvasElement)
-    await waitFor(() => expect(picture(canvasElement)).not.toBe(before))
+    // Longer than the 1 s default: a busy machine takes that long to draw the card's next frame.
+    await waitFor(() => expect(picture(canvasElement)).not.toBe(before), { timeout: 5_000 })
     const { frames } = await light(canvasElement)
     await waitFor(async () => expect(await frames()).toBeGreaterThan(0))
     await expect(canvas.queryByRole('button', { name: /pause|play/i })).toBeNull()

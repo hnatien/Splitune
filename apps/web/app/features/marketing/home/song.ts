@@ -1,5 +1,5 @@
-// Four bars of "Paper Boats", the invented song the public pages draw (27 §3.1–3.2). The motion card
-// and How it works read the same notes, so a waveform, its notes and its tab always agree.
+// Four bars of "Paper Boats", the invented song the public pages draw (27 §3.1–3.2). The motion
+// card, How it works and Instruments read the same notes, so a waveform, its notes and its tab always agree.
 
 export const PARTS = ['vocals', 'guitar', 'piano', 'bass', 'drums'] as const
 export type Part = (typeof PARTS)[number]
@@ -98,8 +98,44 @@ export const NOTES: Record<Part, Note[]> = {
     ...[0, 7, 10].map((at) => ({ t: bar * 16 + at, d: 1.1, row: 1 })),
   ]),
 }
+
+/** The bass line as tab: its notes above, each on a string (0 = G) and a fret. */
+export const BASSLINE = (
+  [
+    [3, 0],
+    [3, 0],
+    [3, 0],
+    [3, 3],
+    [2, 2],
+    [2, 3],
+    [2, 3],
+    [2, 3],
+    [2, 2],
+    [3, 3],
+    [3, 3],
+    [2, 2],
+    [1, 0],
+    [1, 0],
+    [1, 0],
+    [2, 4],
+    [2, 0],
+  ] as const
+).map(([string, fret], i) => ({ ...(NOTES.bass[i] as Note), row: string / 3, fret }))
+/** The sung line's pitches, in semitones above C4. */
+export const TUNE = [11, 7, 4, 4, 7, 11, 12, 11, 7, 4, 7].map((pitch, i) => ({
+  ...(NOTES.vocals[i] as Note),
+  pitch,
+}))
+/** The piano's four bars: what each hand holds, in semitones above C4. */
+export const HANDS = [
+  { left: [-20, -8], right: [4, 7, 11] },
+  { left: [-24, -12], right: [4, 7, 12] },
+  { left: [-17, -5], right: [2, 7, 11] },
+  { left: [-22, -10], right: [2, 6, 9] },
+]
 export const CHORDS = ['Em', 'C', 'G', 'D']
 export const STRINGS = ['e', 'B', 'G', 'D', 'A', 'E']
+export const BASS_STRINGS = ['G', 'D', 'A', 'E']
 
 /** How loud a part is at a step: each note rings and fades, so a waveform agrees with its notes. */
 const FALL: Record<Part, number> = {

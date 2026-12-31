@@ -114,10 +114,16 @@ Each screen: its purpose, what it must hold and in what order, its states, and t
 
 A step's text and picture change sides and shape from one to the next. Every picture is a drawing with a text alternative; it shows only what the app does.
 
-**Instruments, Benchmarks, Pricing and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
+**Instruments** (`instruments.tsx`, pictures in `instruments/`) answers "will it work for my instrument and my song?". In order:
+1. **Opening:** the title, one sentence, the way in, and five columns from one edge of the screen to the other, an instrument in each. A column is a link to that instrument's chapter; from 640 px it widens under the pointer or the focus.
+2. **A chapter each** for guitar, bass, piano, drums and vocals (`#guitar` and so on): what the part looks like, one limit said plainly, an outline link that opens that instrument's own example (`/start?instrument=`), and one picture. Guitar is the neck over its tab; bass the root notes over the full line; piano the notes falling onto the keys; drums five lanes on black in both themes, the main groove apart from the rest; vocals the tune on its pitches.
+3. **Side by side:** how each is read, its easiest level, what can be set and its note score, a range over the test sets as on Home. A table from 1024 px, a list for each instrument below it.
+4. **Another instrument:** the beat, the chords and the five tracks to play along with; its own part isn't written out.
+5. **Questions** about players and parts, then the way in over the tops of the same five instruments.
+
+**Benchmarks, Pricing and Help are still to be written.** Until then each is a placeholder (`placeholder.tsx`): the page's name, one sentence on what it will contain, the way in, and a still plate. It claims nothing else.
 
 What binds them when they are written:
-- **Instruments** answers "will it work for my instrument and my song?": what each part gets, how it is written, its limits and its note score.
 - **Benchmarks:** a part has a score per test set, never one number for the site. A score is the eval harness's note F1 (`services/ml/eval`; onset within 50 ms and, for pitched parts, pitch within half a semitone) on recordings the system was neither trained nor tuned on, times 100, rounded, never a per cent. Data sets are named; models are not. A figure changes only in `benchmarks-data.ts`, from an eval report.
 - **Pricing:** every practice tool is free on every plan; a paid plan adds more analyses. Monthly is chosen first; no yearly pre-selection, no discount badge, no "most popular". Every "no monthly limit" carries the fair-use line, and what no plan has yet is "Coming soon" (`23` §7).
 - **Help:** how the product behaves, asked before signing up. A contact line appears only once the owner has named an address (`lib/contact.ts`); none is ever invented.

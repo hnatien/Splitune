@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { CHORDS, grain, loudness, type Part, RIFF, STRINGS } from '../home/song'
+import {
+  BASS_STRINGS,
+  CHORDS,
+  grain,
+  loudness,
+  type Note,
+  type Part,
+  RIFF,
+  STRINGS,
+} from '../home/song'
 
 // What the drawings on How it works share (27 §3.2): a waveform and a staff of guitar tab, both read
 // from the same bars (home/song.ts), so one moment stands at the same place in every picture.
@@ -37,7 +46,7 @@ export const HUE: Record<Part, { fill: string; stroke: string; bg: string }> = {
   drums: { fill: 'fill-stem-drums', stroke: 'stroke-stem-drums', bg: 'bg-stem-drums' },
 }
 
-/** Six strings with the riff's frets on them, its chords above. */
+/** A part's strings with its frets on them, the chords above. */
 export function Tab({
   x0,
   x1,
@@ -48,6 +57,8 @@ export function Tab({
   unsure,
   size,
   onPlate = false,
+  part = 'guitar',
+  notes = RIFF,
   staff = 'stroke-edge',
 }: {
   x0: number
@@ -64,15 +75,18 @@ export function Tab({
   size: number
   /** Drawn on a teal sheet: the frets are cut out of it, and the strings need no letters. */
   onPlate?: boolean
+  part?: 'guitar' | 'bass'
+  notes?: readonly (Note & { fret: number })[]
   staff?: string
 }): ReactNode {
   const x = (step: number) => x0 + ((x1 - x0) * step) / steps
+  const strings = part === 'bass' ? BASS_STRINGS : STRINGS
   const w = size * 1.5
   const h = size * 1.55
   return (
     <>
-      {STRINGS.map((letter, i) => {
-        const y = y0 + ((y1 - y0) * i) / 5
+      {strings.map((letter, i) => {
+        const y = y0 + ((y1 - y0) * i) / (strings.length - 1)
         return (
           <g key={letter}>
             <path d={`M${x0} ${y}H${x1}`} className={staff} strokeWidth="1.2" />
@@ -102,51 +116,53 @@ export function Tab({
           {chord}
         </text>
       ))}
-      {RIFF.filter((note) => note.t < steps).map((note) => {
-        const y = y0 + (y1 - y0) * note.row
-        const lit = now !== undefined && now >= note.t && now < note.t + note.d
-        const doubt = note.t === unsure
-        return (
-          <g key={note.t} transform={`translate(${x(note.t).toFixed(1)} ${y.toFixed(1)})`}>
-            <rect
-              y={-h / 2}
-              width={w}
-              height={h}
-              rx={w * 0.32}
-              strokeWidth="2"
-              strokeDasharray="5 4"
-              className={cn(
-                lit ? 'fill-foreground' : onPlate ? 'fill-background' : 'fill-stem-guitar',
-                doubt && 'fill-background stroke-unsure',
-              )}
-            />
-            <text
-              x={w / 2}
-              y={size * 0.36}
-              textAnchor="middle"
-              fontSize={size}
-              fontWeight="500"
-              className={cn(
-                lit ? 'fill-background' : onPlate ? 'fill-foreground' : 'fill-tile-foreground',
-                doubt && 'fill-foreground',
-              )}
-            >
-              {note.fret}
-            </text>
-            {doubt && (
+      {notes
+        .filter((note) => note.t < steps)
+        .map((note) => {
+          const y = y0 + (y1 - y0) * note.row
+          const lit = now !== undefined && now >= note.t && now < note.t + note.d
+          const doubt = note.t === unsure
+          return (
+            <g key={note.t} transform={`translate(${x(note.t).toFixed(1)} ${y.toFixed(1)})`}>
+              <rect
+                y={-h / 2}
+                width={w}
+                height={h}
+                rx={w * 0.32}
+                strokeWidth="2"
+                strokeDasharray="5 4"
+                className={cn(
+                  lit ? 'fill-foreground' : onPlate ? 'fill-background' : HUE[part].fill,
+                  doubt && 'fill-background stroke-unsure',
+                )}
+              />
               <text
-                x={w + 2}
-                y={-h / 2 + 1}
+                x={w / 2}
+                y={size * 0.36}
+                textAnchor="middle"
                 fontSize={size}
                 fontWeight="500"
-                className="fill-unsure"
+                className={cn(
+                  lit ? 'fill-background' : onPlate ? 'fill-foreground' : 'fill-tile-foreground',
+                  doubt && 'fill-foreground',
+                )}
               >
-                ?
+                {note.fret}
               </text>
-            )}
-          </g>
-        )
-      })}
+              {doubt && (
+                <text
+                  x={w + 2}
+                  y={-h / 2 + 1}
+                  fontSize={size}
+                  fontWeight="500"
+                  className="fill-unsure"
+                >
+                  ?
+                </text>
+              )}
+            </g>
+          )
+        })}
     </>
   )
 }
