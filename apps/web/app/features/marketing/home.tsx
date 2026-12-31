@@ -4,11 +4,12 @@ import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/ui/button'
 import { Honest } from './home/honest'
+import { Light } from './home/light'
 import { Plans } from './home/plans'
 import { Posters } from './home/posters'
 import { Practice } from './home/practice'
 import { SongFlow } from './home/song-flow'
-import { Questions, Section, SITE, Strings, WayIn } from './site'
+import { Questions, Section, SITE, WayIn } from './site'
 
 // Home (27 §3.1): what Splitune does, shown once in motion; then how you practise with it, how each
 // instrument reads, where it is unsure, how your own song goes in, the plans and the questions.
@@ -81,10 +82,10 @@ export function Home({ signedIn, flowAt }: { signedIn: boolean; flowAt?: number 
       <section
         aria-labelledby="home-close"
         data-appearance="dark"
-        className="overflow-hidden bg-stage pt-16 pb-24 text-foreground sm:pt-20 sm:pb-36"
+        className="overflow-hidden bg-stage pt-8 pb-24 text-foreground sm:pt-12 sm:pb-36"
       >
-        <Strings coloured phase={1.2} className="h-44 sm:h-72" />
-        <div className={cn(SITE, 'mt-12 flex flex-col items-center gap-9 text-center sm:mt-16')}>
+        <Light held={flowAt !== undefined} />
+        <div className={cn(SITE, 'mt-4 flex flex-col items-center gap-9 text-center sm:mt-6')}>
           <h2 id="home-close" className="text-show text-balance">
             {m['home.close_title']()}
           </h2>

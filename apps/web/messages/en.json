@@ -332,6 +332,8 @@
   "home.flow_speed": "70 % speed",
   "home.flow_pause": "Pause the animation",
   "home.flow_play": "Play the animation",
+  "home.light_pause": "Pause the light",
+  "home.light_play": "Play the light",
   "home.practice_title": "Slow it down until it’s yours",
   "home.practice_body": "Start at a speed you can play. When a pass feels clean, say so, and the loop climbs a step at a time. The pitch stays the same.",
   "home.stairs_alt": "Seven steps from 70 to 100 percent speed. The first three are done, and the learner is on 85 percent, on pass 2 of 3.",

@@ -126,7 +126,9 @@ What is drawn on a plate uses the `--art-*` colours: a `-mid` and a `-deep` of e
 
 On Home's posters and strings a hue says which instrument: teal guitar, violet bass, lime piano, sky drums, pink vocals. Sand is for the song itself, before it has parts. Elsewhere a hue only tells one section or page from the next.
 
-**The house drawing** is five strings that run together and come apart (`Strings` in `marketing/site.tsx`): one song, five parts. It stands on the placeholders in one tone and on Home's close in the five hues. It is decoration and never moves.
+**The house drawing** is five strings that run together and come apart (`Strings` in `marketing/site.tsx`): one song, five parts. It stands on the placeholders in one tone. It is decoration and never moves.
+
+**The light** on Home's close (`home/light.tsx`, `home/light-shader.ts`) is one sheet of white light on `--stage`, folded into a Z and squeezed in the middle, with cool rims. It is drawn by our own WebGL shader, whose colours are its own and stand nowhere else. No text stands on it. A browser without WebGL shows the house drawing in the five hues instead.
 
 ### 4.9 Deviation register
 
@@ -214,7 +216,7 @@ Only `transform` and `opacity` animate, except a song's waveform drawing itself 
 
 A running view transition ends as soon as an element it animates leaves the page, so a name goes only to elements that outlive it: Practice's loading screen is replaced within that time, so the waveform lands on an empty box in the focus layout (`song-wave-place`). The shells' headers are named (`app-header`) only where `view-transition-class` exists (Chrome 125, Safari 18.2, Firefox 144): Chromium 111 aborts the transition with a console error over a named header that has no containment, or that is replaced while it runs. Without the name the header cross-fades with the page.
 
-The public pages (`27` §3.1–3.2) are still but for one picture. Home's motion card is drawn frame by frame from one clock (`home/flow.ts`; the tree it draws is `home/scene.ts`), changes only position, size, path and opacity, and uses no filter. It is about 18 s long and loops, so it has its own pause beside it; it runs only while on screen and wakes where it was. Under reduced motion it is its finished frame until Play is pressed. The title and its paragraph never animate: one of them is the LCP element. Besides it: the bar's frosted surface fades in once the page leaves its top, an answer settles into place as it opens, hover changes a colour, and on the legal pages the rail's mark slides to the section being read.
+The public pages (`27` §3.1–3.2) are still but for two pictures, both on Home and far apart: the motion card and the light on the close. Home's motion card is drawn frame by frame from one clock (`home/flow.ts`; the tree it draws is `home/scene.ts`), changes only position, size, path and opacity, and uses no filter. It is about 18 s long and loops, so it has its own pause beside it; it runs only while on screen and wakes where it was. Under reduced motion it is its finished frame until Play is pressed. The light drifts slowly, never flashes, and keeps the same rules: its own pause, only near the screen, one frame under reduced motion; its shader is compiled only as the visitor nears it, and it draws at most 2.6 million pixels a frame. The title and its paragraph never animate: one of them is the LCP element. Besides it: the bar's frosted surface fades in once the page leaves its top, an answer settles into place as it opens, hover changes a colour, and on the legal pages the rail's mark slides to the section being read.
 
 The sign-in page's content under the form (`27` §3.4; `auth/reveal.tsx`) arrives once as it is scrolled to: its blocks rise 10 px as they fade in and its heading's words fade in one after another. Only what is below the screen when the page is ready is ever hidden.
 
@@ -308,7 +310,7 @@ The kit is `features/marketing/site.tsx`; what each page holds is `27` §3.1–3
 - **Questions** are native disclosures between hairlines, in one narrow column.
 - **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one.
 - **Pictures are drawings** of the product, the instruments and the notation, in the plates' colours. No photography, stock illustration or icons used as pictures; the exceptions are the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5). A song named in a drawing is invented.
-- **Nothing is driven by the scroll,** nothing sounds, and at most one picture on a page moves (§10).
+- **Nothing is driven by the scroll,** nothing sounds, and at most one picture on the screen moves (§10).
 
 The sign-in page keeps its own parts (`features/auth/auth-kit.tsx`).
 

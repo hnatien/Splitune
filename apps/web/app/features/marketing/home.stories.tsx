@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { useDisplay } from '@/lib/display-store'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
@@ -23,8 +23,8 @@ import {
 } from './story-checks'
 
 // Home (27 §3.1) in the marketing shell. Signed out in Dark at 1440 and Light at 375, that it fits
-// at 1024, 768 and 320, signed in, without prices; and the motion card: its pause by keyboard, and
-// its finished frame under reduced motion. Every other story holds the card on that frame.
+// at 1024, 768 and 320, signed in, without prices; the motion card: its pause by keyboard, and
+// its finished frame under reduced motion; and the light on the close: the same two, and no WebGL. Every other story holds the card on that frame.
 const meta = {
   title: 'Screens/Home',
   parameters: { layout: 'fullscreen', viewport: { options: VIEWPORTS } },
@@ -187,6 +187,64 @@ export const MotionPause: Story = {
   },
 }
 
+/** The light's canvas, scrolled to, and how many frames it draws in a quarter of a second. */
+async function light(root: HTMLElement) {
+  const canvas = await waitFor(() => {
+    const found = root.querySelector<HTMLCanvasElement>('[data-slot=light] canvas')
+    if (!found) throw new Error('no light')
+    return found
+  })
+  canvas.scrollIntoView({ block: 'center' })
+  // 300 × 150 is a canvas nobody has drawn on yet.
+  await waitFor(() => expect(canvas.width).toBeGreaterThan(300), { timeout: 5_000 })
+  const frames = async () => {
+    const gl = canvas.getContext('webgl') as WebGLRenderingContext
+    const draws = spyOn(gl, 'drawArrays')
+    await later()
+    const count = draws.mock.calls.length
+    draws.mockRestore()
+    return count
+  }
+  return { frames }
+}
+
+/** The light on the close runs by itself and has a pause of its own (WCAG 2.2.2). */
+export const LightPause: Story = {
+  render: home({}),
+  globals: { ...DESKTOP, motion: 'full' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('heading', { level: 1, name: HEADLINE })
+    const { frames } = await light(canvasElement)
+    await waitFor(async () => expect(await frames()).toBeGreaterThan(0))
+    canvas.getByRole('button', { name: 'Pause the light' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(await canvas.findByRole('button', { name: 'Play the light' })).toHaveFocus()
+    await later()
+    await expect(await frames()).toBe(0)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => expect(await frames()).toBeGreaterThan(0))
+  },
+}
+
+/** Without WebGL the close keeps the house drawing, and there is nothing to pause. */
+export const LightWithoutWebGL: Story = {
+  render: home({ flowAt: FINISHED }),
+  globals: DESKTOP,
+  beforeEach: () => {
+    const getContext = spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    return () => getContext.mockRestore()
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const close = await canvas.findByRole('region', { name: 'What do you want to play?' })
+    close.scrollIntoView({ block: 'center' })
+    await waitFor(() => expect(close.querySelectorAll('svg path')).toHaveLength(5))
+    await expect(close.querySelector('canvas')).toBeNull()
+    await expect(within(close).queryByRole('button')).toBeNull()
+  },
+}
+
 /** With motion reduced the card is its finished frame and stays still, unless Play is pressed. */
 export const MotionReduced: Story = {
   render: home(),
@@ -205,5 +263,9 @@ export const MotionReduced: Story = {
     await expect(
       canvasElement.getAnimations({ subtree: true }).filter((a) => a.playState === 'running'),
     ).toHaveLength(0)
+    // The light is one frame too.
+    const { frames } = await light(canvasElement)
+    await expect(canvas.getByRole('button', { name: 'Play the light' })).toBeVisible()
+    await expect(await frames()).toBe(0)
   },
 }

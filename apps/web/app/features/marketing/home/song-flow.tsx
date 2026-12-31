@@ -1,8 +1,6 @@
 import { PauseIcon, PlayIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useDisplay } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
-import { useMediaQuery } from '@/lib/use-media-query'
 import { Button } from '@/ui/button'
 import {
   buildFlow,
@@ -13,6 +11,7 @@ import {
   STILL_FRAME,
 } from './flow'
 import { markup, mount } from './scene'
+import { useStill } from './use-still'
 
 // Home's motion card (27 §3.1, 26 §10): the page's one moving picture. The server prints the first
 // frame at three sizes; the browser takes over the one on show. It runs only on screen, has a
@@ -52,9 +51,7 @@ export function SongFlow({
   /** Holds the card at this second (stories and visual tests). */
   at?: number
 }) {
-  const motion = useDisplay((s) => s.motion)
-  const systemReduce = useMediaQuery('(prefers-reduced-motion: reduce)', false)
-  const reduced = motion === 'reduce' || (motion === 'system' && systemReduce)
+  const reduced = useStill()
   const card = useRef<HTMLDivElement>(null)
   const flow = useRef<Flow | undefined>(undefined)
   const time = useRef(at ?? FIRST_FRAME)
