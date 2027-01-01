@@ -310,6 +310,7 @@ const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
     'href',
     '/settings/keyboard',
   )
+  await expect(menu.getByRole('menuitem', { name: 'Help' })).toHaveAttribute('href', '/help')
   await expect(menu.getByRole('menuitem', { name: 'How it works' })).toHaveAttribute(
     'href',
     '/how-it-works',

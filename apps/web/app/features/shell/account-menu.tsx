@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   BookOpenIcon,
+  CircleQuestionMarkIcon,
   FileTextIcon,
   GaugeIcon,
   KeyboardIcon,
@@ -174,6 +175,10 @@ export function AccountMenu({
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup aria-label={m['nav.help']()}>
+            <DropdownMenuItem render={<Link to="/help" />}>
+              <CircleQuestionMarkIcon aria-hidden className={ICON} />
+              {m['nav.help']()}
+            </DropdownMenuItem>
             <DropdownMenuItem render={<Link to="/how-it-works" />}>
               <BookOpenIcon aria-hidden className={ICON} />
               {m['nav.how_it_works']()}

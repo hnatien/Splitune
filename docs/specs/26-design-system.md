@@ -320,7 +320,7 @@ The kit is `features/marketing/site.tsx`; what each page holds is `27` §3.1–3
 
 - **The filled pill is always the same way in** (`WayIn`). Anything else a section offers is an outline or a link.
 - **Questions** are native disclosures between hairlines, in one narrow column.
-- **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one; How it works ends on its closed sheets and Instruments on its five columns, on the page's own ground; Pricing ends on a sand plate with one record Accuracy on one with the tuning fork and Help on one with a lead plugged in.
+- **The close** is black with a heading and the way in alone, and runs into the footer. Only Home has one; How it works ends on its closed sheets and Instruments on its five columns, on the page's own ground; Pricing ends on a sand plate with one record, Accuracy on one with the tuning fork and Help on one with a lead plugged in.
 - **Pictures are drawings** of the product, the instruments and the notation, in the plates' colours. No photography, stock illustration or icons used as pictures; the exceptions are the five rendered instruments, the records, the tuning fork and the things on Help (§4.8), the sign-in page's photograph and the covers of songs (`27` §3.3, §3.5). A song named in a drawing is invented.
 - **Nothing is driven by the scroll,** nothing sounds, and at most one picture on the screen moves (§10).
 

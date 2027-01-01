@@ -171,4 +171,4 @@ Specs 10, 26 §4.8, §12.4 and 27 §3.1–3.2.
 Specs 26 §4.8, §12.4 and 27 §3.2.
 - One page with a search that runs in it, not a help centre: about thirty answers don't need pages of their own, and the browser's own find works on them.
 - `placeholder.tsx` is gone, since no page is left to write. The legal pages' section rail is now `rail.tsx`, shared with Help.
-- The account menu still lists How it works and Pricing under Help but not `/help`; the app's screens were out of scope.
+- The account menu in the app opens its help links with `/help`.
