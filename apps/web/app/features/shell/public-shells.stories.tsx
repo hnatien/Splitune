@@ -56,10 +56,11 @@ const playBar = async (canvasElement: HTMLElement) => {
   const nav = within(bar.getByRole('navigation', { name: 'Main' }))
   await expectCurrent(nav.getByRole('link', { name: 'Pricing' }))
   await expect(nav.getByRole('link', { name: 'How it works' })).not.toHaveAttribute('aria-current')
-  // The public pages, in reading order; Accuracy is in the footer alone.
+  // The public pages, in reading order.
   await expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/how-it-works',
     '/instruments',
+    '/accuracy',
     '/pricing',
     '/help',
   ])
@@ -205,7 +206,7 @@ export const MarketingSignedIn: Story = {
   },
 }
 
-// Below 1024 px four links, Sign in and the way in no longer fit one row, so all but the way in
+// Below 1024 px five links, Sign in and the way in no longer fit one row, so all but the way in
 // go behind Menu.
 const playPhoneMenu: Play = async ({ canvasElement }) => {
   const canvas = within(canvasElement)
@@ -222,6 +223,10 @@ const playPhoneMenu: Play = async ({ canvasElement }) => {
   await expect(menu.getByRole('menuitem', { name: 'Instruments' })).toHaveAttribute(
     'href',
     '/instruments',
+  )
+  await expect(menu.getByRole('menuitem', { name: 'Accuracy' })).toHaveAttribute(
+    'href',
+    '/accuracy',
   )
   await expect(menu.getByRole('menuitem', { name: 'Help' })).toHaveAttribute('href', '/help')
   const pricing = menu.getByRole('menuitem', { name: 'Pricing' })
