@@ -1529,7 +1529,16 @@ export const PianoNotes: Story = {
     }
     const centre = (canvasElement.ownerDocument.defaultView as Window).innerWidth / 2
     const play = canvas.getByRole('button', { name: 'Play' })
-    for (const box of [view, slot('now-line'), play])
+    // The lane's code loads on demand, and the waveform has a now-line of its own.
+    const nowLine = await waitFor(
+      () => {
+        const line = slot('piano-lane')?.querySelector('[data-slot=now-line]')
+        expect(line).toBeVisible()
+        return line as Element
+      },
+      { timeout: 10_000 },
+    )
+    for (const box of [view, nowLine, play])
       await expect(Math.abs(middle(box) - centre)).toBeLessThan(2)
     // Later chords stand further along the ruler, and only the next one is a control.
     const ahead = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot=chord-ahead]')]
@@ -1549,7 +1558,11 @@ export const PianoNotes: Story = {
     const chart = await canvas.findByRole('region', { name: 'Chord chart' }, { timeout: 10_000 })
     await waitFor(() => expect(chart).toBeVisible())
     await expect(canvas.queryByRole('region', { name: 'Notes' })).toBeNull()
-    await expect(slot('piano-strip')?.querySelector('[data-slot=keyboard-diagram]')).toBeVisible()
+    await waitFor(
+      () =>
+        expect(slot('piano-strip')?.querySelector('[data-slot=keyboard-diagram]')).toBeVisible(),
+      { timeout: 10_000 },
+    )
     await userEvent.click(within(view).getByRole('button', { name: 'Notes' }))
     // It fades in (26 §10).
     const region = await canvas.findByRole('region', { name: 'Notes' }, { timeout: 10_000 })
