@@ -4,10 +4,11 @@ Source audio: the raw separated stem for the instrument from `separation.json` (
 offset recorded there), so transcription never sees the AAC encode nor waits for it. Without a
 separation (stems_unavailable) or without a stem for this instrument the decoded mixture is used
 and the stage reports `fallback` / `notes_on_mixture`. Confidence = the transcriber's raw
-confidence through `config/calibration/<record>@<version>[.<instrument>].json`. Bass notes also
-carry `low_band_energy` for music-core's octave correction (07 §3). With `a4_compensation` the
-source's offset from A440 is estimated (tuning.py), the transcriber compensates it and the artefact
-records it under `tuning`, with the likely open-string tuning when `tuning_suggestion` is on.
+confidence through `config/calibration/<record>@<version>[.<instrument>].json`. The
+recording's offset from A440 is estimated (tuning.py) and compensated, by the transcriber
+(`a4_compensation`, vocals) or by retuning what it hears (`retune_min_cents`); the artefact records
+it under `tuning`, with the likely open-string tuning when `tuning_suggestion` is on. Guitar notes
+that are the bass's are left out (`bass_bleed_db`, bleed.py).
 In a song-level analysis (29 §3.4) every part has a notes stage, and one with nothing to
 transcribe ends `skipped` without an artefact: `part_absent` when `separate` found the part's stem
 empty, `stems_unavailable` when separation failed and the stage is not the `required` one (the
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -30,11 +32,12 @@ from splitune_ml_core import calibration, contracts
 from splitune_ml_core.errors import StageError
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
 from stage_separation import dsp
+from stage_separation.pitch import recording_offset
 from stage_separation.stem_post import load_raw
 
-from . import transcribers, tuning
+from . import bleed, transcribers, tuning
 from .f0 import Curve
-from .lowband import low_band_energy
+from .transcribers import NoteEvent
 
 MIXTURE = "mixture"
 SOLO = "solo"
@@ -173,6 +176,8 @@ def bind(
                 "instrument": instrument,
                 "transcriber": transcriber.name,
                 **effective,
+                **transcribers.stage_rules(instrument),
+                **bleed_source(separation, stem, instrument),
                 "calibration": calibration.describe(table),
                 # The key follows the audio actually transcribed.
                 "source": stem.sha256 if stem is not None else MIXTURE,
@@ -200,7 +205,10 @@ def warmer(instrument: str) -> Callable[[], None]:
     return warm
 
 
-def load_source(job: StageJob, instrument: str) -> tuple[str, NDArray[np.float32]]:
+def load_source(
+    job: StageJob, instrument: str
+) -> tuple[str, NDArray[np.float32], NDArray[np.float32]]:
+    """(stem id, the audio to transcribe, the mixture)."""
     if job.decoded_path is None:
         raise StageError("decoded_audio_missing", retry=False)
     data, _ = sf.read(job.decoded_path, dtype="float32", always_2d=True)
@@ -208,9 +216,46 @@ def load_source(job: StageJob, instrument: str) -> tuple[str, NDArray[np.float32
     separation = read_separation(job.inputs)
     stem = source_stem(separation, instrument)
     if stem is None or solo(separation, instrument):
-        return MIXTURE, mixture
+        return MIXTURE, mixture, mixture
     raw = load_raw(Path(job.cache_dir), stem, len(mixture))
-    return instrument, dsp.shift(raw, int(job.params["alignment_offset_samples"]))
+    return instrument, dsp.shift(raw, int(job.params["alignment_offset_samples"])), mixture
+
+
+def bleed_source(
+    separation: contracts.Separation | None, stem: contracts.SeparatedStem | None, instrument: str
+) -> dict[str, str]:
+    """The bass stem the bleed rule compares a stem with, for the cache key."""
+    bass = source_stem(separation, "bass")
+    if (
+        "bass_bleed_db" not in transcribers.stage_rules(instrument)
+        or stem is None
+        or bass is None
+        or bass.empty
+    ):
+        return {}
+    return {"bass_source": bass.sha256}
+
+
+def without_bleed(
+    events: list[NoteEvent], job: StageJob, guitar: NDArray[np.float32]
+) -> list[NoteEvent]:
+    """The guitar stem's notes without the bass's (bleed.py), when the song has a bass stem."""
+    bass = source_stem(read_separation(job.inputs), "bass")
+    if "bass_source" not in job.params or bass is None:
+        return events
+    raw = load_raw(Path(job.cache_dir), bass, len(guitar))
+    low = dsp.shift(raw, int(job.params["alignment_offset_samples"])).mean(axis=1)
+    return bleed.without_bass(
+        events, guitar, low.astype(np.float32), float(job.params["bass_bleed_db"])
+    )
+
+
+def in_recording_time(event: NoteEvent, stretch: float) -> NoteEvent:
+    return replace(
+        event,
+        onset_s=event.onset_s / stretch,
+        offset_s=event.offset_s / stretch,
+    )
 
 
 def transcribe(job: StageJob, instrument: str) -> StageOutput:
@@ -221,7 +266,7 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
     nothing = skipped(params)
     if nothing is not None:
         return nothing
-    stem_id, audio = load_source(job, instrument)
+    stem_id, audio, mixture = load_source(job, instrument)
     bypass = solo(read_separation(job.inputs), instrument)
     transcriber, _ = transcribers.for_instrument(
         instrument, source_kind(stem_id != MIXTURE, bypass)
@@ -230,12 +275,22 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
     table = calibration.load(transcriber.record, ref.version, instrument)
     mono = audio.mean(axis=1).astype(np.float32)
     recording: dict[str, Any] | None = None
-    if params.get("a4_compensation"):
-        offset = tuning.a4_offset(mono)
-        params = {**params, "a4_cents": offset.cents}
-        recording = {"a4_cents": offset.cents, "a4_strength": offset.strength}
     # Transcribers with a `stereo` param take the channels and decide themselves (Transkun).
     source = audio.astype(np.float32) if "stereo" in params else mono
+    stretch = 1.0
+    least = params.get("retune_min_cents")
+    if params.get("a4_compensation") or least is not None:
+        # A voice is too loose to tune a recording by.
+        own = None if stem_id == MIXTURE or instrument == "vocals" else mono
+        offset = recording_offset(mixture.mean(axis=1).astype(np.float32), own)
+        recording = {"a4_cents": offset.cents, "a4_strength": offset.strength}
+        if params.get("a4_compensation"):
+            params = {**params, "a4_cents": offset.cents}
+        elif abs(offset.cents) >= float(least or 0):
+            if isinstance(transcriber, transcribers.CurveTranscriber):
+                params = {**params, "a4_cents": offset.cents}
+            else:
+                source, stretch = tuning.retuned(source, offset.cents)
     sustain: list[tuple[float, float]] | None = None
     curve: Curve | None = None
     if isinstance(transcriber, transcribers.PedalTranscriber):
@@ -244,6 +299,11 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
         found, curve = transcriber.transcribe_with_curve(source, params)
     else:
         found = transcriber.transcribe(source, params)
+    if stretch != 1.0:
+        found = [in_recording_time(e, stretch) for e in found]
+        sustain = None if sustain is None else [(a / stretch, b / stretch) for a, b in sustain]
+    if instrument == "guitar" and stem_id != MIXTURE:
+        found = without_bleed(found, job, mono)
     events = sorted(found, key=lambda e: (e.onset_s, e.pitch_midi))
     # Never from the mixture: every instrument's low notes are in it (70 of 121 standard
     # guitars came out retuned).
@@ -264,9 +324,9 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
                 for e in events
             ],
             instrument,
-            min_low_share=float(params["tuning_min_low_share"]),
-            min_confidence=float(params["tuning_min_confidence"]),
-            min_duration_s=float(params["tuning_min_duration_s"]),
+            min_low_share=float(params.get("tuning_min_low_share", 0.01)),
+            min_confidence=float(params.get("tuning_min_confidence", 0.3)),
+            min_duration_s=float(params.get("tuning_min_duration_s", 0.1)),
         )
         recording["suggested"] = {
             "name": suggestion.name,
@@ -294,10 +354,6 @@ def transcribe(job: StageJob, instrument: str) -> StageOutput:
             note["string_probs"] = probs[i]
         if e.bend_cents:
             note["bend_cents"] = [list(point) for point in e.bend_cents]
-        if instrument == "bass":
-            note["low_band_energy"] = round(
-                low_band_energy(mono, e.onset_s, e.offset_s, e.pitch_midi), 4
-            )
         notes.append(note)
     refs = [ref, *extra_refs(transcriber.name, params)]
     if params.get("hands") == "pm2s" and notes:

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   bassRoots,
   confidenceBand,
-  correctBassOctaves,
   createBeatGrid,
   DEFAULT_BANDS,
   PPQ,
@@ -11,51 +10,6 @@ import {
   simplifyGuitar,
 } from '../src/index.ts'
 import { makeBeats, makeChords, makeDrums, makeNotes } from './helpers.ts'
-
-describe('correctBassOctaves', () => {
-  const chords = makeChords([{ t0: 0, t1: 8, label: 'A:min' }])
-
-  it('pulls a lone second-harmonic note down to the root register', () => {
-    const notes = makeNotes(
-      [45, 57, 45, 45].map((p, i) => ({ pitch_midi: p, onset_s: i * 0.5 })),
-      'bass',
-    ).notes
-    expect(correctBassOctaves(notes, chords.segments).map((n) => n.pitch_midi)).toEqual([
-      45, 45, 45, 45,
-    ])
-  })
-
-  it('keeps notes unchanged (same objects) when the evidence is weak', () => {
-    const notes = makeNotes(
-      [33, 40, 45].map((p, i) => ({ pitch_midi: p, onset_s: i })),
-      'bass',
-    ).notes
-    const out = correctBassOctaves(notes, [])
-    expect(out).toEqual(notes)
-    expect(out[0]).toBe(notes[0])
-  })
-
-  it('uses low-band energy to move a note down an octave', () => {
-    const withEnergy = (low_band_energy: number) =>
-      makeNotes([{ pitch_midi: 52, onset_s: 0 }], 'bass').notes.map((n) => ({
-        ...n,
-        low_band_energy,
-      }))
-    expect(correctBassOctaves(withEnergy(1), [])[0]?.pitch_midi).toBe(40)
-    expect(correctBassOctaves(withEnergy(0), [])[0]?.pitch_midi).toBe(52)
-  })
-
-  it('ignores low-confidence chords and stays within range', () => {
-    const weak = makeChords([{ t0: 0, t1: 8, label: 'E:maj', confidence: 0.1 }])
-    const notes = makeNotes([{ pitch_midi: 52, onset_s: 0 }], 'bass').notes
-    expect(correctBassOctaves(notes, weak.segments)[0]?.pitch_midi).toBe(52)
-    const low = makeNotes([{ pitch_midi: 29, onset_s: 0 }], 'bass').notes
-    expect(
-      correctBassOctaves(low, makeChords([{ t0: 0, t1: 1, label: 'F:maj' }]).segments)[0]
-        ?.pitch_midi,
-    ).toBe(29)
-  })
-})
 
 describe('level simplification', () => {
   const notes = [

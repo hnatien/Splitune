@@ -21,6 +21,7 @@ def calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv("FAKE_YT_DLP_LOG", str(log))
     monkeypatch.setattr(stage, "YT_DLP", [sys.executable, str(FAKE)])
+    monkeypatch.setattr(stage, "RETRY_PAUSE_S", 0.0)
     return log
 
 
@@ -101,6 +102,36 @@ def test_url_import_maps_failures_to_codes(
 ) -> None:
     error = failure(tmp_path, scenario)
     assert (error.code, error.retry) == (code, retry)
+
+
+def test_url_import_asks_the_page_again_when_a_download_is_refused(
+    tmp_path: Path, calls: Path
+) -> None:
+    out = stage.run(job(tmp_path, "expired", video=False))
+    assert set(out.files) == {"source"}
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 4
+
+
+def test_url_import_tries_twice_at_most_and_never_after_a_final_answer(
+    tmp_path: Path, calls: Path
+) -> None:
+    failure(tmp_path, "flaky")
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 2
+    failure(tmp_path, "private")
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 3
+
+
+def test_url_import_uses_node_where_deno_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NODE_BIN", "/opt/node")
+    installed: dict[str, str] = {}
+
+    def which(name: str, path: str | None = None) -> str | None:
+        return installed.get(name)
+
+    monkeypatch.setattr("shutil.which", which)
+    assert stage._tools()[:2] == ["--js-runtimes", "node:/opt/node"]  # pyright: ignore[reportPrivateUsage]
+    installed["deno"] = "/bin/deno"
+    assert stage._tools()[:2] == ["--js-runtimes", "deno:/bin/deno"]  # pyright: ignore[reportPrivateUsage]
 
 
 def test_url_import_times_out_as_a_retryable_failure(

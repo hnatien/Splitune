@@ -112,7 +112,8 @@ def test_inference_settings_reject_unknown_and_foreign_keys() -> None:
 
 
 def test_the_shipped_map_uses_wrapper_settings_only_where_step_29_measured_them() -> None:
-    """Step 29 ships the chunk of piano's fallback model, SW's 13.35 s chunk and fp16;
+    """Step 29 ships the chunk of piano's fallback model, SW's 13.35 s chunk and fp16 (the
+    fallback model's since 2027-01-01);
     every RoFormer states its overlap, the Demucs model is what it was, and wrapper settings never
     reach the library."""
     cfg = config.load()
@@ -122,7 +123,7 @@ def test_the_shipped_map_uses_wrapper_settings_only_where_step_29_measured_them(
         if (keys := set(spec.inference) & models.WRAPPER_KEYS[spec.arch])
     }
     assert wrapped == {
-        "mega53_keys": {"chunk"},
+        "mega53_keys": {"chunk", "autocast"},
         "bs_roformer_sw": {"chunk", "autocast"},
     }
     for name, spec in cfg.models.items():
@@ -251,6 +252,23 @@ def test_the_warm_model_reloads_when_its_settings_change(
     eight = with_inference("bs_roformer_sw", {"overlap": 8})
     assert models._separator("bs_roformer_sw", eight, tmp_path / "c") is not first  # pyright: ignore[reportPrivateUsage]
     assert [b["mdxc_params"]["overlap"] for b in fake_separator] == [4, 8]
+
+
+def test_the_last_two_models_stay_loaded(
+    tmp_path: Path, fake_separator: list[dict[str, Any]]
+) -> None:
+    """A piano song runs the solo check's model, then the chain's."""
+    models.release()
+    spec = with_inference("bs_roformer_sw", {"overlap": 4})
+    load = models._separator  # pyright: ignore[reportPrivateUsage]
+    built = len(fake_separator)
+    a, b = load("a", spec, tmp_path), load("b", spec, tmp_path)
+    assert (load("a", spec, tmp_path), load("b", spec, tmp_path)) == (a, b)
+    assert len(fake_separator) == built + 2
+    load("c", spec, tmp_path)  # frees "a", used longest ago
+    assert load("b", spec, tmp_path) is b
+    assert load("a", spec, tmp_path) is not a
+    models.release()
 
 
 class FunctionSeparator:
@@ -1007,7 +1025,8 @@ def test_a_run_keeps_six_parts_and_writes_no_mix_minus(
         (i, "isolated", i) for i in ("bass", "drums", "guitar", "piano", "vocals", "other")
     ]
     assert stems.alignment_offset_samples == 0
-    assert all(not s.empty and s.quality_hint == "good" for s in stems.stems)
+    hint = "rough" if broken else "good"  # the chain's second model is worse on every part
+    assert all(not s.empty and s.quality_hint == hint for s in stems.stems)
 
 
 def test_a_late_run_records_its_lag_and_its_empty_parts(

@@ -18,12 +18,20 @@ from beat_this.inference import CHECKPOINT_URL, Audio2Frames  # pyright: ignore[
 from numpy.typing import NDArray
 from splitune_ml_core.contracts import ModelRef
 from splitune_ml_core.device import synchronize, torch_device
+from splitune_ml_core.errors import StageError
 
 log = logging.getLogger("splitune.beats")
 
 VERSION = "1.1.0"
 FULL = "final0"
 SMALL = "small0"  # 8 MB; the CPU fallback (06 §4)
+
+# The checkpoints every result so far came from. A download is checked like the registered models'
+# weights, so a changed or broken file never becomes the beat model unnoticed.
+SHA256 = {
+    FULL: "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+    SMALL: "6074be2c4d490c5f6101fcc374a1ec72ae93456e23bb6019783b849f5dc7d47b",
+}
 
 _lock = threading.Lock()
 
@@ -44,7 +52,10 @@ def weights_sha256(name: str) -> str:
     with checkpoint(name).open("rb") as f:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
-    return digest.hexdigest()
+    found = digest.hexdigest()
+    if found != SHA256.get(name, found):
+        raise StageError("weights_mismatch", retry=False)
+    return found
 
 
 def model_ref(name: str) -> ModelRef:
@@ -82,6 +93,7 @@ def choose(requested_model: str) -> Choice:
 
 @cache
 def _frames(name: str, device: str) -> Audio2Frames:
+    weights_sha256(name)
     with _lock:
         return Audio2Frames(checkpoint_path=str(checkpoint(name)), device=device, float16=False)
 

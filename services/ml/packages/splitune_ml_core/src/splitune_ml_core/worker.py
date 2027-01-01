@@ -76,6 +76,8 @@ class Wakeup:
 class SlotState:
     name: str
     kinds: list[str]
+    # Kinds it claims only when there is nothing of its own to do.
+    spare: list[str] = field(default_factory=list[str])
     current_job: int | None = None
     processed: int = 0
     results: dict[str, int] = field(default_factory=dict[str, int])
@@ -107,15 +109,19 @@ class Worker:
         self.slots: list[SlotState] = []
         light = settings.light_slots
         gpu = kinds_for("gpu", light=False) if light else kinds_for("gpu")
+        light_kinds = kinds_for("gpu", light=True)
         for name, count, kinds in (
             ("gpu", settings.gpu_slots, gpu),
-            ("light", light, kinds_for("gpu", light=True)),
+            ("light", light, light_kinds),
             ("cpu", settings.cpu_slots, kinds_for("cpu")),
         ):
             for i in range(count):
                 # Kinds the API no longer plans load only if a job for them turns up.
                 cold = [k for k in kinds if k not in UNPLANNED] if settings.warm_models else []
-                self.slots.append(SlotState(f"{name}{i}", kinds, cold=cold))
+                # A song without piano leaves the heavy slot with only the bass after separation:
+                # it then takes light parts too, so they don't wait in one line.
+                spare = light_kinds if name == "gpu" and light else []
+                self.slots.append(SlotState(f"{name}{i}", kinds, spare=spare, cold=cold))
         self._threads: list[threading.Thread] = []
 
     def lock_id(self, slot: SlotState) -> str:
@@ -156,9 +162,10 @@ class Worker:
                 seen = self.wakeup.generation
                 try:
                     with self.pool.connection() as conn:
-                        job = q.claim(
-                            conn, "python", lock_id, slot.kinds, host=self.settings.ml_host
-                        )
+                        host = self.settings.ml_host
+                        job = q.claim(conn, "python", lock_id, slot.kinds, host=host)
+                        if job is None and slot.spare:
+                            job = q.claim(conn, "python", lock_id, slot.spare, host=host)
                 except psycopg.Error:
                     log.warning("claim failed; retrying", extra={"slot": slot.name})
                     self.stop.wait(self.settings.poll_interval_s)

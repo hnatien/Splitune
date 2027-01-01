@@ -2,8 +2,7 @@ import { type DrumNotes, type Notes, pcName, type Spelling, TUNINGS } from '@spl
 import type { MusicOptions } from './music'
 
 // The tuning picker's rules (07 §6.1): what a part can be tuned to, and when the analysis's guess is
-// worth showing. The guess is only offered; the tab takes one by itself just on strong evidence
-// (music-core TUNING_SUGGESTION_MIN_CONFIDENCE).
+// worth showing. The guess is only offered: the tab never takes one by itself.
 
 export type TuningId = keyof typeof TUNINGS
 type Midi = readonly number[]

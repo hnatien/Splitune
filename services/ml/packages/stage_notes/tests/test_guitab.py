@@ -78,12 +78,22 @@ def test_predict_blends_windows_and_keeps_the_input_length() -> None:
         assert np.allclose(tab[..., 0], 1.0)
 
 
-def test_with_bends_gives_the_curve_to_the_picked_note_and_drops_its_glide() -> None:
-    def event(
-        onset: float, offset: float, pitch: int, bend: tuple[tuple[float, float], ...] = ()
-    ) -> NoteEvent:
-        return NoteEvent(onset, offset, pitch, 80, 0.9, bend_cents=bend)
+def event(
+    onset: float, offset: float, pitch: int, bend: tuple[tuple[float, float], ...] = ()
+) -> NoteEvent:
+    return NoteEvent(onset, offset, pitch, 80, 0.9, bend_cents=bend)
 
+
+def test_with_bends_keeps_a_note_on_the_glide_that_a_second_model_heard() -> None:
+    curve = ((0.0, 0.0), (0.2, 200.0))
+    notes = [event(1.0, 1.5, 62), event(1.2, 1.5, 64)]
+    bent = [event(1.0, 1.5, 62, curve)]
+    assert [n.pitch_midi for n in guitab.with_bends(notes, bent)] == [62]
+    kept = guitab.with_bends(notes, bent, [event(1.22, 1.5, 64)])
+    assert [n.pitch_midi for n in kept] == [62, 64]
+
+
+def test_with_bends_gives_the_curve_to_the_picked_note_and_drops_its_glide() -> None:
     curve = ((0.0, 0.0), (0.1, 100.0), (0.2, 195.0))
     notes = [event(1.0, 1.1, 62), event(1.1, 1.2, 63), event(1.2, 1.5, 64), event(2.0, 2.5, 64)]
     out = guitab.with_bends(notes, [event(1.01, 1.5, 62, curve)])

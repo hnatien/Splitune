@@ -59,6 +59,7 @@ GAME_ZIP_SHA256 = {
 TARGETS = {
     "basic-pitch": "basic-pitch",
     "btc": "btc-large-voca",
+    "btc-cl": "btc-cl",
     "yourmt3": "yourmt3-moe",
     "transkun": "transkun-v2",
     "transkun-pop": "transkun-v2-pop",

@@ -1,4 +1,3 @@
-export * from './bass/octave.ts'
 export * from './build-tab.ts'
 export * from './calibration/lookup.ts'
 export * from './corrections/apply.ts'

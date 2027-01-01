@@ -1,75 +1,17 @@
-"""Recording tuning: the A4 offset (how far the whole recording sits from A440) and the guitar's
-likely open-string tuning (07 §6.1, step 22 gap 4).
-
-A4 offset: spectral peaks of the stem (80-1000 Hz, where guitar partials are close to harmonic),
-each peak's deviation from the nearest equal-tempered semitone of A440 in cents, combined as a
-magnitude-weighted circular mean over [-50, 50). The resultant length is the estimate's strength
-(1 = every peak agrees). A recording a whole semitone off looks in tune: semitone-level tuning
-(half step down, drop D) is `suggest_tuning`'s job.
+"""Recording tuning: retuning audio that is off A440 (stage_separation.pitch) and the guitar's or
+bass's likely open-string tuning (07 §6.1, step 22 gap 4).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.signal import (  # pyright: ignore[reportMissingTypeStubs]
     resample_poly,  # pyright: ignore[reportUnknownVariableType]
-    stft,  # pyright: ignore[reportUnknownVariableType]
 )
-
-RATE = 44100
-FFT_SIZE = 8192  # 5.4 Hz bins; peaks are refined by parabolic interpolation
-HOP = 2048
-LOW_HZ = 80.0
-HIGH_HZ = 1000.0
-PEAK_FLOOR_DB = -40.0  # peaks this far below the frame's strongest are ignored
-PEAKS_PER_FRAME = 12
-
-
-@dataclass(frozen=True)
-class A4Offset:
-    cents: float  # the recording's offset from A440, in [-50, 50)
-    strength: float  # resultant length of the weighted deviations, 0-1
-
-
-def a4_offset(mono: NDArray[np.float32]) -> A4Offset:
-    spec = cast(
-        NDArray[np.complex64],
-        stft(mono, fs=RATE, nperseg=FFT_SIZE, noverlap=FFT_SIZE - HOP)[2],
-    )
-    mag = np.abs(spec).astype(np.float64)  # (bins, frames)
-    bin_hz = RATE / FFT_SIZE
-    lo, hi = int(LOW_HZ / bin_hz), int(HIGH_HZ / bin_hz) + 1
-    band: NDArray[np.float64] = np.log(mag[lo - 1 : hi + 1] + 1e-12)  # one guard bin each side
-    centre = band[1:-1]
-    is_peak = (centre > band[:-2]) & (centre >= band[2:])
-    floor = centre.max(axis=0, keepdims=True) + PEAK_FLOOR_DB / 20 * np.log(10)
-    is_peak &= centre > floor
-    x_sum = y_sum = weight_sum = 0.0
-    for frame in range(centre.shape[1]):
-        rows = np.flatnonzero(is_peak[:, frame])
-        if rows.size == 0:
-            continue
-        rows = rows[np.argsort(centre[rows, frame])[-PEAKS_PER_FRAME:]]
-        a, b, c = band[rows, frame], band[rows + 1, frame], band[rows + 2, frame]
-        delta = 0.5 * (a - c) / np.where(np.abs(a - 2 * b + c) > 1e-12, a - 2 * b + c, 1e-12)
-        hz = (lo + rows + np.clip(delta, -0.5, 0.5)) * bin_hz
-        deviation = 1200 * np.log2(hz / 440.0)  # cents from A4
-        angle: NDArray[np.float64] = 2 * np.pi * deviation / 100
-        weight: NDArray[np.float64] = np.exp(b)
-        x_sum += float(np.sum(weight * np.cos(angle)))
-        y_sum += float(np.sum(weight * np.sin(angle)))
-        weight_sum += float(np.sum(weight))
-    if weight_sum == 0:
-        return A4Offset(0.0, 0.0)
-    cents = float(np.arctan2(y_sum, x_sum) * 100 / (2 * np.pi))
-    strength = float(np.hypot(x_sum, y_sum) / weight_sum)
-    return A4Offset(round(cents, 1), round(min(strength, 1.0), 3))
-
 
 # Open-string tunings, string 1 (highest) first. Bass: 4 strings.
 TUNINGS: dict[str, dict[str, tuple[int, ...]]] = {
@@ -114,13 +56,12 @@ def suggest_tuning(
 ) -> TuningSuggestion:
     """The open-string tuning the notes most likely come from. A down-tuned recording sounds like
     an in-tune one in another key, so another tuning needs both (1) sustained, confident notes
-    below the standard tuning's lowest string, at least `min_low_share` of them all (the bass
-    leaks a few into the guitar stem: 20 of 2,201 on one song), and (2) more note time on
+    below the standard tuning's lowest string, at least `min_low_share` of them all (bleed.py takes
+    out the bass's, not every one), and (2) more note time on
     its open strings than on the standard ones, which ring and are played often.
 
-    Confidence is how far (2) goes: 0 = as much time on standard's open strings, 1 = none.
-    music-core applies a suggestion only from 0.8; below, the learner is shown it and picks
-    (07 §6.1). Drop D differs from standard in one string, so it never gets there."""
+    Confidence is how far (2) goes: 0 = as much time on standard's open strings, 1 = none. The
+    learner is shown the suggestion and picks; no tab is ever written in it unasked (07 §6.1)."""
     tunings = TUNINGS[instrument]
     standard = tunings["standard"]
     solid = [n for n in notes if n.confidence >= min_confidence and n.duration_s >= min_duration_s]

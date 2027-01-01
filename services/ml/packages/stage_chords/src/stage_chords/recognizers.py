@@ -1,4 +1,5 @@
-"""`ChordRecognizer` (06 TL;DR provider interfaces) and BTC, the one P6 chose.
+"""`ChordRecognizer` (06 TL;DR provider interfaces) and BTC, the network P6 chose, with two
+sets of weights: the original's and ChordMini's.
 
 It maps mono 44.1 kHz audio to per-frame probabilities over a shared vocabulary
 (`fusion.labels`). The model loads once per island process.
@@ -57,12 +58,13 @@ class ChordRecognizer(Protocol):
 
     def warm(self) -> None: ...
 
-    def frame_probs(self, mono: Mono, vocabulary: Vocabulary) -> FrameProbs: ...
+    def frame_probs(self, mono: Mono, vocabulary: Vocabulary, cents: float = 0.0) -> FrameProbs: ...
 
 
 class BTC:
     name = "btc"
     record = "btc-large-voca"
+    model_id = "btc/large_voca"
     vocabularies: tuple[Vocabulary, ...] = ("majmin", "sevenths")
 
     def __init__(self) -> None:
@@ -70,22 +72,27 @@ class BTC:
         self._loaded: tuple[btc.BTC, float, float, torch.device] | None = None
 
     def model_ref(self) -> contracts.ModelRef:
-        return ref_for(self.record, "btc/large_voca")
+        return ref_for(self.record, self.model_id)
 
     def _model(self) -> tuple[btc.BTC, float, float, torch.device]:
         with self._lock:
             if self._loaded is None:
-                (path,) = register.verify(register.model(self.record), models_dir() / "btc")
+                (path,) = register.verify(
+                    register.model(self.record), models_dir() / register.WEIGHTS_DIRS[self.record]
+                )
                 device = torch_device()
-                self._loaded = (*btc.load(str(path), device), device)
+                self._loaded = (*self._load(str(path), device), device)
             return self._loaded
+
+    def _load(self, path: str, device: torch.device) -> tuple[btc.BTC, float, float]:
+        return btc.load(path, device)
 
     def warm(self) -> None:
         self._model()
 
-    def frame_probs(self, mono: Mono, vocabulary: Vocabulary) -> FrameProbs:
+    def frame_probs(self, mono: Mono, vocabulary: Vocabulary, cents: float = 0.0) -> FrameProbs:
         model, mean, std, device = self._model()
-        native = btc.frame_probs(model, mean, std, to_22k(mono), device)
+        native = btc.frame_probs(model, mean, std, to_22k(mono), device, cents)
         mapping = np.zeros((native.shape[1], len(fusion.labels(vocabulary))))
         for i in range(native.shape[1]):
             name = btc.label(i)
@@ -100,9 +107,18 @@ class BTC:
         return FrameProbs(times=np.arange(len(probs), dtype=np.float64) * btc.FRAME_S, probs=probs)
 
 
+class BTCCL(BTC):
+    name = "btc_cl"
+    record = "btc-cl"
+    model_id = "btc/cl"
+
+    def _load(self, path: str, device: torch.device) -> tuple[btc.BTC, float, float]:
+        return btc.load_cl(path, device)
+
+
 _instances: dict[str, ChordRecognizer] = {}
 _instances_lock = threading.Lock()
-FACTORIES: dict[str, type[BTC]] = {"btc": BTC}
+FACTORIES: dict[str, type[BTC]] = {"btc": BTC, "btc_cl": BTCCL}
 
 
 def get(name: str) -> ChordRecognizer:

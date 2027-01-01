@@ -10,7 +10,7 @@ export const Note = Confidence.extend({
   velocity: z.number().int().min(1).max(127).optional(),
   bend_cents: z.array(z.tuple([z.number(), z.number()])).optional(), // (t offset s, cents)
   stem_id: z.string().min(1),
-  // Bass: energy share of the stem at the f0 of pitch − 12 (octave correction, 07 §3).
+  // Bass, analyses made before 2027-01 only: nothing writes or reads it now (07 §3).
   low_band_energy: z.number().min(0).max(1).optional(),
   // Piano: the hand playing it (step 24, PM2S hand-part model); without it music-core splits hands.
   hand: z.enum(['left', 'right']).optional(),
@@ -46,7 +46,7 @@ export const TuningName = z
 
 // Guitar/bass: the recording's tuning (07 §6.1). The notes were transcribed after compensating
 // a4_cents (the whole recording's offset from A440); `suggested` is the likely open-string tuning,
-// which finalize applies to the tab only above its confidence threshold.
+// which the learner is offered and the tab never takes by itself.
 export const RecordingTuning = z
   .object({
     a4_cents: z.number().min(-50).max(50),

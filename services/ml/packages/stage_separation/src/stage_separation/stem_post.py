@@ -141,6 +141,9 @@ def run(job: StageJob) -> StageOutput:
     fallback = separation.fallback_when_silent
     replaced = fallback if fallback is not None and fallback.applied else None
     rough = {replaced.instrument, "other"} if replaced is not None else set[str | None]()
+    # The chain's first model failed and the next one made every stem: each is worse.
+    if separation.failed_attempts:
+        rough = {instrument for instrument, _ in parts}
 
     def finish(
         part: tuple[str, contracts.SeparatedStem],

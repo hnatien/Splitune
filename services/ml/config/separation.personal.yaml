@@ -44,7 +44,9 @@ models:
     config: bs_roformer_mega53_keys5.yaml
     provider: "bs_roformer:mega53-keys"
     arch: mdxc
-    inference: {chunk: 882176, overlap: 10.002}
+    # Autocast on the RTX 3060, 4 Slakh keys windows: 9.6 -> 4.2 s per 30 s, SDR within 0.01 dB
+    # (2027-01-01).
+    inference: {chunk: 882176, overlap: 10.002, autocast: true}
     outputs: {organ: null, keys: piano, synth: piano, piano: null, digital-piano: null}
 
 # The run of every song (29 §3.2, step s49): the first model whose weights verify and that finishes

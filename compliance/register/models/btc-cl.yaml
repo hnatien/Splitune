@@ -1,0 +1,25 @@
+# Provenance record (personal mode: a record, not a gate; 09-licence-register-and-release-gates.md).
+id: btc-cl
+kind: model
+name: "BTC CL (ChordMini: BTC retrained on pseudo-labels, then labelled songs), 170-class vocabulary"
+version: "aa6e3a8"
+repo_url: https://github.com/ptnghia-j/ChordMini
+code_spdx: MIT
+weights:
+  licence: "MIT (checkpoints in the repository)"
+  url: https://raw.githubusercontent.com/ptnghia-j/ChordMini/aa6e3a8d7b017f082fd2aaff9329d5c26af49c03/checkpoints/btc_model_best.pth
+  # sha256 of the sorted "<file>:<sha256>" lines below (splitune_ml_core.register.aggregate_sha256)
+  sha256: "170f12fad8bcf4561775b11b06911a3aa3d083c97813c3d0970b398d33810638"
+  files:
+    - { name: btc_model_best.pth, sha256: "e0a12ca6d881f81e01dfb459b4836ec7dac8d8f87b0170a412b5807256b3a1fc", bytes: 35942692 }
+training_data:
+  - { name: "FMA, DALI, MAESTRO (labelled by BTC)", licence: "mixed; MAESTRO CC-BY-NC-SA-4.0", commercial_ok: false }
+  - { name: "labelled songs the authors do not name (\"restricted due to copyright constraints\")", licence: unknown, commercial_ok: false }
+tier: amber
+tier_reason: "trained on commercial recordings, and its labelled songs are not named"
+used_in: [chords]
+profiles: [personal]
+notes: >-
+  arXiv 2602.19778. Same network, classes and features as btc-large-voca, so it runs in stage_chords.btc.
+reviewer: owner
+reviewed: 2027-01-01

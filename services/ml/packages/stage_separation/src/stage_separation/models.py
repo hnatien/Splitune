@@ -101,7 +101,10 @@ class _Loaded:
     segment: tuple[bool, int] | None = None
 
 
-_warm: _Loaded | None = None
+# The models kept loaded, last used last: a piano song runs two (the solo check's and the chain's)
+# and would load both again every time. They are 50-900 MB each.
+KEEP_LOADED = 2
+_loaded: list[_Loaded] = []
 
 
 def _ffmpeg_on_path() -> None:
@@ -166,12 +169,15 @@ def _segment(spec: ModelSpec, separator: Any) -> tuple[bool, int] | None:
 
 
 def _separator(name: str, spec: ModelSpec, output_dir: Path) -> Any:
-    """One model stays loaded per island (they are 50-900 MB); switching models frees the last."""
-    global _warm
-    if _warm is not None and _warm.name == name and _warm.inference == spec.inference:
-        _output_dir(_warm.separator, output_dir)
-        return _warm.separator
-    release()
+    """The last KEEP_LOADED models stay loaded; another one frees the oldest."""
+    for found in _loaded:
+        if found.name == name and found.inference == spec.inference:
+            _loaded.remove(found)
+            _loaded.append(found)
+            _output_dir(found.separator, output_dir)
+            return found.separator
+    _loaded[:] = [m for m in _loaded if m.name != name][-(KEEP_LOADED - 1) :]
+    empty_cache()
     register.verify(register.model(spec.record), models_dir() / "audio-separator")
     _ffmpeg_on_path()
     params = library_params(spec)
@@ -206,7 +212,7 @@ def _separator(name: str, spec: ModelSpec, output_dir: Path) -> Any:
             separator.load_model(model_filename=spec.filename)  # pyright: ignore[reportUnknownMemberType]
     else:
         separator.load_model(model_filename=spec.filename)  # pyright: ignore[reportUnknownMemberType]
-    _warm = _Loaded(name, dict(spec.inference), separator, _segment(spec, separator))
+    _loaded.append(_Loaded(name, dict(spec.inference), separator, _segment(spec, separator)))
     return separator
 
 
@@ -217,8 +223,7 @@ def warm(name: str, spec: ModelSpec) -> None:
 
 
 def release() -> None:
-    global _warm
-    _warm = None
+    _loaded.clear()
     empty_cache()
 
 
@@ -248,7 +253,7 @@ def _library_run(
     separator: Any, audio: Path, output_dir: Path, names: dict[str, str]
 ) -> dict[str, Path]:
     _output_dir(separator, output_dir)
-    segment = _warm.segment if _warm is not None and _warm.separator is separator else None
+    segment = next((m.segment for m in _loaded if m.separator is separator), None)
     if segment is not None:
         separator.model_instance.override_model_segment_size = segment[0]
         separator.model_instance.segment_size = segment[1]

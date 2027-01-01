@@ -19,7 +19,9 @@ instruments:
     # CRNN and take their strings from Guitab E25 (stage_notes/guitab_fl.py). Held out on the
     # hard-band stems against Guitab's own notes, onset F1: GuitarSet player 05 0.888 against
     # 0.867, Guitar-TECHS 0.600 against 0.503, IDMT-SMT-Guitar 0.811 against 0.749; Tab F1 as
-    # played 0.734 / 0.410 / 0.421 against 0.712 / 0.328 / 0.385. Everything below is unchanged.
+    # played 0.734 / 0.410 / 0.421 against 0.712 / 0.328 / 0.385. The CRNN
+    # has thresholds of its own (GUITAB_FL_DEFAULTS, fl_*): `extend_threshold` below moves only
+    # the ends of Guitab's notes, which lend their strings. The bend settings apply.
     transcriber: guitab_fl
     params:
       a4_compensation: true
@@ -27,6 +29,9 @@ instruments:
       bends: true
       extend_threshold: 0.2
       bend_min_glide_frames: 2
+    # 2027-01-01: the bass leaks into the guitar stem and was written as guitar notes. On P2g's
+    # hard-band stems a note with the bass stem 12 dB louder at its pitch was right 2 times in 100.
+    bass_bleed_db: 12
   bass:
     # ≈30 Hz floor (06 §4) and a ceiling well above a 4-string's 24th fret (G5 ≈ 784 Hz is rare).
     # 2026-12-17, P2b (eval/results/p2b/2026-12-17-candidates.md): the onset/offset-regression
@@ -36,6 +41,11 @@ instruments:
     # own training recordings, so not a held-out figure).
     transcriber: kong
     params: {min_freq_hz: 30, max_freq_hz: 600}
+    # 2027-01-01: recordings off A440 are transcribed at A440, as the guitar's are. Onset F1 on
+    # stems played 35 cents flat: bass 0.705 -> 0.779, piano 0.603 -> 0.825, vocals with pitch
+    # 0.573 -> 0.692, each as good as in tune. 15 cents off costs nothing, so less is left alone.
+    retune_min_cents: 15
+    tuning_suggestion: true
   piano:
     # P2 (eval/results/p2/2026-10-23.md): Transkun V2 on separated stems 0.946 onset F1 (MAESTRO
     # test excerpts + band) vs YourMT3+ 0.900 and Basic Pitch 0.645. Step 24 P2p
@@ -52,6 +62,7 @@ instruments:
     solo: {transcriber: transkun_pop, params: {stereo: true, gate_db: 45, confidence: onset_velocity}}
     mixture: {transcriber: yourmt3}
     hands: pm2s
+    retune_min_cents: 15  # see bass
   vocals:
     # Step 23 P2v (eval/results/p2v): the pitch curve is RMVPE's (10 ms, written to the artefact
     # as `f0`); the notes are GAME's boundaries and pitch on the stretches the curve voices, each
@@ -73,6 +84,7 @@ instruments:
     # the stem do not beat this chain.
     transcriber: sung
     params: {notes: game, pitch: game_sure, pitch_margin: 0.4, shift_ms: -20, voicing_on: 0.5, voicing_off: 0.3}
+    retune_min_cents: 15  # see bass
   drums:
     # Step 25 P2d (eval/results/p2d): ADTOF Frame_RNN (5 classes) on the drum stem brought to
     # -17 dBFS RMS, per-class thresholds (BD SD TT HH CY) tuned on the P2d items (2-fold

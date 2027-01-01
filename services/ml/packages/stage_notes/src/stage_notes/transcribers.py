@@ -229,6 +229,13 @@ class InstrumentSpec(SourceSpec):
     solo: SourceSpec | None = None
     # A hand per note (piano): "pm2s" runs the PM2S hand-part model after transcription.
     hands: Literal["pm2s"] | None = None
+    # A recording at least this far from A440 is transcribed at A440 (stage_separation.pitch).
+    # Guitar has its own rule (`a4_compensation`).
+    retune_min_cents: float | None = Field(default=None, gt=0, le=50)
+    # Guitar: notes where the bass stem is at least this much louder are the bass's (bleed.py).
+    bass_bleed_db: float | None = None
+    # Bass: name the likely open-string tuning (guitar's is among its transcriber's params).
+    tuning_suggestion: bool = False
 
 
 class NotesConfig(BaseModel):
@@ -298,6 +305,19 @@ def get(name: str) -> NoteTranscriber:
 def hands_model(instrument: str) -> str | None:
     spec = load_config().instruments.get(instrument)
     return spec.hands if spec is not None else None
+
+
+def stage_rules(instrument: str) -> dict[str, Any]:
+    """The config's rules the stage applies around the transcriber, those that are set."""
+    spec = load_config().instruments.get(instrument)
+    if spec is None:
+        return {}
+    rules = {
+        "retune_min_cents": spec.retune_min_cents,
+        "bass_bleed_db": spec.bass_bleed_db,
+        "tuning_suggestion": spec.tuning_suggestion or None,
+    }
+    return {name: value for name, value in rules.items() if value is not None}
 
 
 def for_instrument(instrument: str, source: str = "stem") -> tuple[NoteTranscriber, dict[str, Any]]:

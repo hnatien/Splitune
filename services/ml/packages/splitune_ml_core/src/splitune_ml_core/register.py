@@ -28,6 +28,7 @@ _SHA256 = r"^[0-9a-f]{64}$"
 WEIGHTS_DIRS = {
     "basic-pitch": "basic-pitch",
     "btc-large-voca": "btc",
+    "btc-cl": "btc-cl",
     "transkun-v2": "transkun",
     "transkun-v2-pop": "transkun-pop",
     "pm2s-hand-part": "pm2s",

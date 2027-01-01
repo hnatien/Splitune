@@ -173,12 +173,15 @@ def majority_label(chords: contracts.Chords, t0: float, t1: float) -> str:
 
 
 @pytest.mark.models
+@pytest.mark.parametrize("recognizer", ["btc_cl", "btc"])
 @pytest.mark.parametrize("vocabulary", ["sevenths", "majmin"])
-def test_recognizes_a_progression_with_fusion(tmp_path: Path, vocabulary: str) -> None:
+def test_recognizes_a_progression_with_fusion(
+    tmp_path: Path, vocabulary: str, recognizer: str
+) -> None:
     chords = run(
         tmp_path,
         {
-            "recognizer": "btc",
+            "recognizer": recognizer,
             "vocabulary": vocabulary,
             "inputs": ["mixture", "no_drums"],
         },

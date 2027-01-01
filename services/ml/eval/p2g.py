@@ -1365,8 +1365,8 @@ TUNING_NAMES: dict[tuple[int, ...], str] = {
 
 
 def applied_tuning(notes_path: Path) -> str:
-    """The tuning buildTab uses with no tuning option: the suggestion at or above music-core's
-    TUNING_SUGGESTION_MIN_CONFIDENCE (read from its tab output), else standard."""
+    """The tuning buildTab used with no tuning option, read from its tab output: standard, or in
+    runs before 2027-01 a confident suggestion."""
     tab_path = notes_path.with_name(
         notes_path.name.replace(".notes.json", ".tab.easiest.suggested.json")
     )
@@ -2152,6 +2152,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     from stage_notes import basic_pitch as bp
     from stage_notes import transcribers
     from stage_notes import tuning as tuning_mod
+    from stage_separation.pitch import a4_offset
 
     variant = VARIANTS[args.variant]
     model = cast(transcribers.BasicPitch, transcribers.get("basic_pitch"))
@@ -2168,7 +2169,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         mono = read(stem_path(item, variant.separator, "hard")).mean(axis=1)
         stretch = 1.0
         if base["a4_compensation"]:
-            cents = tuning_mod.a4_offset(mono).cents
+            cents = a4_offset(mono).cents
             if abs(cents) >= transcribers.A4_MIN_CENTS:
                 mono, stretch = tuning_mod.retuned(mono, cents)
         posteriors = model.posteriors(mono)

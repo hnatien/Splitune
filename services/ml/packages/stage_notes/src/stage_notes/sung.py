@@ -295,9 +295,13 @@ def with_curve(
     pitch = midi(curve.hz)
     if params["tuning"]:
         pitch = pitch - tuning_offset(pitch, curve.voicing, float(params["voicing_on"]))
+    # Semitones of the recording's own tuning, when it is off A440 (the curve stays in Hz).
+    off = float(params.get("a4_cents") or 0.0) / 100
+    pitch = pitch - off
     floor = float(params["voicing_off"])
     notes: list[SungNote] = []
-    for onset, offset, own in spans:
+    for onset, offset, heard in spans:
+        own = heard - off
         a, b = round(onset / hop), max(round(offset / hop), round(onset / hop) + 1)
         a, b = max(0, min(a, len(pitch))), max(0, min(b, len(pitch)))
         inside = curve.voicing[a:b] >= floor

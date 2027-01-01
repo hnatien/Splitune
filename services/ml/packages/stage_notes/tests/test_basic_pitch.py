@@ -8,9 +8,8 @@ import pytest
 from splitune_ml_core import register
 from stage_notes import basic_pitch as bp
 from stage_notes import transcribers
-from stage_notes.lowband import low_band_energy
 
-from .synth import phrase, pluck
+from .synth import phrase
 
 # basic_pitch.inference.predict(onset 0.5, frame 0.3, min 127.7 ms, melodia on) of the original
 # 0.4.0 package (ONNX model) on synth.phrase(22050): (start s, end s, pitch, amplitude).
@@ -93,13 +92,3 @@ def test_windows_cover_audio_and_unwrap_trims() -> None:
     assert (len(w) - 1) * bp.HOP_SIZE < len(audio) + bp.OVERLAP_LEN // 2
     frames = np.zeros((len(w), bp.ANNOT_N_FRAMES, 4), dtype=np.float32)
     assert bp.unwrap(frames, len(audio)).shape == (int(3 * bp.ANNOTATIONS_FPS), 4)
-
-
-def test_low_band_energy_prefers_the_real_fundamental() -> None:
-    rate = 44100
-    e1 = pluck(28, 1.0, rate).astype(np.float32)  # E1, harmonic h at amplitude 1/h
-    # Transcribed an octave too high (E2): fundamental power 1 vs 2nd harmonic 1/4 → 1/1.25.
-    assert low_band_energy(e1, 0.0, 1.0, 40) == pytest.approx(0.8, abs=0.03)
-    # Transcribed correctly: nothing an octave below E1 → close to 0.
-    assert low_band_energy(e1, 0.0, 1.0, 28) < 0.2
-    assert low_band_energy(e1, 0.0, 0.0005, 28) == 0.0

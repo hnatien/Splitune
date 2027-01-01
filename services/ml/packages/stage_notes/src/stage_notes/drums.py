@@ -83,7 +83,7 @@ def run(job: StageJob) -> StageOutput:
     nothing = skipped(params)
     if nothing is not None:
         return nothing
-    stem_id, audio = load_source(job, INSTRUMENT)
+    stem_id, audio, _ = load_source(job, INSTRUMENT)
     bypass = solo(read_separation(job.inputs), INSTRUMENT)
     transcriber, _ = drum_transcriber(MIXTURE if stem_id == MIXTURE and not bypass else "stem")
     ref = transcriber.model_ref()

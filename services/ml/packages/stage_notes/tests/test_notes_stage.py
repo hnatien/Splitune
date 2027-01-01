@@ -143,7 +143,6 @@ def test_guitar_notes_from_the_isolated_stem(tmp_path: Path) -> None:
     pitches = {n.pitch_midi for n in notes.notes}
     assert {45, 52, 57, 60, 64} <= pitches
     assert all(n.stem_id == "guitar" for n in notes.notes)
-    assert all(n.low_band_energy is None for n in notes.notes)
     assert [n.id for n in notes.notes] == sorted(n.id for n in notes.notes)
     assert all(0 <= n.confidence <= 1 and n.confidence_raw is not None for n in notes.notes)
     assert all(n.string_probs is not None and len(n.string_probs) == 6 for n in notes.notes)
@@ -172,7 +171,7 @@ def test_guitar_notes_compensate_a_recording_off_a440(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("bass_weights")
-def test_mixture_fallback_and_bass_low_band_energy(tmp_path: Path) -> None:
+def test_bass_falls_back_to_the_mixture(tmp_path: Path) -> None:
     audio = phrase(RATE)
     decoded = write_stereo(tmp_path / "decoded.flac", audio)
     out = bass.run(job(tmp_path, bass, {}, decoded, len(audio)))
@@ -180,7 +179,6 @@ def test_mixture_fallback_and_bass_low_band_energy(tmp_path: Path) -> None:
     notes = contracts.Notes.model_validate_json(Path(out.files["notes"]).read_text())
     assert notes.notes
     assert all(n.stem_id == "mixture" for n in notes.notes)
-    assert all(n.low_band_energy is not None for n in notes.notes)
     assert all(n.pitch_midi <= 79 for n in notes.notes)  # 600 Hz ceiling for bass
 
 

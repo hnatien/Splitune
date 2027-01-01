@@ -50,7 +50,7 @@ The choices are in `services/ml/config/*.personal.yaml`, with the evidence for e
 | Separation | `python-audio-separator`. A song: BS-Roformer-SW (six stems), then `htdemucs_6s`; the song's mix is every stem, so no mix-minus is made (`29` §3.2). MPS on Apple Silicon, CUDA on the PC |
 | Beats | Beat This! `final0` |
 | Instrument tags | PANNs Cnn14 (ONNX) |
-| Chords, key | BTC sevenths on the no-drums stem with a quarter of the mixture; key from music-core |
+| Chords, key | BTC (ChordMini's weights) sevenths on the no-drums stem with a quarter of the mixture; key from music-core |
 | Guitar notes | `guitab_fl`: guitar-fl CRNN for the notes, Guitab for the strings |
 | Bass notes | `kong`: CRNN trained on FiloBass |
 | Piano notes | Transkun V2 (its pop fine-tune on a solo piano recording, YourMT3+ on the mixture when there is no stem); PM2S hands |
@@ -63,9 +63,10 @@ The choices are in `services/ml/config/*.personal.yaml`, with the evidence for e
 Datasets (MUSDB18-HQ, MoisesDB, MAESTRO, GuitarSet, MDB Drums and others) may be used for evaluation and fine-tuning.
 
 ## 4. URL import (YouTube and other sites)
-- **Flow:** paste a URL → API creates a song with `source_kind='url'` and a `url_import` job → Python worker runs `yt-dlp` (pinned; with **Deno** and **yt-dlp-ejs**, required for YouTube) to download best audio (and, if enabled, video ≤720p) into the user's storage prefix → normal analysis pipeline.
+- **Flow:** paste a URL → API creates a song with `source_kind='url'` and a `url_import` job → Python worker runs `yt-dlp` (pinned; YouTube needs a JavaScript runtime and **yt-dlp-ejs**: **Deno**, or Node where Deno is missing) to download best audio (and, if enabled, video ≤720p) into the user's storage prefix → normal analysis pipeline.
 - **Video:** played from the downloaded file in a `<video muted playsinline>` element slaved to the audio engine clock: `playbackRate` = engine rate, hard re-seek when drift >80 ms, soft rate nudging below that. Loops and slow-down apply to video too. Notation can render beside or overlaid on the video.
 - **Sync is automatic:** video and audio come from the same source.
+- **A download that fails quickly** is tried once more at once, from a fresh page, before the job's own retries.
 - **When the download fails** (geo-block, private video, extractor breakage) the learner is told to upload a file instead (`13` §6). There is no YouTube embed.
 - **Maintenance:** extractors break when sites change: bump the pinned `yt-dlp` in `services/ml/packages/stage_url_import/pyproject.toml`.
 

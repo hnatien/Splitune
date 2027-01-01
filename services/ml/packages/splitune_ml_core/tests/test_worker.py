@@ -502,7 +502,7 @@ def test_local_chain_transcribes_and_recognizes_chords(
         tmp_path,
         [
             "htdemucs-6s",
-            "btc-large-voca",
+            "btc-cl",
             # notes.personal.yaml: guitab_fl takes its notes, strings and bends from three models.
             "kong-crnn-guitar-fl",
             "guitab-e25",
@@ -552,7 +552,7 @@ def test_local_chain_transcribes_and_recognizes_chords(
     chords = contracts.Chords.model_validate_json(
         storage.get_bytes(rows["chords"]["object_key"], max_bytes=1 << 24)
     )
-    assert chords.inputs_fused[0] == "no_drums"  # htdemucs_6s kept the drums extra
+    assert chords.inputs_fused[:2] == ["mixture", "no_drums"]  # htdemucs_6s kept the drums extra
     assert chords.segments
     assert all(s.beat_aligned for s in chords.segments)
     for kind in ("notes.guitar", "notes.bass"):
@@ -759,9 +759,12 @@ def test_the_light_stages_get_a_slot_beside_the_heavy_one(make_settings: Setting
     worker = Worker(make_settings(ML_GPU_SLOTS="1", ML_GPU_LIGHT_SLOTS="1", ML_CPU_SLOTS="1"))
     try:
         kinds = {s.name: set(s.kinds) for s in worker.slots}
+        spare = {s.name: set(s.spare) for s in worker.slots}
     finally:
         worker.pool.close()
     assert set(kinds) == {"gpu0", "light0", "cpu0"}
+    # The heavy slot helps with the light stages once it has nothing of its own.
+    assert spare == {"gpu0": kinds["light0"], "light0": set(), "cpu0": set()}
     assert {"separate", "notes.piano"} <= kinds["gpu0"]
     assert {"beats", "chords", "notes.guitar", "notes.vocals", "notes.drums"} <= kinds["light0"]
     assert not kinds["gpu0"] & kinds["light0"]

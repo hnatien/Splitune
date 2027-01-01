@@ -43,6 +43,10 @@ def main(argv: list[str]) -> None:
         return
     info = json.loads(Path(argv[argv.index("--load-info-json") + 1]).read_text(encoding="utf-8"))
     scenario = info["webpage_url"].rsplit("/", 1)[-1]
+    if scenario == "expired":  # the first page's download address is refused
+        pages = Path(os.environ["FAKE_YT_DLP_LOG"]).read_text(encoding="utf-8")
+        if pages.count("--dump-single-json") == 1:
+            fail("unable to download video data: HTTP Error 403: Forbidden")
     fmt = argv[argv.index("-f") + 1]
     template = argv[argv.index("-o") + 1]
     is_video = fmt.startswith("bv")

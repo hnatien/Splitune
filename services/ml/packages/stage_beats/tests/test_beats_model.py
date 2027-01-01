@@ -66,3 +66,19 @@ def test_rejects_unknown_params() -> None:
         stage.effective_params({"model": "huge"})
     assert err.value.code == "invalid_params"
     assert stage.effective_params({"unknown": 1}) == stage.DEFAULTS
+
+
+def test_a_changed_checkpoint_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    path = tmp_path / "beat_this-final0.ckpt"
+    path.write_bytes(b"something else")
+
+    def changed(name: str) -> Path:
+        return path
+
+    monkeypatch.setattr(model, "checkpoint", changed)
+    model.weights_sha256.cache_clear()
+    try:
+        with pytest.raises(StageError, match="weights_mismatch"):
+            model.weights_sha256("final0")
+    finally:
+        model.weights_sha256.cache_clear()

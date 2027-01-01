@@ -1,11 +1,6 @@
 import { Tab } from '@splitune/contracts'
 import { describe, expect, it } from 'vitest'
-import {
-  buildTab,
-  MUSIC_CORE_VERSION,
-  TUNING_SUGGESTION_MIN_CONFIDENCE,
-  TUNINGS,
-} from '../src/index.ts'
+import { buildTab, MUSIC_CORE_VERSION, TUNINGS } from '../src/index.ts'
 import type { Notes } from '../src/types.ts'
 import { loadAlphaTex } from './alphatab.ts'
 import { denseGuitarPart, fixtures, makeBeats, makeChords, makeNotes } from './helpers.ts'
@@ -94,28 +89,40 @@ describe('buildTab', () => {
     expect(result.residualFlagged).toEqual(['late'])
   })
 
-  it('uses a confident tuning suggestion unless the caller gives a tuning', () => {
-    const dropD = [64, 59, 55, 50, 45, 38]
-    const suggested = (confidence: number, tuning = dropD) => ({
-      ...makeNotes([{ id: 'd2', onset_s: 0.5, pitch_midi: 38 }]),
+  it('never applies a tuning suggestion by itself, however sure it is', () => {
+    const dropC = [62, 57, 53, 48, 43, 36]
+    const notes: Notes = {
+      ...makeNotes([{ id: 'e2', onset_s: 0.5, pitch_midi: 40 }]),
       tuning: {
         a4_cents: 0,
         a4_strength: 0.9,
-        suggested: { name: 'drop_d' as const, tuning_midi: tuning, confidence },
+        suggested: { name: 'drop_c', tuning_midi: dropC, confidence: 1 },
       },
-    })
-    const at = (notes: Notes, tuningMidi?: number[]) =>
-      buildTab(notes, makeBeats(), {}, tuningMidi === undefined ? {} : { tuningMidi }).tab
-    const confident = at(suggested(TUNING_SUGGESTION_MIN_CONFIDENCE))
-    expect(confident.tuning_midi).toEqual(dropD)
-    expect(confident.events[0]).toMatchObject({ string: 6, fret: 0 })
-    expect(at(suggested(TUNING_SUGGESTION_MIN_CONFIDENCE - 0.01)).tuning_midi).toEqual(
-      TUNINGS.guitar_standard,
+    }
+    const tab = buildTab(notes, makeBeats()).tab
+    expect(tab.tuning_midi).toEqual(TUNINGS.guitar_standard)
+    expect(tab.events[0]).toMatchObject({ string: 6, fret: 0 })
+    expect(buildTab(notes, makeBeats(), {}, { tuningMidi: dropC }).tab.tuning_midi).toEqual(dropC)
+  })
+
+  it('keeps the octaves the bass was transcribed in', () => {
+    // Low D and open E under a D chord, which the old octave rule moved up (2027-01-01).
+    const notes = makeNotes(
+      [26, 28, 40].map((pitch_midi, i) => ({ id: `b${i}`, onset_s: 0.5 + i, pitch_midi })),
+      'bass',
     )
-    expect(at(suggested(1), [...TUNINGS.guitar_standard]).tuning_midi).toEqual(
-      TUNINGS.guitar_standard,
+    const chords = makeChords([{ t0: 0, t1: 9, label: 'D:maj' }])
+    const { tab, effective } = buildTab(
+      notes,
+      makeBeats(),
+      {},
+      { chords, tuningMidi: TUNINGS.bass4_drop_d },
     )
-    expect(at(suggested(1, [43, 38, 33, 26])).tuning_midi).toEqual(TUNINGS.guitar_standard)
+    expect(effective.notes.notes.map((n) => n.pitch_midi)).toEqual([26, 28, 40])
+    expect(tab.events.map((e) => [e.string, e.fret]).slice(0, 2)).toEqual([
+      [4, 0],
+      [4, 2],
+    ])
   })
 
   it('marks the largest bend of a note from a quarter tone up', () => {
@@ -169,7 +176,7 @@ describe('buildTab', () => {
     expect(ticks({ beats: [{ op: 'tempo_octave', factor: 'double' }] })).toEqual([240, 0])
   })
 
-  it('writes a tab for a 5-string bass, picked or suggested with strong evidence', () => {
+  it('writes a tab for a picked 5-string bass', () => {
     const five = [...TUNINGS.bass5_standard]
     const notes = makeNotes([{ id: 'b0', onset_s: 0.5, pitch_midi: 23 }], 'bass')
     const picked = buildTab(notes, makeBeats(), {}, { tuningMidi: five })
@@ -178,21 +185,6 @@ describe('buildTab', () => {
     expect(loadAlphaTex(picked.alphaTex).score.tracks[0]?.staves[0]?.stringTuning.tunings).toEqual(
       five,
     )
-    const suggested = { name: 'other' as const, tuning_midi: five, confidence: 0.9 }
-    const withSuggestion = { ...notes, tuning: { a4_cents: 0, a4_strength: 1, suggested } }
-    expect(buildTab(withSuggestion, makeBeats()).tab.tuning_midi).toEqual(five)
-  })
-
-  it('reads the bass octave evidence from the notes themselves', () => {
-    const notes = makeNotes([{ id: 'a', onset_s: 0.5, pitch_midi: 52 }], 'bass')
-    const measured = {
-      ...notes,
-      notes: notes.notes.map((n) => ({ ...n, low_band_energy: 1 })),
-    }
-    const placed = (value: Notes) =>
-      buildTab(value, makeBeats()).effective.notes.notes[0]?.pitch_midi
-    expect(placed(notes)).toBe(52)
-    expect(placed(measured)).toBe(40)
   })
 
   it('rejects instruments without tab', () => {

@@ -204,6 +204,9 @@ class Transkun:
                 import torch
                 from transkun import ModelTransformer
 
+                from . import semi_crf
+
+                semi_crf.install()
                 weights, conf_path = register.verify(
                     register.model(self.record),
                     models_dir() / register.WEIGHTS_DIRS[self.record],

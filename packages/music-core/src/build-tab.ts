@@ -1,5 +1,4 @@
 import { instrumentProfile, SCHEMA_VERSION } from '@splitune/contracts'
-import { correctBassOctaves } from './bass/octave.ts'
 import {
   type BandThresholds,
   confidenceBand,
@@ -44,7 +43,7 @@ export interface TabCorrections {
 
 export interface BuildTabOptions {
   chords?: Chords
-  tuningMidi?: readonly number[] // default: tabTuning (a confident suggestion, else standard)
+  tuningMidi?: readonly number[] // default: the instrument's standard tuning
   capo?: number
   maxFret?: number
   maxSpan?: number
@@ -71,35 +70,10 @@ export interface BuildTabResult {
   warnings: BuildTabWarning[]
 }
 
-// The notes stage's tuning suggestion (notes.tuning.suggested, 07 §6.1) is used by itself only
-// from this confidence, which takes strong evidence such as a sustained low string. A wrong tuning
-// spoils every fret, so below it the learner is shown the suggestion and decides.
-export const TUNING_SUGGESTION_MIN_CONFIDENCE = 0.8
-// The string counts a tab can be written for (a bass's low B, a guitar's seventh string).
-const STRINGS = { bass: [4, 5], guitar: [6, 7] } as const
 // A note's bend shows in the tab from a quarter tone (alphaTex's bend unit) up to the contract's
 // two whole steps.
 const MIN_BEND_CENTS = 50
 const MAX_BEND_CENTS = 400
-
-// The tab's open strings: the caller's, else a confident suggestion with a string count this
-// instrument has, else the instrument's standard tuning (undefined).
-export function tabTuning(
-  notes: Notes,
-  tuningMidi?: readonly number[],
-): readonly number[] | undefined {
-  if (tuningMidi !== undefined) return tuningMidi
-  const suggested = notes.tuning?.suggested
-  const strings: readonly number[] = STRINGS[notes.instrument === 'bass' ? 'bass' : 'guitar']
-  if (
-    suggested === undefined ||
-    suggested.confidence < TUNING_SUGGESTION_MIN_CONFIDENCE ||
-    !strings.includes(suggested.tuning_midi.length)
-  ) {
-    return undefined
-  }
-  return suggested.tuning_midi
-}
 
 interface PlacedNote extends LevelNote {
   pin?: FretPin
@@ -145,26 +119,16 @@ export function buildTab(
     mode: fingeringMode,
     capo: options.capo ?? 0,
   }
-  const tuningMidi = tabTuning(notes, options.tuningMidi)
-  if (tuningMidi !== undefined) configInput.tuningMidi = tuningMidi
+  // The notes' own tuning suggestion is never applied here: a wrong one spoils every fret, so the
+  // learner is asked (07 §6.1).
+  if (options.tuningMidi !== undefined) configInput.tuningMidi = options.tuningMidi
   if (options.maxFret !== undefined) configInput.maxFret = options.maxFret
   if (options.maxSpan !== undefined) configInput.maxSpan = options.maxSpan
   if (options.weights !== undefined) configInput.weights = options.weights
   const config = fretConfig(configInput)
   const lowest = Math.min(...config.tuningMidi)
 
-  // Octave correction works on model output; the learner's own edits are applied after it.
-  const rawNotes =
-    instrument === 'bass'
-      ? {
-          ...notes,
-          notes: correctBassOctaves(notes.notes, segments, {
-            lowestMidi: lowest,
-            highestMidi: Math.max(...config.tuningMidi) + config.maxFret,
-          }),
-        }
-      : notes
-  const effNotes = applyNoteCorrections(rawNotes, corrections.notes ?? [])
+  const effNotes = applyNoteCorrections(notes, corrections.notes ?? [])
 
   const quantized = quantizeNotes(
     effNotes.value.notes,

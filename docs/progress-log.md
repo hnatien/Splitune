@@ -172,3 +172,13 @@ Specs 26 §4.8, §12.4 and 27 §3.2.
 - One page with a search that runs in it, not a help centre: about thirty answers don't need pages of their own, and the browser's own find works on them.
 - `placeholder.tsx` is gone, since no page is left to write. The legal pages' section rail is now `rail.tsx`, shared with Help.
 - The account menu in the app opens its help links with `/help`.
+
+## 2027-01-01 — Audit of separation and transcription, fixed
+Specs 05, 06 §0, §4, 07 §2, §3, §6.1 and 25 §4.
+- Two rules did harm and are gone: the bass octave correction (07 §3) and tunings applied unasked (07 §6.1). Both rested on evidence from a model or a stem that was wrong in the same place.
+- "Off A440" was handled for guitar only. It is now one function, `stage_separation.pitch`, for every pitched part and the chords. A mixture's estimate is weaker than a stem's but usually lands within 10 cents of it.
+- Guitar confidence was high on every song, so nothing was ever marked. Two models agreeing separates right from wrong better than one model's score; checked on amped clips that were not used to fit it (EGDB: 78-79% right, the new score says 81-83%, the old one 87%). Dense, distorted songs now open on chords (4 of 18 here).
+- Measured and not built: a solo check for guitar (separation costs a solo recording nothing on 10 of 15 clips), a third worker lane (2 s on a song with piano), a key model with cadences (07 §4).
+- Transkun spent more than half its time in a decoding loop that launched thousands of tiny GPU operations; numpy does it faster with the same result.
+- The chords now use ChordMini's weights for BTC (`btc_cl`), better on all three labelled sets; the config has the figures. A machine that runs the torch island needs `fetch_models.py btc-cl`, or its chords fail with `weights_missing`. No newer free model was found for guitar notes or for separation.
+- Still open: 6/8, two guitars in one stem, vocal harmonies, drum dynamics, richer chords. Each needs a model or labelled songs the project doesn't have.

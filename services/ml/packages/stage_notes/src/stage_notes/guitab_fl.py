@@ -14,7 +14,9 @@ from Basic Pitch's contour. The CRNN runs on the graphics card while the other t
 
 from __future__ import annotations
 
+import math
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -37,6 +39,25 @@ GUITAB_FL_DEFAULTS: dict[str, Any] = {
 }
 
 
+# A note's confidence from the CRNN's own score and E25's for the same note: a logistic fitted on
+# P2g's fit split, hard stems, the three sources weighing the same. Two models agreeing says more
+# than one model's score: held-out AUROC of a right note 0.848 -> 0.889, and the wrong notes it
+# marks doubtful (under 0.4) 32% -> 44% (2027-01-01).
+AGREED_WEIGHTS = (2.463, -1.409, 4.428, -2.369)  # log-odds of the CRNN's, heard by E25, E25's, bias
+# Basic Pitch's bent notes that the CRNN missed: 42 of 54 were right, whatever their own score.
+BENT_CONFIDENCE = 0.78
+
+
+def agreed_confidence(own: float, other: float | None) -> float:
+    """`own` is the CRNN's score, `other` E25's for the same pitch and onset (None: not heard)."""
+    p = min(max(own, 1e-4), 1 - 1e-4)
+    w = AGREED_WEIGHTS
+    z = w[0] * math.log(p / (1 - p)) + w[3]
+    if other is not None:
+        z += w[1] + w[2] * other
+    return round(1 / (1 + math.exp(-z)), 4)
+
+
 def with_strings(
     heard: list[NoteEvent],
     own: list[NoteEvent],
@@ -45,7 +66,8 @@ def with_strings(
     frames: int,
     match_s: float,
 ) -> list[NoteEvent]:
-    """`heard` (the CRNN's notes, real pitch and time) with string probabilities: those of the
+    """`heard` (the CRNN's notes, real pitch and time) with the two models' agreed confidence and
+    string probabilities: those of the
     E25 note at the same pitch and onset, else E25's posterior for the pitch at the onset. `tab`
     is E25's posterior on audio stretched by `stretch`."""
     by_pitch: dict[int, list[NoteEvent]] = {}
@@ -67,7 +89,10 @@ def with_strings(
                 offset_s=note.offset_s,
                 pitch_midi=note.pitch_midi,
                 velocity=note.velocity,
-                confidence_raw=note.confidence_raw,
+                confidence_raw=agreed_confidence(
+                    note.confidence_raw,
+                    max((t.confidence_raw for t in twins), default=None),
+                ),
                 string_probs=probs if probs and any(probs) else None,
             )
         )
@@ -130,9 +155,10 @@ class GuitabFl:
             heard = self.heard(mono, params)
             tab, onset, stretch = posteriors.result()
             bent = [e for e in bends.result() if e.bend_cents] if bends is not None else []
+        own = tabber.events(tab, onset, stretch, params)
         notes = with_strings(
             heard,
-            tabber.events(tab, onset, stretch, params),
+            own,
             tab,
             stretch,
             int(params["fret_frames"]),
@@ -143,4 +169,7 @@ class GuitabFl:
                 NoteEvent(n.onset_s, n.offset_s, n.pitch_midi, n.velocity, n.confidence_raw)
                 for n in notes
             ]
-        return guitab.with_bends(notes, bent) if bent else notes
+        if not bent:
+            return notes
+        bent = [replace(b, confidence_raw=BENT_CONFIDENCE) for b in bent]
+        return guitab.with_bends(notes, bent, own)

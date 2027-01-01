@@ -78,6 +78,7 @@ BEND_PASS: dict[str, Any] = {
     "min_note_ms": 58,
 }
 BEND_MATCH_S = 0.05  # a bent note and Guitab's note at its pitch start this close together
+CONFIRM_S = 0.05  # two models' onsets this close are the same note
 
 
 def features(mono: NDArray[np.float32]) -> NDArray[np.float32]:
@@ -275,12 +276,23 @@ def pitch_string_probs(
     return tuple(round(float(s / total), 4) for s in scores) if total > 0 else (0.0,) * 6
 
 
-def with_bends(notes: list[NoteEvent], bent: list[NoteEvent]) -> list[NoteEvent]:
+def with_bends(
+    notes: list[NoteEvent], bent: list[NoteEvent], confirmed: list[NoteEvent] | None = None
+) -> list[NoteEvent]:
     """Guitab's notes with Basic Pitch's bent notes (bends.py; Guitab has no pitch contour): the
     note at a bent note's pitch starting within BEND_MATCH_S of it takes its curve and lasts to its
     end, and the notes on the glide (a higher pitch up to the bend's top, starting while it sounds)
-    are dropped. A bent note Guitab missed is added without string probabilities."""
+    are dropped, except those a second model also heard (`confirmed`): of the 48 notes dropped on
+    P2g's hard stems, 32 were really played. A bent note Guitab missed is added
+    without string probabilities."""
     out = list(notes)
+
+    def sure(n: NoteEvent) -> bool:
+        return any(
+            c.pitch_midi == n.pitch_midi and abs(c.onset_s - n.onset_s) <= CONFIRM_S
+            for c in confirmed or ()
+        )
+
     for b in bent:
         top = b.pitch_midi + round(max(c for _, c in b.bend_cents) / 100)
         match = next(
@@ -302,6 +314,7 @@ def with_bends(notes: list[NoteEvent], bent: list[NoteEvent]) -> list[NoteEvent]
             if not (
                 b.pitch_midi < n.pitch_midi <= top
                 and b.onset_s - BEND_MATCH_S <= n.onset_s < b.offset_s
+                and not sure(n)
             )
         ]
     return sorted(out, key=lambda n: (n.onset_s, n.pitch_midi))

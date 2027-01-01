@@ -6,7 +6,10 @@ version: 2
 # P6 (eval/results/p6): BTC sevenths on the no-drums stem. majmin WCSR 0.770 vs madmom's 0.787
 # (paired difference 0.018, SE 0.016, n 60), but it also decodes sevenths; music-core's key over
 # its chords scores 0.880 vs 0.715 for madmom's key CNN.
-recognizer: btc
+# 2027-01-01: ChordMini's weights for the same network (btc_cl) against the original's (btc), on the
+# mix: majmin / sevenths +0.023 / +0.039 on GuitarSet as played (180), +0.014 / +0.024 on POP909
+# as a band (40), +0.037 / +0.033 on IDMT-SMT-Guitar part 4 (51).
+recognizer: btc_cl
 vocabulary: sevenths  # sevenths | majmin; music-core simplifies for display
 
 # Tuned on GuitarSet progression 1 under drums (majmin 0.763 -> 0.80, sevenths 0.64 -> 0.69) and
@@ -17,3 +20,4 @@ no_chord_weight: 0.01  # BTC calls sparse or extended comping "no chord"; silenc
 key_weight: 2.0  # log-prior for chords inside the song's scale
 bass_root_weight: 0.5  # 0 disables the bass-root prior; no gain or loss on 24 band songs (P6)
 change_penalty: 3.0  # log-penalty per chord change in the beat Viterbi
+retune_min_cents: 15  # a recording this far from A440 or more is read in its own tuning (07 §6.1)

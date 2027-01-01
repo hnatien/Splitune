@@ -29,7 +29,8 @@ def roformer_window() -> tuple[int, int] | None:
     Demucs, for shift averaging (each pass's boundaries fall elsewhere) or no warm model."""
     from stage_separation import models
 
-    warm = models._warm  # pyright: ignore[reportPrivateUsage]
+    loaded = models._loaded  # pyright: ignore[reportPrivateUsage]
+    warm = loaded[-1] if loaded else None
     instance: Any = warm.separator.model_instance if warm is not None else None
     if instance is None or not getattr(instance, "is_roformer", False):
         return None

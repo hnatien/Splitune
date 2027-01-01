@@ -17,7 +17,7 @@ export const stems = () => Stems.parse(fixture('stems'))
 export const guitarNotes = () => Notes.parse(fixture('notes.guitar'))
 export const drumNotes = () => DrumNotes.parse(fixture('notes.drums'))
 
-// The guitar fixture an octave down as a bass part, with low-band energies for octave correction.
+// The guitar fixture an octave down as a bass part, with the low-band energies old analyses carry.
 export function bassNotes(): z.infer<typeof Notes> {
   const notes = guitarNotes()
   return {

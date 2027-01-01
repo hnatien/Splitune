@@ -119,6 +119,7 @@ STAGES: dict[str, StageSpec] = {
         downloads=("separation",),
         needs_audio=True,
         failure_fallback="stems_unavailable",
+        revision=2,  # every stem of a fallback separation model is rough
     ),
     "chords": StageSpec(
         name="chords",
@@ -193,7 +194,8 @@ def notes_spec(instrument: str, reads: tuple[str, ...]) -> StageSpec:
         module=f"stage_notes.{instrument}",
         island=island,
         slot=slot,
-        timeout_s=240,  # 180 s budget (06 §2) + cold model load
+        # 180 s budget (06 §2) + cold model load; a 20-minute song read by YourMT3 takes longer.
+        timeout_s=480,
         outputs={"notes": f"notes.{instrument}"},
         primary="notes",
         optional_downloads=reads,

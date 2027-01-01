@@ -26,6 +26,7 @@ from splitune_ml_core.errors import StageError
 from splitune_ml_core.keys import beat_grid_hash
 from splitune_ml_core.paths import ML_ROOT
 from splitune_ml_core.stage_api import StageDescription, StageJob, StageOutput
+from stage_separation.pitch import recording_offset
 
 from . import fusion, key, recognizers
 from .fusion import Vocabulary
@@ -37,7 +38,7 @@ RATE = 44100
 class ChordsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
-    recognizer: Literal["btc"]
+    recognizer: Literal["btc", "btc_cl"]
     vocabulary: Literal["majmin", "sevenths"]
     inputs: list[Literal["mixture", "no_drums"]] = Field(min_length=1)
     bass_root_weight: float = Field(ge=0)
@@ -45,6 +46,7 @@ class ChordsConfig(BaseModel):
     mixture_weight: float = Field(ge=0, le=1)
     no_chord_weight: float = Field(gt=0, le=1)
     key_weight: float = Field(ge=0)
+    retune_min_cents: float = Field(ge=0, le=50)
 
 
 @cache
@@ -124,14 +126,22 @@ def load_stem(job: StageJob, stem: contracts.SeparatedStem, frames: int) -> NDAr
     )
 
 
-def bass_chroma(bass: NDArray[np.float32], spans: NDArray[np.float64]) -> NDArray[np.float64]:
+def bass_chroma(
+    bass: NDArray[np.float32], spans: NDArray[np.float64], cents: float = 0.0
+) -> NDArray[np.float64]:
     """Per-span pitch-class energy of the bass stem's E1-E4 range."""
     import librosa  # pyright: ignore[reportMissingTypeStubs]
 
     audio = np.asarray(recognizers.to_22k(bass))
     cqt: NDArray[np.float64] = np.abs(
         librosa.cqt(  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-            audio, sr=22050, hop_length=512, fmin=41.2034, n_bins=36, bins_per_octave=12
+            audio,
+            sr=22050,
+            hop_length=512,
+            fmin=41.2034,
+            n_bins=36,
+            bins_per_octave=12,
+            tuning=cents / 100,
         )
     )
     pcs = (4 + np.arange(36)) % 12  # bin 0 = E
@@ -166,6 +176,9 @@ def run(job: StageJob) -> StageOutput:
     spans = fusion.intervals(np.array([b.t for b in beats.beats]), float(job.duration_s))
     recognizer = recognizers.get(str(params["recognizer"]))
 
+    offset = recording_offset(mono).cents
+    cents = offset if abs(offset) >= float(params["retune_min_cents"]) else 0.0
+
     sources: list[tuple[str, NDArray[np.float32]]] = []
     if "mixture" in params["inputs"]:
         sources.append(("mixture", mono))
@@ -175,7 +188,8 @@ def run(job: StageJob) -> StageOutput:
     if not sources:
         sources.append(("mixture", mono))
     beat_logp = [
-        fusion.beat_sync(recognizer.frame_probs(audio, vocabulary), spans) for _, audio in sources
+        fusion.beat_sync(recognizer.frame_probs(audio, vocabulary, cents), spans)
+        for _, audio in sources
     ]
     mixture_weight = float(params["mixture_weight"])
     shares = [mixture_weight if name == "mixture" else 1 - mixture_weight for name, _ in sources]
@@ -187,7 +201,7 @@ def run(job: StageJob) -> StageOutput:
     fused = [name for name, _ in sources]
     bass = stem_of(separation, "bass")
     if bass is not None and float(params["bass_root_weight"]) > 0:
-        chroma = bass_chroma(load_stem(job, bass, len(mixture)), spans)
+        chroma = bass_chroma(load_stem(job, bass, len(mixture)), spans, cents)
         if chroma.any():
             logp = fusion.log_normalize(
                 logp + fusion.bass_prior(chroma, vocabulary, float(params["bass_root_weight"]))

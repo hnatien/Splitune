@@ -201,14 +201,25 @@ CONFIG: dict[str, Any] = {
 
 def load(path: str, device: torch.device) -> tuple[BTC, float, float]:
     checkpoint = cast(dict[str, Any], torch.load(path, map_location="cpu", weights_only=False))
+    return _ready(checkpoint["model"], device), float(checkpoint["mean"]), float(checkpoint["std"])
+
+
+def load_cl(path: str, device: torch.device) -> tuple[BTC, float, float]:
+    """ChordMini's checkpoint of the same network, with its classes in the same order."""
+    checkpoint = cast(dict[str, Any], torch.load(path, map_location="cpu", weights_only=True))
+    scale = checkpoint["normalization"]
+    return _ready(checkpoint["model_state_dict"], device), float(scale["mean"]), float(scale["std"])
+
+
+def _ready(weights: dict[str, torch.Tensor], device: torch.device) -> BTC:
     model = BTC(CONFIG)
-    model.load_state_dict(checkpoint["model"])
-    model.eval().to(device)
-    return model, float(checkpoint["mean"]), float(checkpoint["std"])
+    model.load_state_dict(weights)
+    return model.eval().to(device)
 
 
-def features(audio22k: NDArray[np.float32]) -> NDArray[np.float32]:
-    """log |CQT| in 10 s chunks, (frames, 144), as the original computed it."""
+def features(audio22k: NDArray[np.float32], cents: float = 0.0) -> NDArray[np.float32]:
+    """log |CQT| in 10 s chunks, (frames, 144), as the original computed it, its bins moved by
+    `cents` for a recording off A440."""
     import librosa  # pyright: ignore[reportMissingTypeStubs]
 
     chunk = int(SAMPLE_RATE * INST_LEN_S)
@@ -225,6 +236,7 @@ def features(audio22k: NDArray[np.float32]) -> NDArray[np.float32]:
                 n_bins=N_BINS,
                 bins_per_octave=BINS_PER_OCTAVE,
                 hop_length=HOP,
+                tuning=cents / 100 * BINS_PER_OCTAVE / 12,  # in bins
             ),
         )
         parts.append(np.abs(cqt).astype(np.float32))
@@ -233,10 +245,15 @@ def features(audio22k: NDArray[np.float32]) -> NDArray[np.float32]:
 
 @torch.no_grad()
 def frame_probs(
-    model: BTC, mean: float, std: float, audio22k: NDArray[np.float32], device: torch.device
+    model: BTC,
+    mean: float,
+    std: float,
+    audio22k: NDArray[np.float32],
+    device: torch.device,
+    cents: float = 0.0,
 ) -> NDArray[np.float32]:
     """(frames, 170) softmax probabilities at FRAME_S per frame."""
-    feat = (features(audio22k) - mean) / std
+    feat = (features(audio22k, cents) - mean) / std
     frames = len(feat)
     pad = (-frames) % TIMESTEP
     feat = np.pad(feat, ((0, pad), (0, 0)))

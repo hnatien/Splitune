@@ -60,11 +60,11 @@ describe('effective music', () => {
     expect(capo.tab?.events).not.toEqual(open.tab?.events)
   })
 
-  it('writes a bass line in the octave the energy in its notes says, as buildTab alone does', () => {
+  it('keeps a bass line in the octave it was transcribed in, as buildTab alone does', () => {
     const base = notes as Notes
     const [first] = base.notes
     if (!first) throw new Error('empty fixture')
-    // The second note was heard an octave too high: most of its energy is an octave below.
+    // An analysis from before 2027-01: its energies no longer move a note (07 §3).
     const line = [33, 45].map((pitch, i) => ({
       ...first,
       id: `b${i}`,
@@ -79,12 +79,8 @@ describe('effective music', () => {
       input({ notes: bass, options: { capo: 0, level: 'full', fingeringMode: 'easiest' } }),
     )
     const alone = buildTab(bass, beats as Beats, {}, { chords: chords as Chords, chordNames: true })
-    expect(out.tab?.notes.map((n) => n.pitch_midi)).toEqual([33, 33])
+    expect(out.tab?.notes.map((n) => n.pitch_midi)).toEqual([33, 45])
     expect(out.tab?.alphaTex).toBe(alone.alphaTex)
-    // The energy is what moves it: without it the line stands as transcribed.
-    const { low_band_energy: _, ...bare } = line[1] as (typeof line)[number]
-    const silent = { ...bass, notes: line.map((n, i) => (i === 1 ? bare : n)) }
-    expect(computeMusic(input({ notes: silent })).tab?.notes[1]?.pitch_midi).toBe(45)
   })
 
   it('writes the tab again for the tuning picked, on five strings too', () => {

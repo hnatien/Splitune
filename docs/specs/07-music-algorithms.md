@@ -7,7 +7,7 @@ title: Music algorithms (music-core package)
 The in-house algorithms between raw model output and what the learner sees. They are not in the Python pipeline: they re-run instantly in the browser when the learner changes capo, tuning, level or fingering mode, or fixes the beat grid. One TypeScript implementation runs in a Web Worker on the client, which writes every score, and in Node in the node-worker's finalize step (swing bars, fallback sections, confidence bands); a change there changes both.
 
 - Pure functions over the contracts in `05-analysis-schema.md`: no I/O, no DOM, deterministic; property-based and golden tests.
-- Entry point `buildTab(notes, beats, corrections, options)` (`src/build-tab.ts`). Order: corrections on beats/chords → bass octave correction on model notes → note corrections (user edits win) → quantize → level → fret DP → same-string duration clipping → alphaTex. Piano, drums and melody have `buildPianoScore`, `buildDrumScore`, `buildMelody` counterparts (`src/piano`, `src/drums`, `src/melody`).
+- Entry point `buildTab(notes, beats, corrections, options)` (`src/build-tab.ts`). Order: corrections on beats/chords → note corrections (user edits win) → quantize → level → fret DP → same-string duration clipping → alphaTex. Piano, drums and melody have `buildPianoScore`, `buildDrumScore`, `buildMelody` counterparts (`src/piano`, `src/drums`, `src/melody`).
 - Performance budget: full re-quantize + re-fret of a 4-minute guitar part ≤150 ms in a Worker (`test/build-tab.bench.ts`, run by hand with `pnpm --filter @splitune/music-core bench`; CI does not run it).
 - Golden files `packages/music-core/golden/*.json` (`{command, input, expected}`, language-neutral) are regenerated only by `pnpm --filter @splitune/music-core golden:update`. CLI: `node src/cli.ts <fret|quantize|build-tab|build-drums|key|sections>`; invalid input exits 2 with an ErrorEnvelope-shaped object on stderr.
 - Runtime dependency is `@splitune/contracts` only.
@@ -32,16 +32,11 @@ Whatever a level generates or moves lands on the grid of the bar it is in, and t
 
 Idempotent for beat intervals ≥ ~0.12 s (property-tested). Denser grids (1/32, 1/16 triplets) were measured and rejected: they only snap everything closer and carry no information.
 
-## 3. Bass octave correction
-Bass trackers lock onto the second harmonic. Viterbi over each note's candidates `{p−12, p, p+12}` within the instrument range (4-string E1-G4; 5-string B0):
-- The chord-root term is constant across octave candidates (same pitch class), so it is a register prior: no cost within one octave above the chord root placed in E1-D#2, `w1`/12 per semitone outside it (only when the chord segment's confidence is ≥ medium).
-- Smoothness: `w2·|candidate − previous|/12`.
-- Spectral: the note's own `low_band_energy` `e` (`05`) penalises `p` by `e` and `p−12` by `1 − e`.
-- Flip-flopping is prevented by a per-change cost (`change = 0.75`), not a margin.
-Weights `w1=1, w2=0.5, w3=1` are untuned.
+## 3. Bass octaves
+The bass keeps the octave it was transcribed in. Until 2027-01 a Viterbi pass moved notes by an octave towards the chord root, a smooth line and the note's `low_band_energy`. It was written for Basic Pitch, which locked onto the second harmonic; on the CRNN's notes it put 1 wrong octave right and 59 right ones wrong (P2b, 82 items), and moved 133 of 9,401 notes on 19 songs.
 
 ## 4. Key estimation
-Duration-weighted chord-root and quality histogram (plus the note pitch-class histogram when available) correlated with Krumhansl-Kessler major/minor profiles over 24 keys. `confidence` = softmax(correlation / 0.05) margin between the two best keys; the UI says "likely" when the margin is small. Unbenchmarked.
+Duration-weighted chord-root and quality histogram (plus the note pitch-class histogram when available) correlated with Krumhansl-Kessler major/minor profiles over 24 keys. `confidence` = softmax(correlation / 0.05) margin between the two best keys; the UI says "likely" when the margin is small. Exact key on the annotated chords of 224 songs (Isophonics: The Beatles, Queen, Zweieck, Carole King) 0.77; on BTC's chords of 179 GuitarSet recordings 0.88. Adding the share of the tonic chord, the first and the last chord gained 3 points on the songs and lost 2-4 on GuitarSet, so it was not kept (2027-01).
 
 ## 5. Fret-assignment DP (guitar and bass)
 Config and weights: `src/fret/config.ts` (`FretConfig`: `tuningMidi` high to low, `capo` 0-12 as user input, `maxFret` 20, `maxSpan` 4 for `easiest` and bass, 5 for `as_played`, `mode`).
@@ -77,7 +72,11 @@ Rules are deterministic and stated in the UI ("Simplified: extensions removed, o
 ### 6.1 Tuning and fingering
 The learner picks the tuning beside the level (`27` §3.7.1; `TUNINGS`): guitar standard, a half or whole step down, drop D, drop C♯, drop C; bass the same without the drop C pair, plus five strings (B0 E1 A1 D2 G2). The choice re-frets the tab, the fretboard and the chord shapes, and is kept per part (`PlayerState.parts[].tuning_midi`). Beside it, **Fingering** switches the DP between `easiest` (default) and `as_played` ("Like the recording"; `parts[].fingering`).
 
-The recording's own tuning (`notes.tuning.suggested`) is a **suggestion**: "Sounds like Drop D", with "Use Drop D" and "Keep Standard", shown while the learner has not chosen and only when at least 1% of the solid notes lie below the standard tuning's lowest string. `buildTab` applies one by itself only at or above `TUNING_SUGGESTION_MIN_CONFIDENCE` (0.8), because a wrong tuning spoils every fret. Detection is weak (excerpts rarely sound the lowest string, and Guitab, trained on standard tuning, stops at E2), so most down-tuned stems go undetected; it never fires on standard-tuned stems in the measured sets. With the true tuning Tab F1 on detuned stems is ≈ 0.62 instead of 0. The notes stage asks Guitab for a semitone/whole-tone shift (`downtune`), transcribes at that shift and maps back.
+The recording's own tuning (`notes.tuning.suggested`) is a **suggestion**: "Sounds like Drop D", with "Use Drop D" and "Keep Standard", shown while the learner has not chosen and only when at least 1% of the solid notes lie below the standard tuning's lowest string. `buildTab` never applies one by itself, because a wrong tuning spoils every fret (a song in standard tuning was written in Drop C with confidence 0.91, from bass notes in the guitar stem). Detection is weak (excerpts rarely sound the lowest string, and Guitab, trained on standard tuning, stops at E2), so most down-tuned stems go undetected; it never fires on standard-tuned stems in the measured sets. With the true tuning Tab F1 on detuned stems is ≈ 0.62 instead of 0. The notes stage asks Guitab for a semitone/whole-tone shift (`downtune`), transcribes at that shift and maps back.
+
+**The recording's pitch:** a recording can sit up to half a semitone off A440 (tape speed, varispeed). `stage_separation.pitch.recording_offset` measures it on the part's stem (strength ≥ 0.3), else on the mixture (≥ 0.2; vocals always there), and every pitched part and the chords are read at the recording's own pitch: guitar from 5 cents off, the others from 15 (`retune_min_cents`). 35 cents flat costs a part that isn't corrected a lot (onset F1: piano 0.825 → 0.603, bass 0.778 → 0.705, vocals with pitch 0.693 → 0.573); corrected, each scores as in tune.
+
+**Bass in the guitar stem:** a guitar note is left out when the bass stem is at least 12 dB louder than the guitar stem at its fundamental and octave (`stage_notes.bleed`, `bass_bleed_db`; notes under middle C, bent ones stay). On P2g's hard-band stems about 2 in 100 such notes were right; precision +0.003 to +0.011, recall unchanged.
 
 Bends: `buildTab` carries the note's largest bend (≥ 50 cents, ≤ 400) into `TabEvent.bend_cents`; alphaTex writes a bend mark.
 
