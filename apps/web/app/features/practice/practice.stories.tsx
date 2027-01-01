@@ -1541,8 +1541,12 @@ export const PianoNotes: Story = {
     for (const box of [view, nowLine, play])
       await expect(Math.abs(middle(box) - centre)).toBeLessThan(2)
     // Later chords stand further along the ruler, and only the next one is a control.
-    const ahead = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot=chord-ahead]')]
-    await expect(ahead.length).toBeGreaterThan(1)
+    // They come a frame after the lane, once it has read the clock and its width.
+    const ahead = await waitFor(() => {
+      const chords = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot=chord-ahead]')]
+      expect(chords.length).toBeGreaterThan(1)
+      return chords
+    })
     const beats = ahead.map((chord) => Number(chord.getAttribute('data-ahead')))
     await expect(beats).toEqual([...beats].sort((a, b) => a - b))
     await expect(ahead.map((chord) => chord.inert)).toEqual(ahead.map((_, i) => i > 0))
