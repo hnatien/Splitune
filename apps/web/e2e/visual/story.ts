@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test'
 // and the evening hints never change between runs), the story rendered and its play function
 // finished, network quiet, alphaTab's first glyphs drawn and the fonts loaded, scrolled to the top
 // (a play function's click scrolls to its target, a pixel either way from run to run).
+// The stories' own clock opens at the same moment (.storybook/clock.ts).
 export const FIXED_NOW = new Date('2026-10-22T10:00:00Z')
 
 // The viewports of the screen matrix, shared with `shots` (scripts/shots.mjs).

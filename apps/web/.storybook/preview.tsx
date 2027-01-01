@@ -1,3 +1,5 @@
+// First: story files read the time as they load.
+import './clock.ts'
 import type { Decorator, Preview } from '@storybook/react-vite'
 import { cn } from '../app/lib/utils.ts'
 import { applyDisplay } from '../app/ui/display.ts'
