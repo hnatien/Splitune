@@ -36,4 +36,4 @@ Jobs are defined in `.github/workflows/ci.yml` (`static`, `wasm`, `test`, `stori
 Not in CI: ML regression (`pnpm eval:regression`, metric drops beyond the tolerances of `08` §4; run on a worker machine), pytest tests marked `models`, the WebKit audio-engine suite (run on the Mac) and the music-core bench (`pnpm --filter @splitune/music-core bench`).
 
 ## 6. Branching
-Branch rules: `AGENTS.md` "Git". `dev` auto-deploys to Railway (`19` §1). A merge into `dev` runs `pnpm check static` first (`.githooks/pre-merge-commit`). `pipeline_version` is the deployed commit and is stamped into every artefact.
+Branch rules: `AGENTS.md` "Git". `prod` auto-deploys to Railway and only fast-forwards to `dev` (`19` §1). A merge into `dev` runs `pnpm check static` first (`.githooks/pre-merge-commit`). `pipeline_version` is the deployed commit and is stamped into every artefact.

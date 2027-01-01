@@ -182,3 +182,8 @@ Specs 05, 06 §0, §4, 07 §2, §3, §6.1 and 25 §4.
 - Transkun spent more than half its time in a decoding loop that launched thousands of tiny GPU operations; numpy does it faster with the same result.
 - The chords now use ChordMini's weights for BTC (`btc_cl`), better on all three labelled sets; the config has the figures. A machine that runs the torch island needs `fetch_models.py btc-cl`, or its chords fail with `weights_missing`. No newer free model was found for guitar notes or for separation.
 - Still open: 6/8, two guitars in one stem, vocal harmonies, drum dynamics, richer chords. Each needs a model or labelled songs the project doesn't have.
+
+## 2027-01-01 — Production deploys from `prod`
+Specs 02, 19 §1 and 25.
+- `prod` started at `c8c62900`, the commit production already ran, so the switch changed no code there.
+- The branch was changed with `railway service source connect`, not `railway config apply`: the plan also wanted to set the two `BILLING_PRICE_ULTRA_*` variables. They are still unset in production, where the code's defaults are the same prices.

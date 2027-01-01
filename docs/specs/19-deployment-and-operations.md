@@ -7,7 +7,8 @@ title: Deployment and operations
 `25-personal-mode.md` §5–7 owns the topology, worker setup and `.env.worker` isolation; this doc keeps what 25 does not say. There is no staging or preview environment, on-call or status page.
 
 ## 1. Deploys
-- GitHub `hnatien/Splitune` branch `dev` autodeploys `app` when a watched path changes (`apps/web`, `apps/api`, `packages`, `compliance/register/models`, `infra/railway`, root manifests and lockfile, `.browserslistrc`, `.dockerignore`); worker, ML, CI and docs changes do not redeploy.
+- GitHub `hnatien/Splitune` branch `prod` autodeploys `app` when a watched path changes (`apps/web`, `apps/api`, `packages`, `compliance/register/models`, `infra/railway`, root manifests and lockfile, `.browserslistrc`, `.dockerignore`); worker, ML, CI and docs changes do not redeploy. A push to `dev` deploys nothing.
+- **Release:** push `dev`, wait for its CI to pass, then `git push origin origin/dev:prod`. This is a fast-forward, so `prod` never holds a commit `dev` lacks, and CI does not run again for it.
 - Build: `infra/railway/Dockerfile` (fails if `dsp.wasm`'s hash differs or the server links a stylesheet the client build did not emit). Pre-deploy: `node packages/db/scripts/migrate.ts` (= `pnpm db:migrate`; no pnpm in the image). Health check `/internal/ready` (DB ping), 120 s. Serverless sleep on.
 - `pipeline_version` = the deploy's commit (`RAILWAY_GIT_COMMIT_SHA`).
 - **Migrations are forward-only: expand, migrate, contract.** No destructive change in the same release as the code that depends on it; undo with a new migration.
@@ -19,7 +20,7 @@ title: Deployment and operations
 ## 5. Runbooks
 - **Mac offline or asleep:** analyses queue; the app shows the offline status after 2 min without a heartbeat; on wake the workers reconnect (pool + LISTEN with keepalive, 5 s polling fallback) and drain the queue. Check `pnpm workers status` and `tail -f ~/Library/Logs/Splitune/*.log`.
 - **Update workers**, on each machine: stop them, `git pull`, `pnpm install`; when `services/ml/uv.lock` changed, `uv sync` in `services/ml` with the machine's extra (`--extra cuda` on the PC); when an island's lock changed, `uv sync --project islands/<name>` (its own `--extra cuda`); `uv run --no-sync python scripts/fetch_models.py <name>` for new weights; then `pnpm workers restart` (`install` again after changing the plist, the task or Node). Update the workers before deploying an API with a higher pipeline protocol: old workers leave its jobs alone, so songs would wait.
-- **Bad deploy:** `railway deployment list --service app --json`, redeploy the previous one in the dashboard, or revert on `dev` and push.
+- **Bad deploy:** `railway deployment list --service app --json`, redeploy the previous one in the dashboard, or revert on `dev` and release.
 - **Rotate the app's R2 key:** create a new `splitune-app` token (`25` §6 recipe), pipe it into `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`, then `cf accounts tokens delete` the old one. The Mac's token is revoked alone if the Mac is lost.
 - **Job backlog:** raise CPU concurrency, check MPS memory. **URL-import breakage:** bump yt-dlp. **Disk full:** the stem sweeper (`15` §3). **Bad model release:** correction or fallback rate spikes per `model_id@version`; revert the pipeline config.
 - **Account deletion stuck:** re-run the idempotent job; verify the prefix is empty.

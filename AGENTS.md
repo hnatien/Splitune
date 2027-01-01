@@ -48,6 +48,7 @@ Before calling work done, run `pnpm check` (2 min, needs the compose stack) and 
 
 ## Git
 - The integration branch is `dev` (there is no `main`). Branch `impl/<NN>-<short-name>` from `dev`.
+- `prod` is what production runs: a push to it deploys. It only fast-forwards to a commit already on `dev` (`docs/specs/19-deployment-and-operations.md` §1); never commit to it directly.
 - One Conventional Commit subject that says why; no body, no trailers. Stage files by name. Commit docs with the code they describe.
 - Never commit build output, model weights, audio files or secrets.
 - No push, pull request or merge unless asked.

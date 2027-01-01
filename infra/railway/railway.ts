@@ -14,7 +14,7 @@ export default defineRailway(() => {
   const db = postgres('Postgres', { region: REGION })
 
   const app = service('app', {
-    source: github('hnatien/Splitune', { branch: 'dev' }),
+    source: github('hnatien/Splitune', { branch: 'prod' }),
     build: {
       builder: 'DOCKERFILE',
       dockerfilePath: 'infra/railway/Dockerfile',

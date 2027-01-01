@@ -5,7 +5,7 @@ What is built and what is **still open**, as of **2026-12-27**. Decisions and pi
 **Summary:** the MVP is built and deployed. Guitar, bass, piano, drums and vocals each open on their own notation with levels and three example songs; "Something else" gets stems and chords. One Full analysis gives every part of a song. The black-and-white redesign covers every screen. Everything is on `dev`. Open steps: s18, s20, s41b, s42, s43, s45; s44 is deferred.
 
 ## Production
-Last checked on **2026-12-07**. `dev` has been pushed several times since (last on 2026-12-22, up to `b2cb0fc`) and a push deploys `app`, but nobody has checked the result here. Update this section whenever `dev` is pushed or a worker machine is updated (`railway deployment list --service app --json`; `worker_heartbeats` and `schedule_runs` read through the TCP proxy).
+Last checked on **2026-12-07**. `dev` has been pushed several times since (last on 2026-12-22, up to `b2cb0fc`) and until 2027-01-01 a push deployed `app` (since then only a push to `prod` does, `19` §1), but nobody has checked the result here. Update this section whenever `prod` is pushed or a worker machine is updated (`railway deployment list --service app --json`; `worker_heartbeats` and `schedule_runs` read through the TCP proxy).
 
 | What | State when last checked |
 |---|---|
