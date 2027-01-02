@@ -1,6 +1,6 @@
 {
   "name": "@splitune/web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Web app (TanStack Start PWA) \u2014 docs/specs/10-web-app-architecture.md",
   "type": "module",

@@ -13,6 +13,17 @@ export type Release = {
 
 export const releases = (): Release[] => [
   {
+    version: '1.1.0',
+    date: '2027-01-02',
+    intro: m['changelog.v1_1_0_intro'](),
+    changes: [
+      m['changelog.v1_1_0_pedal'](),
+      m['changelog.v1_1_0_display'](),
+      m['changelog.v1_1_0_feedback'](),
+      m['changelog.v1_1_0_changelog'](),
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2027-01-02',
     intro: m['changelog.v1_0_0_intro'](),
