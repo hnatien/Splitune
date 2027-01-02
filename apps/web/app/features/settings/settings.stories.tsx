@@ -6,7 +6,7 @@ import type { z } from 'zod'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { meQuery } from '@/lib/session'
 import { DEFAULT_DISPLAY } from '@/ui/display'
-import { appears, expectSegment } from '@/ui/story-kit'
+import { appears } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
 import { workerStatusQuery } from '../library/queries'
@@ -14,6 +14,7 @@ import { useKeys } from '../practice/keys-store'
 import { ACTIONS } from '../practice/model/keymap'
 import { AppShell } from '../shell/app-shell'
 import { ME, PLANS } from '../story-fixtures'
+import { DisplaySync } from '../system/display-sync'
 import { AboutSettings } from './about-settings'
 import { AccountSettings } from './account-settings'
 import { DisplaySettings } from './display-settings'
@@ -63,47 +64,91 @@ async function headingNearTop() {
   await expect(heading.getBoundingClientRect().top + window.scrollY).toBeLessThan(200)
 }
 
-/** Display & practice (27 §3.9, Settings-Display): appearance, reading, motion, defaults. */
+/** Display & practice (27 §3.9): the themes as pictures, then the music's sample over its settings. */
 export const Display: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   beforeEach: () => () => useDisplay.setState(DEFAULT_DISPLAY),
   play: async () => {
     const canvas = within(await settings())
-    // Theme is one row: a monitor, a sun and a moon, named for assistive tech, the chosen
-    // one the filled segment (26 §12.1) and its hint under the label.
-    const appearance = await canvas.findByRole('group', { name: 'Theme' })
-    const choices = within(appearance).getAllByRole('button')
-    await expect(choices.map((choice) => choice.getAttribute('aria-label'))).toEqual([
-      'Follow my device',
-      'Light',
-      'Dark',
+    // Each theme is a picture with its name; the chosen one has a check and its hint is above.
+    const themes = within(await canvas.findByRole('radiogroup', { name: 'Theme' }))
+    await expect(themes.getAllByRole('radio').map((theme) => theme.textContent)).toEqual([
+      expect.stringContaining('Light'),
+      expect.stringContaining('Follow my device'),
+      expect.stringContaining('Dark'),
     ])
-    const dark = within(appearance).getByRole('button', { name: 'Dark' })
-    await expect(dark).toHaveAttribute('aria-pressed', 'true')
-    await expectSegment(dark)
+    await expect(themes.getByRole('radio', { name: 'Dark' })).toBeChecked()
     await expect(canvas.getByText('Easy on the eyes in dim rooms.')).toBeVisible()
-    await userEvent.click(within(appearance).getByRole('button', { name: 'Light' }))
+    await userEvent.click(themes.getByRole('radio', { name: 'Light' }))
     await waitFor(() => expect(useDisplay.getState().appearance).toBe('light'))
+    await expect(themes.getByRole('radio', { name: 'Light' })).toBeChecked()
     await appears(await canvas.findByText('Best in a bright room or outdoors.'))
     // Where these are stored is said once, as words, not a green pill.
     await expect(canvas.getByText(/^Saved on this device/)).toBeVisible()
     await expect((await settings()).querySelector('[data-slot=badge]')).toBeNull()
-    await expect(
-      canvas.getByText('Can you read the fret numbers from where you play?'),
-    ).toBeVisible()
     await expect(canvas.getByRole('switch', { name: 'Hyperlegible font' })).not.toBeChecked()
     await expect(canvas.getByRole('switch', { name: 'Left-handed' })).not.toBeChecked()
-    await expect(canvas.queryByText('Score')).toBeNull()
-    // The speed ladder's stepper has its unit.
-    await expect(canvas.getAllByText('clean passes')[0]).toBeVisible()
   },
 }
+/** Reading: the sample draws the music as its settings say, keeps its own height and still shows the
+ * notes at the largest size. `DisplaySync` puts the store on <html>, as the app does. */
+export const DisplaySample: Story = {
+  render: () =>
+    shell(
+      'display',
+      <>
+        <DisplaySync />
+        <DisplaySettings me={ME} />
+      </>,
+    ),
+  beforeEach: () => () => {
+    useDisplay.setState(DEFAULT_DISPLAY)
+    usePracticeDefaults.getState().update({ showUncertainty: true, playhead: 'line' })
+  },
+  play: async () => {
+    const canvas = within(await settings())
+    const sample = await canvas.findByRole('img', { name: /^Sample at 100\s%$/ })
+    sample.scrollIntoView()
+    // Layout height: the dialog is still scaling in.
+    const height = sample.offsetHeight
+    const digit = within(sample).getAllByText('8')[0] as HTMLElement
+    const digitPx = () => Number.parseFloat(getComputedStyle(digit).fontSize)
+    const before = digitPx()
+    await expect(sample.querySelectorAll('[data-slot=sample-unsure]')).toHaveLength(2)
+    await userEvent.click(canvas.getByRole('switch', { name: 'Show uncertainty' }))
+    await waitFor(() =>
+      expect(sample.querySelectorAll('[data-slot=sample-unsure]')).toHaveLength(0),
+    )
+    // The chosen value is picked from the Select's list, which opens in its own portal.
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Playhead' }))
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'Bar' }))
+    await waitFor(() => expect(sample.querySelector('[data-slot=sample-playhead]')).toBeNull())
+    const slider = canvas.getByRole('slider', { name: 'Reading size' })
+    slider.focus()
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(sample).toHaveAccessibleName(/^Sample at 140\s%$/))
+    await expect(useDisplay.getState().calibration).toBe(1.4)
+    await waitFor(() => expect(digitPx()).toBeCloseTo(before * 1.4, 1))
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Where is your screen?' }))
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'Floor' }))
+    await waitFor(() => expect(digitPx()).toBeGreaterThan(before * 2))
+    await expect(sample.offsetHeight).toBe(height)
+    await expect(digit.getBoundingClientRect().bottom).toBeLessThan(
+      sample.getBoundingClientRect().bottom,
+    )
+  },
+}
+/** Light chosen, at rest: the visual baseline (a click would leave a "Saved" that fades). */
 export const DisplayDaylight: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   globals: DAYLIGHT,
+  beforeEach: () => {
+    useDisplay.setState({ appearance: 'light' })
+    return () => useDisplay.setState(DEFAULT_DISPLAY)
+  },
 }
-/** Practice defaults → Speed ladder (27 §3.9, D3): '+5 % after 3 clean passes', a stepper for the
- * passes, and 'On for new loops' (off until the learner turns it on). */
+/** Speed ladder (27 §3.9, D3): 'On for new loops' (off until the learner turns it on), then a
+ * stepper for the clean passes that says what they do. */
 export const DisplayLadderDefault: Story = {
   render: () => shell('display', <DisplaySettings me={ME} />),
   beforeEach: () => () =>
@@ -139,15 +184,10 @@ export const DisplayStage: Story = {
   },
   play: async () => {
     const canvas = within(await settings())
-    const appearance = await canvas.findByRole('group', { name: 'Theme' })
-    await expect(within(appearance).getByRole('button', { name: 'Dark' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    const distance = canvas.getByRole('group', { name: 'Where is your screen?' })
-    await expect(within(distance).getByRole('button', { name: 'Music stand' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    const themes = within(await canvas.findByRole('radiogroup', { name: 'Theme' }))
+    await expect(themes.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    await expect(canvas.getByRole('combobox', { name: 'Where is your screen?' })).toHaveTextContent(
+      'Music stand',
     )
   },
 }

@@ -3,9 +3,9 @@ import { useId } from 'react'
 import { m } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { SaveStatus } from '@/ui/save-status'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select'
 import { Switch } from '@/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
-import { WithTooltip } from '@/ui/tooltip'
 import { type SaveState, useSaveState } from './use-save-state'
 
 // The parts every settings section is built from (27 §3.9): a page title (the size of a group's
@@ -92,13 +92,14 @@ export function SettingRows({
 }
 
 /** The label column: the label, the inline save status, and the hint under them. */
-function LabelColumn({
+export function LabelColumn({
   label,
   labelId,
   htmlFor,
   hint,
   hintId,
   state,
+  className,
 }: {
   label: string
   labelId: string
@@ -106,6 +107,7 @@ function LabelColumn({
   hint?: string | undefined
   hintId: string
   state: SaveState
+  className?: string
 }) {
   const text = htmlFor ? (
     <label id={labelId} htmlFor={htmlFor} className="text-label">
@@ -117,7 +119,7 @@ function LabelColumn({
     </span>
   )
   return (
-    <div className="flex min-w-0 grow basis-50 flex-col gap-0.5">
+    <div className={cn('flex min-w-0 grow basis-50 flex-col gap-0.5', className)}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         {text}
         <SaveStatus
@@ -136,11 +138,7 @@ function LabelColumn({
   )
 }
 
-/**
- * A choice between two to six options, every one visible (`.seg`). One is always selected. With
- * an `icon` an option shows only its drawing (Appearance's monitor, sun and moon), its label
- * becoming its name and its tooltip.
- */
+/** A choice between two to six options, every one visible (`.seg`). One is always selected. */
 export function SegmentSetting<T extends string>({
   label,
   hint,
@@ -152,7 +150,7 @@ export function SegmentSetting<T extends string>({
   label: string
   hint?: string
   value: T
-  options: readonly { value: T; label: string; icon?: React.ReactNode }[]
+  options: readonly { value: T; label: string }[]
   /** Saves the choice; a rejected promise shows "Couldn't save. Try again.". */
   onChange: (value: T) => unknown
   disabled?: boolean
@@ -174,20 +172,68 @@ export function SegmentSetting<T extends string>({
           if (picked && picked !== value) void save.run(() => onChange(picked))
         }}
       >
-        {options.map((option) =>
-          option.icon ? (
-            <WithTooltip key={option.value} label={option.label}>
-              <ToggleGroupItem value={option.value} aria-label={option.label} className="px-0">
-                {option.icon}
-              </ToggleGroupItem>
-            </WithTooltip>
-          ) : (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ),
-        )}
+        {options.map((option) => (
+          <ToggleGroupItem key={option.value} value={option.value}>
+            {option.label}
+          </ToggleGroupItem>
+        ))}
       </ToggleGroup>
+    </div>
+  )
+}
+
+/**
+ * A choice shown as its value and a chevron (26 §12.1 Select): on a page with many choices every
+ * control is then one width on one edge. It stays beside its label on a phone.
+ */
+export function SelectSetting<T extends string>({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  value: T
+  options: readonly { value: T; label: string }[]
+  onChange: (value: T) => unknown
+}) {
+  const save = useSaveState()
+  const labelId = useId()
+  const hintId = useId()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <LabelColumn
+        label={label}
+        labelId={labelId}
+        hint={hint}
+        hintId={hintId}
+        state={save.state}
+        className="basis-35"
+      />
+      <Select
+        value={value}
+        items={options}
+        onValueChange={(picked: T | null) => {
+          if (picked && picked !== value) void save.run(() => onChange(picked))
+        }}
+      >
+        <SelectTrigger
+          aria-labelledby={labelId}
+          aria-describedby={hint ? hintId : undefined}
+          className="w-35 shrink-0 sm:w-52"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end" aria-label={label}>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

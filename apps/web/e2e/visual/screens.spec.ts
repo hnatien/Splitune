@@ -136,7 +136,7 @@ const MATRIX: { name: string; story: string; appearances: Appearance[]; viewport
     },
     {
       name: 'settings-display',
-      story: 'screens-settings--display',
+      story: 'screens-settings--display-daylight',
       appearances: ['light'],
       viewports: ['phone', 'desktop'],
     },
