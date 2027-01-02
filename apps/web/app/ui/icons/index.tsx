@@ -3,12 +3,11 @@ import { createIcon } from './create'
 // Custom music icons on Lucide's grid (doc 26 §11). Decorative like Lucide's: the control that
 // uses one carries the text or aria-label.
 
-/** Foot pedal (page-turner / footswitch) — keyboard & pedal settings, PedalHud. */
+/** Page-turner pedal: two treadles side by side on one base, as Settings draws it large. */
 export const PedalIcon = createIcon('pedal', [
-  ['path', { d: 'M3 20h18', key: 'base' }],
-  ['path', { d: 'M5 17 7.5 9h9l2.5 8Z', key: 'plate' }],
-  ['path', { d: 'M12 9V5', key: 'stem' }],
-  ['path', { d: 'M10 5h4', key: 'switch' }],
+  ['path', { d: 'M6.5 5.5h11L21 15H3Z', key: 'treadles' }],
+  ['path', { d: 'M12 5.5V15', key: 'split' }],
+  ['path', { d: 'M3 15v3.5h18V15', key: 'base' }],
 ])
 
 /** Capo clamped across the neck. */

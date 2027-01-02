@@ -99,6 +99,10 @@ export function actionFor(key: string, learned: LearnedKeys): Action | undefined
   return own ?? ACTIONS.find((action) => DEFAULT_KEYS[action].some((d) => normal(d) === k))
 }
 
+/** The default keys an action still answers to: a key learned for another action has left it. */
+export const activeDefaults = (action: Action, learned: LearnedKeys): string[] =>
+  DEFAULT_KEYS[action].filter((key) => actionFor(key, learned) === action)
+
 /** Keys most pedals send out of the box (AirTurn mode 2, iRig BlueTurn), never speed (12 §8). */
 export const PEDAL_ARROWS = new Set(['ArrowUp', 'ArrowDown'])
 
@@ -187,6 +191,11 @@ export function learn(learned: LearnedKeys, action: Action, key: string): Learne
   }
   next[action] = key
   return next
+}
+
+export function forget(learned: LearnedKeys, action: Action): LearnedKeys {
+  const { [action]: _, ...rest } = learned
+  return rest
 }
 
 /** Keys the mapper never takes: typing in fields, browser and OS shortcuts. */

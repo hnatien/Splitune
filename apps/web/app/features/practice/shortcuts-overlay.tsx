@@ -8,44 +8,18 @@ import { Input } from '@/ui/input'
 import { Kbd, KbdGroup } from '@/ui/kbd'
 import { actionLabel, keyLabel } from './input-mapper'
 import { useKeys } from './keys-store'
-import { type Action, keysFor, type LearnedKeys, LOOP_BARS, SPEED_KEYS } from './model/keymap'
+import { keysFor, type LearnedKeys } from './model/keymap'
 import { usePractice } from './practice-context'
 import { usePracticeUi } from './practice-store'
+import { appShortcuts, matchesShortcut, SHORTCUT_GROUPS, type ShortcutRow } from './shortcut-groups'
 
 // The `?` shortcuts overlay (27 §3.7.4, s47 direction §7), on every layout. Each row is the action
 // in words with its keys as caps, so the list reads as a reference and not as a wall of buttons.
 // The field at the top narrows it by an action's words or a key; the vocals' keys are listed only
 // for a sung part.
 
-type Row = { label: string; keys: string[] }
-
-/** Practice's keys, or the Fix page's, which mean what that page can do (12 §8). */
-const GROUPS: { title: () => string; actions: Action[] }[] = [
-  {
-    title: () => m['shortcuts.group_play'](),
-    actions: ['playPause', 'restart', 'next', 'fromTop', 'pedalLeft', 'pedalRight'],
-  },
-  {
-    title: () => m['shortcuts.group_loop'](),
-    actions: ['toggleLoop', 'loopBack', 'loopForward', 'countIn', 'click'],
-  },
-  { title: () => m['shortcuts.group_speed'](), actions: ['slower', 'faster'] },
-  { title: () => m['shortcuts.group_pass'](), actions: ['clean', 'notYet'] },
-  {
-    title: () => m['shortcuts.group_view'](),
-    actions: ['tools', 'view', 'nextPart', 'marks', 'mutePart'],
-  },
-  {
-    title: () => m['shortcuts.group_fix'](),
-    actions: ['nextUnsure', 'previousUnsure', 'fixBar'],
-  },
-  {
-    title: () => m['shortcuts.group_vocals'](),
-    actions: ['previousPhrase', 'nextPhrase', 'cueNote'],
-  },
-]
-
-const fixRows = (learned: LearnedKeys): Row[] => [
+/** The Fix page's keys, which mean what that page can do (12 §8). */
+const fixRows = (learned: LearnedKeys): ShortcutRow[] => [
   { label: m['shortcuts.fix_hear'](), keys: keysFor('playPause', learned).map(keyLabel) },
   {
     label: m['shortcuts.fix_again'](),
@@ -71,65 +45,34 @@ export function ShortcutsOverlay({ page = 'practice' }: { page?: 'practice' | 'f
   const learned = useKeys((s) => s.learned)
   const sung = usePractice().layers.melody
   const [query, setQuery] = useState('')
-  const rows = (actions: Action[]): Row[] =>
-    actions.map((action) => ({
-      label: actionLabel(action),
-      keys: keysFor(action, learned).map(keyLabel),
-    }))
-  const sections: { title: string; rows: Row[] }[] = GROUPS.filter(
-    (group) => sung || !group.actions.includes('cueNote'),
-  ).map((group) => ({
+  let sections = SHORTCUT_GROUPS.filter((group) => sung || group.id !== 'vocals').map((group) => ({
     title: group.title(),
-    rows: rows(group.actions),
+    rows: [
+      // Y answers on the Fix page alone, where its own list names it.
+      ...group.actions
+        .filter((action) => action !== 'acceptFix')
+        .map((action) => ({
+          label: actionLabel(action),
+          keys: keysFor(action, learned).map(keyLabel),
+        })),
+      ...group.fixed(),
+    ],
   }))
-  // The digit keys are fixed: loops of 1, 2, 4 and 8 bars, and the speeds with Shift.
-  sections[1]?.rows.push({
-    label: m['shortcuts.loop_bars'](),
-    keys: LOOP_BARS.map(String),
-  })
-  sections[2]?.rows.push({
-    label: m['shortcuts.fine_speed'](),
-    keys: [keyLabel('Shift+,'), keyLabel('Shift+.')],
-  })
-  sections[2]?.rows.push({
-    label: m['shortcuts.speed_keys'](),
-    keys: Object.keys(SPEED_KEYS).map(keyLabel),
-  })
-  const speed = sections[2]
-  if (page === 'fix' && speed) {
-    sections.length = 0
-    sections.push({ title: m['shortcuts.group_fix'](), rows: fixRows(learned) }, speed)
+  if (page === 'fix') {
+    sections = [
+      { title: m['shortcuts.group_fix'](), rows: fixRows(learned) },
+      ...sections.filter((section) => section.title === m['shortcuts.group_speed']()),
+    ]
   }
   sections.push({
     title: m['shortcuts.group_app'](),
-    rows: [
-      {
-        label: m['shortcuts.palette'](),
-        keys: [m['nav.palette_key_mac'](), m['nav.palette_key']()],
-      },
-      { label: m['shortcuts.this_list'](), keys: ['?'] },
-      { label: m['shortcuts.escape'](), keys: [keyLabel('Escape')] },
-      {
-        label: m['shortcuts.undo'](),
-        keys: [m['shortcuts.key_undo_mac'](), m['shortcuts.key_undo']()],
-      },
-      {
-        label: m['shortcuts.redo'](),
-        keys: [m['shortcuts.key_redo_mac'](), m['shortcuts.key_redo']()],
-      },
-    ],
+    rows: appShortcuts(m['shortcuts.this_list']()),
   })
   const wanted = query.trim().toLowerCase()
   const shown = sections
     .map((section) => ({
       ...section,
-      rows: wanted
-        ? section.rows.filter(
-            (row) =>
-              row.label.toLowerCase().includes(wanted) ||
-              row.keys.some((key) => key.toLowerCase() === wanted),
-          )
-        : section.rows,
+      rows: wanted ? section.rows.filter((row) => matchesShortcut(row, wanted)) : section.rows,
     }))
     .filter((section) => section.rows.length > 0)
   return (

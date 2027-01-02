@@ -2095,7 +2095,7 @@ const shortcutsList: NonNullable<Story['play']> = async ({ canvasElement }) => {
   // three for a sung part show with one. The digits and the 1 % steps add 3 rows, the app 5.
   await expect(rows.length).toBe(ACTIONS.length - 1 - 3 + 3 + 5)
   for (const row of rows) await expect(row.querySelector('kbd')).not.toBeNull()
-  await expect(within(dialog).queryByRole('button', { name: /^Learn this pedal/ })).toBeNull()
+  await expect(within(dialog).queryByRole('button', { name: /^Use a pedal for/ })).toBeNull()
   await expect(within(dialog).getByRole('link', { name: 'Set up a pedal' })).toBeVisible()
   for (const key of ['1', '2', '4', '8', 'X', 'V', 'U', 'J', 'I', 'R']) {
     await expect(within(dialog).getAllByText(key, { selector: 'kbd' }).length).toBeGreaterThan(0)

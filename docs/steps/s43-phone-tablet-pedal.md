@@ -16,7 +16,7 @@ Read `docs/steps/00-shared-context.md` first, including "Redesign steps" (decisi
 
 ## What exists
 - `usePracticeLayout()` returns desktop, tablet and phone layouts from feature queries. Phones have a three-row transport with every value control (Loop, Mix, Count-in, Click, Volume, speed −/+) stepped and undragged, the Display popover with level and capo, the Part and view sheet, and the Chords view (glance). Tablets use the two-row transport. There is no Stand view and no wizard.
-- The pedal has two sides and one fixed rule: left means again, right means go, by the moment (12 §8). Settings → Keyboard & pedal learns any key for either side, with a test area. ↑/↓ show "Pedal detected? Set it up" until a pedal is set up and never change speed.
+- The pedal has two sides and one fixed rule: left means again, right means go, by the moment (12 §8). Settings → Keyboard & pedal learns any key for either side, on a drawing of the pedal that answers every press (27 §3.9). ↑/↓ show "Pedal detected? Set it up" until a pedal is set up and never change speed.
 
 ## To settle with the owner before building
 1. **Stand view.** D4 makes it the tablet default; 27 §3.7.2 gives tablets the normal transport. Is it still wanted, as the default or as a choice in ⋯?
@@ -28,17 +28,13 @@ Practice works from a music stand: the phone's tab strip obeys the fit rule, a p
 
 ## Deliverables
 1. **Phone fit rule** (tab on a phone, both orientations): digits `min(--read-tab, fit)`, never below 18 px; clamps for chords and bar numbers; scroll by bar only when the next bar would leave the view, snapping to the bar start (a jump under reduced motion); no scroll while paused. If 18 px can't fit, the box scrolls. E2E at 844 × 390, 667 × 375 and 390 × 844. Write the rule into 26 §6.3.
-2. **Pedal wizard** (lazy): capture left, then right, whatever key the device sends (↑/↓, PageUp/PageDown, Space/Enter…), saying what it sends; captured keys shown, Start over, "I only have one pedal"; conflicting defaults unassigned automatically; it ends in the test area ("Last: PageDown → …"). Saved per device. "Pedal detected? Set it up" opens it. The Learn table stays.
+2. **Pedal wizard** (lazy): capture left, then right, whatever key the device sends (↑/↓, PageUp/PageDown, Space/Enter…), saying what it sends; captured keys shown, Start over, "I only have one pedal"; conflicting defaults unassigned automatically; it ends on the drawing, which shows each press. Saved per device. "Pedal detected? Set it up" opens it. The shortcuts list stays.
 3. **Stand view, if confirmed** (lazy): the music at the Music stand sizes with one system that always fits, page turns on the downbeat from the audio clock and never mid-system, a pedal turn wins, reduced motion turns at once; a dock of large buttons (`--target-stand` 88) that mirror the pedal; a way to the full layout and back, remembered per device.
 4. **Copy:**
 
 | Key | Now | New |
 |---|---|---|
 | `shortcuts.restart` | Restart loop or back a bar | Restart loop · back a bar |
-| `shortcuts.learn` | Learn this pedal | Learn key |
-| `shortcuts.settings_intro` | These keys work on the practice screen. Learned pedals are saved on this device. | Control practice without taking your hands off the instrument. Pedals are saved on this device. |
-| `shortcuts.test_hint` | Click here, then press a key or your pedal. | Click here, then press. |
-| `shortcuts.test_last` | — | Last: {key} → {action} |
 | `pedal.*`, `stand.*` | — | the wizard's steps; Stand view's labels |
 
 5. **Stories** for every state of the above, with coarse pointers and `play` probes for the targets of 26 §8.

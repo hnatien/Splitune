@@ -1,7 +1,7 @@
 import type { DataExportState, WorkerStatus } from '@splitune/contracts'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { QueryClient } from '@tanstack/react-query'
-import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import type { z } from 'zod'
 import { useDisplay, usePracticeDefaults } from '@/lib/display-store'
 import { meQuery } from '@/lib/session'
@@ -10,6 +10,8 @@ import { appears, expectSegment } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { plansQuery } from '../billing/plans'
 import { workerStatusQuery } from '../library/queries'
+import { useKeys } from '../practice/keys-store'
+import { ACTIONS } from '../practice/model/keymap'
 import { AppShell } from '../shell/app-shell'
 import { ME, PLANS } from '../story-fixtures'
 import { AboutSettings } from './about-settings'
@@ -429,69 +431,173 @@ export const PrivacyDeleteReauthGoogle: Story = {
   },
 }
 
-/**
- * Keyboard & pedal (27 §3.9, Settings-Pedal Keys): the test area first, then each action as a row
- * with its keys; learning a pedal shows the prompt in that row, so it stays beside the control at
- * any width, and the row is marked current.
- */
-const playKeyboard: Story['play'] = async () => {
-  const canvas = within(await settings())
-  const test = await canvas.findByRole('button', { name: /Try a key or pedal here/ })
-  const list = canvas.getByRole('region', { name: 'Keys' })
-  await expect(test.getBoundingClientRect().top).toBeLessThan(list.getBoundingClientRect().top)
-  const learn = canvas.getByRole('button', { name: 'Learn this pedal for Felt clean' })
-  await userEvent.click(learn)
-  const row = learn.closest('[data-slot=list-row]') as HTMLElement
-  const prompt = within(row).getByText('Press the pedal or key for Felt clean. Escape cancels.')
-  await expect(prompt).toBeVisible()
-  await expect(row).toHaveAttribute('data-current')
-  // The prompt wraps inside the screen rather than running off it (WCAG 1.4.10).
-  await expect(prompt.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
-  await userEvent.keyboard('{PageDown}')
-  await expect(row).toHaveTextContent('Page down')
-  await expect(row).not.toHaveAttribute('data-current')
-  await userEvent.click(canvas.getByRole('button', { name: 'Reset to the defaults' }))
-  await expect(row).not.toHaveTextContent('Page down')
+/** Keyboard & pedal (27 §3.9): with nothing focused first, a pedal's press is drawn on its side and
+ * said under the picture, and any other key says what it does and lights its cap. */
+const pedalHalf = async (side: 'left' | 'right') =>
+  (await settings()).querySelector(`[data-slot=pedal-picture] [data-side=${side}]`) as SVGElement
+const shortcut = async (action: string) =>
+  (await settings()).querySelector(`[data-action=${action}]`) as HTMLElement
+const capsIn = (row: HTMLElement) =>
+  [...row.querySelectorAll('[data-slot=kbd]')].map((cap) => cap.textContent)
+const resetKeys = () => {
+  const reset = () => useKeys.setState({ learned: {}, singleKeys: true, learning: null })
+  reset()
+  return reset
 }
-/** The fixed keys are listed too, as rows with no Learn button, named as the practice shortcuts
- * list names them; the pedal line is a statement, not a heading that looks pressable. */
-const moreKeys: Story['play'] = async () => {
+
+const playPress: Story['play'] = async () => {
   const canvas = within(await settings())
-  const more = await canvas.findByRole('region', { name: 'More keys' })
-  await expect(within(more).queryByRole('button')).toBeNull()
-  const keysOf = (label: string | RegExp) =>
-    [
-      ...(
-        within(more).getByText(label).closest('[data-slot=list-row]') as HTMLElement
-      ).querySelectorAll('[data-slot=kbd]'),
-    ].map((key) => key.textContent)
-  await expect(keysOf('Loop 1, 2, 4 or 8 bars from here')).toEqual(['1', '2', '4', '8'])
-  await expect(keysOf('Speed 50 to 100 %')).toEqual(['⇧5', '⇧6', '⇧7', '⇧8', '⇧9', '⇧0'])
-  await expect(keysOf(/^Slower or faster by 1/)).toEqual(['⇧,', '⇧.'])
-  await expect(keysOf('Keyboard shortcuts')).toEqual(['?'])
-  await expect(keysOf('Command palette')).toEqual(['⌘ K', 'Ctrl K'])
-  await expect(canvas.queryByRole('heading', { name: /^Page-turner pedals/ })).toBeNull()
-  await expect(canvas.getByText(/^Page-turner pedals work straight away/)).toBeVisible()
+  const said = canvas.getByText(/^Press your pedal, or any key/)
+  const scroller = (await settings()).querySelector('[data-slot=settings-section]') as HTMLElement
+  await userEvent.keyboard('{PageDown}')
+  await expect(await pedalHalf('right')).toHaveAttribute('data-pressed')
+  await expect(await pedalHalf('left')).not.toHaveAttribute('data-pressed')
+  await expect(said).toHaveTextContent('Page downRight side: play or pause')
+  // The pedal's own key doesn't scroll its picture away; once that is out of view it scrolls.
+  const pageDown = () => fireEvent.keyDown(document.body, { key: 'PageDown' })
+  await expect(pageDown()).toBe(false)
+  scroller.scrollTop = scroller.scrollHeight
+  await expect(pageDown()).toBe(true)
+  scroller.scrollTop = 0
+  await waitFor(async () => expect(await pedalHalf('right')).not.toHaveAttribute('data-pressed'))
+  await userEvent.keyboard('c')
+  await expect(said).toHaveTextContent('CFelt clean')
+  await expect(
+    (await shortcut('clean')).querySelector('[data-slot=kbd][data-pressed]'),
+  ).toHaveTextContent('C')
+  await userEvent.keyboard('4')
+  await expect(said).toHaveTextContent('Loop 1, 2, 4 or 8 bars from here')
+  await userEvent.keyboard('{ArrowDown}')
+  await expect(said).toHaveTextContent('If that was your pedal, choose Change')
+}
+
+/** Learning a side: the picture and the line under it ask for it, the next key is its key, and the
+ * key it took no longer stands under the other side. Reset gives both back. */
+const playSides: Story['play'] = async () => {
+  const canvas = within(await settings())
+  await userEvent.click(canvas.getByRole('button', { name: 'Change the left side' }))
+  await expect(await pedalHalf('left')).toHaveAttribute('data-waiting')
+  await expect(canvas.getByText(/^Press the left side of your pedal/)).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect(await pedalHalf('left')).not.toHaveAttribute('data-waiting')
+  await settings()
+  await userEvent.click(canvas.getByRole('button', { name: 'Change the left side' }))
+  await userEvent.keyboard('{PageDown}')
+  await expect(await pedalHalf('left')).toHaveAttribute('data-pressed')
+  const sides = (await settings()).querySelectorAll<HTMLElement>('[data-slot=pedal-side]')
+  await expect(capsIn(sides[0] as HTMLElement)).toEqual(['Page down'])
+  await expect(sides[1]).toHaveTextContent('No key')
+  // The side's usual key is one press away.
+  await userEvent.click(canvas.getByRole('button', { name: 'Change the left side' }))
+  await userEvent.click(canvas.getByRole('button', { name: 'Use Page up' }))
+  await expect(capsIn(sides[0] as HTMLElement)).toEqual(['Page up'])
+  await expect(capsIn(sides[1] as HTMLElement)).toEqual(['Page down'])
+  await expect(canvas.queryByRole('button', { name: 'Reset every pedal key' })).toBeNull()
+}
+
+/** An action's own pedal button: the row asks for the key, then shows it beside the pedal. */
+const playAction: Story['play'] = async () => {
+  const canvas = within(await settings())
+  const row = await shortcut('clean')
+  const height = row.offsetHeight
+  await userEvent.click(canvas.getByRole('button', { name: 'Use a pedal for Felt clean' }))
+  await expect(row).toHaveAttribute('data-current')
+  const prompt = within(row).getByText('Press the pedal now')
+  await expect(prompt).toBeVisible()
+  // Waiting, the row keeps its height, so the list under it stays where it was.
+  await expect(row.offsetHeight).toBe(height)
+  await expect(prompt.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
+  await userEvent.keyboard('{ArrowUp}')
+  await expect(row).not.toHaveAttribute('data-current')
+  await expect(capsIn(row)).toEqual(['C', '↑'])
+  await userEvent.click(canvas.getByRole('button', { name: 'Change the pedal for Felt clean' }))
+  await userEvent.click(canvas.getByRole('button', { name: 'Remove the pedal for Felt clean' }))
+  await expect(capsIn(row)).toEqual(['C'])
+  await userEvent.click(canvas.getByRole('button', { name: 'Use a pedal for Felt clean' }))
+  await userEvent.keyboard('{ArrowUp}')
+  await userEvent.click(canvas.getByRole('button', { name: 'Reset every pedal key' }))
+  await expect(capsIn(row)).toEqual(['C'])
+  await expect(canvas.getByRole('button', { name: 'Change the left side' })).toHaveFocus()
+}
+
+/** Every action has a row or a side; the fixed keys have a row and no pedal button. */
+const playList: Story['play'] = async () => {
+  const dialog = await settings()
+  const canvas = within(dialog)
+  await expect(dialog.querySelectorAll('[data-action]')).toHaveLength(ACTIONS.length - 2)
+  const fixed = (label: string | RegExp) =>
+    canvas.getByText(label, { selector: '[data-slot=shortcut-name]' }).closest('li') as HTMLElement
+  const bars = fixed('Loop 1, 2, 4 or 8 bars from here')
+  await expect(capsIn(bars)).toEqual(['1', '2', '4', '8'])
+  await expect(within(bars).queryByRole('button')).toBeNull()
+  await expect(capsIn(fixed('Speed 50 to 100 %'))).toEqual(['⇧5', '⇧6', '⇧7', '⇧8', '⇧9', '⇧0'])
+  await expect(capsIn(fixed(/^Slower or faster by 1/))).toEqual(['⇧,', '⇧.'])
+  await expect(capsIn(fixed('Keyboard shortcuts'))).toEqual(['?'])
+  await expect(capsIn(fixed('Command palette'))).toEqual(['⌘ K', 'Ctrl K'])
+  // The field narrows the list, and typing in it presses nothing.
+  const search = canvas.getByRole('searchbox', { name: 'Search shortcuts' })
+  await userEvent.type(search, 'loop')
+  await expect(canvas.queryByRole('region', { name: 'Speed' })).toBeNull()
+  await expect(canvas.getByRole('region', { name: 'Loops' })).toBeVisible()
+  await expect(canvas.getByText(/^Press your pedal, or any key/)).toBeInTheDocument()
+  await userEvent.clear(search)
+  await userEvent.type(search, 'zither')
+  await expect(canvas.getByText('No shortcut matches “zither”.')).toBeVisible()
+  await userEvent.clear(search)
+  ;(document.activeElement as HTMLElement).blur()
 }
 
 export const Keyboard: Story = {
   render: () => shell('keyboard', <KeyboardSettings />),
+  beforeEach: resetKeys,
   play: async (context) => {
-    await moreKeys(context)
-    await playKeyboard(context)
+    await playList(context)
+    await playPress(context)
+  },
+}
+export const KeyboardLearn: Story = {
+  render: () => shell('keyboard', <KeyboardSettings />),
+  beforeEach: resetKeys,
+  play: async (context) => {
+    await playSides(context)
+    await playAction(context)
+  },
+}
+/** With single keys off their caps are dashed, the key says so, and the pedal still works. */
+export const KeyboardSingleKeysOff: Story = {
+  render: () => shell('keyboard', <KeyboardSettings />),
+  beforeEach: () => {
+    const reset = resetKeys()
+    useKeys.setState({ singleKeys: false })
+    return reset
+  },
+  play: async () => {
+    const canvas = within(await settings())
+    const said = canvas.getByText(/^Press your pedal, or any key/)
+    await userEvent.keyboard('c')
+    await expect(said).toHaveTextContent('COff, with the single-key shortcuts')
+    await expect((await shortcut('clean')).querySelector('kbd kbd')).toHaveClass('border-dashed')
+    await expect((await shortcut('next')).querySelector('kbd kbd')).not.toHaveClass('border-dashed')
+    await userEvent.keyboard('{PageUp}')
+    await expect(await pedalHalf('left')).toHaveAttribute('data-pressed')
   },
 }
 
-/** Reached from practice's "Set it up" (`/settings/keyboard#pedal`): the left pedal's Learn button
- * has focus, so one press starts learning it. */
+/** Reached from practice's "Set it up" (`/settings/keyboard#pedal`): the left side's Change has
+ * focus and the picture is in view, so one press starts learning it. Leaving stops the wait. */
 const fromPedalLink: Story['play'] = async () => {
-  const learn = await within(await settings()).findByRole('button', {
-    name: /^Learn this pedal for Left pedal/,
+  const change = await within(await settings()).findByRole('button', {
+    name: 'Change the left side',
   })
-  await waitFor(() => expect(learn).toHaveFocus())
+  await waitFor(() => expect(change).toHaveFocus())
+  const picture = (await settings()).querySelector('[data-slot=pedal-picture]') as SVGElement
+  const section = (await settings()).querySelector('[data-slot=settings-section]') as HTMLElement
+  await expect(picture.getBoundingClientRect().top).toBeGreaterThan(
+    section.getBoundingClientRect().top,
+  )
   await userEvent.keyboard('{Enter}')
-  await expect(learn).toHaveAttribute('aria-pressed', 'true')
-  await userEvent.keyboard('{Escape}')
+  await expect(change).toHaveAccessibleName('Cancel')
+  await expect(await pedalHalf('left')).toHaveAttribute('data-waiting')
 }
 
 export const KeyboardFromPedalLink: Story = {
@@ -504,21 +610,24 @@ export const KeyboardFromPedalLink: Story = {
       </AppShell>
     </AppStory>
   ),
+  beforeEach: resetKeys,
   play: fromPedalLink,
 }
 
 export const KeyboardPhone: Story = {
   render: () => shell('keyboard', <KeyboardSettings />),
   globals: PHONE,
+  beforeEach: resetKeys,
   play: async (context) => {
     await noSidewaysScroll()
     // Action names wrap whole; none is cut off mid-word.
-    for (const title of (await settings()).querySelectorAll<HTMLElement>(
-      '[data-slot=list-row-title] > span',
+    for (const name of (await settings()).querySelectorAll<HTMLElement>(
+      '[data-slot=shortcut-name]',
     )) {
-      await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1)
+      await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth + 1)
     }
-    await playKeyboard(context)
+    await playAction(context)
+    await noSidewaysScroll()
   },
 }
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   ACTIONS,
   actionFor,
+  activeDefaults,
   DEFAULT_KEYS,
+  forget,
   ignoredTarget,
   keyOf,
   keysFor,
@@ -257,5 +259,15 @@ describe('key map', () => {
         learned: true,
       })
     })
+  })
+})
+
+describe('a learned key and the defaults it displaces', () => {
+  it('takes the key from the action that had it by default, until it is forgotten', () => {
+    const learned = learn({}, 'pedalLeft', 'PageDown')
+    expect(activeDefaults('pedalRight', learned)).toEqual([])
+    expect(activeDefaults('pedalLeft', learned)).toEqual(['PageUp'])
+    expect(activeDefaults('fromTop', learn({}, 'clean', 'R'))).toEqual(['Home'])
+    expect(activeDefaults('pedalRight', forget(learned, 'pedalLeft'))).toEqual(['PageDown'])
   })
 })
