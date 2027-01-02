@@ -69,19 +69,22 @@ function commit(): string | null {
   }
 }
 
-function models(): { name: string; version: string }[] {
+function models(): { name: string; version: string; url: string; usedIn: string[] }[] {
   const field = (text: string, key: string) =>
     new RegExp(`^${key}: "?(.*?)"?$`, 'm').exec(text)?.[1] ?? ''
   return readdirSync(REGISTER)
     .filter((file) => file.endsWith('.yaml'))
     .map((file) => readFileSync(REGISTER + file, 'utf8'))
-    .filter((text) =>
-      field(text, 'used_in')
+    .map((text) => ({
+      name: field(text, 'name'),
+      version: field(text, 'version'),
+      url: field(text, 'repo_url'),
+      usedIn: field(text, 'used_in')
         .replace(/[[\]\s]/g, '')
         .split(',')
-        .some((s) => s && s !== 'eval'),
-    )
-    .map((text) => ({ name: field(text, 'name'), version: field(text, 'version') }))
+        .filter((stage) => stage && stage !== 'eval'),
+    }))
+    .filter((model) => model.usedIn.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 

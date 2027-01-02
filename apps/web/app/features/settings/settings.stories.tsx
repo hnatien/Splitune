@@ -522,23 +522,39 @@ export const KeyboardPhone: Story = {
   },
 }
 
-/** About (27 §3.9): version, models from the register, font licences, the register. */
+/** About (27 §3.9): the app and its version, the models by what they do, the fonts, the policies. */
 export const About: Story = {
   render: () => shell('about', <AboutSettings />),
+  beforeEach: () => {
+    const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    return () => write.mockRestore()
+  },
   play: async () => {
     const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'About' }))
-    await expect(canvas.getByText(/^Version \d+\.\d+\.\d+( \(\w+\))?, built /)).toBeVisible()
-    await expect(canvas.getByText(/^Splitune \d+\.\d+\.\d+$/)).toBeVisible()
-    await expect(canvas.getAllByRole('link', { name: 'SIL Open Font License 1.1' })).toHaveLength(4)
-    // The models are developer provenance: folded away until asked for.
-    const basic = canvas.getByText(/^Basic Pitch/)
+    const version = canvas.getByText(/^\d+\.\d+\.\d+( \(\w+\))?, built /)
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy' }))
+    await expect(await canvas.findByRole('button', { name: 'Copied' })).toBeVisible()
+    await expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      `Splitune ${version.textContent}`,
+    )
+    // A job's models are developer provenance: folded away until asked for.
+    const basic = canvas.getAllByRole('link', { name: /^Basic Pitch/, hidden: true })[0]
     await expect(basic).not.toBeVisible()
-    await userEvent.click(canvas.getByText(/^Show all \d+ models$/))
+    await userEvent.click(canvas.getByText('Guitar'))
     await expect(basic).toBeVisible()
-    // Open, the label says what pressing it does now.
-    await expect(canvas.getByText('Hide the models')).toBeVisible()
-    await expect(canvas.getByText(/^Show all \d+ models$/)).not.toBeVisible()
+    await expect(basic).toHaveAttribute('href', expect.stringMatching(/^https:/))
+    await userEvent.click(canvas.getByText('Guitar'))
+    await expect(basic).not.toBeVisible()
+    for (const font of ['Figtree', 'JetBrains Mono', 'Atkinson Hyperlegible Next', 'Bravura'])
+      await expect(canvas.getByRole('link', { name: new RegExp(`^${font}`) })).toHaveAttribute(
+        'href',
+        expect.stringMatching(/OFL/),
+      )
+    await expect(canvas.getByRole('link', { name: 'Terms' })).toHaveAttribute(
+      'href',
+      '/legal/terms',
+    )
   },
 }
 /** The button beside the version opens the changelog over Settings; closing it leaves Settings open
@@ -568,7 +584,7 @@ export const Changelog: Story = {
 export const ChangelogPhone: Story = {
   render: () => shell('about', <AboutSettings />),
   globals: PHONE,
-  play: playChangelog('What changed in each version'),
+  play: playChangelog('See changes'),
 }
 export const AboutPhone: Story = {
   render: () => shell('about', <AboutSettings />),

@@ -440,7 +440,10 @@ The section list is three groups set apart by a short hairline, no group names: 
 - **Display & practice** ("Saved on this device"): Theme (Follow my device · Light · Dark; `stage` stays a valid stored id with no choice and shows as Dark), Increase contrast, Reading, Notation, practice defaults.
 - **Changelog** (`changelog-dialog.tsx`, words in `changelog-content.ts`): a dialog, newest first, a hairline between releases: version and day, one sentence, then what it brought a player in their words (no commits, no internal work).
 - **Keyboard & pedal:** the test area first; then the actions as rows in `12` §8 order, each with its keys, learned pedal key and **Learn**. The two pedal sides are two of those rows. Single-key shortcuts switch; Reset. The guided pedal wizard is s43 (open).
-- **About:** version, commit and build date (on a phone the only place the version shows); **Changelog**; the transcription models folded in a disclosure; font licences; the provenance register; the personal-mode line.
+- **About:** opens on the app as Account opens on its owner: the mark, the name and its one promise, then **Version** (version, commit and build date, with **Copy** for a problem report; on a phone the only place the version shows) and **What's new** (the latest release's sentence; **See changes** opens the changelog).
+  - **What listens to your songs:** the models by what they do for a player (`about-models.ts`, from the register's `used_in`): separating the parts, chords and sections, then each instrument. Each job is folded with its count; open, every model links to its source. Under them, the provenance register.
+  - **Fonts:** each shown in its own face over what it is for; choosing one opens its licence.
+  - The page closes on the personal-mode line and links to Help, Terms and Privacy.
 
 ### 3.10 Billing (`/settings/billing`; the checkout in the bare shell; personal mode `25` §2)
 Billing is also the mock provider's portal: its actions go through the portal session and the webhook, so nothing leaves Settings to change a plan.
