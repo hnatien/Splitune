@@ -15,19 +15,24 @@ paths:
 - A package script that needs an environment variable sets it through `node scripts/with-env.mjs NAME=value <command>`: pnpm runs scripts in cmd.exe on Windows.
 
 ## Checks for a UI-only change
+UI-only means components, styles, stories, copy, tokens and their docs. It does not need `pnpm check`. A change that also touches `apps/web/app/server`, another package (except `packages/ui-tokens`), a dependency or a config file is not UI-only: run `pnpm check` too.
+
 **After a fix** (about a minute). Nothing else, whatever the size of the fix:
 ```bash
-pnpm --filter @splitune/web typecheck
 pnpm --filter @splitune/web test:stories <story file> -t "<story name>"
 pnpm --filter @splitune/web shots <story id>     # --viewports phone,tablet,desktop when the layout changed
 ```
-Open the PNGs and say what you saw. When logic changed, also run its unit test file.
+Open the PNGs and say what you saw. When props, types or logic changed, also run `pnpm --filter @splitune/web typecheck`; when logic changed, its unit test file too.
 
-**Once, before the work is committed or pushed** (about 5 min; one run covers every fix since the last):
+**Once, before the work is committed or pushed** (one run covers every fix since the last):
 ```bash
-pnpm check
-pnpm --filter @splitune/web test:stories
+pnpm lint
+pnpm --filter @splitune/web typecheck
+pnpm --filter @splitune/web test             # unit: copy keys, view models
+pnpm --filter @splitune/web test:stories <story files of the screens you touched>
+pnpm --filter @splitune/ui-tokens test       # only when the tokens changed
 ```
+When `app/ui`, `app/styles.css` or the tokens changed, run every story instead (`test:stories` with no file, about 2 min): they can break a screen you did not look at. Otherwise CI runs the rest on push.
 
 **Only when it applies:**
 - A changed story has a baseline (`apps/web/e2e/visual/*.spec.ts`), or `app/styles.css`, `app/ui` or the tokens changed: `pnpm --filter @splitune/web e2e:visual --project=chromium -g "<name>"` (Docker). For an intended change, `e2e:visual:update`, look at the new PNGs and commit them with the code.

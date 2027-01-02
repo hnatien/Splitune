@@ -25,7 +25,7 @@ pnpm --filter @splitune/<pkg> typecheck
 pnpm --filter @splitune/music-core test test/build-tab.test.ts -t "<name>"
 cd services/ml && uv run --no-sync pytest packages/stage_notes/tests/test_bends.py -k "<name>"
 ```
-Before calling work done, run `pnpm check` (2 min, needs the compose stack) and report each step's result. For a change only to the web UI, `.claude/rules/web-ui.md` says what to run after a fix and what to run once at the end.
+Before calling work done, run `pnpm check` (2 min, needs the compose stack) and report each step's result. A change only to the web UI does not need it: `.claude/rules/web-ui.md` says what counts as one, what to run after a fix and what to run once at the end.
 
 - A `-t` or `-k` that matches nothing still exits 0: read the passed count.
 - The node-worker `pg-dump` test skips itself without the PostgreSQL 18 client on PATH: say so when it did.
