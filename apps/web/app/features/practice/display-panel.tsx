@@ -11,7 +11,7 @@ export function DisplayPanel() {
       align="end"
       aria-label={m['nav.display_reading']()}
       data-slot="display-panel"
-      className="max-h-[min(36rem,calc(100dvh-8rem))] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto p-4"
+      className="max-h-[min(36rem,calc(100dvh-8rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto px-4 py-3"
     >
       <DisplayTab />
     </PopoverContent>
