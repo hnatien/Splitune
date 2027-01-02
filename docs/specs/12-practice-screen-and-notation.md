@@ -4,101 +4,193 @@ title: Practice screen and notation rendering
 
 # Practice screen and notation rendering
 
-The screen where learning happens: synchronised notation and chords, bar-snapped loops, the speed ladder, mixer, count-in, confidence-aware fixing, levels and hands-busy controls. This doc owns the behaviour; regions, sizes, states and copy are in `27` §3.7, tokens in `26`, audio internals in `11`, algorithms in `07`, parts and the waiting screen in `29` §6. Code: `apps/web/app/features/practice` (`model/` holds the pure parts: grid, loops, mixer, keymap, player machine, ladder, fix queue, corrections/outbox, progress metrics, view model) and `packages/notation`.
+This doc owns the **behaviour** of practice: sync, notation, loops, the speed ladder, passes, mixer, keys, pedals and corrections. Regions, order on screen, states and copy are in `27` §3.7–3.8, tokens in `26`, audio internals in `11`, algorithms in `07`, parts and the waiting screen in `29` §6.
+
+Code: `apps/web/app/features/practice` (`model/` holds the pure parts) and `packages/notation`.
 
 ## TL;DR
-- **One master clock (audio time) drives everything.** alphaTab runs with `PlayerMode.EnabledExternalMedia` and only *follows* the time we push with `updatePosition(ms)`. The playhead and the sounding-note highlight are our own layer, moved by `transform`.
-- **Renderer-agnostic view model:** effective artefacts (`applyCorrections`) → `music-core` tab/level → alphaTex → alphaTab. The song map, chord sheet, rolls and grids read the same view model.
-- **Confidence is shown by outline + "?" + words, never colour alone, never below 4.5:1** (`26` §5); the Fix page (`/songs/$id/edit`, §4) queues unsure spots by consequence.
-- **Loop and Mix are each one large dialog** with every control in view (§1.1): Loop has its own map of the song's bars, so bars are chosen inside it, and its foot plays the song, so a mix is set by ear without closing it.
-- **A loop in at most two actions** (tap two bars, or "Loop this bar"), median under 3 s; every key or pedal action is confirmed within 100 ms.
-- **Keys:** speed is `,` / `.` (Shift = 1 %); ↑/↓ never change speed silently; single-key shortcuts can be switched off (WCAG 2.1.4); a pedal maps whatever it sends (§8).
+- **One master clock (audio time) drives everything.** alphaTab only *follows* the time we push into it (§3).
+- **One view model:** effective artefacts (`applyCorrections`) → `music-core` tab/level → alphaTex → alphaTab. The song map, chord sheet, rolls and grids read the same one.
+- **Confidence is shown by outline + "?" + words, never colour alone, never below 4.5:1** (`26` §5).
+- **A loop takes at most two actions,** median under 3 s. Every key or pedal action on Practice is confirmed within 100 ms.
 
 ## 1. Layouts
-`27` §3.7.1–3.7.2 draws the regions and sizes. The rules the code keeps:
-- **Layout choice** uses feature queries (`usePracticeLayout`: pointer, size, orientation; `layout.ts`), never the user agent. From 1280 px: the top bar, the music edge to edge and the flat transport (song map over one row). `useTransportStacked` gives the transport two rows under 1280 px, where one row would have to drop the helpers' words. A window ≤ 640 px wide gets the phone arrangement on any pointer. Tab is the default view everywhere; the glance view is the phone's Chords view (`model/screen.ts`).
-- **The tool dialogs** (`tool-dialog.tsx`, `loop-dialog.tsx`, `mix-dialog.tsx`; sizes and content in `27` §3.7.1 and §3.7.4): Loop or Mix, one at a time, closed by default, opened by the transport's Loop and Mix (`X`) and by `?tab=loop|mix`, and fetched once the page is idle so a press opens one whole. The foot is for listening: Play or Pause (the dialog's one filled control) with the place in the song, and Done. At 1280 × 800 every control is in view and nothing scrolls; only a long song's bar map scrolls inside itself. Keys and the pedal keep working while it is open (`data-practice-keys`); `Esc` lets go of a first bar tapped in the bar map, then closes. It comes and goes as every dialog does (`26` §10).
-- **Display** is the Aa popover (`display-panel.tsx`; under 1024 px it also holds the level, capo, tuning and fingering) and **Progress** a dialog (`progress-dialog.tsx`) opened from ⋯ and ⌘K. Nothing on Practice docks beside the music; the Fix page has its question under it (§4).
-- **The top bar** (`status-bar.tsx`; content in `27` §3.7.1) is the shell's three parts (`focus-shell.tsx` `status`, `centre`, `end`): ‹ Library, the song and the part switcher; the view tabs alone, on the screen's centre line from 1024 px, so neither a long title nor another view's options move them; then the view's options. A phone has one **Part and view** button that opens a sheet with both (`part-view-sheet.tsx`). Last come the unsure chip (only while something is unsure), **Aa** (Display) and **⋯**. The shell's Search button shows on every touch screen; on a fine pointer ⌘K is the way.
-- **The transport** (`transport.tsx`, `volume-control.tsx`; groups, sizes and copy in `27` §3.7.1–3.7.2): Loop, Mix, Count-in and Click; Restart, Previous, Play and Next; Speed and Volume, in that order at every width. A value control says what it holds on a second line under its name, never a bare value (the one-row transport's volume is the exception: its fader is the value), and no word is clipped at 320 px. Loop and Mix open their dialogs; Count-in steps Off → 1 bar → 2 bars as `I` does (kept on the clip); Volume is its fader in the bar from 1280 px, and opens it under that. After a looped pass the pass question takes the tools' place; while a first bar is tapped in the music, the line saying what to tap next does.
-- **Chrome steps back** while the song plays untouched; it returns at once on any input (`27` §3.7.1).
-- Practice hides navigation chrome and holds a Screen Wake Lock for the session, requested again on every `visibilitychange` (`11` §5).
-- **Loading:** the route reads the song first (`model/data.ts` `useSongAnalysis`, `isWaiting`). While the song's only analysis is queued or running it renders the waiting screen (`arrival-route.tsx`, lazy) without the practice provider: no audio engine, session, wake lock or artefact request. The Fix page sends a waiting song to the practice route. `SongDetail.finished_analysis` is the newest finished analysis while a newer one runs; the screen practises on it, follows the newer run's events and switches audio only when playback stops.
+Regions and sizes: `27` §3.7.1–3.7.4.
+- The layout is chosen by feature queries (`usePracticeLayout`: pointer, size, orientation), never the user agent.
+- Under 1280 px the transport takes two rows: one row would have to drop the helpers' words.
+- Practice holds a Screen Wake Lock for the session, requested again on every `visibilitychange` (`11` §5).
+- **Loading:** the route reads the song first. While the song's only analysis is queued or running it renders the waiting screen without the practice provider: no audio engine, session, wake lock or artefact request. The Fix page sends such a song to the practice route.
+- **While a newer analysis runs,** the screen practises on `SongDetail.finished_analysis` (the newest finished one), follows the newer run's events and switches audio only when playback stops.
 
 ### 1.1 Why Loop and Mix are large dialogs (owner's decision)
-One large surface holds every control of a tool in view at 1280 × 800 without tabs, folds or a second layer, and the music needs none of its height while it is shut. Two things a modal dialog must not take away are solved inside it:
-- **A loop is set by tapping bars**, and a modal dialog takes the taps the music would get. So the Loop dialog carries the bars itself: a **bar map**, one cell per bar with its number and chords, the loop washed and edged as on the music and the bar playing underlined. A tap follows the music's rules (`tapBar`: first bar, then last; the same bar twice is one bar); the line over the map says what to tap next, and `Esc` lets go of a first bar before it closes anything. From/To, the lengths and Move set the same bars by number.
-- **A mix is set by ear** while the song plays. So every tool dialog's foot plays and pauses the song and shows where it is, and Space, the arrows, the speed keys and the pedal act while it is open (`data-practice-keys`). The music keeps playing behind it; closing it changes nothing.
-- **Not in the tools:** Volume is on the transport (a level is changed while playing, from anywhere); Count-in too (one press steps it, as `I`); Progress is in ⋯ and ⌘K (it is read between sessions, not while a loop plays); Display is the Aa popover.
+One large surface holds every control of a tool in view without tabs, folds or a second layer, and takes no height from the music while it is shut. Only one is open at a time. Two things a modal dialog would take away are kept:
+- **A loop is set by tapping bars,** and a modal takes the taps the music would get. So the Loop dialog has its own **bar map**, which follows the music's tap rules (§5).
+- **A mix is set by ear** while the song plays. So each dialog's foot plays and pauses the song, the practice keys and the pedal act while it is open (`data-practice-keys`), and opening or closing it changes nothing in the playback.
+
+Rules:
+- Each dialog's body is fetched once the page is idle, so a press opens it whole.
+- `Esc` lets go of a first bar tapped in the bar map, then closes.
+- **Not in the tools:** Volume and Count-in are on the transport, because they change while playing. Progress is a dialog of its own, because it is read between sessions. Display is a popover, because it is set seldom and judged against the music. Nothing docks beside the music.
 
 ### 1.2 What a practice control never does
 The owner's list:
-- a bare number or bare text as a button (the loop lengths say "2 bars"; a phone's range is "Bars" over "5–6"; Count-in, Click and Mix each show their name over their value);
-- a clipped label ("unt-in"): under 1280 px the transport is two rows so every word fits;
-- a touch target that dwarfs its control (Mute and Solo are words in their 48 px target beside a full-width fader);
+- a bare number or bare text as a button ("2 bars", not "2");
+- a clipped label;
+- a touch target that dwarfs its control;
 - a readout away from its control (a stem's dB follows its fader);
-- a dialog opened from a dialog (Progress opens from ⋯, never from Loop);
+- a dialog opened from a dialog;
 - more than one confirmation in a flow (Revert all is the Fix page's one);
-- a choice drawn with no edge at rest, which reads as a line of words (the Mix presets are pills with a hairline edge);
-- a name that differs from the words shown (WCAG 2.5.3: a length button is named by its words);
-- a wide dialog whose content is a narrow column with dead margins (it runs in columns across the width);
-- a scrollbar in a tool at 1280 × 800, down or sideways;
-- a fill on a fader at its minimum (the knob is centred on the value: muted shows no ink).
+- a choice drawn with no edge at rest, which reads as a line of words;
+- a name that differs from the words shown (WCAG 2.5.3);
+- a wide dialog whose content is a narrow column with dead margins;
+- a scrollbar in a tool at 1280 × 800, down or sideways (a long song's bar map scrolls inside itself);
+- a fill on a fader at its minimum: muted shows no ink.
 
 ## 2. Modules
-The screen is the route `PracticeRoute` → `PracticeProvider` (XState actor, §6, plus `practice-store.ts`; the song's audio and mix in `practice-sound.ts`, the part on screen and the switch to another in `practice-part.ts`, looping and its saved clip in `practice-loop.ts`, opening as it was left and saving what changes in `practice-resume.ts`) with the top bar, song map, notation view, transport (`transport.tsx`), pass prompt, `PedalHud`, `InputMapper`, and for phones the glance view. The pass prompt, the Loop, Mix and Progress dialogs, the Display popover, command palette, every popover body and the notation views load lazily (§10); the dialogs' bodies are fetched once the page is idle and drawn at once (`preloadable.ts`). The Fix page (`/songs/$id/edit`, `fix-page.tsx`) is its own route around the same provider (§4); nothing of it is imported by the practice route. With a downloaded local video (URL import) a floating `VideoPane` plays muted, slaved to the master clock (`13` §6a).
+- `PracticeProvider` (`practice-context.tsx`) holds the XState actor (§6); screen state that isn't the player's is in `practice-store.ts`.
+- The Fix page is its own route around the same provider (§4). The practice route imports nothing of it.
+- With a downloaded local video (URL import) a floating `VideoPane` plays muted, slaved to the master clock (`13` §6a).
 
 ## 3. Notation rendering with alphaTab
-- **Load path:** `notes.{instrument}` + `beats` + `chords` (once the summary is there and lists the part's notes as available) → music-core in the Worker (`model/music.worker.ts`) → `api.tex(alphaTex)`. When a choice can't be written out, the notation stays, the controls go back to it and a toast says so. Re-render only changed bars where the API allows; otherwise debounce a full re-render ≤ 150 ms after an edit.
-- **Player mode:** alphaTab's synth is disabled. `PlayerMode.EnabledExternalMedia` with an `IExternalMediaHandler` whose `play/pause/seekTo` are **no-ops** (alphaTab calls them on every score reload, which paused playback; the engine is the only transport). `output.updatePosition(ms)` runs per frame; tick ↔ time from **sync points** on the beat grid (one per downbeat), so the cursor follows rubato.
-- **Clock and playhead:** the playhead, current-bar wash and sounding-note fill are our own layers on the compositor, positioned from `boundsLookup` (`core.includeNoteBounds = true`) so they never wait for a re-render. Layer order: underlay z-0 (bar wash, then loop shading), alphaTab z-10, confidence marks z-20, bar/note buttons z-30. Position = f(audio clock) read once per frame from `AudioContext.getOutputTimestamp()` with no extrapolation, so the cursor never overshoots and snaps back (alphaTab #318). Every view (tab, rolls, grid, chord sheet) reads the same clock.
-- **A new layout draws its score:** the view makes a new alphaTab API when the layout mode or bars per system change (`barsPerSystem` in `model/screen.ts`: one to four from the pane's width and the digit size); an old API leaves the pane blank and the playhead frozen. The bar being fixed is scrolled into view once the bar buttons are over the newly drawn score (`onBarsPlaced`). Printed bar numbers follow the song's own count (`bar-numbers.ts`).
-- **Follow modes** (Display → "Notation follows the music"): **Page by page** (default; systems turn as the playhead enters the next one, the current bar always visible, at least one bar of look-ahead), **Scrolling** (fixed now-line, only when necessary), **Off**. Pausing stops any scrolling (WCAG 2.2.2). Reduced motion allows Page only and steps the playhead by beat. Page turns are decided once per bar from geometry cached by a ResizeObserver and scroll events, and applied in a task after the frame (`scrollAfterFrame`), so there is no forced layout during playback. Stand view (open, s43) must turn pages on the downbeat from the audio clock, never mid-system, and a pedal turn wins over the automatic one. On the Fix page the page itself places the bar it asks about, in the middle of the music; the view then moves only to a playing bar that is out of sight (`AlphaTabView` `interaction="notes"`).
-- **Playhead style** (Display): Line (3 px `--playhead`), Block (a small block on the beat), Bar (shade the current bar only).
-- **Confidence styling** (`26` §5): ink via `NoteStyle` (`ink` / `conf-medium` / `conf-low`); dashed outlines, "?", underlines (edited), the sounding fill and the shaky-bar outline in the overlay; alphaTab's SVG is never styled with CSS. "Show uncertainty" off keeps the ink and drops the outlines and glyphs. The legend chip shows the unsure count, while there is one, and opens the key; the Display popover has the key at all times.
-- **Fonts and colours:** `display.resources` fonts use the reading family at `--read-tab`; staff, bar and glyph colours come from tokens via `readColor()` and are re-applied on appearance or contrast change. Notation sits on the page in both themes (no paper surface). Rhythm stems under the tab always; chord names over the bars (`buildTab({ chordNames: true })`).
-- **Wrapper, workers, licence:** `packages/notation` `.` = light exports (ChordDiagram, types); `./view` = `AlphaTabView`, which owns one `AlphaTabApi` and renders in a Web Worker. Bravura self-hosted; alphaTab MPL-2.0 unmodified; it always draws "rendered by alphaTab" under the score.
-- **Left-handed:** chord shapes and the fretboard mirror (not tab text) when `users.handedness = 'left'`.
-- **Other views read the clock the same way:** guitar and bass Notes use the tab's quantized positions (`tickOfPosition` → `tickToTime`), so lanes, neck and tab cursor agree. Inside a loop the lanes and the vocal roll draw past the loop's end into its next pass (`rollStretches`), and the neck takes the loop start's window in the loop's last half second; a clock jump over 0.25 s between frames counts as a seek and the neck re-frames at once. Each canvas reads `audio.position()` once per frame.
-- **Drums:** views Grid / Staff / Chords. Grid (`DrumGrid` canvas, five lanes Cymbals, Hi-hat, Toms, Snare, Kick; two bars in view, pages two bars at a time under reduced motion) is the default once the hits pass the quality gate; below it the chord sheet opens with "Show notes anyway". Kit-piece guesses (`approximate`) and medium or low hits are hollow and dashed; low ones add "?". Staff is music-core's drum alphaTex in `AlphaTabView`. Levels: Main groove / Simplified / As played (`buildDrumScore`, no capo). Drum hits have no editor ops.
-- **Vocals:** `buildMelody` (music-core Worker) keeps the sung timing, unquantized, and returns phrases, range and scale. When `notes.vocals` carries `f0` the Melody view draws the measured voice behind the notes (`melodyCurve`): solid 2 px where the tracker is sure (voicing ≥ `voicing_on`), dashed thinner above `voicing_off`, nothing where there is no voice; a jump over three semitones starts a new stroke; without `f0` the roll shows the notes alone. Levels: **As sung**, **Simplified** (an ornament shorter than a quarter beat joins a neighbour; touching same-pitch notes merge; kept notes keep their ids), **Chords only** (no notes; the chords, phrases and voice stay). The level control shows only while the melody is on screen. A vocal part opens on the Melody (`recommended_view: f0`) unless its mean note confidence is under 0.55, when it opens on the chords with "Show notes anyway".
-- **Screen resolution** (`model/screen.ts` `resolveScreen`, table-tested): the capo field is guitar's only, the tuning and fingering (`tab-options.tsx`) the tab's; the chord strip renders only when it has something in it (chords, vocal phrases, or options at its end; phones leave out the options); chords-only holds the notation back only while there are chords to show instead.
-- **Saved view** (`13` §5): `player_state.view` is `chords_only` once the learner chooses Chords and `tab` once they choose a notation or "Show tab anyway"; nothing until they choose. Resume and `?view=tab|chords` restore it. Notes and Staff are session-only.
+**Sync**
+- alphaTab's synth is disabled: `PlayerMode.EnabledExternalMedia`, and `output.updatePosition(ms)` runs per frame.
+- The `IExternalMediaHandler`'s `play/pause/seekTo` are **no-ops**. alphaTab calls them on every score reload, which paused playback; the engine is the only transport.
+- Tick ↔ time uses one sync point per downbeat of the beat grid, so the cursor follows rubato.
+- Every view (tab, rolls, grid, chord sheet) reads `audio.position()` once per frame. The engine's clock extrapolates (`11` §3); a view adds no extrapolation of its own, or the cursor overshoots and snaps back (alphaTab #318).
+- The playhead, current-bar wash and sounding-note fill are our own layers on the compositor, positioned from `boundsLookup` (`core.includeNoteBounds = true`), so they never wait for a re-render.
+- Layer order: bar wash, loop shading (z-0), alphaTab (z-10), confidence marks (z-20), bar and note buttons (z-30).
+
+**Drawing**
+- The music is computed in the Worker (`model/music.worker.ts`), once the summary is there and lists the part's notes as available. When a choice can't be written out, the notation stays, the controls go back to it and a toast says so.
+- Re-render only changed bars where the API allows; otherwise debounce a full re-render ≤ 150 ms after an edit.
+- Make a new alphaTab API when the layout mode or the bars per system change: an old one leaves the pane blank and the playhead frozen. Scroll to a bar only once the bar buttons are over the newly drawn score (`onBarsPlaced`).
+- Printed bar numbers follow the song's own count. Rhythm stems always stand under the tab.
+- alphaTab's SVG is never styled with CSS: ink goes through `NoteStyle`, and outlines, "?", underlines and fills are in our overlay. Score colours are read from the tokens and applied again when the appearance or contrast changes.
+- "Show uncertainty" off keeps the confidence ink and drops the outlines and glyphs.
+- alphaTab (MPL-2.0) stays unmodified and always draws "rendered by alphaTab" under the score. Bravura is self-hosted.
+- The playhead (Display) is a line (3 px), a small block on the beat, or the current bar shaded.
+- Chord shapes and the fretboard mirror when `users.handedness = 'left'`; tab text does not.
+
+**Following the music** (Display → "Notation follows the music")
+- **Page by page** (default): a system turns as the playhead enters the next one; the current bar is always visible, with at least one bar of look-ahead. **Scrolling:** a fixed now-line, only when necessary. **Off.**
+- Pausing stops any scrolling (WCAG 2.2.2). Reduced motion allows Page only and steps the playhead by beat.
+- Page turns are decided once per bar from cached geometry and applied in a task after the frame (`scrollAfterFrame`), so playback never forces a layout.
+- On the Fix page the page places the bar it asks about; the view then moves only to a playing bar that is out of sight.
+- Stand view (open, s43) must turn pages on the downbeat from the audio clock, never mid-system, and a pedal turn wins over the automatic one.
+
+**Instruments** (views and levels: `27` §3.7.5)
+- **Guitar and bass Notes** use the tab's quantized positions, so lanes, neck and tab cursor agree. Inside a loop, lanes and the vocal roll draw past the loop's end into its next pass, and the neck moves to the loop start's window in the loop's last half second. A clock jump over 0.25 s between frames is a seek, and the neck re-frames at once.
+- **Drums** open on the Grid once the hits pass the quality gate; below it, on the chord sheet with "Show notes anyway". Kit-piece guesses (`approximate`) and medium or low hits are hollow and dashed; low ones add "?". Drum hits have no editor ops.
+- **Vocals** keep the sung timing, unquantized (`buildMelody`).
+  - With `f0`, the measured voice is drawn behind the notes: solid where voicing ≥ `voicing_on`, dashed above `voicing_off`, nothing where there is no voice. A jump over three semitones starts a new stroke.
+  - **Simplified** joins an ornament shorter than a quarter beat to a neighbour and merges touching same-pitch notes; kept notes keep their ids. **Chords only** keeps the chords, phrases and voice. The level control shows only while the melody is on screen.
+  - The part opens on the Melody unless its mean note confidence is under 0.55; then on the chords with "Show notes anyway".
+
+**What shows** (`model/screen.ts` `resolveScreen`, table-tested)
+- The capo is guitar's only; the tuning and fingering are the tab's only.
+- The chord strip renders only when it has something in it: chords, vocal phrases, or piano's options (not on phones). The tab's chords don't count: they are printed over its staff.
+- Chords-only holds the notation back only while there are chords to show instead.
+- **Saved view** (`13` §5): `player_state.view` is `chords_only` once the learner chooses Chords, `tab` once they choose a notation or "Show tab anyway", and unset until they choose. Notes and Staff are session-only.
 
 ## 4. Chords, the Fix page and corrections (M8, M10)
-- **Chord line:** the current chord large, "Next · in n beats" (over piano's notes and staff a beat ruler instead, `piano-lane.tsx`, `27` §3.7.1), unsure chords dashed with "?". Names follow the song's key spelling.
-- **The Fix page** (`/songs/$id/edit`, `fix-page.tsx`; a page of its own by the owner's decision) asks **one question at a time**: see the spot, hear it, decide, and the next one comes. It is for a learner who can't read notation, so the question, the answers and the main button are in words, and the tab is where the spot is shown. Layout and copy: `27` §3.8. The page runs Practice's provider with `fix` set: no practice session, nothing written to the song's saved state, no loop or seek restored. Its route is outside the practice route's chunk.
-  - **Ways in** (each asks for the page through `practice-store.ts` `requestFix`; `practice-page.tsx` `useOpenFix` writes the return note and navigates): ⋯ → Fix; **Fix n unsure** at the foot of the unsure chip's popover; `E` (the bar playing, `?bar=`); `J` / `K` (`?step=next|previous`); a tap on a "?", a note or a chord (`?bar=&note=` / `&chord=`, `&end=` for a span). `?tab=fix` on Practice redirects to the page (`$songId.practice.tsx` `beforeLoad`). A song still being analysed goes back to Practice, which shows the waiting screen.
-  - **Way back:** "‹ Back to practice" in the top bar, the main button once every spot is checked, and `Esc`. Before leaving, Practice writes what it was (`model/fix-return.ts`: part, position, loop and whether it was on, the clip, speed, mix, view, level, capo, tuning and fingering, and an open Loop or Mix dialog) to `sessionStorage`; going back marks the note and returns through history, and Practice restores it once, only when marked, then clears it, so a Fix page closed some other way never changes a later visit. The Fix page opens on the part Practice had.
-- **The session** (`fix-session.ts`): the question (`Subject`: a chord, a note, a mostly-unsure bar, or "What's wrong in bar n?" for a bar the learner tapped), its answers (`model/answers.ts`, pure), what is chosen, and what deciding does.
-  - **Deciding goes on by itself** to the next open spot, still playing if it was. Undo is one press and always in the same place, so moving on is safe.
-  - **A decision is one step of the edit history** (`Edit.group`). Which spots are done is read from that history, so Undo, Revert and an edit the server refuses all put a spot back without a second record. Progress is done ÷ (done + open).
-  - **Skip** leaves a spot unsure. Skipped spots are offered once more at the end and are still marked on the next visit.
-  - A tap in the music on a bar that holds a spot asks about that spot; a second tap, or a bar without one, asks what is wrong there.
-- **Queue** (`model/fix-queue.ts`, pure): one spot per unsure chord, per unsure note outside a shaky bar, and per shaky bar (a mostly-unsure bar). Consequence classes, most costly first: `pitch` (unsure note, shaky bar), `octave` (an unsure note the tab moved by octaves; notes carry no alternative pitch, so this comes from the tab's own placement), `chord-root` (second guess has another root), `chord-quality`. Within a class: likelier wrong first (1 − calibrated confidence; a shaky bar the mean over its unsure notes), then song order.
-- **Frequency wording** (`model/frequency.ts`): `oneIn(probability)` / `wrongOneIn(...)` round with `oneInBand` to the nearest of 1 in 2 / 3 / 4 / 5 / 10 / 20 (boundaries are geometric means); a band's line speaks from the mean confidence of the song's own unsure marks.
-- **Answers:**
-  - **Chord:** what is written, up to three other guesses with how likely each is (and its shape on guitar), and **Another chord**, typed (Harte-validated) and optionally only from a later beat (a split). While other chords carry the same label and bass, "Also change the n other G chords in this song" is offered **with** the change, not after it: one `set_chord` each, one Undo.
-  - **Note:** what is written, one fret lower, one fret higher (an octave first when the octave is the doubt), **No note here**, and **Something else**: the same note elsewhere on the neck (`alt_fingerings`), string, fret and length.
-  - **A mostly-unsure bar:** Keep all n, or **Check one by one**.
-- **Hearing it** (`fix-player.ts`, `model/fix-listen.ts`): **Hear it** repeats the spot's bars, which are the machine's loop (no clip saved, no pass counted, no ladder, rest, count-in or pass prompt). Recording · Both · Answer says whether the recording, the chosen answer on the synth, or both sound; choosing another answer changes what the synth plays in the same loop. What of the recording plays starts from the question: a note against the part alone, where it can be told apart; a chord against the whole song, where the harmony is. "Only the {part}" changes it, and the choice then holds. Practice's own loop, speed and mix come back from the return note, not from this player.
-- **Audition synth** (`fix-synth.ts` over `model/synth-schedule.ts`), on the engine's own `AudioContext`: every 30 ms it reads the heard position, rate and loop and schedules the next 150 ms at `currentTime + (t − position) / rate`; a loop wrap moves its horizon back by the loop's length; a seek or pause resets it. A chord strikes its voicing (guitar: first shape above the capo; else tones over the bass) on every beat it covers.
-- **Rarer tools** open as dialogs from the top bar, from ⋯ under 1024 px (`fix-dialogs.tsx`): **Your edits** (Revert on each, **Show original**, which computes the music without any correction, and Revert all, which asks once with Cancel focused; reverted edits stay listed, so Undo brings them back) and **Beat is off?** (count half as many beats, twice as many, or start every bar one beat later; quantization re-runs in the browser). Edited marks are underlined, never only coloured.
-- **Deliberately not on the page:** "Report wrong" (it changes nothing the learner can see or hear; Skip leaves a spot unsure, and stored reports still load and are listed); a line on why a spot matters; a list of every note in the bar (the music is the picker, and a bar tapped twice lists its chords and notes); the song map, bar steps, Practice's banners and save toasts (the page goes to each spot itself, and the last decision stands beside its Undo).
-- **Corrections:** every edit is a `CorrectionOp` with `client_op_id`, applied optimistically and persisted via `POST /artefacts/{id}/corrections`; undo/redo per session; offline edits queue ("Saved on this device" beside the last decision). An edit the server refuses is taken back, and the page says so in an alert. Undo of an op still in the outbox drops it; Undo and Revert of a sent one append the inverse. **Keeping what is written** is `mark_correct` (note or chord; a mostly-unsure bar: on each unsure note, one Undo). For a chord music-core sets confidence 1, so its "?" leaves the tab too; a note's own mark is taken off in the view model (`model/confirmed.ts`). **Taking a decision back** on something unsure ends with a `report_wrong` carrying the comment `undo:mark_correct` (`TAKEN_BACK` in music-core): the value comes back and so does the transcribed confidence, so the spot is as unsure as it was and returns to the queue. The copy never implies the model learns from the learner's fixes.
-- **Global fallback:** `recommended_view = chords_only` opens on chords with the banner and "Show tab anyway"; with no chords to fall back on, the notation opens under "We're not confident in the notes for this song.".
+Chord names follow the song's key spelling.
+
+**The Fix page** (`/songs/$id/edit`; a page of its own by the owner's decision; layout and copy: `27` §3.8) asks **one question at a time**: see the spot, hear it, decide, and the next one comes.
+- It is for a learner who can't read notation, so the question, the answers and the main button are in words, and the tab is where the spot is shown.
+- It runs Practice's provider with `fix` set: no practice session, nothing written to the song's saved state, no loop or seek restored.
+- **Ways in:** ⋯ → Fix; **Fix n unsure** in the unsure chip's popover (a phone has no chip); `E` (`?bar=`); `J` / `K` (`?step=next|previous`); a tap on a "?", a note or a chord (`?bar=&note=` / `&chord=`, `&end=` for a span); `practice?tab=fix` redirects here. It opens on the part Practice had.
+- **Way back:** before leaving, Practice writes how it was left to `sessionStorage` (`model/fix-return.ts`). Going back marks that note and returns through history. Practice restores it once, only when marked, then clears it, so a Fix page closed some other way never changes a later visit.
+
+**The session** (`fix-session.ts`)
+- **Deciding goes on by itself** to the next open spot, still playing if it was. Undo is one press and always in the same place, so moving on is safe.
+- **A decision is one step of the edit history** (`Edit.group`). Which spots are done is read from that history, so Undo, Revert and a refused edit all put a spot back without a second record. Progress is done ÷ (done + open).
+- **Skip** leaves a spot unsure. Skipped spots are offered once more at the end and are still marked on the next visit.
+- A tap in the music on a bar that holds a spot asks about that spot; a second tap, or a bar without one, asks what is wrong there.
+
+**Queue** (`model/fix-queue.ts`): one spot per unsure chord, per unsure note outside a shaky bar, and per shaky (mostly-unsure) bar.
+- Most costly class first: `pitch` (unsure note, shaky bar), `octave` (an unsure note the tab moved by octaves; notes carry no alternative pitch, so this comes from the tab's placement), `chord-root` (the second guess has another root), `chord-quality`.
+- Within a class: likelier wrong first (1 − calibrated confidence; a shaky bar the mean over its unsure notes), then song order.
+
+**Frequencies** (`model/frequency.ts`): a probability is said as the nearest of 1 in 2 / 3 / 4 / 5 / 10 / 20 (boundaries are geometric means). A band's line speaks from the mean confidence of the song's own unsure marks. Chords never get a number: chord scores are not calibrated.
+
+**Answers** (`model/answers.ts`); the first is always what is written:
+- **Chord:** up to three other guesses, without saying how likely each is, and **Another chord**, typed (Harte-validated) and optionally only from a later beat (a split). "Also change the n other G chords in this song" covers chords with the same label and bass. It is offered **with** the change, not after it: one `set_chord` each, one Undo.
+- **Note:** one fret lower, one fret higher (an octave first when the octave is the doubt), **No note here**, and **Something else**: the same note elsewhere on the neck (`alt_fingerings`), string, fret and length.
+- **A mostly-unsure bar:** keep all n, or check one by one.
+
+**Hearing it** (`fix-player.ts`, `model/fix-listen.ts`)
+- **Hear it** repeats the spot's bars as the machine's loop, but saves no clip, counts no pass and has no ladder, rest, count-in or pass question. Practice's own loop, speed and mix come back from the return note.
+- The recording, the chosen answer on the synth, or both can sound; choosing another answer changes the synth in the same loop.
+- A note is first played against the part alone, where it can be told apart; a chord against the whole song, where the harmony is. Once the learner changes this, their choice holds.
+- **Audition synth** (`model/synth-schedule.ts`), on the engine's own `AudioContext`: every 30 ms it schedules the next 150 ms from the heard position, rate and loop, at `currentTime + (t − position) / rate`. A loop wrap moves its horizon back by the loop's length; a seek or pause resets it.
+- A chord strikes on every beat it covers, as its guitar shape above the capo, else as tones over the bass.
+
+**Corrections**
+- Every edit is a `CorrectionOp` with `client_op_id`, applied optimistically and persisted on its own via `POST /artefacts/{id}/corrections`. Offline edits queue and the page says "Saved on this device".
+- An edit the server refuses is taken back, and the page says so in an alert.
+- Undo of an op still in the outbox drops it. Undo and Revert of a sent one append the inverse. Reverted edits stay listed, so Undo brings them back.
+- **Keeping what is written** is `mark_correct` (a mostly-unsure bar: on each unsure note, one Undo). For a chord music-core sets confidence 1, so its "?" leaves the tab too; a note's mark is taken off in the view model (`model/confirmed.ts`).
+- **Taking a decision back** on something unsure ends with a `report_wrong` carrying the comment `undo:mark_correct` (`TAKEN_BACK` in music-core): the value and its transcribed confidence come back, so the spot returns to the queue.
+- **Show original** computes the music without any correction.
+- A beat fix (half as many beats, twice as many, or bars one beat later) re-runs quantization in the browser.
+- Edited marks are underlined, never only coloured.
+- The copy never implies the model learns from the learner's fixes.
+
+**Deliberately not on the page**
+- "Report wrong": it changes nothing the learner can see or hear, and Skip leaves a spot unsure. Stored reports still load and are listed.
+- A line on why a spot matters.
+- A list of every note in the bar: the music is the picker.
+- The song map, bar steps, Practice's banners and save toasts: the page goes to each spot itself, and the last decision stands beside its Undo.
+
+**Global fallback:** `recommended_view = chords_only` opens on chords with a banner and "Show tab anyway". With no chords to fall back on, the notation opens under a plain notice.
 
 ## 5. Loops and practice loop (M6, M7)
-- **Create (≤ 2 actions):** tap bar A then bar B on any notation view, the chord sheet or the rolls (same bar twice = one bar); a **section chip** (open, s41b: the song map shows none yet, `21` V3); **Loop this bar** in the glance view; `1` `2` `4` `8` loop that many bars from the bar playing; `L` loops the current bar (or the sung phrase for vocals) when no loop exists; From/To steppers; drag handles (secondary); ⌘K "loop 17-20". Pickup-aware snapping (`07` §1).
-- **Edit** (the Loop dialog): tap bars in its bar map; From/To steppers (one bar); Length 1 · 2 · 4 · 8 bars from the loop's first bar; **Previous / Next n bars** (moves it by its own length, as Shift ← / →); Clear loop. An edge is fine-tuned with the song map's handles, by dragging or with ← → on a focused handle.
-- **Repeats** (the dialog's "Each repeat"): Pause between repeats (None / 1 beat / 1 bar), "Ask how each pass went". The count-in (Off / 1 / 2; the model allows 4) is the transport's Count-in, kept on the clip.
-- **Speed ladder** (`21` V1; `model/ladder.ts`, pure): off for a new loop until the learner switches it on in the Loop dialog or turns on "On for new loops" in Settings → Practice defaults; turning it on never speeds the learner up (a speed below the start becomes the start). Settings: Start (best clean tempo, else 70 %), Goal (100 %), Step (5 %), clean passes per step (**3**, a setting), back down one step after n "Not yet" in a row (2; 0 = off), count-in before each pass (on), at the goal "Keep looping" or "Stop". Rungs are Start, each Step above it and the Goal (the last step is shorter when the step doesn't divide the range). The rung is the player's speed; a hand-set speed stands on the highest rung at or below it and resets the counts. Clean passes at a rung add up (a miss doesn't undo them); the nth moves up. The nth "Not yet" in a row moves down one rung, never below the start; a clean pass ends the run of misses. At the goal the count stays at n: Keep goes on; Stop ends the loop at the seam (back to the start, paused) and says "Goal reached · 100 %". The ladder is an adjustable default, never presented as science. `SpeedTrainer` stores `plays_per_step` (= clean passes per step), `drop_after_misses`, `on_goal` and the place (`current_pct`, `clean_count`, `miss_count`). The flag `v1.speed_trainer` is a kill switch (off: no ladder column, no goal in the readout, clips load without their ladder). In the Loop dialog every setting is a stepper or a choice in place, no chip, popover or More.
-- **Seam rule** (`21` V1): the tempo changes exactly at the loop seam and the count-in plays at the upcoming tempo. A move decided while a pass plays is kept as `pendingSpeed`; the loop becomes gapped for that one wrap (`setLoop(null)` + `setStopAt(loop.end)`), so the engine pauses sample-accurately at the loop end; the machine then sets the rate, seeks to the loop start and plays, asking for the count-in after the rate. With a rest, the pass prompt or the ladder's count-in the loop is gapped anyway. Rated during the count-in between passes: the count-in restarts at the new tempo. Rated while stopped: the rate is set at once. `player-machine.test.ts` asserts the engine command order at the seam.
-- **Count-in with a ladder:** the ladder's own "Count-in before each pass" decides the count-in between passes; the transport's Count-in decides it without one.
-- **Saved clips:** named, listed in the Loop dialog and the command palette; the active loop auto-saves as an unnamed clip ("Save this loop" shows only for it). The provider writes the trainer on the clip after every rating, move or setting change (debounced 300 ms). Choosing a clip (`selectClip`: the Loop dialog's rows, ⌘K, resume) loads its bars, rest, count-in, ladder and the speed it was left at. URL bars that are exactly a saved clip's bars open that clip. Rename is inline and optimistic with an Undo toast, rolled back with an error toast if refused; Delete hides the row at once and is sent when its Undo toast closes or the page hides (`clip-actions.ts`).
-- **Pass tracking:** after each pass while a loop is active the pass prompt "Pass {n} at {speed} — how was it?" asks Felt clean (`C`, right pedal) / Not yet (`N`, left pedal); every answer is a data point (clip, speed, outcome, time) for Progress; `best_clean_tempo_pct` updates.
-- **Progress** (`GET /v1/progress`; `model/progress-metrics.ts`, pure, local calendar days): a session's minutes run from its start to its end, to its last pass when the end never arrived, or to now for the open session. The retention metric is **`nextSessionRetention`**: the first clean pass ("cold") of the latest session that follows a session on an earlier day, beside that day's best; not minutes. The Last 30 days chart is one point per session with a clean pass (best clean solid with round markers, cold dashed with square markers, with a text alternative). "This week" sums the last seven local days (a day with a pass counts at least one minute); "+n % on {clip}" compares a clip's best clean pass this week with before. "Worth a revisit": up to three clips with a best clean tempo whose last attempt is ≥ 5 local days ago (`?loop=` opens that clip). The **Warm up chip** (the song's first session of a day after an earlier day) loops the clip with the most "Not yet" on that earlier day. **Weekly goal**: off by default, 1–7 days a week (default 3), this device only (localStorage); no reminders, no streaks. Passes the outbox hasn't sent show at once (`withPending`).
-- **Count-in and click** follow the beat grid; the transport's position shows the bar and one pip per beat; the beat pulse (`21` V9) is open; what to do when it is off is the Fix page's "Beat is off?".
+**Making a loop** (≤ 2 actions; snapping is pickup-aware, `07` §1)
+- Tap bar A then bar B on any notation view, the chord sheet, the rolls or the bar map. The same bar twice is one bar. A loop always covers whole bars.
+- `1` `2` `4` `8` loop that many bars from the bar playing. With the playhead inside a loop they keep its first bar and change its length.
+- `L` loops the current bar when no loop exists (vocals: the sung phrase).
+- Dragging the song map's handles is only ever a second way; a focused handle moves with ← →. ⌘K takes "loop 17-20".
+- Section chips on the song map are open (s41b, `21` V3).
+
+**Between passes**
+- A pause of none, 1 beat or 1 bar, kept on the clip with the count-in (Off, 1 or 2 bars; the model allows 4).
+- With a ladder, its own "Count-in before each pass" decides the count-in between passes; without one, the transport's Count-in does.
+
+**Passes**
+- After **every** looped pass on Practice the transport asks "Pass {n} at {speed} — how was it?": Felt clean or Not yet. An unanswered question gives way to the next pass's.
+- "Ask how each pass went" (off by default) only makes the loop wait for the answer before the next pass.
+- Every answer is a data point (clip, speed, outcome, time) for Progress and updates `best_clean_tempo_pct`.
+
+**Speed ladder** (`21` V1; `model/ladder.ts`)
+- It is off for a new loop until the learner switches it on, or turns on "On for new loops" in Settings → Display & practice. Turning it on never speeds the learner up: a speed below the start becomes the start.
+- **Defaults:** start at the best clean tempo, else 70 %; goal 100 %; step 5 %; **3** clean passes per step (the default is a setting); back down after 2 "Not yet" in a row (0 = off); count-in before each pass; keep looping at the goal. Every one can be changed in place.
+- **Range:** start and goal take 50–110 %. The speed control and the speed keys stop at 50 and 100 %, so only a ladder reaches 110 %.
+- **Rungs** are the start, each step above it and the goal (the last step is shorter when the step doesn't divide the range). The rung is the player's speed. A hand-set speed stands on the highest rung at or below it and resets the counts.
+- **Up:** clean passes at a rung add up (a miss doesn't undo them) and the nth moves up. **Down:** the nth "Not yet" in a row moves down one rung, never below the start; a clean pass ends the run of misses.
+- **At the goal** the count stays at n. "Stop" ends the loop at the seam, back at its start and paused.
+- It is an adjustable default, never presented as science.
+- The flag `v1.speed_trainer` is a kill switch: off, no ladder shows and clips load without theirs.
+
+**Seam rule** (`21` V1): the tempo changes exactly at the loop seam and the count-in plays at the upcoming tempo. `player-machine.test.ts` asserts the order of the engine commands.
+- A move decided while a pass plays waits as `pendingSpeed`. The loop becomes gapped for that one wrap (`setLoop(null)` + `setStopAt(loop.end)`), so the engine pauses sample-accurately at the loop end. The machine then sets the rate, seeks to the loop start and plays, asking for the count-in after the rate.
+- With a rest, a loop that waits for the answer, or the ladder's count-in, the loop is gapped anyway.
+- Rated during the count-in between passes: the count-in restarts at the new tempo. Rated while stopped: the rate is set at once.
+
+**Saved clips**
+- The active loop saves itself as an unnamed clip; "Save this loop" names it.
+- The ladder's place and settings are written to the clip after every rating, move or change (debounced 300 ms).
+- Choosing a clip loads its bars, rest, count-in, ladder and the speed it was left at. `?loop=` bars that are exactly a saved clip's open that clip.
+- Rename is optimistic with an Undo toast, and rolled back with an error toast if refused. Delete hides the row at once and is sent when its Undo toast closes or the page hides.
+
+**Progress** (`model/progress-metrics.ts` over `GET /v1/progress`, in local calendar days)
+- The retention metric is **`nextSessionRetention`**, not minutes: the first clean pass ("cold") of the latest session that follows a session on an earlier day, beside that day's best.
+- A session's minutes run from its start to its end, to its last pass when the end never arrived, or to now while it is open. A day with a pass counts at least one minute. "This week" is the last seven local days.
+- "Worth a revisit" is up to three clips with a best clean tempo whose last attempt is ≥ 5 days ago.
+- The warm-up (the song's first session of a day after an earlier day) loops the clip with the most "Not yet" on that earlier day.
+- The weekly goal is off by default (1–7 days, 3 when turned on) and kept on this device. No reminders, no streaks.
+- Passes the outbox hasn't sent show at once.
+
+**Count-in and click** follow the beat grid; when it is off, the Fix page's "Beat is off?" corrects it. The transport shows one pip per beat beside the bar number only on one row (from 1280 px). The beat pulse is open (`21` V9).
 
 ## 6. Player state machine (XState v5)
 ```mermaid
@@ -117,76 +209,120 @@ stateDiagram-v2
   Assess --> CountIn: clean / not yet recorded (ladder may change speed here)
   Playing --> Ready: stop
 ```
-- Context: speed, playback key, loop (start/end s), ladder (settings, clean, misses), `pendingSpeed`, `finishing`, mix, view, level, follow mode; counters the provider turns into the PedalHud line ("Speed 80 % · ladder"). `PASS_RATED { outcome }` is sent for every Felt clean / Not yet; `SET_LADDER` sets or clears the ladder; `SET_SPEED` by the learner resets the counts and drops a pending move. Side effects (scheduling audio, speed at the seam) live in the audio engine; the machine only sends commands.
+- **The machine only sends commands;** scheduling audio is the engine's.
+- **Context** (`PlayerContext`): speed, count-in, click, rest, waiting for the answer, the loop, passes and the ladder with its pending move. The mix, view, level, capo and follow mode are **not** in the machine, so a part switch leaves it untouched.
+- `PASS_RATED` is sent for every Felt clean / Not yet. `SET_SPEED` by the learner resets the ladder's counts and drops a pending move.
 - State persists with a debounced `PATCH /v1/songs/{id}` (`player_state`).
-- **Parts** (`29` §6): the part on screen is local state over `songs.instrument` (`usePracticeData`: `instrument`, `songPart`, `parts`, `setPart`); `model/parts.ts` builds the list from the summary and the notes stages (`part_absent`); `openingPart` picks the first present part in mixer order when the saved one is absent. A switch (`setPart`) leaves the machine untouched (position, play state, speed, loop, clip) and swaps the part's view, mix, tuning, fingering, level and capo from what was remembered (`PlayerState.parts`, else this visit's, else defaults; the level and capo are not saved). Lanes keep their decoded audio and take roles from the new channels; the engine's mixer is addressed by lane. Other parts' notes are fetched ahead once the screen is open. The resume PATCH carries `instrument` and `player_state.parts`; `part_switched { from, to, song_ready }` is sent on every switch.
-- **A switch is prepared before it is shown:** the key or menu sets the part *ahead* (`ahead`, `setAhead`); its notes and edits are read and its music computed in the Worker while the previous part stays on screen whole. When the music is there, a tab view showing a tab is given the next part's tab first (`nextPaper`), and the screen moves to the part (name, tools, mix, views) when the score has drawn it (`paperDrawn`); other views move as soon as the music is there. The notation never drops to the chords in between, and no part's tab stands under another part's name. The wait is bounded (`PART_WAIT_MS` 600 ms for the music, `PAPER_WAIT_MS` 1 s for the score); past it the part is shown and its notation arrives as a layer. The Worker keeps its last four answers by key and source documents (`model/use-music.ts`), so going back computes nothing. A tab view takes a new part's tab only when its score is idle (alphaTab would read the previous score's answer into the new one).
+
+**Parts** (`29` §6)
+- A switch keeps the position, play state, speed, loop and clip. It swaps the part's view, mix, tuning, fingering, level and capo from what was remembered (`PlayerState.parts`, else this visit's, else defaults). The level and capo are remembered for the visit only.
+- Lanes keep their decoded audio and only change role. Other parts' notes are fetched ahead once the screen is open.
+- When the saved part is absent, the first present part in mixer order opens.
+- `part_switched { from, to, song_ready }` is sent on every switch.
+
+**A switch is prepared before it is shown,** so the notation never drops to the chords in between and no part's tab stands under another part's name.
+- The previous part stays on screen whole while the next one's music is computed in the Worker. A tab view showing a tab then draws the next part's tab first, and the screen moves when the score has drawn it; other views move as soon as the music is there.
+- The wait is bounded: 600 ms for the music (`PART_WAIT_MS`), 1 s for the score (`PAPER_WAIT_MS`). Past it the part is shown and its notation arrives as a layer.
+- A tab view takes a new part's tab only when its score is idle: alphaTab would read the previous score's answer into the new one.
+- The Worker keeps its last four answers, so going back computes nothing.
 
 ## 7. Mixer (M4)
-- **Channels** (`model/mixer.ts` `mixChannels`): one row per non-empty isolated stem, "Your part" first, then guitar, vocals, bass, drums, piano, other. The isolated stems count as the whole song when one of them, beside your part, is an instrument other than drums or bass (only the keep-everything run, `stem_post` leaving out empty ones, produces those); then each stem is a channel and the mix-minus isn't loaded. Otherwise the channels are "Your part" and "Band" (the mix-minus), so nothing plays twice. With your part empty or missing there is no mixer. Mute / Solo / level (dB, −30…+6, `gain_to_unity_db`); a "Rough" badge where separation is poor.
-- **Song-level analyses** (`29` §6): no mix-minus is written, so the stems are the whole song whatever the part: "Your part" is the part on screen and the others are plain channels in mixer order. Audio is decoded once for every part; a switch changes roles and gains only. On a song without the current part every stem is a plain channel at unity, and **Your part loud** and **Minus-one** are not offered.
-- **Presets** (`presetsFor`; `presetOf` matches only offered ones): **Your part loud** (+6 dB your stem, others −6), **Minus-one** (mute your part → `mix_minus_*` when available), **Original** (unity), **Rhythm only** (bass and drums at unity, others muted, your part too unless it is one of them; offered when both are channels of their own; not in the analytics enum `MixPresetName` yet, so not tracked). The transport's Mix and the dialog's head name the preset ("Your mix" when the stems match none; a phone's short names "Part loud", "Rhythm"). In the Mix dialog the presets are rows under "Start from", each with its gloss and an edge at rest (one radio group), at every width.
-- **Unity rule and limiter:** presets and faders go through `engineMix` in `model/mixer.ts` (the loudest audible stem plays at 0 dB). A peak limiter in the engine (`11` §2) catches stems that sum over full scale and solo gains: nothing exceeds 0 dBFS (WHO H.870 safe listening).
-- **Defaults** (`mixer-prefs.ts`, this device): "Use as default for {part}" stores the mix by instrument (`band` for the mix-minus, from the band's loudest stem); Reset mix and a song without a saved mix start from it, else from your part at 0 and the rest at −6. The click's level (−30…+6 dB) is kept there too.
-- **Helpers:** Click is the transport's switch (`T`); its level is the Mix dialog's **Click volume** stepper, in place. **Hear the chords** (`hear-chords.tsx`, lazy; runs while its switch is on, never on the Fix page) plays every transcribed chord on each beat it covers, voiced like the diagram, into the engine's helpers input (shares the master volume and limiter); the switch lasts for the visit.
-- **Stem rows** (`ui/stem-row.tsx`, a container query): from 32 rem of row width one line, name · fader · readout · Mute · Solo, the readout plain text right after its fader (the level, "muted", "Not heard", "· solo"); narrower, the fader takes a line of its own under the name. A tick on the track marks 0 dB. Mute and Solo are words in their 48 px target. The phone's Mix is the same mixer.
-- **Master volume** (this device) is the transport's Volume, one capsule (`volume-row.tsx`): the speaker, which mutes, and the fader. It stands in the one-row transport; on the narrower ones "Volume" over its level opens it. The wheel over it steps by 5; unmuting returns to the level before the gesture that silenced it; after a press or a drag the fader lets go of the focus, so Space plays.
-- Changes are instant (gains on the pre-stretch submix bus). Every fader has a click-to-set track and a stepper (no drag needed, WCAG 2.5.7).
-- The drum stem and the piano stem are one channel each.
+**Channels** (`model/mixer.ts` `mixChannels`): one row per non-empty isolated stem, "Your part" first, then guitar, vocals, bass, drums, piano, other.
+- **Song-level analyses** (`29` §6) write no mix-minus: the stems are the whole song whatever the part. Audio is decoded once for every part, and a switch changes roles and gains only. On a song without the current part every stem is a plain channel at unity.
+- **Older, part-level analyses:** the isolated stems count as the whole song only when one of them, beside your part, is an instrument other than drums or bass. Otherwise the channels are "Your part" and "Band" (the mix-minus), so nothing plays twice. With your part empty or missing there is no mixer.
+- A level is −30…+6 dB. A stem whose separation is poor says "Rough".
+
+**Presets** (`presetsFor`)
+- **Your part loud:** your stem +6 dB, the others −6. **Minus-one:** your part muted (`mix_minus_*` when available). Neither is offered on a song without the part.
+- **Original:** unity.
+- **Rhythm only:** bass and drums at unity, the rest muted. Offered when both are channels of their own. It is not in the analytics enum `MixPresetName`, so it is not tracked.
+
+**Loudness** (WHO H.870 safe listening)
+- `engineMix`: a level above 0 dB lowers every stem by the same amount, so none plays above 0 dB and the balance stays. The engine's peak limiter (`11` §2) catches stems that sum over full scale and solo gains, so the engine's output never exceeds 0 dBFS.
+- **Gap:** the vocal cue note (`P`, `PracticeAudio.cue`) goes straight to the output at up to a quarter of full scale, past the limiter, so it can add to a full mix. It should go through the engine's helpers input.
+
+**Rules**
+- "Use as default for {part}" stores the mix by instrument on this device. A song without a saved mix and Reset mix start from it, else from your part at 0 and the rest at −6 dB.
+- **Hear the chords** plays every transcribed chord on each beat it covers into the engine's helpers input, so it shares the master volume and limiter. It lasts for the visit and never runs on the Fix page.
+- **Master volume** (this device): unmuting returns to the level before the gesture that silenced it. After a press or a drag the fader lets go of the focus, so Space plays.
+- Every fader has a click-to-set track and a stepper (no drag needed, WCAG 2.5.7).
 
 ## 8. Hands-busy input (M15)
-Keymap: `model/keymap.ts` `resolveKey(event, learned, singleKeys)` → an action (with `fine` for Shift), the pedal hint, or nothing; `input-mapper.ts`. `keyOf` reads Shift + digit from `event.code`, so `Shift` + `7` is 70 % on every keyboard layout. `pedalMoment` decides what the two pedal sides do. Popups own their keys unless they carry `data-practice-keys` (the Loop and Mix dialogs).
+`model/keymap.ts` says what a key means (`DEFAULT_KEYS`); `input-mapper.ts` acts on it on Practice, `fix-keys.ts` on the Fix page.
 
-| Action | Default keys | Pedal / notes |
+| Action | Default keys | Notes |
 |---|---|---|
-| Play / pause | Space, Enter | Right side while playing or paused |
-| Restart loop / back a bar | ← | Left side while playing or paused |
+| Play / pause | Space, Enter | |
+| Restart loop / back a bar | ← | The loop's start while one is on, else back a bar |
 | Next bar | → | |
-| Pedal right ("go") / left ("again") | PageDown / PageUp | AirTurn mode 3 sends PageUp/PageDown. By the moment: play/pause and restart; Felt clean and Not yet while the pass question is up; on the Fix page, hear it, then the main button; and hear it again |
+| Pedal right ("go") / left ("again") | PageDown / PageUp | By the moment, below. AirTurn mode 3 sends these |
 | From the top | `R`, Home | Of the loop while one is on, else of the song |
-| Loop 1, 2, 4 or 8 bars from the bar playing | `1` `2` `4` `8` | |
+| Loop 1, 2, 4 or 8 bars | `1` `2` `4` `8` | §5 |
 | Move the loop back / forward by its length | Shift ← / Shift → | With no loop, the loop hint |
 | Slower / faster 5 % | `,` / `.` (Shift: 1 %) | |
-| Speed 50 … 90 %, 100 % | Shift `5` … `9`, Shift `0` | |
+| Speed 50 … 90 %, 100 % | Shift `5` … `9`, Shift `0` | By the physical digit key, so it works on every keyboard layout |
 | Count-in: off, 1 bar, 2 bars | `I` | |
 | Click on / off | `T` | |
-| ↑ / ↓ | **No speed change.** Until a pedal is set up, PedalHud shows "Pedal detected? Set it up"; after setup they act only if learned | AirTurn BT200S mode 2 and iRig BlueTurn send ↑/↓ out of the box |
-| Felt clean / Not yet | `C` / `N` | Right / left side while the pass question is up |
-| Loop on/off | `L` | No loop: loops the bar playing (vocals: the phrase) |
+| ↑ / ↓ | | **No speed change.** Until a key is learned they say "Pedal detected? Set it up"; after that they act only if learned. AirTurn BT200S mode 2 and iRig BlueTurn send them out of the box |
+| Felt clean / Not yet | `C` / `N` | |
+| Loop on / off | `L` | No loop: makes one (§5) |
 | Mute your part | `M` | |
-| Open or close Mix | `X` | The Mix dialog; `Esc` or Done closes it |
-| Hear it, or stop (Fix page) | `Space` | Right side until the spot has been heard. `R`, Home or the left side: from the start of the spot |
-| Choose an answer (Fix page) | `1` … `5`, in the order shown | Arrows inside the answers, as in any radio group |
-| Choose "No note here" (Fix page) | `Delete`, `Backspace` | `Y` then takes it out |
-| Undo / redo an edit (Fix page) | `⌘Z` / `⇧⌘Z`, `Ctrl` | |
+| Open or close Mix | `X` | |
 | Next view | `V` | |
-| Next part | `B` | A song with one part answers "This song has one part" |
+| Next part | `B` | A song with one part says so |
 | Show or hide uncertainty marks | `U` | |
-| Next / previous unsure spot | `J` / `K` | `→` / `←` too on the Fix page; on Practice, opens the Fix page on that spot |
-| Fix the playing bar | `E` | On Practice, opens the Fix page on it |
-| Leave the Fix page | `Esc` | Back to Practice as it was left (§4) |
-| Do what the main button says, and go on (Fix page) | `Y` | Right side once the spot has been heard |
+| Next / previous unsure spot | `J` / `K` | On Practice, opens the Fix page on it. On the Fix page `→` / `←` too |
+| Fix the playing bar | `E` | Opens the Fix page on it |
 | Previous / next phrase, first note (vocals) | `[` / `]`, `P` | |
-| Command palette | ⌘K / Ctrl K | Works with single keys off |
-| Undo / redo | ⌘/Ctrl Z, Shift ⌘/Ctrl Z | |
+| Command palette | ⌘K / Ctrl K | |
+| Undo / redo an edit | ⌘/Ctrl Z, Shift ⌘/Ctrl Z | |
 | Shortcuts overlay | `?` | Desktop |
+| Back out | `Esc` | Lets go of a first bar tapped, else closes the dialog or popover in front, else leaves the Fix page |
+| **Fix page:** hear it, or stop | Space, Enter | `R` or Home: again from the start of the spot |
+| **Fix page:** choose an answer | `1` … `5`, in the order shown | Arrows inside the answers, as in any radio group |
+| **Fix page:** choose "No note here" | `Delete`, `Backspace` | `Y` then takes it out |
+| **Fix page:** the main button | `Y` | Nothing on Practice |
 
-- **Single-key shortcuts** (Settings → Keyboard & pedal, WCAG 2.1.4): one switch, on by default. On: single keys act only while focus is in the practice screen and not in a text field. Off: single keys are inert; Space, Enter, arrows, PageUp / PageDown, learned keys and modifier chords keep working.
-- **Pedal setup:** the two sides are two actions, "Pedal left" and "Pedal right", in Settings → Keyboard & pedal; "Change" captures whatever key the device sends. The rule is fixed: left means again, right means go, by the moment. A guided two-step wizard on top is open (s43). Saved per device (localStorage; no profile sync). No Web MIDI requirement.
-- **Focus:** the route keeps a focus sink so pedal keys never scroll the page or activate the focused control. Space and Enter press a control the keyboard is on, or one the app gave focus to; on a control that has focus only because it was clicked or tapped they stay Play. Which is which is recorded from the pointer itself (`model/pointer-focus.ts`: from the press until focus leaves or Tab moves it), not from `:focus-visible`, which Firefox withholds from a control focused by script.
-- **Targets** (`26` §8): Play/Pause is 64 × 64 in every layout; every other practice control is 48, and nothing is under 44. Every key or pedal action shows `PedalHud` within 100 ms, naming what pressed it ("Key , · Speed 75 %", "Left pedal · From the top of the loop"); it is placed by the transport, never over the notation.
+The speed keys, `U` and `?` also work on the Fix page; the other Practice keys do nothing there.
+
+**The pedal's rule is fixed: left means again, right means go.** What that is depends on the moment:
+
+| Moment | Left | Right |
+|---|---|---|
+| Playing or paused | Restart the loop / back a bar | Play / pause |
+| The pass question is up | Not yet | Felt clean |
+| The Fix page | Hear it again | Hear it; once heard, the main button |
+
+- **Gap:** the transport's **Restart** button, without an active loop, goes back one bar, although it is named "From the top" and its tooltip names `R`. It should go to the start of the song, as `R` does (`model/transport.ts` `restart`).
+- **Who owns a key:** a text field and any popup own theirs, except the Loop and Mix dialogs, which leave them to practice.
+- **Single-key shortcuts** (WCAG 2.1.4) are one switch, on by default. Off, letters, digits, punctuation and Shift + digit do nothing. Every other key, learned keys and modifier chords keep working, because pedals send them.
+- **Learned keys:** "Change" in Settings → Keyboard & pedal captures whatever key a side of the pedal sends, and any other practice action can learn one key too. A learned key wins over a default, so it leaves the action it had. Saved on this device; no Web MIDI needed. A guided wizard is open (s43).
+- **Focus sink:** pedal keys never scroll the page or activate the focused control. Space and Enter press a control only when the keyboard is on it or the app gave it focus; after a click or tap they stay Play. Which is which is recorded from the pointer (`model/pointer-focus.ts`), not `:focus-visible`, which Firefox withholds from a control focused by script.
+- **Targets** (`26` §8): Play/Pause is 64 × 64; every other practice control is at least 48, or 44 on a phone.
+- **Confirmation:** on Practice, `PedalHud` names what was pressed and what it did within 100 ms, also when the action isn't available. The Fix page has no PedalHud: its own controls and the last-decision line show the result.
+- **Gap:** PedalHud must never cover the notation, but on the one-row transport (from 1280 px) it stands over the bottom edge of the music (`DeckHud`). On two rows it stands over the song map.
 
 ## 9. Accessibility checklist (practice screen)
-WCAG 2.2 AA plus `28` §5: contrast 4.5:1 text / 3:1 graphics in both themes; non-colour cues for confidence, the current bar, the downbeat (square), stems, hands, "Rough" and every on-state; targets per §8; every drag has a single-pointer alternative (2.5.7); the transport, the tool dialogs and the pass prompt never fully cover the focused element (2.4.11); a control's visible words are its name (2.5.3); single-key shortcuts can be turned off (2.1.4); pausing stops scrolling (2.2.2); no more than 3 flashes a second at any tempo, any beat pulse confined to a small dot, downbeat by shape (2.3.1, 1.4.1); text resize to 200 %; screen-reader labels with state on all controls; a text alternative for notation per bar (`bar-text.ts`: "Bar 12: G chord; notes G2, B2"), read on request, never every note live; processing progress in a polite live region by stage milestone, `role="progressbar"` with `aria-valuetext`, `role="alert"` only for blocking errors.
+WCAG 2.2 AA plus `28` §5:
+- Contrast 4.5:1 text / 3:1 graphics in both themes; text resize to 200 %.
+- Non-colour cues for confidence, the current bar, the downbeat (square), stems, hands, "Rough" and every on-state (1.4.1).
+- Targets per §8; every drag has a single-pointer alternative (2.5.7).
+- The transport, the tool dialogs and the pass question never fully cover the focused element (2.4.11).
+- A control's visible words are its name (2.5.3), and its label carries its state.
+- Single-key shortcuts can be turned off (2.1.4); pausing stops scrolling (2.2.2).
+- No more than 3 flashes a second at any tempo; any beat pulse is confined to a small dot, downbeat by shape (2.3.1).
+- A text alternative for notation per bar ("Bar 12: G chord; notes G2, B2"), read on request, never every note live.
+- Processing progress in a polite live region by stage milestone, `role="progressbar"` with `aria-valuetext`; `role="alert"` only for blocking errors.
 
 ## 10. Performance budgets (verified in `18` and `28` §3.1)
 - Cursor/now-line jitter ≤ 1 frame at 60 fps on a mid-range tablet; no Long Animation Frame from playhead, song-map or roll code during steady playback (Chromium, CPU 4×). Measured cursor vs audio clock p95: Chromium 0.54–0.68 ms, WebKit 0.50–1.10 ms (asserted ≤ 1 frame); Firefox in a Linux container 11.7–11.8 ms, reported only.
 - Key, pedal and tap confirmation ≤ 100 ms; p75 practice-action latency ≤ 100 ms.
-- Re-render after an edit ≤ 150 ms; capo/level change (Worker recompute + render) ≤ 300 ms (measured 15–66 ms); re-quantize after a beat fix with its consequence line ≤ 300 ms.
-- **Practice route JS ≤ 360 KB gzip** (`pnpm --filter @splitune/web budget --enforce`; alphaTab and WASM excluded; raising it needs the owner). It lives or dies by lazy loading: the alphaTab view, chord sheet (which carries the falling notes, staff, notes lanes, melody and drum views), chord strip, chord diagram, level/capo popover, the Loop and Mix dialogs, the Display popover, the Progress dialog, the pass prompt and the analysis notice load outside it; the Fix page is a route of its own and none of its code is in it. `10` §9 lists the other rules.
+- Re-render after an edit ≤ 150 ms. Capo or level change (Worker recompute + render) ≤ 300 ms (measured 15–66 ms). Re-quantize after a beat fix, with its consequence line, ≤ 300 ms.
+- **Practice route JS ≤ 360 KB gzip** (`10` §9 has the command and the other rules). It lives or dies by lazy loading: notation and chord views, dialogs, popover bodies, piano's Wait for me and the analysis notice load on demand.
 
 ## Open questions
 - Page vs Scroll as the default follow mode at different tempos (QX13); Page until tested.
 - Whether one sync point per downbeat is precise enough for live takes with strong drift, or per-beat sync points are needed.
 - Safari clock: whether `getOutputTimestamp()` is reliable there or the `currentTime` fallback is needed (measure the playhead offset).
 - Whether ladder step size and clean passes per step change the first clean pass next session (in-app A/B).
+- Whether the top speed is the speed control's 100 % or the ladder's 110 %.

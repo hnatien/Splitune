@@ -26,7 +26,7 @@ Splitune runs in personal mode (`25-personal-mode.md`). Each spec states the cur
 | 05 | `05-analysis-schema.md` | Confidence contract, corrections overlay, `recommended_view` |
 | 06 | `06-ml-pipeline-service.md` | ML stages, image islands, stem post-processing, fallbacks |
 | 07 | `07-music-algorithms.md` | music-core: beat grid, quantize, fret assignment, levels, transpose, exporters |
-| 08 | `08-evaluation-harness-and-prototypes.md` | Eval harness, prototypes P1–P7 and their gates |
+| 08 | `08-evaluation-harness-and-prototypes.md` | Eval harness, prototypes P1–P8 and their gates |
 | 09 | `09-licence-register-and-release-gates.md` | Provenance register format (`compliance/register/`) |
 | 10 | `10-web-app-architecture.md` | Routes, state, workers, PWA, i18n, budgets |
 | 11 | `11-audio-engine.md` | AudioWorklet + Signalsmith WASM, streaming, clock and latency |
@@ -51,6 +51,7 @@ Splitune runs in personal mode (`25-personal-mode.md`). Each spec states the cur
 ## Conventions
 - A spec states current behaviour and its reasons; the code holds the details (schemas, token values, versions), so point to it instead of copying it.
 - Change a spec in the same commit as the code; when a product decision changes, update its row below too.
+- `**Gap:**` marks where the code falls short of the intended rule; the text before it says what the code does today.
 - Never renumber a section: code cites `NN §x.y`.
 
 ## Product decisions
@@ -59,12 +60,12 @@ Code and specs cite these as "D#" (a redesign step's D# are in `docs/steps/00-sh
 |---|---|---|
 | D1 | Input is the user's own files and recordings, and pasted links downloaded by `yt-dlp`; no YouTube embed | `13`, `25` §4 |
 | D2 | Separation sits behind a provider interface with fallback chains; if it fails, the analysis comes back without stems | `06`, `29` |
-| D3 | One specialist transcriber per part on its separated stem; frets by our own assignment, `easiest` by default; quantisation stays a separate, re-runnable stage | `06`, `07` |
+| D3 | One specialist transcriber per part on its separated stem; frets by our own assignment, `easiest` by default; quantisation is a separate step that can be re-run, in `music-core` in the browser | `06`, `07` |
 | D4 | Beat This! for beats; chords are an editable draft with alternatives | `06`, `08` |
 | D5 | Signalsmith Stretch: mix the stems, then run one stretcher | `11` |
 | D6 | Playback, DSP and rendering run on the device; all analysis runs on the server as a job | `01` §4 |
 | D7 | Per-user private data; deletion cascades to everything derived; corrections are versioned apart from model output; no training on user data without opt-in | `03`, `15`, `25` |
-| D8 | Every model and library has a provenance record; not a gate in personal mode | `09` |
+| D8 | Every model has a provenance record; not a gate in personal mode. **Gap:** Beat This! has none | `09` |
 | D9 | Responsive web app first; native later | `10`, `22` |
 | D10 | Freemium with published monthly caps; no credits, no billing surprises; failed analyses never use an allowance | `23` |
 | D11 | The practice player works for any instrument; notation is claimed only for parts we transcribe | `21`, `29` |

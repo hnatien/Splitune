@@ -4,15 +4,15 @@ title: Browser compatibility
 
 # Browser compatibility
 
-Splitune works in every mainstream browser (Chrome, Edge, Safari on macOS/iPadOS/iOS, Firefox, Samsung Internet, Opera, Brave) on desktop, tablet and phone. This doc fixes the support policy, the minimum baseline, the fallback for every API that isn't universal, and how compatibility is tested. Support data is from MDN browser-compat-data (2026-10-15); Safari 27 is the current Safari.
+Splitune works in every mainstream browser on desktop, tablet and phone. This doc fixes the support policy, the minimum baseline, the fallback for every API that isn't universal, and how compatibility is tested. Support data is from MDN browser-compat-data (2026-10-15); Safari 27 is the current Safari.
 
 The app is always served over **HTTPS**: AudioWorklet, `getUserMedia` and service workers need a secure context. For local-network device tests use Caddy + mkcert or Tailscale (plain `http://192.168.x.x` disables the audio engine on iPad/phones). Real-device testing uses the owner's own devices.
 
 ## TL;DR
-- **Feature detection, never UA sniffing** (`10` §5). Two hard requirements: **AudioWorklet** and **WebAssembly fixed-width SIMD**. Everything else has a fallback.
-- **Floor:** Chrome/Edge/Opera/Brave ≥ 111, Safari/iOS ≥ 16.4, Firefox ≥ 128, Samsung Internet ≥ 23. Below it: `/unsupported` ("update your browser"); library and account stay readable.
-- **What makes this possible:** no cross-origin isolation (§5), AAC-LC stems as the universal format, WebCodecs optional (`decodeAudioData` fallback), single-threaded WASM, keyboard events for pedals (Web MIDI optional).
-- **In-app browsers** (Instagram, TikTok, Facebook, Line, Snapchat, Twitter, Pinterest, LinkedIn: detected in `lib/capabilities.ts` by UA tokens) get a banner only, never a block: "Open in your browser for audio and uploads".
+- **Feature detection, never UA sniffing** (`10` §5). Two hard requirements (§2): **AudioWorklet** and **WebAssembly fixed-width SIMD**. Everything else has a fallback (§3).
+- **Floor:** Chrome/Edge/Brave ≥ 111, Opera ≥ 97, Safari/iOS ≥ 16.4, Firefox ≥ 128, Samsung Internet ≥ 23. Below it: `/unsupported` ("update your browser"); library and account stay readable.
+- **What makes this possible:** no cross-origin isolation (§5), AAC-LC stems as the universal format, `decodeAudioData` behind WebCodecs, single-threaded WASM, keyboard events for pedals.
+- **In-app browsers** (Instagram, TikTok, Facebook and the like, found by UA tokens in `lib/capabilities.ts`) get a banner only, never a block: "Open in your browser for audio and uploads".
 
 ## 1. Support policy
 | Tier | Browsers | Commitment | Testing |
@@ -28,7 +28,10 @@ The app is always served over **HTTPS**: AudioWorklet, `getUserMedia` and servic
 | WebAssembly fixed-width SIMD | 91+ | **16.4+** | 89+ | Signalsmith Stretch's CPU budget |
 | ES2022 modules, top-level await, private fields | 89+ | 15+ | 89+ | Build target |
 
-Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade layers, `@property`, `color-mix()`) documents Safari 16.4+, Chrome 111+, Firefox 128+, which sets the other floors. Build targets (`browserslist`, and Vite's `build.target` derived from it): `chrome >= 111, edge >= 111, safari >= 16.4, ios_saf >= 16.4, firefox >= 128, samsung >= 23, opera >= 97`. The built CSS is checked by `css-floor` (CI): no `light-dark()`, relative colour syntax, `@scope` or native nesting outside `@supports` conditions. Chromium 111 drops a declaration whose registered variable has an empty fallback (`var(--tw-blur,)`), as Tailwind writes its filters, rings, `touch-pan-*` and `tabular-nums`: `vite.base.ts` puts a space in each, and `css-floor` fails on one without.
+- Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade layers, `@property`, `color-mix()`) documents Safari 16.4+, Chrome 111+, Firefox 128+, which sets the other floors.
+- The build targets are in `.browserslistrc`; Vite's `build.target` derives from it.
+- The built CSS is checked by `css-floor` (CI): no `light-dark()`, relative colour syntax, `@scope` or native nesting outside `@supports` conditions.
+- Chromium 111 drops a declaration whose registered variable has an empty fallback (`var(--tw-blur,)`), as Tailwind writes its filters, rings, `touch-pan-*` and `tabular-nums`. `vite.base.ts` puts a space in each, and `css-floor` fails on one without.
 
 ## 3. Capability fallbacks
 | Capability | Support | Primary path | Fallback |
@@ -53,8 +56,8 @@ Safari 16.4 (WASM SIMD) is the binding constraint. Tailwind CSS v4 (cascade laye
 ## 4. Known browser-specific issues
 | Browser | Issue | Mitigation |
 |---|---|---|
-| iOS/iPadOS (all browsers are WebKit) | AudioContext must start from a gesture; suspended on interruptions | "Tap to start" on first play; `statechange` → paused UI with a resume button |
-| iOS 26.2–27 | Crackling while a mic stream with echo cancellation is open (WebKit bug 326286) | 48 kHz context, recreate after first `getUserMedia`, echo cancellation off; native capture in the iOS app |
+| iOS/iPadOS (all browsers are WebKit) | AudioContext must start from a gesture; suspended on interruptions | The first press of Play creates the context; `statechange` → paused UI with "Tap to resume" |
+| iOS 26.2–27 | Crackling while a mic stream with echo cancellation is open (WebKit bug 326286) | 48 kHz engine context (`11` §1); echo cancellation off when recording. Not built: recreating the context after the first `getUserMedia` (`21` V7), native capture (`22`) |
 | iOS | Background tabs stop audio | Expected; Media Session keeps controls; a native-app trigger |
 | Safari | Script-writable storage may be cleared after 7 days without interaction for non-installed sites; LRU quotas | Server is the source of truth; request `persist()`, recommend Add to Home Screen; handle `QuotaExceededError` |
 | Firefox | `latencyHint` ignored; no `OfflineAudioContext.suspend()` | Clock uses `outputLatency`/`getOutputTimestamp` regardless; the offline-render harness configures the engine before `startRendering()` there |
@@ -72,7 +75,7 @@ No embed is built (`13` §6). **We still set no COEP/COOP:** nothing needs isola
 ## 6. Testing matrix
 | Layer | Tooling |
 |---|---|
-| Unit/component | Vitest (browser mode, Playwright providers): Chromium, Firefox, WebKit |
+| Stories | Vitest browser mode: Chromium on every push and PR, Chromium and WebKit nightly. Unit tests run in Node |
 | E2E | Playwright projects, nightly: Chromium, Firefox, WebKit, and `tablet-safari` (iPad Pro 11 landscape, `practice.spec` only: practice and the Fix page by touch). Every push and PR: the `@smoke` tests on Chromium and WebKit. Phones and the Android tablet have no project: phone layouts are stories at phone widths with axe (Chromium; WebKit nightly) plus the phone visual baselines, and the owner's own phone and iPad are the device check |
 | Audio offline-render | `OfflineAudioContext`: Chromium and Firefox in CI, WebKit on the Mac by hand (`18` §2) |
 | Floor run (`pnpm --filter @splitune/web e2e:floor`, Docker) | Chromium 111 and WebKit 16.4 (`playwright:v1.31.0-focal`), Firefox 128 (`v1.46.0-jammy`): tokens resolve, AudioWorklet + SIMD present, `/unsupported` renders; WebKit 16.4 and Firefox 128 reach a slowed loop. Playwright's Chromium 111 is an open-source build **without AAC**, so its stems can't decode. That image's WebKit is built on ICU 66 and so **has no `Intl.ListFormat`** (it needs ICU 67; Safari has had it since 14.1): `e2e/floor/check.cjs` stands in for it, and the app needs no polyfill |

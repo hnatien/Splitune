@@ -4,126 +4,186 @@ title: Evaluation harness and prototypes
 
 # Evaluation harness and prototypes
 
-The shared harness (`services/ml/eval/`) and the prototypes that decide model choices and quality gates. A gate is written down before a run. Reports go to `services/ml/eval/results/<prototype>/<date>.md` (with a `.csv`) and carry git sha, model refs, dataset ids and the metric variant. Results folders keep the newest runs only: read the latest file of a suite. Scripts of finished experiments are deleted with a dated note in the report; git keeps them.
+The shared harness (`services/ml/eval/`) and the prototypes that decide model choices and quality gates. Paths below are relative to `services/ml/` (`eval/…`) or `services/ml/eval/` (`results/…`).
 
-Personal mode (`25-personal-mode.md`) applies: open models only, any public dataset or the owner's library may be used for evaluation and fine-tuning, the owner is the rater, and datasets live locally under `~/datasets` (never committed). No owned, licensed set exists, so every gate runs on public material and is partly in-sample for models trained on the same data; each report states which tiers are in-sample.
+- Write a gate down before the run.
+- Reports go to `results/<prototype>/<date>.md` (with a `.csv`) and carry git sha, model refs, dataset ids and the metric variant. Results folders keep the newest runs only: read the latest file of a suite.
+- Delete the script of a finished experiment with a dated note in its report; git keeps it.
+- Only open models. Any public dataset or the owner's library may be used for evaluation and fine-tuning (`25-personal-mode.md`). The owner is the only rater.
+- Datasets live under `~/datasets` and are never committed.
+- No owned, licensed set exists, so every gate runs on public material and is partly in-sample for models trained on the same data. Each report states which tiers are in-sample.
+
+**Gap:** no results file postdates commit 281b4e2a (2027-01-01), which retunes bass, piano, vocals and chords to the recording's own pitch, drops bass notes from the guitar tab and removes the bass octave pass; its own figures are only in comments in `config/notes.personal.yaml`. The guitar, bass, piano and vocals figures below are from before it, as are `eval/regression.baseline.json` (2026-12-23) and the newest regression report (`results/regression/2026-12-16.md`). Intended: run `pnpm eval:regression` on the GPU machine and commit its report.
 
 ## 1. Harness components (`services/ml/eval/`)
-`splitune-eval` is a uv workspace member (`src/splitune_eval/`, tests in `eval/tests/`). The prototype scripts `eval/p*.py` sit beside it.
+`splitune-eval` is a uv workspace member (`eval/src/splitune_eval/`, tests in `eval/tests/`). The prototype scripts `eval/p*.py` sit beside it; `--help` lists their commands.
 
-| Component | Where | Rule |
-|---|---|---|
-| Test-set registry | `eval/sets/<id>.yaml`: `id`, `description`, `licence`, `provenance` (both required; loading fails without them and a test checks every set), `root` (default `~/datasets`, `SPLITUNE_DATASETS_DIR` overrides), `split`, `tasks`, `tags`, `items` or an `item_template` | `uv run splitune-eval sets [--check]` |
-| Codec simulator | `splitune-eval codec IN OUT --codec aac\|opus [--bitrate 128k]` (round trip, pyloudnorm to −14 LUFS, float WAV); `splitune_eval.variants` adds limiter, mono and 48 kHz conditions | |
-| Predict | `predict --task beats --set ID --out DIR [--model] [--codec]` runs the shipped stage code in-process (`splitune_eval.local`, `predict`) | **We test what we ship**: no reimplementation of a stage |
-| Score | `score --task {beats,notes,chords,sep,melody,tab} --set ID [--pred DIR]` → Markdown + CSV with git sha, model refs, set licence, metric variant, command and per-tag breakdown | Always names the variant (uSDR vs cSDR, onset vs onset+offset F1, WCSR vocabulary) |
-| Tab metrics | `splitune_eval.tab_metrics`: string/fret agreement, TDR, span violations, through `node packages/music-core/src/cli.ts fret` | The evaluated code is the shipped code |
-| Intervals | `splitune_eval.bootstrap`: 95 % intervals from 2000 item resamples; candidates show the paired difference to `--baseline`, marked when the interval excludes 0 | |
-| Listening app | `apps/listening` (Hono, localhost only, no login, solo rater): `LISTENING_SESSION_DIR=<dir> pnpm --filter @splitune/listening dev` → http://127.0.0.1:4100. `eval/p1.py export` writes a session (it refuses an existing id); raters see opaque tokens and a per-rater shuffle; answers are 1–5 "could I practise with this?" and A / B / no preference per pair. Results go to the Postgres schema `listening` (`raters`, `ratings`, `preferences`), created by the app and outside the product migrations | `p1.py report` adds Spearman ρ between ratings and each metric |
+- **Test sets** (`eval/sets/<id>.yaml`) need `licence` and `provenance`; loading fails without them.
+- **We test what we ship:** `splitune-eval predict` and the prototypes run the shipped stage code in-process, and tab metrics run music-core's CLI. Never reimplement a stage.
+- **Reports** always name the metric variant (uSDR vs cSDR, onset vs onset+offset F1, WCSR vocabulary).
+- **Intervals** are 95 % from 2000 item resamples. A candidate shows its paired difference to the baseline; the difference is marked when the interval excludes 0.
+- **Codec simulator:** round trip at −14 LUFS, 44.1 kHz stereo; more conditions in `splitune_eval.variants`.
+- **Listening app** (`apps/listening`) binds to localhost only, because it has no login. Raters see opaque tokens and a per-rater shuffle, never the system's name. Results go to the Postgres schema `listening`, outside the product migrations.
 
-**Metrics.** beats: `mir_eval.beat` (F ±70 ms, first 5 s trimmed) + downbeat F. notes: onset F1 and onset+offset F1 (50 ms, 50 cents, offset 20 % / 50 ms). chords: `mir_eval.chord` WCSR (majmin, majmin_inv, sevenths, root, mirex). melody: `mir_eval.melody`. Separation (`splitune_eval.scoring`, variant string `SEPARATION_VARIANT` in every report):
-- uSDR (MDX/MSST definition), SI-SDR, bleedless and fullness (ported from MSST `utils/metrics.py` @84b1eac, `splitune_eval.msst`), SI-SAR, and a self-contained cSDR (plain SDR on 1 s frames, median, silent frames skipped).
+**Metrics:**
+- Beats: `mir_eval.beat` (F ±70 ms, first 5 s trimmed) and downbeat F.
+- Notes: onset F1 and onset+offset F1 (50 ms, 50 cents, offset 20 % / 50 ms).
+- Chords: `mir_eval.chord` WCSR (majmin, majmin_inv, sevenths, root, mirex). Melody: `mir_eval.melody`.
+- Separation (`splitune_eval.scoring`): uSDR, SI-SDR, SI-SAR, a self-contained cSDR, bleedless and fullness.
 - A reference below −40 dB versus the mixture or −60 dBFS RMS is **silent**: left out of every SDR-family aggregate and scored as leakage (estimate energy versus mixture, dB), with the count per cell.
-- Reports give n, median, mean, p10 and the worst 3 clips per model × instrument × condition, plus the paired delta to `clean`.
-- Bleedless and fullness floor each mel spectrogram 80 dB below its own peak, so single clips swing by tens of points for a tiny level change; read them as medians over many clips.
+- Read bleedless and fullness as medians over many clips. They floor each mel spectrogram 80 dB below its own peak, so single clips swing by tens of points for a tiny level change.
 
 ## 2. Test material
-No owned set exists. Sets are public or derived (`eval/sets/*.yaml`; audio built locally): MUSDB18-HQ (P1 windows, band and interference for P2/P2g/P2v), MoisesDB (`eval/p1_moisesdb.py`, streamed from a signed zip link in the git-ignored `.env` as `MOISESDB_URL`; guitar and piano windows), Slakh2100 / BabySlakh, GuitarSet, Guitar-TECHS, IDMT-SMT-Guitar, MAESTRO, MAPS, SMD, POP909, MDB Drums, ENST-Drums, Groove MIDI, Vocadito, MIR-ST500, ASAP. Items are chosen without model feedback where possible (`p1.py select` ranks vocals/drums/bass windows by reference energy and guitar/piano windows by the loudest output of any candidate; ties break by clip id). Example songs for onboarding are a product matter (`13-import-onboarding-and-youtube-embed.md`).
+Sets are public or derived; their audio is built locally. Choose items without model feedback where possible. MoisesDB comes from a signed zip link in the git-ignored `.env` (`MOISESDB_URL`).
 
 ## 3. Prototypes
-Each names its script, gate and the decision it drives. Latest result files are in `services/ml/eval/results/<name>/`.
+Each names its script, gate, result and the decision it drives. "Held out" means not used to tune or calibrate the chain.
 
 ### P1. Separation: models on MUSDB18-HQ and MoisesDB windows
-- **Run:** `eval/p1.py` (`separate`, `codec`, `energies`, `select`, `export`, `sdr`, `report`), `eval/p1_musdb.py` (30 s windows read straight from the Zenodo zip by HTTP range requests), `eval/p1_moisesdb.py`, `eval/p1_fullsong.py`, `eval/p1_slakh.py`, `eval/sep_matrix.py` (robustness matrix), `scripts/bench_separation.py` (one song in a fresh torch-island process). Sets `musdb18hq-p1-v2` (`musdb18hq-p1` is the older selection), `moisesdb-p1`, `slakh-keys-p1`.
-- **Eval-only models** (`eval/separation.eval.yaml`, `splitune_eval.sepmap`): candidates and settings beside the shipped map for `sep_matrix.py`, `p1.py` and `p1_fullsong.py`, never for the stages or the regression suite. The models part-level separation used until 2026-12-23 (htdemucs_ft, viperx, Kim, becruily) are here too. An entry may not shadow a map model; `base: <map model>` copies one and merges `inference` keys (so a `base:` entry follows the current map). Weights: `scripts/fetch_models.py --eval`. `sep_matrix.py combine` builds virtual models (`avg_wave`, `avg_fft`, `route`).
-- Listening decides guitar and piano on MUSDB (it has no references for them); metrics rank the rest.
-- **Evidence kept:** `results/p1/` (`2026-10-21-overlap.md`, `2026-11-07-rescored.md`, `2026-11-07-fullsong.md`), `results/sep-robust/`, `results/sep-improve/`, `results/all-stems/`, `results/song-level/`. Findings and decisions below ("Separation evidence").
+- **Run:** `eval/p1*.py`, `eval/sep_matrix.py` (robustness), `services/ml/scripts/bench_separation.py` (speed). Use set `musdb18hq-p1-v2`, not the older `musdb18hq-p1`.
+- **Eval-only models** are in `eval/separation.eval.yaml`, never for the stages or the regression suite. An entry may not shadow a map model. `base: <map model>` copies one, so it follows the current map.
+- Listening decides guitar and piano on MUSDB, which has no references for them; metrics rank the rest.
+- **Evidence:** `results/p1/`, `results/sep-robust/`, `results/sep-improve/`, `results/all-stems/`, `results/song-level/`. Findings: "Separation evidence" below.
 
 ### P2. Transcription on stems vs mixture
-- **Run:** `eval/p2.py` (`build-guitar`, `build-bass`, `build-piano`, `separate`, `predict`, `sweep`, `calibrate`, `report`). 120 GuitarSet mic excerpts mixed with a MUSDB18-HQ test window's drums, bass and vocals (guitar 3 LU below); BabySlakh windows; 16 MAESTRO v3 performances 3 LU under a band. Conditions: `clean` (ceiling), BS-Roformer-SW `stem` (production path), `mixture`. Fit/held-out split: GuitarSet players 00–02 / 03–05, BabySlakh tracks 1–10 / 11–20. Every prediction runs the shipped `notes.<instrument>` stage.
-- **Gate (per instrument, `views.yaml` `quality_gate`):** stem ≥ mixture and onset F1 ≥ 0.70 guitar and bass, ≥ 0.80 piano in a band. `fail` → `chords_only` with `quality_gate_failed`.
-- **Slakh bass octave:** most BabySlakh bass patches sound an octave below their MIDI. `rendered_octave` uses the energy share at odd multiples of f0/2 (median ≥ 0.3 → −12); without it the references make a right model look broken.
-- **Calibration:** isotonic (PAV, ties pooled) on matched stem notes of the fit split, ECE on the held-out split, 10 bins; tables `config/calibration/<record>@<version>[.<instrument>].json`.
-- **Result** (onset F1 on the stem): bass on BabySlakh, `kong` 0.953 against Basic Pitch 0.811 (`results/p2/2026-12-17.md`); piano on MAESTRO, Transkun 0.946, YourMT3+ 0.900, Basic Pitch 0.645, and Transkun on BabySlakh 0.835 acoustic-only, 0.676 with electric piano (`results/p2/2026-10-23.md`). Guitar is decided by P2g.
+- **Run:** `eval/p2.py`: GuitarSet and MAESTRO under MUSDB18-HQ bands, BabySlakh windows; conditions `clean` (ceiling), BS-Roformer-SW `stem` (production path), `mixture`. Fit / held-out: GuitarSet players 00–02 / 03–05, BabySlakh tracks 1–10 / 11–20.
+- **Gate** (per instrument, `views.yaml` `quality_gate`): stem ≥ mixture, and onset F1 ≥ 0.70 for guitar and bass, ≥ 0.80 for piano in a band. `fail` → `chords_only` with `quality_gate_failed`.
+- **Result** (onset F1 on the stem):
+  - Bass on BabySlakh: `kong` 0.953, Basic Pitch 0.811 (`results/p2/2026-12-17.md`).
+  - Piano on MAESTRO: Transkun 0.946, YourMT3+ 0.900, Basic Pitch 0.645. Transkun on BabySlakh: 0.835 acoustic only, 0.676 with electric piano (`results/p2/2026-10-23.md`).
+  - Guitar is decided by P2g.
+- **Slakh bass octave:** most BabySlakh bass patches sound an octave below their MIDI, which makes a right model look broken. `rendered_octave` corrects the references from the energy share at odd multiples of f0/2 (median ≥ 0.3 → −12).
+- **Calibration:** isotonic on the stem notes of the fit split; ECE is measured on the held-out split.
 
 ### P2b. Bass on real recordings
-`eval/p2b.py`; `results/p2b/2026-12-17-candidates.md`. On the held-out real-electric tier the FiloBass CRNN (`kong`) scores 0.80 onset F1 on the stem and 0.87 on the clean track, against 0.63 / 0.67 for Basic Pitch with tuned thresholds, 0.51 / 0.51 with defaults and 0.52 / 0.68 for YourMT3+. Shipped: `kong`. Gate `quality_gate.bass: pass`. No per-song confidence floor for bass.
+- **Run:** `eval/p2b.py`. **Gate:** P2's; `quality_gate.bass: pass`. No per-song confidence floor for bass.
+- **Result** (`results/p2b/2026-12-17-candidates.md`, held-out real electric bass, onset F1 stem / clean): `kong` (trained on FiloBass) 0.80 / 0.87. **Shipped: `kong`.**
+- **Lost:** Basic Pitch 0.63 / 0.67 with tuned thresholds, 0.51 / 0.51 with defaults; YourMT3+ 0.52 / 0.68.
 
 ### P2g. Guitar end to end
-- **Run:** `eval/p2g.py` (`bands`, `build`, `separate`, `beats`, `predict`, `tab`, `report`, `sweep`, `calibrate`, `fretsweep`, `robust`, `robust-report`, …), `p2g_fl.py`; set `p2g-guitar` (128 items, audio under `~/datasets/p2g`). Every number runs the shipped separation, `notes.guitar`, beats and chords stages in-process and `buildTab` through the music-core CLI.
-- **Tiers** (reported apart): GuitarSet (players 03–05; player 05 is the fair held-out number; derived off-A440, step-down, capo, drop D, two-guitar items with exact truth), Guitar-TECHS (out of sample for every model), IDMT-SMT-Guitar dataset 2 (per-note bend labels). Conditions: `clean`, `stem|mix` × `easy` band (MUSDB drums + bass + vocals) and `hard` band (plus keys and synths), and the hard stem re-pitched ±20/35/50 and −100/−200 cents. The fit split trains calibration and DP weights; held-out sections carry bootstrap intervals.
-- **Metrics:** notes, Tab F1 and TDR in both fingering modes (`easiest`, `as_played`), tuning, bends, quantization, separation uSDR, time per 30 s.
-- **Result** (`results/p2g/2026-12-18-guitar-fl.md`, held-out hard-band stems): shipped chain `gfl` (guitar-fl CRNN notes + Guitab E25 string cues, A4 compensation, bends) scores onset F1 0.888 / 0.600 / 0.811 (GuitarSet player 05 / Guitar-TECHS / IDMT) and Tab F1 `easiest` 0.727 / 0.407 / 0.371. Guitab's own notes: 0.867 / 0.503 / 0.749 and 0.708 / 0.322 / 0.350. Amp-miked electric guitar (Guitar-TECHS) remains the ceiling.
-- **Measured and not shipped:** YourMT3+ for guitar (behind on every tier; its program filter is not the cause); fine-tuning Guitab on separated stems (gains on GuitarSet, loses out of sample, also when redone with no shared player or guitar); Basic Pitch decoding sweeps (within noise); Guitab E19 and averages; separators other than BS-Roformer-SW, which leads every source in onset F1 and guitar uSDR on the hard band; a two-guitar split (≤ 0.07 Tab F1). Vibrato items at onset F1 0 are sustained low-string notes the separator puts in the bass stem.
-- **GPU note:** the RTX 3060 PC crashed with `VIDEO_TDR_FAILURE` under sustained CUDA load; at a 129 W power limit long soaks and fine-tunes ran clean.
+- **Run:** `eval/p2g.py`, `eval/p2g_fl.py`; set `p2g-guitar` (128 items), audio to tab through the shipped chain.
+- **Tiers,** reported apart: GuitarSet (player 05 is the fair held-out number), Guitar-TECHS (out of sample for every model), IDMT-SMT-Guitar. The `hard` band has drums, bass, vocals, keys and synths.
+- **Gate:** P2's; `quality_gate.guitar: pass`.
+- **Result** (`results/p2g/2026-12-18-guitar-fl.md`, held-out hard-band stems: GuitarSet player 05 / Guitar-TECHS / IDMT). **Shipped: `gfl`**, guitar-fl CRNN notes with Guitab E25 string cues. Amp-miked electric guitar (Guitar-TECHS) remains the ceiling.
+
+| Chain | Onset F1 | Tab F1 `easiest` |
+|---|---|---|
+| `gfl` | 0.888 / 0.600 / 0.811 | 0.727 / 0.407 / 0.371 |
+| Guitab's own notes | 0.867 / 0.503 / 0.749 | 0.708 / 0.322 / 0.350 |
+
+- **Lost:**
+  - YourMT3+: behind on every tier; its program filter is not the cause.
+  - Fine-tuning Guitab on separated stems: gains on GuitarSet, loses out of sample, also with no shared player or guitar.
+  - Basic Pitch decoding sweeps: within noise.
+  - Guitab E19 alone or averaged with E25: loses onset or offset F1, no sure Tab F1 gain (`results/p2g/2026-11-06-step27.md`).
+  - Separators other than BS-Roformer-SW: behind on every source in onset F1 and guitar uSDR on the hard band.
+  - A two-guitar split: ≤ 0.07 Tab F1.
+- **Known miss:** vibrato items at onset F1 0 are sustained low-string notes the separator puts in the bass stem.
+- **GPU note:** the RTX 3060 PC crashed with `VIDEO_TDR_FAILURE` under sustained CUDA load. Set a 129 W power limit for long runs.
 
 ### P2p. Piano
-- **Run:** `eval/p2p.py` (`plan`, `build`, `separate`, `predict --chain`, `detail`, `compare`, `sweep`, `confidence`, `calibrate`, `hands`, `tags`, `report`); set `p2p` (48 excerpts of 30 s, seed 24, audio under `~/datasets/p2p`) in four tiers reported apart: `real-solo` (MAPS, SMD), `real-band` (MAPS/SMD under a Slakh band), `pop-solo` (POP909 through sampled and electric pianos, room, phone and detune variants), `pop-band` (POP909 warped onto Slakh bands, some with a doubled top line), plus a `legacy` tier of P2's piano items. Conditions `clean`, `stem`, `mixture`, `chosen` (what the chain picks).
-- **Metrics:** onset F1/P/R; onset+offset F1 against key-release and pedal-extended references; onset+offset+velocity F1; pitch-class F1; stem uSDR; ECE and per-band precision; off-grid share (`buildPianoScore` through the music-core CLI on the item's own beats); `hands` scores `splitHands` against ASAP staves.
-- **Shipped chain:** solo check first (solo piano → the pop fine-tune `transkun_pop` on the mixture), else BS-Roformer-SW → Transkun (stereo, 45 dB gate, onset+velocity confidence), YourMT3+ on a mixture without a stem, PM2S hands. Latest: `results/p2p/2026-12-17-acc-baseline.md`; chosen-input onset F1 0.931 real-solo, 0.960 real-band, 0.957 pop-solo, 0.877 pop-band. Calibrated held-out ECE 0.007. PM2S hands 0.927 vs `splitHands` 0.885 on ASAP.
-- **Gate:** `quality_gate.piano: pass`; per-song `min_confidence_mean.piano: 0.80` (owner, 2026-10-25): below it a song opens on its chords (reason `low_confidence`); on P2p, 4 of 81 songs gated at mean onset F1 0.516.
-- **Caveats:** rendered acoustic solo pianos are near trivial; the hard cells are dense (0.868) or doubled (0.767) bands and the mixture fallback; Slakh bands separate easily. The owner's songs remain unreferenced.
+- **Run:** `eval/p2p.py`; set `p2p` (48 excerpts of 30 s), tiers reported apart. Condition `chosen` is what the chain picks.
+- **Shipped chain:** solo check → `transkun_pop` on the mixture; else Transkun on the stem; YourMT3+ on a mixture without a stem; PM2S hands.
+- **Result** (`results/p2p/2026-12-17-acc-baseline.md`, onset F1 on `chosen`): 0.931 real-solo, 0.960 real-band, 0.957 pop-solo, 0.877 pop-band. Held-out ECE 0.007. Solo check: 24 of 24 solo items caught, 0 of 57 band items.
+- **Gate:** P2's; `quality_gate.piano: pass`. Per-song `min_confidence_mean.piano: 0.80` (owner, 2026-10-25): on P2p it gated 4 of 81 songs, mean onset F1 0.516.
+- **Lost:** `splitHands` 0.885 against PM2S 0.927 on ASAP. `transkun_pop` on separated band stems: 0.789 against Transkun's 0.813 on `legacy` (comment in `services/ml/config/notes.personal.yaml`), so only the solo bypass uses it.
+- **Caveats:** rendered acoustic solo pianos are near trivial and Slakh bands separate easily. The hard cells are dense (0.868) or doubled (0.767) bands and the mixture fallback.
 
 ### P2d. Drums
-- **Run:** `eval/p2d.py` (`plan`, `build`, `separate`, `predict --chain`, `report`); set `p2d` (48 excerpts of 30 s, seed 25, 42 of them built, six tiers reported apart, items alternate `fit` / `test`): `real-mdb`, `real-enst`, `real-electronic` (RBMA13; its 6 items are not built, the audio is a paid album), `solo-drums` (IDMT), `rendered-band` (Groove MIDI through sampled kits under MUSDB accompaniment), `drum-machine`. Labels reported per label (acoustic, ballad, dense, brushes, electronic, live-room, phone, swing, half-time, cymbal-wash, solo).
-- **Metrics:** onset F1/P/R summed over classes and class-mean F1 at ±50 ms and ±30 ms (3-class tiers score kick/snare/hi-hat only); per-class F1; kit pieces among class-matched hits and the `approximate` share; bars through the shipped `quantizeDrumHits` (exact bar-pattern match, per-bar Jaccard); ECE and reliability per class; drum-stem uSDR (not meaningful on MDB) and time.
-- **Shipped:** BS-Roformer-SW drum stem at −17 dBFS RMS → ADTOF Frame_RNN with per-class thresholds `[0.08, 0.08, 0.42, 0.18, 0.32]` (BD SD TT HH CY), confidence = margin over the threshold through an isotonic table (held-out ECE 0.295 → 0.021). Only the input level was chosen by 2-fold cross-validation; the thresholds were then tuned on all 42 items, so the item-mean onset F1 of 0.840 (0.813 on the `test` half) is partly in-sample: the cross-validated figure is 0.826, against 0.793 for the published thresholds. Latest: `results/p2d/2026-12-17-acc-baseline.md`.
-- **Gate (owner, 2026-10-29):** `quality_gate.drums: pass` at item-mean onset F1 ±50 ms on the chosen input ≥ 0.80; `min_confidence_mean.drums: 0.75`.
-- **Weak spots** (onset F1): brushes 0.68, swing 0.67, phone 0.68; toms and cymbals are always `approximate`; exact bar patterns 0.16–0.37 outside solo loops. Losers: ADT_STR (0.693 against 0.813 held out), htdemucs drum stems, shared threshold offsets, YourMT3+ ensembles (+0.009 at ~8 s per 30 s and 14 GB), per-class logistic confidence, a solo bypass. Not run: fine-tuning. Splitting the drum stem into kit pieces is not in the app and not planned; its measurements are on branch `impl/30-drum-kit-pieces` (12f6823).
+- **Run:** `eval/p2d.py`; set `p2d` (42 of 48 excerpts built; the 6 `real-electronic` items are not, their audio is a paid album).
+- **Shipped:** ADTOF Frame_RNN on the drum stem at −17 dBFS RMS, per-class thresholds, confidence = margin over the threshold (held-out ECE 0.295 → 0.021).
+- **Gate (owner, 2026-10-29):** item-mean onset F1 (±50 ms) on the chosen input ≥ 0.80; `quality_gate.drums: pass`. `min_confidence_mean.drums: 0.75`.
+- **Result** (`results/p2d/2026-12-17-acc-baseline.md`): item mean 0.840, 0.813 on the `test` half. Both are partly in-sample, because the thresholds were tuned on all 42 items. Quote the cross-validated 0.826, against 0.793 with the published thresholds.
+- **Weak spots** (onset F1): brushes 0.68, swing 0.67, phone 0.68. Toms and cymbals are always `approximate`. Exact bar patterns: 0.16–0.37 outside solo loops.
+- **Lost:**
+  - ADT_STR: 0.693 against 0.813 held out.
+  - YourMT3+ ensembles: +0.009 for ~8 s per 30 s and 14 GB.
+  - htdemucs drum stems, shared threshold offsets, per-class logistic confidence, a solo bypass: not better (`results/p2d/2026-10-28-phases.md`).
+- **Not run:** fine-tuning. Splitting the drum stem into kit pieces is not planned; its measurements are on branch `impl/30-drum-kit-pieces` (12f6823).
 
 ### P2v. Sung melody
-- **Run:** `eval/p2v.py` (`plan`, `build`, `separate`, `predict --chain`, `report`, `voicing`, `calibrate`, `sweep`, `trackers`, `export`), `p2v_f0.py` (eval-only trackers from a throwaway venv); set `p2v`: **solo-band** (40 Vocadito singers over a MUSDB band; the second annotator is the ceiling) and **real-pop** (61 MIR-ST500 test songs that still download; note references moved 50 ms later, `ST500_LEAD_S`); odd ids `fit`, even ids `report`. Notes: mir_eval COn / COnP / COnPOff at ±50 ms and ±50 cents, overlap rate, ECE; curve: RPA / RCA / OA, voicing recall and false alarm.
-- **Shipped:** RMVPE curve + GAME notes. Latest: `results/p2v/2026-12-17-pitch-rule-final.md`; held-out onset / onset+pitch / onset+pitch+offset F1 on BS-Roformer-SW's vocals (what a song-level analysis uses) 0.725 / 0.643 / 0.438 on real pop and 0.766 / 0.607 / 0.461 on the solo tier; the Kim head ties. Basic Pitch: 0.454 / 0.367 / 0.173 and 0.582 / 0.507 / 0.334.
-- **Gate (owner, 2026-12-17):** `quality_gate.vocals: pass` at held-out **onset-only** F1 ≥ 0.70 on both tiers. It is not 0.80: a sung note has no attack, and Vocadito's two annotators agree at 0.825. With pitch the chain scores 0.64 / 0.61 (second annotator 0.73). `min_confidence_mean.vocals: 0.55`: below it a song opens on its chords (fit: 2 of 120 items below, mean onset+pitch F1 0.16; held out 3 of 122, none with 0.6 or more).
+- **Run:** `eval/p2v.py`; set `p2v`, two tiers: real pop (61 MIR-ST500 songs; note references moved 50 ms later, `ST500_LEAD_S`) and solo (40 Vocadito singers over a MUSDB band). Odd ids `fit`, even ids `report`.
+- **Gate (owner, 2026-12-17):** held-out **onset-only** F1 ≥ 0.70 on both tiers; `quality_gate.vocals: pass`. It is not 0.80, because a sung note has no attack: Vocadito's two annotators agree at 0.825 (0.733 with pitch). `min_confidence_mean.vocals: 0.55` gates 3 of 122 held-out items, none with onset+pitch F1 of 0.6 or more.
+- **Result** (`results/p2v/2026-12-17-pitch-rule-final.md`, on BS-Roformer-SW's vocals). **Shipped: RMVPE curve + GAME notes.** The Kim separation head ties with SW's vocals.
+
+| Chain | Onset / onset+pitch / +offset F1, real pop | Solo tier |
+|---|---|---|
+| RMVPE + GAME | 0.725 / 0.643 / 0.438 | 0.766 / 0.607 / 0.461 |
+| Basic Pitch | 0.454 / 0.367 / 0.173 | 0.582 / 0.507 / 0.334 |
+
 - **Not done:** a rap or spoken-word tier, the owner-library tier, phrase agreement.
 
 ### P3. Fret assignment (DP) on GuitarSet
-`eval/p3_guitarset.py`; `results/p3/2026-10-20.md`. GuitarSet ground-truth notes → `music-core` DP, then Basic Pitch notes from GuitarSet audio → DP. **Gate:** ≥ 0.90 string/fret agreement on ground-truth notes and 100 % span compliance. **It failed: 0.789 agreement**, 100 % span compliance; the app ships the DP and lets the learner choose "Easiest" or "Like the recording". Fail path: roadmap a learned assigner and default rhythm parts to chord diagrams. Fret strategy and cue weights are in `07-music-algorithms.md`.
+- **Run:** `eval/p3_guitarset.py`: GuitarSet ground-truth notes → `music-core` DP.
+- **Gate:** ≥ 0.90 string/fret agreement and 100 % span compliance. **It failed: 0.789 agreement**, 100 % span compliance (`results/p3/2026-10-20.md`).
+- The app ships the DP and lets the learner choose "Easiest" or "Like the recording". Strategy, weights and what lost: `07-music-algorithms.md` §5.
 
 ### P4. End-to-end latency on the worker
-Measure the full chain on the owner's machines: GPU seconds per stage, peak VRAM, time to first result. **Targets:** full analysis ≤ 3 min and beat grid ≤ 15 s for a 4-min song (`06` §0 numbers, `services/ml/scripts/bench_stages.py`). Per-step timings live in `docs/progress-log.md`.
+**Targets** for a 4-min song: full analysis ≤ 3 min, beat grid ≤ 15 s. Measure with `services/ml/scripts/bench_stages.py` (GPU seconds per stage, peak VRAM). Timings per step: `docs/progress-log.md`.
 
 ### P5. Live mic pitch on phones (open step s20)
-SwiftF0 and PESTO via ONNX Runtime Web in mobile Safari and Chrome Android on an iPhone 15-class and a mid-range Android; sung scales, guitar single notes, bass open strings, quiet room and backing track aloud. **Gate:** mic-to-display < 50 ms, RPA ≥ 90 % voice and guitar, bass E1 tracked by at least one tracker (SwiftF0's floor is 46.9 Hz, so expect CREPE-tiny or pYIN). Also record `AudioContext.baseLatency` / `outputLatency`, loopback input latency and CPU %.
+- SwiftF0 and PESTO via ONNX Runtime Web in mobile Safari and Chrome Android, on an iPhone 15-class and a mid-range Android: sung scales, guitar single notes, bass open strings, in a quiet room and with the backing track aloud.
+- **Gate:** mic-to-display < 50 ms, RPA ≥ 90 % for voice and guitar, bass E1 tracked by at least one tracker. SwiftF0's floor is 46.9 Hz, so expect CREPE-tiny or pYIN for E1.
+- Also record `AudioContext.baseLatency` / `outputLatency`, loopback input latency and CPU %.
 
 ### P6. Chords on mixture vs no-drums stem
-`eval/p6.py` (`build`, `separate`, `predict`, `report`): the 60 GuitarSet comping excerpts + MUSDB drums; references the lead sheet (instructed, the gate) and performed chords; key from GuitarSet `key_mode`. **Gate:** majmin ≥ 0.75 on the best input. **Result** (`results/p6/2026-10-21.md`): madmom CNN on no-drums 0.787 passes; BTC sevenths no-drums 0.770 (paired difference 0.018, SE 0.016); consonance-ACE ≤ 0.585 (the port was checked against upstream, so the gap is the model on this material; both ports are removed); fusing mixture and no-drums lost to no-drums alone for every model. Key: music-core over BTC/madmom chords 0.86–0.90 against madmom's key CNN 0.715. Shipped: BTC, sevenths, no-drums, music-core key. **Full band mixes** (`eval/chords_full.py`, `results/p6/2026-12-23-full-mix.md`: 24 Slakh songs against the triads of their MIDI): majmin 0.758 as shipped. The bass-root prior neither helps nor hurts (weight 0: +0.001, 95 % interval −0.018 to +0.019; weight 1: −0.020), and `change_penalty` 1.5 gains nothing sure (+0.007) while 6 loses 0.042, so both stay. The recognizer's scores are not calibrated, so the app gives no "wrong about 1 time in N" for chords.
+- **Run:** `eval/p6.py`: 60 GuitarSet comping excerpts + MUSDB drums. The reference for the gate is the lead sheet (instructed chords).
+- **Gate:** majmin ≥ 0.75 on the best input. **Result** (`results/p6/2026-10-21.md`): passed with BTC (original weights), sevenths, on no-drums: 0.770. Key from music-core over its chords: 0.88, against madmom's key CNN 0.715.
+- **Lost:**
+  - madmom's CNN: 0.787, but the paired difference (0.018, SE 0.016) is within noise and it decodes no sevenths.
+  - consonance-ACE: ≤ 0.585. The port was checked against upstream, so the gap is the model on this material. Both ports are removed.
+  - Equal shares of mixture and no-drums: worse than no-drums alone for every model. P8 later set the mixture's share to 0.25.
+- **Full band mixes** (`eval/chords_full.py`, `results/p6/2026-12-23-full-mix.md`, 24 Slakh songs against the triads of their MIDI): majmin 0.758, measured before P8's settings and before `btc_cl`. The bass-root prior neither helps nor hurts (weight 0: +0.001; weight 1: −0.020). `change_penalty` 1.5 gains nothing sure (+0.007) and 6 loses 0.042. So both stay.
+- The recognizer's scores are not calibrated, so the app gives no "wrong about 1 time in N" for chords.
+- **Gap:** the shipped recognizer is `btc_cl` (ChordMini's weights for the same network), but no results file records its comparison with `btc`. The only record is a comment in `services/ml/config/chords.personal.yaml` (on the mix, majmin / sevenths: +0.023 / +0.039 on 180 GuitarSet excerpts, +0.014 / +0.024 on 40 POP909 songs, +0.037 / +0.033 on 51 IDMT-SMT-Guitar pieces). Intended: a report in `results/p6/`.
 
 ### P8. Chords to arrange a part from, and recorded wind and string parts
 Would a new instrument be good enough? Marks, method and decision: `docs/audits/new-instruments.md`.
-- **Chords** (`eval/p8.py`: `build`, `predict`, `report`): 120 GuitarSet comping excerpts (progressions 2 and 3) and 51 IDMT-SMT-Guitar pieces under MUSDB drums, and 40 POP909 songs rendered as a band. **Gate:** majmin ≥ 0.75 on each. **Result** (`results/p8/2026-12-27-chords-2.md`): 0.736, 0.673 and 0.885, so a ukulele part made from the chords is **rejected**. All three sets are used up for this question.
+- **Chords** (`eval/p8.py`): 120 GuitarSet comping excerpts, 51 IDMT-SMT-Guitar pieces under MUSDB drums, 40 POP909 songs rendered as a band. **Gate:** majmin ≥ 0.75 on each. **Result** (`results/p8/2026-12-27-chords-2.md`, `btc`): 0.736, 0.673 and 0.885, so a ukulele part made from the chords is **rejected**. All three sets are used up for this question.
 - **Recorded parts** (`eval/recorded_parts.py`): saxophone, brass, strings and flute through Mega-53 on 62 Slakh windows. **Gate:** note F1 ≥ 0.70 on the separated part. **Result** (`results/p8/2026-12-27-recorded.md`): at best 0.50 (saxophone), **rejected**.
-- **Shipped from it:** `mixture_weight`, `no_chord_weight` and `key_weight`, tuned on GuitarSet progression 1. Before and after on every set (`eval/chords_compare.py`, `results/p8/2026-12-27-chords-before-after.md`): GuitarSet majmin +0.015 (+0.002 to +0.030) and sevenths +0.036 (+0.023 to +0.051); POP909, IDMT and Slakh unchanged within their intervals. It costs about 0.7 s on a 4-minute song.
+- **Shipped from it:** `mixture_weight`, `no_chord_weight` and `key_weight`, tuned on GuitarSet progression 1. Effect (`eval/chords_compare.py`, `results/p8/2026-12-27-chords-before-after.md`): GuitarSet majmin +0.015 and sevenths +0.036; POP909, IDMT and Slakh unchanged within their intervals.
 
 ### Beats. The grid on full songs
-- **Run:** `eval/beats.py` (`build`, `cache`, `report`, `sweep`), scores in `splitune_eval.beat_grid`; `results/beats/2026-12-23-full-songs.md`. Only `cache` needs the GPU. The older `results/beats/2026-10-20-*` covers solo guitar only.
-- **Material:** true beat maps from the MIDI of 20 BabySlakh and 24 Slakh2100 test mixes, the 120 GuitarSet clips, and 38 ASAP piano performances rendered with a sampled piano (free tempo). Without a beat map: 7 MUSDB songs, 31 live SALAMI recordings and 20 real piano recordings, for steadiness only (share of time at half or double tempo, share of odd-length bars).
-- **Beat maps that are not one:** in four BabySlakh songs (09, 12, 13, 20) and one Slakh song (01903) the notes do not sit on the MIDI's own beats. The check uses the MIDI alone; the report gives every score with and without them.
-- **Result** (BabySlakh, usable maps, peaks → shipped): beat F 0.944 → 0.967, CMLt 0.853 → 0.925, downbeat F 0.821 → 0.841, half/double 5.0 % → 0, odd bars 20.8 % → 0. Slakh test: CMLt 0.773 → 0.837, but downbeat F 0.881 → 0.874. GuitarSet comping: beat F 0.944 → 0.940, downbeat F 0.882 → 0.904.
-- **Not known:** beat accuracy on real studio songs (no labelled set here), and compound meters: no pop or band song here is labelled 6/8 or 12/8, so they cannot be told from shuffled 4/4 on evidence.
+- **Run:** `eval/beats.py`, scores in `splitune_eval.beat_grid`. Only its `cache` command needs the GPU.
+- Songs without a beat map score steadiness only: share of time at half or double tempo, share of odd-length bars.
+- **Beat maps that are not one:** in BabySlakh songs 09, 12, 13 and 20 and Slakh song 01903 the notes do not sit on the MIDI's own beats. Use the scores without them.
+- **Result** (`results/beats/2026-12-23-full-songs.md`, raw peaks → shipped path):
+
+| Set | Beat F | CMLt | Downbeat F | Half/double | Odd bars |
+|---|---|---|---|---|---|
+| BabySlakh, usable maps | 0.944 → 0.967 | 0.853 → 0.925 | 0.821 → 0.841 | 5.0 % → 0 | 20.8 % → 0 |
+| Slakh test | | 0.773 → 0.837 | 0.881 → 0.874 | | |
+| GuitarSet comping | 0.944 → 0.940 | | 0.882 → 0.904 | | |
+
+- **Not known:** beat accuracy on real studio songs (no labelled set here), and compound meters: no pop or band song here is labelled 6/8 or 12/8.
 
 ### P7. Time-stretch listening test
-10 clips × {Signalsmith, Rubber Band R3, AVAudioUnitTimePitch, Chromium WSOLA, Sonic} × {0.5×, 0.75×} × {full mix, guitar stem, drum stem}, and Signalsmith's CPU in Safari AudioWorklet on iPhone and Chrome on a mid-range Android with 4 stems and one stretcher. **Pass:** Signalsmith median within 0.5 of R3 at 0.5× and CPU within the budget in `11-audio-engine.md`.
+Not run. 10 clips × {Signalsmith, Rubber Band R3, AVAudioUnitTimePitch, Chromium WSOLA, Sonic} × {0.5×, 0.75×} × {full mix, guitar stem, drum stem}, and Signalsmith's CPU in Safari on iPhone and Chrome on a mid-range Android with 4 stems and one stretcher. **Pass:** Signalsmith median within 0.5 of R3 at 0.5×, and CPU within the budget in `11-audio-engine.md`.
 
 ## Separation evidence
-Measured on the Windows PC (RTX 3060, CUDA) unless stated; reports in `results/{p1,sep-robust,sep-improve,regression,all-stems,song-level}/`. These explain the model map in `separation.personal.yaml` (`06` §4).
-- **Models:** BS-Roformer-SW leads guitar (MoisesDB median uSDR 11.75 dB vs htdemucs_6s 7.62) and piano (6.39 vs 1.58) and every condition except the vocals ordering. Vocals: Kim heads the chain, viperx and SW beat it by 0.2–0.7 dB uSDR; left as is because the listening session decides. Absolute numbers may be in-sample for every checkpoint but htdemucs_ft.
-- **Robustness matrix** (`splitune_eval.variants`, `sep_matrix.py`): `clean`, `aac128`, `opus128`, `opus160`, `mp3-128`, `mono`, `sr48`, `limit-L`, `limit-XL`, `musdb-xl`. Codecs and 48 kHz cost ≤ 1 dB uSDR; `limit-XL` costs SW 0.8–2.7 dB. The limiter is a numpy soft clipper then a 4× oversampled look-ahead true-peak limiter (5 ms look-ahead, 100 ms release, −1 dBTP, bisected to −8 / −6 LUFS), with each stem getting the mixture's per-sample gain. Downstream, no condition drops onset or Tab F1 by more than 0.05 on any P2g tier.
-- **Loud masters:** `separate` turns off audio-separator's rescaling of stems that peak above 0.9 and stores stems above full scale as float32 WAV (`06` §4); with rescaling and 24-bit clipping `mixture − stem` loses 1.1–7.2 dB. Decode clipping itself does not matter (unclipped vs clipped decodes differ ≤ 0.005 dB per stem), so the decode cache stays 24-bit FLAC. RoFormers ignore input level (band-split RMS normalisation), so pre-gain is pointless.
-- **Seams and windows:** SW runs 13.35 s windows in 11.5 s steps: against abutting 9.3 s windows +0.02 to +0.18 dB paired median uSDR on all five instruments, bass seam 0.47 dB instead of 1.00, 1.09× time. Demucs `shifts: 1` loses ≤ 0.1 dB against 2 at half the time. MDXC `overlap` is a window step in seconds, so smaller values cost more.
-- **Autocast** (fp16, CUDA only): full-song time 0.42–0.49× fp32, median uSDR change +0.00 dB, bit-identical repeats; MPS and CPU stay fp32 until measured there.
-- **Keys fallback:** SW outputs no piano on windows whose keys are synths and organs. Mega-53 keys + synth lifts those 3 MoisesDB windows to a median 4.46 dB (from 0) and 6.08 dB out of sample (Slakh); the tagger condition (`present_prob` ≥ 0.03) fires on those and on none of the 15 windows without keys. Solo check: on P2p, 24/24 solo excerpts caught and 0/57 band excerpts (`results/song-level/2026-11-29-solo-check.md`); on SW's outputs solo and band excerpts are only 0.8 dB apart, so a no-model check is not shipped.
-- **Full songs:** whole-song uSDR runs 0–0.8 dB below the same model's 30 s window score. Speed on the 3060: SW 6.2× realtime, htdemucs_6s 28×, htdemucs_ft 7.9×, viperx 3.9×, Kim 8.5×, becruily 12.8×. RoFormers are bit-identical across runs; Demucs is not (random shift), so the regression suite seeds it.
-- **Not adopted:** vocal-head candidates that need abutting windows to meet the time limit (Leap v1, anvuew ft1; they go to listening before any change), shift averaging on SW (3 shifts +0.17 dB on bass at 2.9× time), ensembles.
+Explains the model map in `services/ml/config/separation.personal.yaml` (`06` §4). Measured on the Windows PC (RTX 3060, CUDA). Absolute numbers may be in-sample for every checkpoint but htdemucs_ft.
+- **Models:** BS-Roformer-SW leads guitar (MoisesDB median uSDR 11.75 dB, htdemucs_6s 7.62) and piano (6.39, htdemucs_6s 1.58), and bass and drums on MUSDB, in every condition.
+- **Vocals** are SW's own output. Against the eval-only Kim vocals head its paired median uSDR is −0.06 to +0.44 dB over MUSDB and MoisesDB (`results/sep-improve/2026-11-08-vocals.md`), so vocals get no second run. Listening has not confirmed it (`29` open questions).
+- **Robustness** (`results/sep-robust/`): codecs and 48 kHz cost ≤ 1 dB uSDR; the hardest limiter (`limit-XL`, −6 LUFS) costs SW 0.8–2.7 dB. No condition drops onset or Tab F1 by more than 0.05 on any P2g tier.
+- **Loud masters** (`results/sep-improve/2026-11-08-loud.md`): with audio-separator's rescaling and 24-bit clipping of stems, `mixture − stem` loses 1.1–7.2 dB, so `separate` avoids both. Clipping in the decoded mixture does not matter (≤ 0.005 dB per stem), so the decode cache stays 24-bit FLAC. RoFormers ignore input level, so pre-gain is pointless.
+- **Seams and windows** (`results/sep-improve/2026-11-08-chunk.md`): SW's 13.35 s windows in 11.5 s steps gain 0.02 to 0.18 dB over abutting 9.3 s windows on all five instruments, and cut the bass seam from 1.00 to 0.47 dB, at 1.09× time. Demucs `shifts: 1` loses ≤ 0.1 dB against 2 at half the time.
+- **Autocast** (`results/sep-improve/2026-11-08-autocast.md`; fp16, CUDA only): full-song time 0.42–0.49× fp32, median uSDR change +0.00 dB, bit-identical repeats. MPS and CPU stay fp32 until measured there.
+- **Keys fallback** (`results/sep-improve/2026-11-08-keys.md`): SW outputs no piano on windows whose keys are synths and organs. Mega-53 keys + synth lifts those 3 MoisesDB windows from 0 to a median 4.46 dB, and scores 6.08 dB out of sample (Slakh). The tagger condition (`present_prob` ≥ 0.03) fires on those 3 and on none of the 15 windows without keys.
+- **Solo check** (`results/song-level/2026-11-29-solo-check.md`): on htdemucs_6s solo and band excerpts are 11.2 dB apart; on SW's own outputs only 0.8 dB, so a check without the extra model is not shipped.
+- **Full songs** (`results/p1/2026-11-07-fullsong.md`): whole-song uSDR runs 0–0.8 dB below the same model's 30 s window score. RoFormers are bit-identical across runs; Demucs is not (random shift), so the regression suite seeds it.
+- **Lost:**
+  - Shift averaging on SW: 3 shifts give +0.17 dB on bass at 2.9× time (`results/sep-improve/2026-11-08-shifts.md`).
+  - Ensembles: not adopted.
+- **Waiting for listening:** the vocal heads Leap v1 and anvuew ft1 beat Kim by 0.47 to 0.60 dB, but meet the time limit only with abutting windows (`results/sep-improve/2026-11-08-vocals.md`).
 
 ## 4. Regression suite
-`pnpm eval:regression` (`uv run --no-sync splitune-eval regress [--update-baseline] [--smoke]`) runs `eval/regression.yaml` against `eval/regression.baseline.json` (git sha, weights and library versions inside) and exits 1 on a breach. `--only beats notes/guitar` runs some of its parts. Run it after any change to a stage, its config, the audio-separator or torch pins, or weights.
-- **Content**, all through the shipped stages as a song's analysis runs them: 8 MUSDB v2 clips × `clean` / `limit-XL` / `opus128` × every map model with a referenced stem plus chain-head rows; 6 MoisesDB windows (3 guitar, 3 piano) on real references; held-out clips in a band per instrument (6 guitar, 3 each of bass, piano, vocals and drums) through decode → separate → `notes.<instrument>`; 4 Slakh band songs for chords, against the triads of their MIDI; 5 BabySlakh mixes with a usable beat map for beats; the seam ratio on one full song. A part whose clips are absent is skipped with its baseline values. A model's outputs mapped to one instrument are scored as their sum.
-- **Tolerances:** uSDR and SI-SDR −0.5 dB, bleedless and fullness −2, onset F1 −0.02, chords −0.03, beat F −0.02 (continuity and downbeats −0.03), seam +1 dB, time ×1.25. Bleedless on single codec clips can jump by tens of points on a small level change; make that metric robust with more windows or a band limit before tightening it.
+`pnpm eval:regression` (`uv run --no-sync splitune-eval regress [--update-baseline] [--smoke]`) runs `eval/regression.yaml` against `eval/regression.baseline.json` and exits 1 on a breach. `--only beats notes/guitar` runs some of its parts. Run it after any change to a stage, its config, the audio-separator or torch pins, or weights.
+- **Content:** separation on MUSDB and MoisesDB windows, held-out clips in a band for each part, 4 Slakh songs for chords, 5 BabySlakh mixes for beats, and the seam ratio on one full song, all through the shipped stages. A part whose clips are absent is skipped and keeps its baseline values, so check what ran.
+- **Tolerances** are in `eval/regression.yaml` (onset F1 −0.02, chords −0.03, beat F −0.02, uSDR −0.5 dB, time ×1.25). Do not tighten bleedless before it has more windows or a band limit: single codec clips jump by tens of points.
 - `--smoke` (CPU, 8 s of one clip, htdemucs_6s, time not compared) runs inside `pytest` and skips without weights or data.
-- The clips are few: the suite says that something moved, the owning prototype's gate says whether it is better.
-- **Real songs, end to end:** `apps/web/scripts/real-songs.mjs upload` then `check` adds songs through the running app and fails when a file is missing, a part is empty or runaway, or a song analysed before is separated again. Run it by hand after a change to the chain; it needs `pnpm dev:all` and your own audio files.
+- The clips are few: the suite says that something moved; the owning prototype's gate says whether it is better.
+- **Real songs, end to end:** `apps/web/scripts/real-songs.mjs upload` then `check` adds songs through the running app. It fails when a file is missing, a part is empty or runaway, or a song analysed before is separated again. Run it by hand after a change to the chain; it needs `pnpm dev:all` and your own audio files.
 
 ## Open questions
-- Calibration needs per-instrument labelled notes; a model with no per-note score reports `confidence_raw` 1.0 and a one-knot table.
+- A model with no per-note score reports `confidence_raw` 1.0 and a one-knot table; better calibration needs per-instrument labelled notes.
 - Piano, drums and vocals have no tier built from the owner's own songs.

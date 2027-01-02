@@ -19,7 +19,7 @@ Splitune is a web-first practice app for people learning an instrument: a song g
 | `s18`, "step 18", branch `impl/18-…` | Implementation step | `steps/s18-…` while open; `status.md` |
 | `D1`–`D13` | Product decisions | `specs/README.md`, "Product decisions" |
 | `D1`–`D21` in a redesign step | Redesign decisions | `steps/00-shared-context.md`, "Redesign steps" |
-| `P1`–`P7`, `P2g` | Prototypes and evaluations with gates | `specs/08`; results in `services/ml/eval/results/` |
+| `P1`–`P8`, `P2g` | Prototypes and evaluations with gates | `specs/08`; results in `services/ml/eval/results/` |
 | `V1`–`V13` | v1 features | `specs/21-v1-features.md` |
 
 Spec numbers are stable: code cites them hundreds of times, so a spec or a numbered section is never renumbered. Paths in backticks starting with a repo folder (`docs/`, `apps/` …) are from the repo root; a bare file name is in the same folder; any other path is relative to `docs/`.
