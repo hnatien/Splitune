@@ -95,7 +95,14 @@ function commitDate(): string {
   }
 }
 
+// The app's version (19 §1): this package's own, which a release raises.
+const { version } = JSON.parse(
+  readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'),
+) as { version: string }
+
 export const buildDefines = ({ build = false } = {}) => ({
+  // On its own, so the Settings frame does not carry the About page's model list.
+  __SPLITUNE_VERSION__: JSON.stringify(version),
   __SPLITUNE_BUILD__: JSON.stringify({
     commit: commit(),
     builtAt: build ? new Date().toISOString() : commitDate(),

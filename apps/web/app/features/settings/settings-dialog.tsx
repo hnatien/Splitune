@@ -11,6 +11,7 @@ import {
 import type * as React from 'react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { m } from '@/lib/i18n'
+import { APP_VERSION } from '@/lib/version'
 import { Button } from '@/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/ui/dialog'
 
@@ -18,7 +19,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/ui/dialog'
 // between two. A title bar with the close button; from 768 px the section list is down the left in
 // three groups set apart by a short hairline (the account, the app, About), the current one on the
 // wash with a 2 px ink line (26 §3: the wash never without its line), and only the section beside
-// it scrolls. Below 768 px the dialog fills the screen and the list is one line of tabs that
+// it scrolls; the app's version stands at the list's foot. Below 768 px the dialog fills the screen and the list is one line of tabs that
 // scrolls sideways, the current one underlined and scrolled into view; an edge with more tabs past
 // it fades out. Moving between sections replaces the address, so Back closes the dialog.
 
@@ -130,7 +131,7 @@ export function SettingsDialog({
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           <nav
             aria-label={m['settings.sections']()}
-            className="shrink-0 md:w-60 md:overflow-y-auto md:border-r md:border-border md:p-3"
+            className="shrink-0 md:flex md:w-60 md:flex-col md:overflow-y-auto md:border-r md:border-border md:p-3"
           >
             <ul
               ref={setLine}
@@ -173,6 +174,12 @@ export function SettingsDialog({
                 </Fragment>
               ))}
             </div>
+            <p
+              data-slot="app-version"
+              className="mt-auto px-3 pt-6 pb-1 text-caption text-muted-foreground tabular-nums max-md:hidden"
+            >
+              {m['settings.version']({ version: APP_VERSION })}
+            </p>
           </nav>
           {/* Keyed by the section, so each opens at its top. */}
           <div

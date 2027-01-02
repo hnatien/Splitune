@@ -2,6 +2,7 @@ import bravuraLicence from '@coderline/alphatab/font/Bravura-OFL.txt?url'
 import { ChevronRightIcon, ExternalLinkIcon } from 'lucide-react'
 import { formatDate } from '@/lib/format'
 import { m } from '@/lib/i18n'
+import { APP_VERSION } from '@/lib/version'
 import { ListGroup, ListRow } from '@/ui/list-row'
 import { SettingSection, SettingsPage } from './setting-row'
 
@@ -35,8 +36,8 @@ export function AboutSettings() {
       title={m['settings.about']()}
       intro={
         build.commit
-          ? m['settings.about_version']({ commit: build.commit, date })
-          : m['settings.about_built']({ date })
+          ? m['settings.about_version']({ version: APP_VERSION, commit: build.commit, date })
+          : m['settings.about_built']({ version: APP_VERSION, date })
       }
     >
       <SettingSection id="fonts" title={m['settings.about_fonts']()}>

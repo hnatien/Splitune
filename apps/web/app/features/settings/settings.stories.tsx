@@ -515,7 +515,8 @@ export const About: Story = {
   play: async () => {
     const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'About' }))
-    await expect(canvas.getByText(/^(Version \w+, built|Built) /)).toBeVisible()
+    await expect(canvas.getByText(/^Version \d+\.\d+\.\d+( \(\w+\))?, built /)).toBeVisible()
+    await expect(canvas.getByText(/^Splitune \d+\.\d+\.\d+$/)).toBeVisible()
     await expect(canvas.getAllByRole('link', { name: 'SIL Open Font License 1.1' })).toHaveLength(4)
     // The models are developer provenance: folded away until asked for.
     const basic = canvas.getByText(/^Basic Pitch/)

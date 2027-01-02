@@ -13,3 +13,8 @@ html body [data-slot="live-part"],
 html body [data-slot="demo-position"] {
   visibility: hidden;
 }
+
+/* The version at the foot of Settings (27 §3.9) changes with every release. */
+html body [data-slot="app-version"] {
+  visibility: hidden;
+}

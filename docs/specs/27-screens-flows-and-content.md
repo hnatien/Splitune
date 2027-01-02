@@ -430,7 +430,7 @@ A page that asks **one question at a time** about what we weren't sure of: see t
 
 ### 3.9 Settings `/settings/*` (a dialog over the library)
 Settings opens over the library, which stays mounted behind it with its filters and scroll (`routes/_app/_home.tsx`, `features/settings/settings-dialog.tsx`). An address opened directly (an email, a checkout's return, practice's "Set it up") shows the same dialog.
-- **Frame:** 960 px wide and up to 800 tall, the same in every section: a title bar with **Close**, the section list down the left, and the section beside it, which is all that scrolls. Below 768 px it fills the screen and the list is one line of tabs.
+- **Frame:** 960 px wide and up to 800 tall, the same in every section: a title bar with **Close**, the section list down the left with the app's version ("Splitune 1.0.0") at its foot, and the section beside it, which is all that scrolls. Below 768 px it fills the screen and the list is one line of tabs.
 - **Leaving:** Close, `Esc`, a press outside or Back, to the library. A field still being edited is saved first. Changing section replaces the address, so one Back leaves Settings.
 - Delete account and the upgrade sheet open over it and dim it.
 
@@ -439,7 +439,7 @@ The section list is three groups set apart by a short hairline, no group names: 
 - **Usage:** the plan's name beside the h1; allowance meters (tracks edged so an unused one is visible) with words beside them; Refresh and "Last updated {time}".
 - **Display & practice** ("Saved on this device"): Theme (Follow my device · Light · Dark; `stage` stays a valid stored id with no choice and shows as Dark), Increase contrast, Reading, Notation, practice defaults.
 - **Keyboard & pedal:** the test area first; then the actions as rows in `12` §8 order, each with its keys, learned pedal key and **Learn**. The two pedal sides are two of those rows. Single-key shortcuts switch; Reset. The guided pedal wizard is s43 (open).
-- **About:** version and build date; the transcription models folded in a disclosure; font licences; the provenance register; the personal-mode line.
+- **About:** version, commit and build date (on a phone the only place the version shows); the transcription models folded in a disclosure; font licences; the provenance register; the personal-mode line.
 
 ### 3.10 Billing (`/settings/billing`; the checkout in the bare shell; personal mode `25` §2)
 Billing is also the mock provider's portal: its actions go through the portal session and the webhook, so nothing leaves Settings to change a plan.
