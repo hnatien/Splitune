@@ -1,17 +1,12 @@
-import type * as React from 'react'
 import { ConfidenceLegend, type ConfidenceLegendProps } from '@/ui/confidence-legend'
 import { PopoverContent } from '@/ui/popover-content'
 
-// ConfidenceLegendPopover's contents: the legend, stacked.
+// ConfidenceLegendPopover's contents: the legend with a menu's inset (26 §12.1).
 
-export function ConfidenceLegendPanel({
-  action,
-  ...props
-}: Omit<ConfidenceLegendProps, 'className'> & { action?: React.ReactNode }) {
+export function ConfidenceLegendPanel(props: ConfidenceLegendProps) {
   return (
-    <PopoverContent align="end" aria-label={props.text}>
-      <ConfidenceLegend {...props} className="flex-col items-start" />
-      {action && <div className="flex border-t border-border pt-3">{action}</div>}
+    <PopoverContent align="end" aria-label={props.text} className="gap-0 p-1">
+      <ConfidenceLegend {...props} />
     </PopoverContent>
   )
 }

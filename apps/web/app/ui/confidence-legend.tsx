@@ -1,3 +1,4 @@
+import { EyeIcon } from 'lucide-react'
 import type * as React from 'react'
 import { lazy, Suspense, useId } from 'react'
 import { cn } from '@/lib/utils'
@@ -9,8 +10,9 @@ import { Switch } from '@/ui/switch'
 // a dotted box in --conf-medium-edge; Unsure: a dashed box and a "?" in --conf-low-edge; Edited by
 // you: a 2 px underline in --edited), how often notes are marked unsure in words ("About 1 in 8
 // notes in this song are marked unsure") and the "Show uncertainty" switch; with uncertainty
-// hidden the key goes too. No card of its own: it sits in a popover, a panel or the key row. On
-// the practice screen ConfidenceLegendPopover keeps it one tap away behind the chip "[?] 6 unsure"
+// hidden the key goes too. It reads as a menu does (§12.2): a quiet head, one mark a row, then
+// the rows that act, all on one leading column. No card of its own: it sits in a popover. On the
+// practice screen ConfidenceLegendPopover keeps it one tap away behind the chip "[?] 6 unsure"
 // (a 48 px target; the "?" box alone below `md`); the popover's contents load on
 // first open (12 §10 route budget).
 
@@ -33,7 +35,24 @@ type ConfidenceLegendProps = {
   frequency?: string | undefined
   showUncertainty: boolean
   onShowUncertaintyChange: (show: boolean) => void
-  className?: string
+  /** What to do about the marks, the last row (practice: "Fix 6 unsure", 27 §3.7.1). */
+  action?: React.ReactNode
+}
+
+/** A row that acts: the whole width answers the pointer, as in a menu. */
+const actingRow =
+  'flex min-h-control w-full cursor-pointer items-center gap-3.5 rounded-field px-3 py-1 text-left text-label text-foreground select-none transition-colors duration-(--duration-fast) ease-standard hover:bg-hover focus-visible:-outline-offset-2'
+
+/** The leading column, as wide as a mark's sample, so icons and marks share one axis. */
+function RowIcon({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className="grid w-6 shrink-0 place-items-center text-muted-foreground [&_.lucide]:size-4 [&_.lucide]:stroke-[1.8]"
+    >
+      {children}
+    </span>
+  )
 }
 
 const sample =
@@ -58,11 +77,18 @@ function UnsureSample({ digit }: { digit: string }) {
 /** The marks, each drawn as the notation draws it, beside its name. */
 function ConfidenceKey({
   labels,
+  className,
 }: {
   labels: Omit<ConfidenceLegendProps['labels'], 'showUncertainty'>
+  className?: string
 }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
+    <span
+      className={cn(
+        'inline-flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground',
+        className,
+      )}
+    >
       {labels.high && (
         <span className="inline-flex items-center gap-2">
           <span aria-hidden data-slot="legend-sure" className={sample}>
@@ -107,27 +133,53 @@ function ConfidenceLegend({
   frequency,
   showUncertainty,
   onShowUncertaintyChange,
-  className,
+  action,
 }: ConfidenceLegendProps) {
   const switchId = useId()
   return (
     <div
       data-slot="confidence-legend"
-      className={cn(
-        'inline-flex w-fit flex-wrap items-center gap-x-4 gap-y-2 text-body-sm text-foreground',
-        className,
-      )}
+      className="flex w-full max-w-80 flex-col text-body-sm text-foreground"
     >
-      <span className="text-label-sm">{text}</span>
-      {showUncertainty && <ConfidenceKey labels={labels} />}
-      {frequency && <span className="text-muted-foreground">{frequency}</span>}
-      <span className="inline-flex items-center gap-2">
-        <Switch id={switchId} checked={showUncertainty} onCheckedChange={onShowUncertaintyChange} />
-        <label htmlFor={switchId} className="cursor-pointer select-none">
-          {labels.showUncertainty}
+      <p className="px-3 pt-2 pb-1 text-caption text-muted-foreground">{text}</p>
+      {showUncertainty && (
+        <ConfidenceKey
+          labels={labels}
+          className="flex flex-col items-start gap-0 px-3 *:min-h-8 *:gap-3.5"
+        />
+      )}
+      {frequency && (
+        <p className="px-3 pt-1 pb-2 text-caption text-muted-foreground">{frequency}</p>
+      )}
+      <div className="mt-1 flex flex-col border-t border-border pt-1">
+        <label htmlFor={switchId} className={actingRow}>
+          <RowIcon>
+            <EyeIcon />
+          </RowIcon>
+          <span className="flex-1">{labels.showUncertainty}</span>
+          <Switch
+            id={switchId}
+            checked={showUncertainty}
+            onCheckedChange={onShowUncertaintyChange}
+          />
         </label>
-      </span>
+        {action}
+      </div>
     </div>
+  )
+}
+
+/** The legend's last row, e.g. "Fix 6 unsure". */
+function ConfidenceLegendAction({
+  icon,
+  children,
+  ...props
+}: Omit<React.ComponentProps<'button'>, 'className' | 'type'> & { icon: React.ReactNode }) {
+  return (
+    <button type="button" className={actingRow} {...props}>
+      <RowIcon>{icon}</RowIcon>
+      {children}
+    </button>
   )
 }
 
@@ -137,11 +189,8 @@ function ConfidenceLegendPopover({
   compact = false,
   shortcut,
   className,
-  action,
   ...legend
-}: Omit<ConfidenceLegendProps, 'className'> & {
-  /** What to do about the marks, at the panel's foot (practice: "Fix unsure spots", 27 §3.7.1). */
-  action?: React.ReactNode
+}: ConfidenceLegendProps & {
   /** Catalogue `practice.legend_short`, e.g. "6 unsure". */
   buttonLabel: string
   /** What stays beside the mark under 1024 px, e.g. the count alone (brief: "? 62"). */
@@ -184,11 +233,11 @@ function ConfidenceLegendPopover({
         </span>
       </PopoverTrigger>
       <Suspense fallback={null}>
-        <LegendPanel {...legend} action={action} />
+        <LegendPanel {...legend} />
       </Suspense>
     </Popover>
   )
 }
 
 export type { ConfidenceLegendProps }
-export { ConfidenceKey, ConfidenceLegend, ConfidenceLegendPopover }
+export { ConfidenceKey, ConfidenceLegend, ConfidenceLegendAction, ConfidenceLegendPopover }

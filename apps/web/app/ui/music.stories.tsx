@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { PencilIcon } from 'lucide-react'
 import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { m } from '@/lib/i18n'
@@ -10,7 +11,11 @@ import { SONG_ID, seed, tone } from '../features/practice/practice-story-data.ts
 import { BeatPulse } from './beat-pulse.tsx'
 import { Button } from './button.tsx'
 import { ChordChip, ChordSymbol, chordText } from './chord-chip.tsx'
-import { ConfidenceLegend, ConfidenceLegendPopover } from './confidence-legend.tsx'
+import {
+  ConfidenceLegend,
+  ConfidenceLegendAction,
+  ConfidenceLegendPopover,
+} from './confidence-legend.tsx'
 import {
   COPY,
   contrastRatio,
@@ -80,6 +85,11 @@ function ChordStrip({
           className="self-start"
           shortcut="U"
           buttonLabel={m['practice.legend_short']({ count: '6' })}
+          action={
+            <ConfidenceLegendAction icon={<PencilIcon />}>
+              {m['fix.fix_unsure']({ count: '6' })}
+            </ConfidenceLegendAction>
+          }
         />
       ) : (
         <ConfidenceLegend {...legend} />

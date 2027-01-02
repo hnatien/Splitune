@@ -2,8 +2,7 @@ import { PencilIcon } from 'lucide-react'
 import { usePracticeDefaults } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { track } from '@/lib/track'
-import { Button } from '@/ui/button'
-import { ConfidenceLegendPopover } from '@/ui/confidence-legend'
+import { ConfidenceLegendAction, ConfidenceLegendPopover } from '@/ui/confidence-legend'
 import { ToggleGroup, ToggleGroupItem } from '@/ui/toggle-group'
 import { keyLabel } from './input-mapper'
 import { isPhone, type PracticeLayout } from './layout'
@@ -84,16 +83,14 @@ export function StatusLegend() {
       onShowUncertaintyChange={(show) => update({ showUncertainty: show })}
       action={
         music ? (
-          <Button
-            variant="outline"
-            size="sm"
+          <ConfidenceLegendAction
+            icon={<PencilIcon />}
             data-slot="legend-fix"
             aria-keyshortcuts="E"
             onClick={() => enterFix()}
           >
-            <PencilIcon aria-hidden />
             {m['fix.fix_unsure']({ count: String(spots.count) })}
-          </Button>
+          </ConfidenceLegendAction>
         ) : undefined
       }
     />
