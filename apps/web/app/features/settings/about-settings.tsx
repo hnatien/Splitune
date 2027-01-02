@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/format'
 import { m } from '@/lib/i18n'
 import { APP_VERSION } from '@/lib/version'
 import { ListGroup, ListRow } from '@/ui/list-row'
+import { ChangelogDialog } from './changelog-dialog'
 import { SettingSection, SettingsPage } from './setting-row'
 
 // Settings → About (27 §3.9; no mockup). The transcription models are folded away: developer
@@ -40,6 +41,15 @@ export function AboutSettings() {
           : m['settings.about_built']({ version: APP_VERSION, date })
       }
     >
+      <SettingSection id="changelog" title={m['changelog.title']()}>
+        <ChangelogDialog
+          trigger={
+            <button type="button" className={`${LINK} self-start`}>
+              {m['settings.about_changelog_link']()}
+            </button>
+          }
+        />
+      </SettingSection>
       <SettingSection id="fonts" title={m['settings.about_fonts']()}>
         <ListGroup>
           {FONTS.map((font) => (

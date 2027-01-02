@@ -14,14 +14,16 @@ import { m } from '@/lib/i18n'
 import { APP_VERSION } from '@/lib/version'
 import { Button } from '@/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/ui/dialog'
+import { ChangelogDialog } from './changelog-dialog'
 
 // Settings (27 §3.9): a dialog over the library, one size whatever the section, so it never jumps
 // between two. A title bar with the close button; from 768 px the section list is down the left in
 // three groups set apart by a short hairline (the account, the app, About), the current one on the
 // wash with a 2 px ink line (26 §3: the wash never without its line), and only the section beside
-// it scrolls; the app's version stands at the list's foot. Below 768 px the dialog fills the screen and the list is one line of tabs that
-// scrolls sideways, the current one underlined and scrolled into view; an edge with more tabs past
-// it fades out. Moving between sections replaces the address, so Back closes the dialog.
+// it scrolls; the app's version and the changelog stand at the list's foot. Below 768 px the dialog
+// fills the screen and the list is one line of tabs that scrolls sideways, the current one
+// underlined and scrolled into view; an edge with more tabs past it fades out. Moving between
+// sections replaces the address, so Back closes the dialog.
 
 const GROUPS = [
   [
@@ -174,12 +176,21 @@ export function SettingsDialog({
                 </Fragment>
               ))}
             </div>
-            <p
-              data-slot="app-version"
-              className="mt-auto px-3 pt-6 pb-1 text-caption text-muted-foreground tabular-nums max-md:hidden"
-            >
-              {m['settings.version']({ version: APP_VERSION })}
-            </p>
+            <div className="mt-auto flex items-center justify-between gap-2 pt-4 pl-3 max-md:hidden">
+              <p
+                data-slot="app-version"
+                className="text-caption text-muted-foreground tabular-nums"
+              >
+                {m['settings.version']({ version: APP_VERSION })}
+              </p>
+              <ChangelogDialog
+                trigger={
+                  <Button variant="quiet" size="sm" className="px-3">
+                    {m['changelog.title']()}
+                  </Button>
+                }
+              />
+            </div>
           </nav>
           {/* Keyed by the section, so each opens at its top. */}
           <div

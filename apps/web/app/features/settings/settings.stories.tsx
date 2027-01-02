@@ -528,6 +528,35 @@ export const About: Story = {
     await expect(canvas.getByText(/^Show all \d+ models$/)).not.toBeVisible()
   },
 }
+/** The button beside the version opens the changelog over Settings; closing it leaves Settings open
+ * with the button focused. */
+const playChangelog = (name: string) => async () => {
+  const body = within(document.body)
+  const opener = within(await settings()).getByRole('button', { name })
+  await userEvent.click(opener)
+  const dialog = await body.findByRole('dialog', { name: 'Changelog' })
+  await appears(dialog)
+  await expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus()
+  const release = within(within(dialog).getByRole('article', { name: '1.0.0' }))
+  await expect(release.getByText('2 January 2027')).toBeVisible()
+  await expect(release.getAllByRole('listitem').length).toBeGreaterThan(0)
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(body.queryByRole('dialog', { name: 'Changelog' })).toBeNull())
+  await settings()
+  await expect(opener).toHaveFocus()
+  await userEvent.click(opener)
+  await appears(await body.findByRole('dialog', { name: 'Changelog' }))
+}
+export const Changelog: Story = {
+  render: () => shell('about', <AboutSettings />),
+  play: playChangelog('Changelog'),
+}
+/** On a phone there is no section list, so About opens it. */
+export const ChangelogPhone: Story = {
+  render: () => shell('about', <AboutSettings />),
+  globals: PHONE,
+  play: playChangelog('What changed in each version'),
+}
 export const AboutPhone: Story = {
   render: () => shell('about', <AboutSettings />),
   globals: PHONE,

@@ -414,7 +414,8 @@ export const ActionFailed: Story = {
   },
 }
 
-/** Keyboard: from the settings list, Tab reaches the plan's action first and Cancel last. */
+/** Keyboard: from the settings list, past Changelog at its foot, Tab reaches the plan's action first
+ * and Cancel last. */
 export const KeyboardOrder: Story = {
   render: billing(ME_PLUS, { history: HISTORY_PLUS }),
   globals: DESKTOP,
@@ -423,6 +424,8 @@ export const KeyboardOrder: Story = {
     await appears(await canvas.findByRole('link', { name: 'Adjust plan' }))
     const sections = within(await settings()).getByRole('navigation', { name: 'Settings sections' })
     within(sections).getAllByRole('link').at(-1)?.focus()
+    await userEvent.tab()
+    await expect(within(sections).getByRole('button', { name: 'Changelog' })).toHaveFocus()
     await userEvent.tab()
     await expect(canvas.getByRole('link', { name: 'Adjust plan' })).toHaveFocus()
     await userEvent.tab()

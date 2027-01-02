@@ -9,7 +9,7 @@ title: Deployment and operations
 ## 1. Deploys
 - GitHub `hnatien/Splitune` branch `prod` autodeploys `app` when a watched path changes (`apps/web`, `apps/api`, `packages`, `compliance/register/models`, `infra/railway`, root manifests and lockfile, `.browserslistrc`, `.dockerignore`); worker, ML, CI and docs changes do not redeploy. A push to `dev` deploys nothing.
 - **Release:** push `dev`, wait for its CI to pass, then `git push origin origin/dev:prod`. This is a fast-forward, so `prod` never holds a commit `dev` lacks, and CI does not run again for it.
-- **Version:** `version` in `apps/web/package.json` (semver; the first is 1.0.0), shown in Settings. Raise it on `dev` in the release that earns it. `pipeline_version` below is separate: it names the deployed commit.
+- **Version:** `version` in `apps/web/package.json` (semver; the first is 1.0.0), shown in Settings. Raise it on `dev` in the release that earns it, with its entry in `features/settings/changelog-content.ts` (a test fails without one), and tag the released commit `v<version>`. `pipeline_version` below is separate: it names the deployed commit.
 - Build: `infra/railway/Dockerfile` (fails if `dsp.wasm`'s hash differs or the server links a stylesheet the client build did not emit). Pre-deploy: `node packages/db/scripts/migrate.ts` (= `pnpm db:migrate`; no pnpm in the image). Health check `/internal/ready` (DB ping), 120 s. Serverless sleep on.
 - `pipeline_version` = the deploy's commit (`RAILWAY_GIT_COMMIT_SHA`).
 - **Migrations are forward-only: expand, migrate, contract.** No destructive change in the same release as the code that depends on it; undo with a new migration.
