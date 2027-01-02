@@ -182,8 +182,8 @@ const privacy =
   }
 
 /**
- * Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out and delete, the permanent
- * one last; Billing is its own section.
+ * Account (27 §3.9): who is signed in with Sign out beside them, the profile, then Privacy and
+ * data with the permanent action last; Billing is its own section.
  */
 export const Account: Story = {
   render: privacy(NO_EXPORT),
@@ -191,12 +191,9 @@ export const Account: Story = {
     const canvas = within(await settings())
     await appears(await canvas.findByRole('heading', { level: 1, name: 'Account' }))
     await expect(canvas.getByLabelText('What should Splitune call you?')).toHaveValue('Ana')
-    await expect(canvas.getByText("You sign in with this. It can't be changed here.")).toBeVisible()
-    // The username can't be changed here, so it reads as text, not as a field.
+    // The username can't be changed here, so it is a line under the name, not a field.
+    await expect(canvas.getByText('You sign in as Ana')).toBeVisible()
     await expect(canvas.queryByRole('textbox', { name: 'Username' })).toBeNull()
-    const username = (await settings()).querySelector('[data-slot=username]') as HTMLElement
-    await expect(username).toHaveTextContent('Ana')
-    await expect(getComputedStyle(username).borderTopWidth).toBe('0px')
     // The menu is the compact Select: its value and a chevron, with no field edge.
     const instrument = canvas.getByRole('combobox', { name: 'What do you play most?' })
     await expect(instrument).toHaveTextContent('Guitar')
@@ -204,17 +201,15 @@ export const Account: Story = {
     await expect(getComputedStyle(instrument, '::before').height).toBe('32px')
     await expect(canvas.getByRole('group', { name: 'How long have you played?' })).toBeVisible()
     await expect(canvas.queryByText(/Demo/)).toBeNull()
-    // Sign out and delete close the page, the permanent one last.
-    await expect(
-      canvas.getByRole('heading', { level: 2, name: 'Sign out and delete' }),
-    ).toBeVisible()
+    // The way out is beside the name; the permanent action closes the page.
+    await expect(canvas.getByRole('heading', { level: 2, name: 'Privacy and data' })).toBeVisible()
     const signOut = canvas.getByRole('button', { name: 'Sign out' })
     const remove = canvas.getByRole('button', { name: 'Delete account' })
     await expect(signOut.compareDocumentPosition(remove)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await expect(
       canvas
         .getByRole('switch', { name: 'Help improve transcriptions' })
-        .compareDocumentPosition(signOut),
+        .compareDocumentPosition(remove),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     // The sections in three groups set apart by hairlines, in the order Account, Billing, Usage
     // first; the current one sits on the wash with the ink line, the mark of every current page
@@ -259,6 +254,24 @@ export const AccountPhone: Story = {
     await expect(line).not.toHaveAttribute('data-more-start')
     const look = getComputedStyle(line)
     await expect(look.maskImage || look.webkitMaskImage).toMatch(/gradient/)
+  },
+}
+/** A Google-only account with a long name: the name and address truncate, and Sign out stays. */
+export const AccountLongName: Story = {
+  render: privacy(NO_EXPORT, {
+    me: {
+      ...ME,
+      username: null,
+      email: 'maximiliana.featherstonehaugh@example.com',
+      display_name: 'Maximiliana Featherstonehaugh-Cholmondeley',
+    },
+  }),
+  globals: PHONE,
+  play: async () => {
+    await noSidewaysScroll()
+    const canvas = within(await settings())
+    await expect(canvas.getByText(/^You sign in as maximiliana/)).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Sign out' })).toBeVisible()
   },
 }
 export const AccountTablet: Story = {

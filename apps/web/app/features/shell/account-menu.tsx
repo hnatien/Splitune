@@ -19,7 +19,6 @@ import { appearanceLabel } from '@/lib/appearance'
 import { useDisplay } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { type MeData, meQuery } from '@/lib/session'
-import { cn } from '@/lib/utils'
 import { Button } from '@/ui/button'
 import type { DisplayPreferences } from '@/ui/display'
 import {
@@ -34,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
 import { tierName, tierOfMe } from '../billing/plans'
+import { Avatar } from './avatar'
 import { UsagePopover } from './usage-popover'
 import { useSignOut } from './use-sign-out'
 
@@ -41,35 +41,6 @@ import { useSignOut } from './use-sign-out'
 export const APPEARANCES: DisplayPreferences['appearance'][] = ['dark', 'light', 'system']
 
 export const APPEARANCE_ICON = { dark: MoonIcon, light: SunIcon, system: MonitorSmartphoneIcon }
-
-/** "Tien Hoang" → "TH", "Ana" → "A". */
-export function initials(name: string): string {
-  const words = name
-    .trim()
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-  const letters = words.length > 1 ? [words[0], words[1]] : [words[0]]
-  return letters
-    .map((word) => (word ? Array.from(word)[0] : ''))
-    .join('')
-    .toLocaleUpperCase()
-}
-
-/** The initials in a hairline circle: a picture of the account, painted from an attribute. */
-function Avatar({ name, className }: { name: string; className?: string }) {
-  return (
-    // The initials are a picture of the account, not its label (WCAG 2.5.3): painted from an
-    // attribute so the trigger's only text is its name.
-    <span
-      aria-hidden
-      data-initials={initials(name)}
-      className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-full text-label-sm text-foreground inset-ring inset-ring-border-strong before:content-[attr(data-initials)]',
-        className,
-      )}
-    />
-  )
-}
 
 const ICON = 'text-muted-foreground'
 

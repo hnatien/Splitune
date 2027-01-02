@@ -6,26 +6,19 @@ import { client } from '@/lib/api'
 import { m } from '@/lib/i18n'
 import { INSTRUMENTS, type InstrumentName, instrumentLabel } from '@/lib/instruments'
 import { type MeData, meQuery } from '@/lib/session'
-import { useOnline } from '@/lib/use-online'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select'
+import { Avatar } from '../shell/avatar'
 import { useSignOut } from '../shell/use-sign-out'
-import { DeleteAccount, type DeleteStep, PrivacySettings } from './privacy-settings'
-import {
-  SegmentSetting,
-  SettingRow,
-  SettingRows,
-  SettingSection,
-  SettingsPage,
-} from './setting-row'
+import { type DeleteStep, PrivacySettings } from './privacy-settings'
+import { SegmentSetting, SettingRow, SettingRows, SettingsPage } from './setting-row'
 import { useSaveState } from './use-save-state'
 
-// Settings → Account (27 §3.9, Settings-Account): Profile, Privacy, then Sign out and delete, the
-// way out last and the permanent one at the very bottom. The old Profile and Privacy URLs land on
-// the section anchors (#profile, #privacy; Google re-authentication returns to #leave); Plan is
-// its own section. The profile asks in questions; the main instrument is a menu shown as its
-// value and a chevron (six pills would wrap on a phone); the level is three pills.
+// Settings → Account (27 §3.9): who is signed in, with the way out beside them, then the profile's
+// questions, then Privacy and data with the permanent action last. The old Profile and Privacy URLs
+// land on the section anchors (#profile, #privacy; Google re-authentication returns to #leave, the
+// delete row). The main instrument is a menu, since six segments would wrap on a phone.
 
 type Patch = z.infer<typeof UpdateMeInput>
 
@@ -55,30 +48,29 @@ export function AccountSettings({
   return (
     <SettingsPage title={m['settings.account']()}>
       <Profile me={me} />
-      <PrivacySettings me={me} />
-      <Leave me={me} deleteDialog={deleteDialog} />
+      <PrivacySettings me={me} deleteDialog={deleteDialog} />
     </SettingsPage>
   )
 }
 
-function Leave({ me, deleteDialog }: { me: MeData; deleteDialog: DeleteStep | undefined }) {
+/** Whose account this is: the picture, the name as saved and what they sign in with. */
+function Identity({ me }: { me: MeData }) {
   const signOut = useSignOut()
-  const online = useOnline()
+  const signIn = me.username ?? me.email
+  const name = me.display_name ?? signIn
   return (
-    <SettingSection id="leave" title={m['settings.leave']()}>
-      <SettingRows>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
-            <h3 className="text-label">{m['nav.sign_out']()}</h3>
-            <p className="text-body-sm text-muted-foreground">{m['settings.sign_out_hint']()}</p>
-          </div>
-          <Button variant="outline" onClick={signOut}>
-            {m['nav.sign_out']()}
-          </Button>
-        </div>
-        <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
-      </SettingRows>
-    </SettingSection>
+    <div data-slot="identity" className="flex items-center gap-4 pb-5">
+      <Avatar name={name} className="size-14 bg-hover text-title" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="truncate text-heading">{name}</p>
+        <p className="truncate text-body-sm text-muted-foreground">
+          {m['settings.signs_in_as']({ name: signIn })}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" className="-mx-(--pad)" onClick={signOut}>
+        {m['nav.sign_out']()}
+      </Button>
+    </div>
   )
 }
 
@@ -91,8 +83,13 @@ function Profile({ me }: { me: MeData }) {
   const nameId = useId()
   const instrumentId = useId()
   return (
-    <SettingSection id="profile" title={m['settings.profile']()}>
-      <SettingRows>
+    // The name is the group's visible head, so its heading is for assistive tech alone.
+    <section id="profile" aria-labelledby="profile-title" className="-mt-5 scroll-mt-24">
+      <h2 id="profile-title" className="sr-only">
+        {m['settings.profile']()}
+      </h2>
+      <Identity me={current} />
+      <SettingRows className="border-t border-border">
         <SettingRow
           label={m['settings.name']()}
           hint={m['settings.name_hint']()}
@@ -101,7 +98,7 @@ function Profile({ me }: { me: MeData }) {
         >
           <Input
             id={nameId}
-            className="sm:w-72"
+            className="sm:w-76"
             value={displayName}
             maxLength={100}
             autoComplete="name"
@@ -113,18 +110,6 @@ function Profile({ me }: { me: MeData }) {
             }}
           />
         </SettingRow>
-        {/* Read-only, so plain text beside its label rather than a field that looks editable. */}
-        {current.username && (
-          <SettingRow
-            label={m['auth.username_label']()}
-            hint={m['settings.username_hint']()}
-            state="idle"
-          >
-            <span data-slot="username" className="text-body text-foreground sm:w-72">
-              {current.username}
-            </span>
-          </SettingRow>
-        )}
         <SettingRow
           label={m['settings.instrument']()}
           htmlFor={instrumentId}
@@ -155,6 +140,6 @@ function Profile({ me }: { me: MeData }) {
           onChange={(value) => update({ level: value })}
         />
       </SettingRows>
-    </SettingSection>
+    </section>
   )
 }

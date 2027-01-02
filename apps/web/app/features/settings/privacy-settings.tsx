@@ -10,7 +10,6 @@ import { m } from '@/lib/i18n'
 import { forgetAccount } from '@/lib/own-media'
 import { type MeData, meQuery } from '@/lib/session'
 import { useOnline } from '@/lib/use-online'
-import { cn } from '@/lib/utils'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -31,8 +30,7 @@ import { SettingRows, SettingSection, SwitchSetting } from './setting-row'
 
 // Settings → Account → Privacy (27 §3.9, 15 §4, Settings-Account): the training opt-in (stored
 // only; nothing trains on it yet) and the "Download my data" row (the node worker prepares a file
-// kept for 24 h). "Delete my account" is the last row of the page, under Sign out
-// (`DeleteAccount`): its confirmation lists what goes; a sign-in within 10 minutes is required, so
+// kept for 24 h). "Delete my account" is the last row of the page (#leave): its confirmation lists what goes; a sign-in within 10 minutes is required, so
 // a stale session asks for the password again, or for Google again on an account without one.
 // None of these is a filled control (26 §4.5). Offline, each control says "Unavailable offline"
 // in its name and the line above the rows says why.
@@ -53,7 +51,13 @@ export const CONFIRM_DELETE_PATH = '/settings/account?confirm=delete#leave'
 
 export type DeleteStep = 'confirm' | 'reauth'
 
-export function PrivacySettings({ me }: { me: MeData }) {
+export function PrivacySettings({
+  me,
+  deleteDialog,
+}: {
+  me: MeData
+  deleteDialog: DeleteStep | undefined
+}) {
   const online = useOnline()
   return (
     <SettingSection id="privacy" title={m['settings.privacy']()}>
@@ -61,6 +65,7 @@ export function PrivacySettings({ me }: { me: MeData }) {
       <SettingRows>
         <TrainingOptIn me={me} disabled={!online} />
         <DataExport disabled={!online} />
+        <DeleteAccount me={me} disabled={!online} initial={deleteDialog} />
       </SettingRows>
     </SettingSection>
   )
@@ -96,6 +101,9 @@ function DataExport({ disabled }: { disabled: boolean }) {
   const start = (
     <Button
       variant={status === 'ready' ? 'quiet' : 'outline'}
+      size="sm"
+      // The face, not the transparent target around it, lines up with the other rows' controls.
+      className="-mx-(--pad)"
       loading={request.isPending}
       disabled={disabled}
       unavailableLabel={m['settings.unavailable_offline']()}
@@ -111,11 +119,6 @@ function DataExport({ disabled }: { disabled: boolean }) {
   const failed = status === 'failed' || request.isError
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <DownloadIcon
-        aria-hidden
-        strokeWidth={1.8}
-        className={cn('size-5 shrink-0', ready ? 'text-success' : 'text-muted-foreground')}
-      />
       <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
         <h3 className="text-label">{m['privacy.export_title']()}</h3>
         <p role="status" className="text-body-sm text-muted-foreground">
@@ -129,7 +132,11 @@ function DataExport({ disabled }: { disabled: boolean }) {
         </p>
       </div>
       {ready?.url && (
-        <a href={ready.url} download className={buttonVariants({ variant: 'outline' })}>
+        <a
+          href={ready.url}
+          download
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: '-mx-(--pad)' })}
+        >
           <DownloadIcon aria-hidden />
           {m['privacy.export_download']()}
         </a>
@@ -160,7 +167,7 @@ function DataExport({ disabled }: { disabled: boolean }) {
   )
 }
 
-export function DeleteAccount({
+function DeleteAccount({
   me,
   disabled,
   initial,
@@ -211,13 +218,15 @@ export function DeleteAccount({
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div id="leave" className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-3">
       <div className="flex min-w-0 grow basis-75 flex-col gap-0.5">
         <h3 className="text-label">{m['privacy.delete_title']()}</h3>
         <p className="text-body-sm text-muted-foreground">{m['privacy.delete_body']()}</p>
       </div>
       <Button
         variant="destructive"
+        size="sm"
+        className="-mx-(--pad)"
         disabled={disabled}
         unavailableLabel={m['settings.unavailable_offline']()}
         onClick={() => setOpen(true)}
