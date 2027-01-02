@@ -1,24 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import {
-  BookOpenIcon,
-  CircleQuestionMarkIcon,
-  FileTextIcon,
   GaugeIcon,
-  KeyboardIcon,
   LogOutIcon,
+  MessageSquareIcon,
   MonitorSmartphoneIcon,
   MoonIcon,
   SettingsIcon,
-  ShieldIcon,
   SunIcon,
-  TagIcon,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { appearanceLabel } from '@/lib/appearance'
 import { useDisplay } from '@/lib/display-store'
 import { m } from '@/lib/i18n'
 import { type MeData, meQuery } from '@/lib/session'
+import { APP_VERSION } from '@/lib/version'
 import { Button } from '@/ui/button'
 import type { DisplayPreferences } from '@/ui/display'
 import {
@@ -44,15 +40,25 @@ export const APPEARANCE_ICON = { dark: MoonIcon, light: SunIcon, system: Monitor
 
 const ICON = 'text-muted-foreground'
 
+/** An email with what a report needs, in the open: the player sees and can edit all of it (27 §1). */
+const feedbackHref = (address: string, page: string) =>
+  `mailto:${address}?subject=${encodeURIComponent(m['nav.feedback_subject']())}&body=${encodeURIComponent(
+    // RFC 6068: line breaks in a mailto body are CRLF.
+    `\n\n${m['nav.feedback_details']({ version: APP_VERSION, page })}`.replaceAll('\n', '\r\n'),
+  )}`
+
 // Account menu (27 §1). Groups are split by hairlines rather than headings.
 export function AccountMenu({
   me: initial,
   name,
   username,
+  contact,
 }: {
   me: MeData
   name: string
   username?: string | null | undefined
+  /** The address Send feedback writes to; without one the row is left out. */
+  contact: string | null
 }) {
   // The live account, so the plan follows an upgrade or a cancellation without a reload.
   const me = useQuery({ ...meQuery, initialData: initial }).data ?? initial
@@ -60,6 +66,7 @@ export function AccountMenu({
   const appearance = useDisplay((s) => s.appearance)
   const update = useDisplay((s) => s.update)
   const signOut = useSignOut()
+  const page = useRouterState({ select: (state) => state.location.pathname })
   const chosen = appearance === 'stage' ? 'dark' : appearance
   const trigger = useRef<HTMLButtonElement>(null)
   // Usage opens once the menu has finished closing, so the menu handing focus back to its trigger
@@ -139,33 +146,12 @@ export function AccountMenu({
               <GaugeIcon aria-hidden className={ICON} />
               {m['nav.usage']()}
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/settings/keyboard" />}>
-              <KeyboardIcon aria-hidden className={ICON} />
-              {m['nav.keyboard']()}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup aria-label={m['nav.help']()}>
-            <DropdownMenuItem render={<Link to="/help" />}>
-              <CircleQuestionMarkIcon aria-hidden className={ICON} />
-              {m['nav.help']()}
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/how-it-works" />}>
-              <BookOpenIcon aria-hidden className={ICON} />
-              {m['nav.how_it_works']()}
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/pricing" />}>
-              <TagIcon aria-hidden className={ICON} />
-              {m['nav.pricing']()}
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/legal/$page" params={{ page: 'terms' }} />}>
-              <FileTextIcon aria-hidden className={ICON} />
-              {m['legal.terms_title']()}
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/legal/$page" params={{ page: 'privacy' }} />}>
-              <ShieldIcon aria-hidden className={ICON} />
-              {m['legal.privacy_title']()}
-            </DropdownMenuItem>
+            {contact && (
+              <DropdownMenuItem render={<a href={feedbackHref(contact, page)} />}>
+                <MessageSquareIcon aria-hidden className={ICON} />
+                {m['nav.send_feedback']()}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={signOut}>

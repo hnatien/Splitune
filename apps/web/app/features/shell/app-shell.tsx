@@ -3,6 +3,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
+import { CONTACT_EMAIL } from '@/lib/contact'
 import { m } from '@/lib/i18n'
 import type { MeData } from '@/lib/session'
 import { Wordmark } from '@/ui/brand'
@@ -55,7 +56,15 @@ function useAddSongKey(open: () => void) {
 // App shell (26 §7, 27 §1): one top bar over one column, at every width, as in Practice. The app
 // has one home and what hangs off it, so there is nothing for a sidebar to list. It mentions the
 // processing machine only when that is off.
-export function AppShell({ me, children }: { me: MeData; children: React.ReactNode }) {
+export function AppShell({
+  me,
+  contact = CONTACT_EMAIL,
+  children,
+}: {
+  me: MeData
+  contact?: string | null
+  children: React.ReactNode
+}) {
   useClaimOnSignIn()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const openAddSong = useOpenAddSong()
@@ -105,7 +114,7 @@ export function AppShell({ me, children }: { me: MeData; children: React.ReactNo
             <PlusIcon aria-hidden />
             {m['nav.add_song']()}
           </Button>
-          <AccountMenu me={me} name={name} username={me.username} />
+          <AccountMenu me={me} name={name} username={me.username} contact={contact} />
         </div>
       </header>
       <SystemBanners installHint />

@@ -4,6 +4,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { orpc } from '@/lib/api'
 import { meQuery } from '@/lib/session'
+import { APP_VERSION } from '@/lib/version'
 import { appears, expectTargets, isClear } from '@/ui/story-kit'
 import { AppStory } from '../../../.storybook/app.tsx'
 import { libraryQuery, workerStatusQuery } from '../library/queries'
@@ -59,15 +60,17 @@ function LocationProbe() {
   )
 }
 
-const appShell = (path: string) => () => (
-  <AppStory path={path} seed={seed}>
-    <AppShell me={ME}>
-      <h1 className="text-heading">Library</h1>
-      <p className="mt-2 text-muted-foreground">Page content</p>
-      <LocationProbe />
-    </AppShell>
-  </AppStory>
-)
+const appShell =
+  (path: string, contact: string | null = null) =>
+  () => (
+    <AppStory path={path} seed={seed}>
+      <AppShell me={ME} contact={contact}>
+        <h1 className="text-heading">Library</h1>
+        <p className="mt-2 text-muted-foreground">Page content</p>
+        <LocationProbe />
+      </AppShell>
+    </AppStory>
+  )
 
 const bar = async (canvasElement: HTMLElement) =>
   within(await within(canvasElement).findByRole('banner'))
@@ -280,8 +283,8 @@ export const AppPhoneDaylight: Story = {
 }
 
 // The account menu (27 §1): the name · the plan and the username, the three appearances (D2) as a row of icons
-// named for the screen reader, then Settings, Usage, Keyboard & pedal, the help pages and Sign out, each
-// led by its icon.
+// named for the screen reader, then Settings, Usage, Send feedback once there is
+// an address, and Sign out, each led by its icon.
 const openAccountMenu = async (canvasElement: HTMLElement) => {
   await userEvent.click(await within(canvasElement).findByRole('button', { name: /^Account/ }))
   const menu = within(await within(document.body).findByRole('menu'))
@@ -305,28 +308,33 @@ const playAccountMenu: Story['play'] = async ({ canvasElement }) => {
     'Light',
     'Follow my device',
   ])
-  await expect(menu.getByRole('menuitem', { name: 'Usage' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Keyboard & pedal' })).toHaveAttribute(
-    'href',
-    '/settings/keyboard',
-  )
-  await expect(menu.getByRole('menuitem', { name: 'Help' })).toHaveAttribute('href', '/help')
-  await expect(menu.getByRole('menuitem', { name: 'How it works' })).toHaveAttribute(
-    'href',
-    '/how-it-works',
-  )
-  await expect(menu.getByRole('menuitem', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
-  await expect(menu.getByRole('menuitem', { name: 'Terms' })).toHaveAttribute(
-    'href',
-    '/legal/terms',
-  )
-  await expect(menu.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute(
-    'href',
-    '/legal/privacy',
-  )
-  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
+  await expect(menu.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+    'Settings',
+    'Usage',
+    'Sign out',
+  ])
 }
 export const AccountMenuOpen: Story = { render: appShell('/library'), play: playAccountMenu }
+/** With an address named (`lib/contact.ts`), Send feedback writes an email that says where it came from. */
+export const AccountMenuFeedback: Story = {
+  render: appShell('/library', 'help@example.com'),
+  play: async ({ canvasElement }) => {
+    const menu = await openAccountMenu(canvasElement)
+    await expect(menu.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+      'Settings',
+      'Usage',
+      'Send feedback',
+      'Sign out',
+    ])
+    const href = menu.getByRole('menuitem', { name: 'Send feedback' }).getAttribute('href') ?? ''
+    const url = new URL(href)
+    await expect(url.protocol + url.pathname).toBe('mailto:help@example.com')
+    await expect(url.searchParams.get('subject')).toBe('Splitune feedback')
+    await expect(url.searchParams.get('body')).toBe(
+      `\r\n\r\nDevice and browser:\r\nSplitune ${APP_VERSION}\r\nPage: /library`,
+    )
+  },
+}
 // The plan beside the name names the tier, never the billing interval.
 const playAccountMenuPlan =
   (plan: string): NonNullable<Story['play']> =>

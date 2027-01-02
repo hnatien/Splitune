@@ -52,7 +52,7 @@ flowchart LR
 
 - **No sidebar:** sidebars are for many areas or a hierarchy; the app has one home and Settings. Bring one back only with more places to go.
 - Every top bar is sticky. The app shell accepts a file dropped anywhere: the "Drop to add" overlay covers the window with a 2 px ink edge and opens Add song with the file.
-- **Account menu:** name with username under it (email for a Google-only account) · Settings · Keyboard & pedal · Appearance (Dark / Light / Follow my device) · Help, with How it works, Pricing, Terms and Privacy under it · Sign out.
+- **Account menu:** name with username under it (email for a Google-only account) · Appearance (Dark / Light / Follow my device) · Settings · Usage · Send feedback · Sign out. Send feedback opens an email with the version and the page filled in and the device asked for; it shows only once an address is named (`lib/contact.ts`). Keyboard & pedal is a section of Settings; Help and the legal pages are in Settings → About.
 - **Command palette** (§3.12) opens from Search, ⌘K / Ctrl K in the app and focus shells, and a button on touch. `A` opens Add song anywhere in the app shell (follows the single-key switch; ignored while typing or in a dialog or menu).
 
 **Route map**
