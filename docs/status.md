@@ -16,7 +16,7 @@ Last checked on **2026-12-07**. `dev` has been pushed several times since (last 
 | Daily digest | Never ran in production: no `DIGEST_EMAIL_TO` or SMTP on the workers |
 | Size | Postgres 11 MB; R2 45 MB on 2026-10-23 |
 
-**CI:** parallel jobs (static, wasm, test, stories, visual, app, audit, secrets). It leaves out the `models` pytest tests (run `uv run --no-sync pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (run `test:browser --project=webkit` on the Mac), by the owner's choice. Chromium stories and smoke e2e run on every push, WebKit stories and the full e2e matrix nightly. Merges into `dev` run `pnpm check static` first (`.githooks/pre-merge-commit`).
+**CI:** parallel jobs (static, wasm, test, stories, visual, app, audit, secrets). It leaves out the `models` pytest tests (run `uv run --no-sync pytest -m models` on a worker machine) and the WebKit audio-engine browser tests (run `test:browser --project=webkit` on the Mac), by the owner's choice. Chromium stories and visuals and smoke e2e run on every push; WebKit stories and visuals, the full e2e matrix and the dependency audit (also on a push that changes a lock file) nightly. Merges into `dev` run `pnpm check static` first (`.githooks/pre-merge-commit`).
 
 ## Waiting on the owner
 - **Analysis flow (2026-12-23), in this order:** (1) update every worker machine (`19` §5 "Update workers"; the graph has a new pipeline protocol, so a worker left behind takes no new jobs), (2) deploy, (3) on the PC run `pnpm workers install` so the workers start at login and after a crash (not tried here: it registers a scheduled task that reads `.env.worker`).

@@ -17,7 +17,7 @@ What is tested where. Audio timing and ML quality are where ordinary tests miss 
 | E2E | Playwright on the built app: chromium, firefox, webkit, and `practice.spec` on iPad Pro 11 landscape (`tablet-safari`) | only what a real browser on the built app catches. `e2e:smoke` (tests tagged `@smoke`: upload → analysed, delete, practice opens and loops with count-in at 70 %, a pass, the mix, edits persist, no console errors) on Chromium and WebKit on every push and PR; the rest nightly |
 | Audio offline | `OfflineAudioContext` (`packages/audio-engine`, `test:browser`): Chromium and Firefox in CI, WebKit on the Mac by hand | §2 |
 | ML regression | `pnpm eval:regression` | frozen datasets and metrics per stage; a failure blocks promoting a `pipeline_version` |
-| Visual | `e2e:visual`, pinned Playwright Docker image (`28` §4) | key screens × Light/Dark × phone/tablet/desktop |
+| Visual | `e2e:visual`, pinned Playwright Docker image (`28` §4): Chromium on every push, WebKit nightly | key screens × Light/Dark × phone/tablet/desktop |
 | Performance | Lighthouse (`pnpm --filter @splitune/web lighthouse`), bundle budget; `perf` (`e2e/perf/budgets.spec.ts`: LoAF ≤ 50 ms while a loop plays, cursor vs audio clock, key → HUD ≤ 100 ms, capo redraw at 4× CPU); `perf:record` (the comparison recording, by hand) | CI; `perf` nightly, in its own config (`playwright.perf.config.ts`) |
 | Floor | `e2e:floor` (Docker, old engines) | opt-in, monthly |
 

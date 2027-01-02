@@ -76,7 +76,7 @@ Rule: a feature that needs a new visual pattern adds it to `app/ui` with stories
 
 ## 4. Visual regression
 - **Tool:** Playwright 1.64 `expect(page).toHaveScreenshot()` over the built Storybook's `Screens/*` stories (fixture data, fixed clock `2026-10-22T10:00Z`, UTC, `en-GB`), `maxDiffPixels: 20`, animations disabled, caret hidden, volatile UI masked.
-- **Stable rendering:** `mcr.microsoft.com/playwright:v1.64.1-noble` as `linux/amd64` (`apps/web/scripts/visual.mjs`; `pnpm --filter @splitune/web e2e:visual`, `e2e:visual:update`). The image is pulled once per machine.
+- **Stable rendering:** `mcr.microsoft.com/playwright:v1.64.1-noble` as `linux/amd64` (`apps/web/scripts/visual.mjs`; `pnpm --filter @splitune/web e2e:visual`, `e2e:visual:update`). The image is pulled once per machine. CI compares Chromium on every push and WebKit nightly, so an intended change updates both browsers' baselines.
 - Baselines are regenerated, never loosened. A baseline update shows every diff image to the reviewer.
 - **Matrix (Chromium and WebKit; `e2e/visual/screens.spec.ts`):** phone is 390 × 844 (touch), tablet 1180 × 820, desktop 1440 × 900.
 

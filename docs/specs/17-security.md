@@ -40,7 +40,7 @@ Set by the web server entry, `apps/web/app/server/headers.ts` (unit-tested; the 
 
 ## 7. Supply chain and build integrity
 - Lockfiles committed; `pnpm install --frozen-lockfile`, `uv sync --frozen`.
-- `pnpm audit:deps` (CI): `pnpm audit --audit-level critical` plus pip-audit over the locked ML workspace; fails on critical. Python advisories accepted after review are listed per exact package version, or per advisory, in `scripts/audit/findings.mjs` (a new version needs a new review). Currently `pillow 13.0.0`, one advisory (a crash in `ImageMath`, which nothing imports; no fixed version yet), and `transformers 4.45.1`: only YourMT3+ (piano on the mixture) imports it and needs its internals; the advisories concern untrusted checkpoints and tokenizers, and the worker loads only pinned, hash-checked weights.
+- `pnpm audit:deps` (CI: nightly, and on a push or PR that changes a lock file or the audit): `pnpm audit --audit-level critical` plus pip-audit over the locked ML workspace; fails on critical. Python advisories accepted after review are listed per exact package version, or per advisory, in `scripts/audit/findings.mjs` (a new version needs a new review). Currently `pillow 13.0.0`, one advisory (a crash in `ImageMath`, which nothing imports; no fixed version yet), and `transformers 4.45.1`: only YourMT3+ (piano on the mixture) imports it and needs its internals; the advisories concern untrusted checkpoints and tokenizers, and the worker loads only pinned, hash-checked weights.
 - GitHub Actions use pinned action SHAs.
 
 ## 9. Security testing

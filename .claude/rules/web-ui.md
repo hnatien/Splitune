@@ -38,7 +38,7 @@ When `app/ui`, `app/styles.css` or the tokens changed, run every story instead (
 - A changed story has a baseline (`apps/web/e2e/visual/*.spec.ts`), or `app/styles.css`, `app/ui` or the tokens changed: `pnpm --filter @splitune/web e2e:visual --project=chromium -g "<name>"` (Docker). For an intended change, `e2e:visual:update`, look at the new PNGs and commit them with the code.
 - A route, loader or form flow changed: `pnpm --filter @splitune/web build`, then `e2e:smoke`.
 
-CI runs the rest: the whole visual matrix, build budgets, smoke and Lighthouse on every push; WebKit stories, the full `e2e` matrix and `perf` nightly.
+CI runs the rest: the whole visual matrix in Chromium, build budgets, smoke and Lighthouse on every push; WebKit stories and visuals, the full `e2e` matrix and `perf` nightly.
 
 - Always name what `shots` should render; with no argument it takes the stories beside every changed file.
 - Every test runs beside a dev server on 3000: never stop it to test. Test ports are fixed (e2e, `perf` and Lighthouse 3100, Storybook 6006, visual 6106/3334, shots 6116), so one browser test run at a time.

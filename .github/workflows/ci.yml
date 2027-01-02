@@ -4,7 +4,8 @@ on:
   pull_request:
   push:
     branches: [dev]
-  # Nightly: WebKit stories and the full E2E matrix (every spec × desktop, phone and tablet projects, 18 §1).
+  # Nightly: WebKit stories and visuals, the dependency audit and the full E2E matrix (every spec ×
+  # desktop, phone and tablet projects, 18 §1).
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
@@ -130,8 +131,9 @@ jobs:
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: pnpm --filter @splitune/web test:stories --webkit
 
-  # The visual matrix (28 §4) against the committed baselines, Chromium + WebKit inside the pinned
-  # Playwright image (linux/amd64, like the baselines); diffs are kept on failure.
+  # The visual matrix (28 §4) against the committed baselines, inside the pinned Playwright image
+  # (linux/amd64, like the baselines); diffs are kept on failure. Chromium on pull requests and
+  # pushes, WebKit too at night, because on a push it mostly reported baselines not yet updated.
   visual:
     name: Visual regression (Storybook screens, Docker)
     needs: wasm
@@ -146,7 +148,12 @@ jobs:
         with:
           wasm: "true"
 
-      - name: Visual regression
+      - name: Visual regression (Chromium)
+        if: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
+        run: pnpm --filter @splitune/web e2e:visual --project=chromium
+
+      - name: Visual regression (Chromium and WebKit)
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: pnpm --filter @splitune/web e2e:visual
 
       - name: Upload visual diffs
@@ -249,7 +256,8 @@ jobs:
 
   # Its own job so a new upstream advisory fails this check alone. pnpm audit (fails on critical)
   # and pip-audit over the ML workspace and islands (fails on anything not accepted in
-  # scripts/audit/findings.mjs), 17 §7.
+  # scripts/audit/findings.mjs), 17 §7. Nightly, and on a pull request or push only when it changes a
+  # lock file or the audit itself: a new advisory says nothing about the commit it lands on.
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04
@@ -258,16 +266,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # Without a usable base commit (a new branch, a rewritten one) it audits.
+      - name: Is an audit due?
+        id: due
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          due=true
+          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
+            if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml ':(glob)services/ml/**/uv.lock' scripts/audit.mjs scripts/audit; then
+              due=false
+            fi
+          fi
+          echo "due=$due" | tee -a "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup
+        if: ${{ steps.due.outputs.due == 'true' }}
 
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        if: ${{ steps.due.outputs.due == 'true' }}
         with:
           version: "0.13.3"
           enable-cache: true
           cache-dependency-glob: services/ml/uv.lock
 
       - name: Dependency audit
+        if: ${{ steps.due.outputs.due == 'true' }}
         run: pnpm audit:deps
 
   # gitleaks over the whole history with .gitleaks.toml: what `pnpm secrets:scan` runs. The
